@@ -1,0 +1,230 @@
+{
+  "AL": {
+    "name": "Alabama",
+    "source": "https://alison.legislature.state.al.us/code-of-alabama?section=16-28-5&tab=code-of-alabama"
+  },
+  "AK": {
+    "name": "Alaska",
+    "source": "https://www.akleg.gov/statutesPDF/Title-14.pdf"
+  },
+  "AZ": {
+    "name": "Arizona",
+    "source": "https://azleg.gov/ars/15/00802.htm"
+  },
+  "AR": {
+    "name": "Arkansas",
+    "source": "https://dese.ade.arkansas.gov/Offices/office-of-school-choice-and-parent-empowerment/home-schools/notice-of-intent"
+  },
+  "CA": {
+    "name": "California",
+    "source": "https://www.cde.ca.gov/sp/ps/schoolingathomefaq.asp"
+  },
+  "CO": {
+    "name": "Colorado",
+    "source": "https://ed.cde.state.co.us/choice/homeschool-faq"
+  },
+  "CT": {
+    "name": "Connecticut",
+    "source": "https://portal.ct.gov/SDE/homeschooling/homeschooling-in-connecticut"
+  },
+  "DE": {
+    "name": "Delaware",
+    "source": "https://education.delaware.gov/?page_id=5616"
+  },
+  "DC": {
+    "name": "District of Columbia",
+    "source": "https://osse.dc.gov/page/homeschooling-district-local-requirements"
+  },
+  "FL": {
+    "name": "Florida",
+    "source": "https://www.flsenate.gov/Laws/Statutes/2026/1002.41"
+  },
+  "GA": {
+    "name": "Georgia",
+    "source": "https://gadoe.org/parent-family-resources/home-school/"
+  },
+  "HI": {
+    "name": "Hawaii",
+    "source": "https://hawaiipublicschools.org/enrolling-in-school/homeschool/"
+  },
+  "ID": {
+    "name": "Idaho",
+    "source": "https://legislature.idaho.gov/statutesrules/idstat/Title33/T33CH2/SECT33-202/"
+  },
+  "IL": {
+    "name": "Illinois",
+    "source": "https://www.isbe.net/Documents/Illinois-Homeschooling.pdf"
+  },
+  "IN": {
+    "name": "Indiana",
+    "source": "https://www.in.gov/doe/students/homeschool-information/"
+  },
+  "IA": {
+    "name": "Iowa",
+    "source": "https://educate.iowa.gov/pk-12/educational-choice/homeschooling"
+  },
+  "KS": {
+    "name": "Kansas",
+    "source": "https://www.ksde.gov/student-success/learning-alternatives/nonaccredited-private-schools"
+  },
+  "KY": {
+    "name": "Kentucky",
+    "source": "https://www.education.ky.gov/federal/Pages/Homeschool.aspx"
+  },
+  "LA": {
+    "name": "Louisiana",
+    "source": "https://doe.louisiana.gov/topic-pages/louisiana-school-choice/home-study"
+  },
+  "ME": {
+    "name": "Maine",
+    "source": "https://legislature.maine.gov/statutes/20-a/title20-Asec5001-A.html"
+  },
+  "MD": {
+    "name": "Maryland",
+    "source": "https://msde.maryland.gov/academics-0/home-instruction"
+  },
+  "MA": {
+    "name": "Massachusetts",
+    "source": "https://www.doe.mass.edu/homeschool/"
+  },
+  "MI": {
+    "name": "Michigan",
+    "source": "https://www.michigan.gov/mde/Services/flexible-learning/options/nonpub-home"
+  },
+  "MN": {
+    "name": "Minnesota",
+    "source": "https://education.mn.gov/mde/fam/nphs/home/"
+  },
+  "MS": {
+    "name": "Mississippi",
+    "source": "https://mdek12.org/OCSA/home-school/"
+  },
+  "MO": {
+    "name": "Missouri",
+    "source": "https://revisor.mo.gov/main/OneSection.aspx?section=167.012"
+  },
+  "MT": {
+    "name": "Montana",
+    "source": "https://archive.legmt.gov/content/Sessions/69th/Contractor_index/CH0724.pdf"
+  },
+  "NE": {
+    "name": "Nebraska",
+    "source": "https://www.education.ne.gov/fos/exempt-schools/"
+  },
+  "NV": {
+    "name": "Nevada",
+    "source": "https://doe.nv.gov/offices/craleo/nevada-homeschooling"
+  },
+  "NH": {
+    "name": "New Hampshire",
+    "source": "https://gc.nh.gov/rsa/html/XV/193-A/193-A-mrg.htm"
+  },
+  "NJ": {
+    "name": "New Jersey",
+    "source": "https://www.nj.gov/education/safety/nontraditional/faq_homeschool.shtml"
+  },
+  "NM": {
+    "name": "New Mexico",
+    "source": "https://web.ped.nm.gov/bureaus/options-for-parents-and-families/home-schooling/"
+  },
+  "NY": {
+    "name": "New York",
+    "source": "https://www.nysed.gov/nonpublic-schools/home-instruction"
+  },
+  "NC": {
+    "name": "North Carolina",
+    "source": "https://www.doa.nc.gov/divisions/non-public-education/home-schools"
+  },
+  "ND": {
+    "name": "North Dakota",
+    "source": "https://www.nd.gov/dpi/familiescommunity/families/home-education"
+  },
+  "OH": {
+    "name": "Ohio",
+    "source": "https://education.ohio.gov/topics/ohio-education-options/home-schooling"
+  },
+  "OK": {
+    "name": "Oklahoma",
+    "source": "https://oklahoma.gov/education/services/school-choice/home-school.html"
+  },
+  "OR": {
+    "name": "Oregon",
+    "source": "https://www.oregon.gov/ode/learning-options/homeschool/pages/default.aspx"
+  },
+  "PA": {
+    "name": "Pennsylvania",
+    "source": "https://www.pa.gov/agencies/education/resources/policies-acts-and-laws/basic-education-circulars-becs/purdons-statutes/home-education-program"
+  },
+  "RI": {
+    "name": "Rhode Island",
+    "source": "https://ride.ri.gov/students-families/education-programs/home-schooling?language=en"
+  },
+  "SC": {
+    "name": "South Carolina",
+    "source": "https://ed.sc.gov/districts-schools/state-accountability/home-schooling/"
+  },
+  "SD": {
+    "name": "South Dakota",
+    "source": "https://doe.sd.gov/oatq/homeschooling.aspx"
+  },
+  "TN": {
+    "name": "Tennessee",
+    "source": "https://www.tn.gov/education/families/school-options/home-schooling-in-tn.html.html"
+  },
+  "TX": {
+    "name": "Texas",
+    "source": "https://tea.texas.gov/families-and-students/finding-school-your-child/home-schooling"
+  },
+  "UT": {
+    "name": "Utah",
+    "source": "https://www.schools.utah.gov/parent/homeschool"
+  },
+  "VT": {
+    "name": "Vermont",
+    "source": "https://legislature.vermont.gov/statutes/section/16/003/00166b"
+  },
+  "VA": {
+    "name": "Virginia",
+    "source": "https://www.doe.virginia.gov/parents-students/for-parents/home-instruction"
+  },
+  "WA": {
+    "name": "Washington",
+    "source": "https://ospi.k12.wa.us/student-success/learning-alternatives/home-based-instruction"
+  },
+  "WV": {
+    "name": "West Virginia",
+    "source": "https://wvde.us/academics/school-choice/homeschool-state-code"
+  },
+  "WI": {
+    "name": "Wisconsin",
+    "source": "https://dpi.wi.gov/sites/default/files/imce/sspw/pdf/schlattendqa.pdf"
+  },
+  "WY": {
+    "name": "Wyoming",
+    "source": "https://edu.wyoming.gov/parents/homeschooling/"
+  },
+  "AS": {
+    "name": "American Samoa",
+    "source": "https://www.ed.gov/about/contact-us/state-contacts"
+  },
+  "GU": {
+    "name": "Guam",
+    "source": "https://www.ed.gov/about/contact-us/state-contacts"
+  },
+  "MP": {
+    "name": "Northern Mariana Islands",
+    "source": "https://www.ed.gov/about/contact-us/state-contacts"
+  },
+  "PR": {
+    "name": "Puerto Rico",
+    "source": "https://www.ed.gov/about/contact-us/state-contacts"
+  },
+  "VI": {
+    "name": "U.S. Virgin Islands",
+    "source": "https://www.ed.gov/about/contact-us/state-contacts"
+  },
+  "OUT": {
+    "name": "Outside the U.S.",
+    "source": ""
+  }
+}

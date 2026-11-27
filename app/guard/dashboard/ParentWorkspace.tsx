@@ -58,7 +58,15 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
       <span />
     </div>
   </div>;
-  return <iframe ref={frame} title="BodeeGuard Parent Dashboard" src={"/guard/dashboard/workspace/" + query} className={styles.frame}
+  function bindGuideLink() {
+    frame.current?.contentDocument?.addEventListener('click', event => {
+      const link = (event.target as Element | null)?.closest?.('a[data-homeschool-guide]');
+      if (!link || !event.isTrusted || event.defaultPrevented || event.button !== 0) return;
+      event.preventDefault();
+      window.open('/guard/homeschool/', '_blank', 'noopener');
+    });
+  }
+  return <iframe ref={frame} onLoad={bindGuideLink} title="BodeeGuard Parent Dashboard" src={"/guard/dashboard/workspace/" + query} className={styles.frame}
     allow="autoplay; fullscreen; encrypted-media; microphone 'self'"
     sandbox="allow-same-origin allow-scripts allow-forms allow-modals allow-downloads allow-top-navigation-by-user-activation" />;
 }

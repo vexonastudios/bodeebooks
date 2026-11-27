@@ -1,0 +1,206 @@
+.page {
+  min-height: 100vh;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: clamp(1.1rem, 4vw, 3rem);
+  font:
+    1rem/1.55 system-ui,
+    sans-serif;
+  color: #173a32;
+  background: #f4f8f5;
+  color-scheme: light;
+}
+:global(body):has(.page) > :global(nav),
+:global(body):has(.page) > :global(footer) {
+  display: none;
+}
+.page *,
+.page *::before,
+.page *::after {
+  box-sizing: border-box;
+}
+.page h1,
+.page h2,
+.page h3 {
+  color: #12392d;
+  line-height: 1.22;
+}
+.page h1 {
+  font-size: clamp(2.1rem, 5vw, 3.1rem);
+  margin: 1.1rem 0;
+}
+.page h2 {
+  font-size: 1.45rem;
+  margin: 0.2rem 0 0.7rem;
+}
+.page h3 {
+  font-size: 1.12rem;
+  margin: 0.25rem 0;
+}
+.page p {
+  margin: 0.5rem 0 1rem;
+}
+.page p:empty {
+  display: none;
+}
+.page a {
+  color: #145b47;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.page nav,
+.buttons {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0.7rem 0 1.2rem;
+}
+.page button {
+  background: #196047;
+  color: white;
+  cursor: pointer;
+  border: 1px solid #196047;
+  border-radius: 0.55rem;
+  padding: 0.58rem 0.95rem;
+  font: inherit;
+  font-weight: 600;
+}
+.page nav button[aria-pressed='false'],
+.buttons button + button {
+  color: #23513f;
+  background: white;
+  border-color: #a7c3b3;
+}
+.page button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.page :focus-visible {
+  outline: 3px solid #4876ba;
+  outline-offset: 3px;
+}
+.card {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: white;
+  border: 1px solid #ccdbd1;
+  border-radius: 0.8rem;
+  margin: 1rem 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+.page label {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  font-weight: 600;
+  margin: 0 0 0.9rem;
+}
+.page input,
+.page select,
+.page textarea {
+  border: 1px solid #9aafa2;
+  border-radius: 0.42rem;
+  padding: 0.6rem;
+  width: 100%;
+  background: #fff;
+  color: #12392d;
+  font: inherit;
+}
+.page .check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.check input {
+  width: auto;
+}
+.page small {
+  font-weight: 400;
+  color: #42594e;
+}
+.item {
+  padding: 0.9rem 0;
+  border-top: 1px solid #dbe6df;
+}
+.page [role='alert'] {
+  color: #8a3529;
+}
+.page [role='status'] {
+  color: #245f49;
+}
+.preserve {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.print {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  .page {
+    background: white;
+    color: #111;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    font:
+      10.5pt/1.45 Arial,
+      sans-serif;
+  }
+  .screen {
+    display: none !important;
+  }
+  .print {
+    display: block;
+  }
+  .page h1 {
+    font-size: 21pt;
+  }
+  .page h2 {
+    font-size: 15pt;
+    break-after: avoid;
+  }
+  .page h3 {
+    font-size: 12pt;
+    break-after: avoid;
+  }
+  .page h1,
+  .page h2,
+  .page h3 {
+    color: #121212;
+  }
+  .paperRow {
+    border-top: 1px solid #aaa;
+    padding: 5pt 0;
+    overflow-wrap: anywhere;
+  }
+  .paperRow h3,
+  .paperRow strong {
+    break-after: avoid;
+  }
+  .signature {
+    padding: 18pt 0;
+  }
+  .print small {
+    overflow-wrap: anywhere;
+  }
+}
+.page:has(.noticePrint) .printGuideButton,
+.page:has(.noticePrint) .guidePrint {
+  display: none;
+}
+@media print {
+  .page:has(.quarterPrint) .print:not(.quarterPrint) {
+    display: none;
+  }
+}
+.page:has(.quarterPrint) .printPortfolioButton {
+  display: none;
+}

@@ -399,7 +399,9 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
     const row=node('div','','school-hours-first-date');row.append(label,today);
     const calendar=button('More calendar settings',()=>section('calendar'));
     const icon=node('i','','setup-icon');icon.dataset.lucide='calendar-days';icon.setAttribute('aria-hidden','true');calendar.prepend(icon);
-    panel.append(row,calendar);body.append(panel);
+    const guide=node('a','Choose your homeschool state (optional)','btn btn-secondary');
+    guide.href='/guard/homeschool/';guide.target='_top';guide.dataset.homeschoolGuide='';
+    panel.append(row,calendar,guide);body.append(panel);
     pending.push(async()=>{
       if(input.validity.badInput)throw Error('Enter a complete first school day or leave it blank.');
       if(input.value===savedStart)return;

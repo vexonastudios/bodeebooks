@@ -1,0 +1,828 @@
+{
+  "TX": {
+    "program": "Independent homeschool",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Teaching",
+        "title": "Plan your basic subjects",
+        "classroomTip": "Completed weekly spelling tests appear in the learning record. Add paper lessons if you use your own word lists.",
+        "detail": "Texas guidance names reading, spelling, grammar, mathematics and good citizenship. Spelling instruction can use BodeeGuard, your own curriculum or paper lessons.",
+        "source": "https://tea.texas.gov/administrator-addressed-taa/taa-letters/taa-home-school-students-7-11-19.pdf"
+      },
+      {
+        "group": "When requested",
+        "title": "Respond to a district inquiry",
+        "detail": "A district may ask in writing for assurance that your child is being homeschooled. TEA says this letter need not be renewed annually.",
+        "source": "https://tea.texas.gov/administrator-addressed-taa/taa-letters/taa-home-school-students-7-11-19.pdf"
+      }
+    ]
+  },
+  "FL": {
+    "program": "Home education registered with the school district",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Give written notice when you begin",
+        "detail": "Send signed notice to the county district superintendent within 30 days of establishing the program. Include each enrolled child’s full legal name, address and birthdate.",
+        "source": "https://www.flsenate.gov/Laws/Statutes/2026/1002.41",
+        "afterStart": 30
+      },
+      {
+        "group": "Records",
+        "title": "Keep a portfolio as you teach",
+        "detail": "Log activities as they take place, record titles of reading materials and keep samples of work. Preserve the portfolio for two years. The superintendent may request inspection with 15 days’ written notice.",
+        "source": "https://www.flsenate.gov/Laws/Statutes/2026/1002.41"
+      },
+      {
+        "group": "Evaluation",
+        "title": "File the annual educational evaluation",
+        "detail": "Choose one of the evaluation methods in the statute. File a copy of the annual evaluation with the county district superintendent. Your activity log can support that evaluation.",
+        "source": "https://www.flsenate.gov/Laws/Statutes/2026/1002.41"
+      },
+      {
+        "group": "Filing",
+        "title": "Close the program when it ends",
+        "detail": "File written notice of termination and the annual evaluation with the district superintendent within 30 days of termination.",
+        "source": "https://www.flsenate.gov/Laws/Statutes/2026/1002.41"
+      }
+    ]
+  },
+  "GA": {
+    "program": "Home study program",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Declare your intention to homeschool",
+        "detail": "Send the declaration to the Georgia Department of Education within 30 days after establishing the program. The annual renewal is due by September 1 thereafter.",
+        "source": "https://gov.georgia.gov/document/signed-legislation/hb-530pdf/download",
+        "afterStart": 30
+      },
+      {
+        "group": "Filing",
+        "title": "Use the state declaration portal",
+        "detail": "Georgia provides an online declaration. Keep a copy of what you submit for your family’s records.",
+        "source": "https://apps.gadoe.org/Pages/Home-Study-DOI.aspx"
+      },
+      {
+        "group": "Records",
+        "title": "Track instruction and keep the yearly progress report",
+        "detail": "Provide the equivalent of 180 days each year, at least 4½ instructional hours per day unless the child is physically unable. The instructor writes a progress report by subject for each child. Keep these reports for at least three years.",
+        "source": "https://secure.ssa.gov/poms.nsf/lnx/1508005012"
+      },
+      {
+        "group": "Testing",
+        "title": "Plan periodic standardized testing",
+        "detail": "Beginning at the end of grade 3, evaluate each child at least every three years using a nationally standardized test. Review the state instructions for administration and records.",
+        "source": "https://secure.ssa.gov/poms.nsf/lnx/1508005012"
+      }
+    ]
+  },
+  "NY": {
+    "program": "Home instruction under Part 100.10",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Prepare a plan for each child",
+        "detail": "Notify your district of residence and prepare the Individualized Home Instruction Plan (IHIP). Include subjects, materials and reporting dates. Check the district instructions for starting midyear.",
+        "source": "https://www.nysed.gov/nonpublic-schools/home-instruction-questions-and-answers"
+      },
+      {
+        "group": "Teaching",
+        "title": "Teach spelling in grades 1–6",
+        "detail": "Part 100.10(e) includes spelling, reading, writing and English among the required subjects for grades one through six. The required courses change in later grades.",
+        "source": "https://www.nysed.gov/nonpublic-schools/home-instruction",
+        "grades": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "classroomTip": "Use the grade-based lists or your own spelling curriculum. Saved tests and parent-entered lessons can help you prepare the quarterly report."
+      },
+      {
+        "group": "Reporting",
+        "title": "Prepare quarterly reports",
+        "detail": "Review the instruction covered, grades or written evaluations, and total instructional hours for the quarter. Include reading, paper lessons and other instruction away from the computer.",
+        "source": "https://www.nysed.gov/nonpublic-schools/home-instruction-questions-and-answers"
+      },
+      {
+        "group": "Evaluation",
+        "title": "Arrange the annual assessment",
+        "detail": "Review the assessment options for your child’s grade and year with the district. Classroom spelling or vocabulary scores alone do not establish the annual assessment.",
+        "source": "https://www.nysed.gov/nonpublic-schools/home-instruction-questions-and-answers"
+      },
+      {
+        "group": "Local example",
+        "title": "New York City quarterly report",
+        "detail": "NYC’s sample shows the fields and explains proportional reporting for a midyear start. Families elsewhere should use their district’s instructions.",
+        "source": "https://www.schools.nyc.gov/docs/default-source/default-document-library/home-schooling-quarterly-report.pdf"
+      }
+    ]
+  },
+  "PA": {
+    "program": "Home education program supervised by a parent or guardian",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File before starting and renew by August 1",
+        "detail": "Send the notarized affidavit or unsworn declaration and required accompanying documents to the district superintendent. Check the state instructions for the attachments.",
+        "source": "https://www.pa.gov/agencies/education/resources/policies-acts-and-laws/basic-education-circulars-becs/purdons-statutes/home-education-program"
+      },
+      {
+        "group": "Teaching",
+        "title": "Include spelling in elementary English",
+        "detail": "The elementary program includes spelling, reading and writing. At the secondary level, English includes language, literature, speech and composition.",
+        "source": "https://www.legis.state.pa.us/WU01/LI/LI/US/HTM/1949/0/0014.013.000.027.001..HTM",
+        "classroomTip": "Keep completed weekly tests alongside reading titles and dated writing samples in the child’s learning record."
+      },
+      {
+        "group": "Evaluation",
+        "title": "Arrange a qualified evaluator",
+        "detail": "Give the evaluator the portfolio. Submit the evaluator’s report to the district by June 30.",
+        "source": "https://www.pa.gov/agencies/education/resources/policies-acts-and-laws/basic-education-circulars-becs/purdons-statutes/home-education-program"
+      },
+      {
+        "group": "Testing",
+        "title": "Include testing results in grades 3, 5 and 8",
+        "detail": "Keep required reading/language arts and math testing results in the portfolio. Use state guidance to choose an accepted assessment.",
+        "source": "https://www.pa.gov/agencies/education/resources/policies-acts-and-laws/basic-education-circulars-becs/purdons-statutes/home-education-program",
+        "grades": [
+          3,
+          5,
+          8
+        ]
+      }
+    ]
+  },
+  "NC": {
+    "program": "Registered home school",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Testing",
+        "title": "Arrange the required annual test",
+        "classroomTip": "Keep weekly spelling and vocabulary scores as classroom evidence. Arrange the separate nationally standardized assessment.",
+        "detail": "Each enrolled student needs a nationally standardized test or equivalent nationally standardized measure covering English grammar, reading, spelling and math. Weekly BodeeGuard tests document classroom work.",
+        "source": "https://www.doa.nc.gov/divisions/non-public-education/home-schools/standardized-testing"
+      },
+      {
+        "group": "Records",
+        "title": "Keep the standardized results",
+        "detail": "Keep results at the home school for at least one year and make them available for inspection on request. Routine upload or mailing of scores is unnecessary.",
+        "source": "https://www.doa.nc.gov/divisions/non-public-education/home-schools/standardized-testing"
+      }
+    ]
+  },
+  "OH": {
+    "program": "Parent-directed home education",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify your district superintendent",
+        "detail": "Send notice within five calendar days of starting home education, moving into a new district or withdrawing from a public or nonpublic school. Renew by August 30 each year thereafter. Use the relevant event date.",
+        "source": "https://codes.ohio.gov/ohio-revised-code/section-3321.042"
+      },
+      {
+        "group": "Teaching",
+        "title": "Cover the subjects in the home education law",
+        "detail": "Plan for English language arts, mathematics, science, history, government and social studies. Record outside courses and offline lessons alongside app work.",
+        "source": "https://codes.ohio.gov/ohio-revised-code/section-3321.042"
+      }
+    ]
+  },
+  "VA": {
+    "program": "Home instruction under § 22.1-254.1",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify the division superintendent",
+        "detail": "For the annual notice, provide your subject list and evidence of the applicable qualification by August 15. If starting or moving midyear, notify as soon as practicable and follow the separate 30-day instructions.",
+        "source": "https://law.lis.virginia.gov/vacode/title22.1/chapter14/section22.1-254.1/"
+      },
+      {
+        "group": "Evaluation",
+        "title": "Provide yearly evidence of progress",
+        "detail": "Evidence is due August 1 following the instructional year. The progress requirement excludes children under six as of September 30 of that school year. See the statute for accepted tests and evaluation alternatives.",
+        "source": "https://law.lis.virginia.gov/vacode/title22.1/chapter14/section22.1-254.1/"
+      }
+    ]
+  },
+  "CA": {
+    "program": "Parent operating a private full-time day school at home",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File the private school affidavit",
+        "detail": "The statutory annual filing period is October 1–15. The state also explains how newly established schools may file outside that window.",
+        "source": "https://www.cde.ca.gov/sp/ps/psafaq.asp"
+      },
+      {
+        "group": "Records",
+        "title": "Keep the required private school records",
+        "detail": "Check CDE guidance for attendance records, courses of study and instructor information. Public independent study and enrollment with an existing private school use different arrangements.",
+        "source": "https://www.cde.ca.gov/sp/ps/schoolingathomefaq.asp"
+      }
+    ]
+  },
+  "WA": {
+    "program": "Home-based instruction",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File the annual declaration of intent",
+        "detail": "File with the appropriate district superintendent by September 15 or within two weeks of the start of a public school quarter, trimester or semester, as the statute provides.",
+        "source": "https://app.leg.wa.gov/RCW/default.aspx?cite=28A.200.010"
+      },
+      {
+        "group": "Evaluation",
+        "title": "Arrange an annual test or written assessment",
+        "detail": "Options include an approved standardized test administered by a qualified individual or a written academic progress assessment by a certificated person currently working in education. Keep the results in the child’s records.",
+        "source": "https://app.leg.wa.gov/RCW/default.aspx?cite=28A.200.010"
+      }
+    ]
+  },
+  "AZ": {
+    "program": "Homeschool under A.R.S. § 15-802",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File the affidavit of intent",
+        "detail": "File with the county school superintendent within 30 days after the child begins homeschool. Use the county instructions for supporting documents and for resuming or ending instruction.",
+        "source": "https://azleg.gov/ars/15/00802.htm"
+      }
+    ]
+  },
+  "AR": {
+    "program": "Home school under Arkansas notice-of-intent rules",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Submit the annual notice",
+        "detail": "File the academic-year Notice of Intent with the local superintendent. August 15 is the deadline for the upcoming year. The state gives separate instructions for starting during the year.",
+        "source": "https://dese.ade.arkansas.gov/Offices/office-of-school-choice-and-parent-empowerment/home-schools/notice-of-intent"
+      }
+    ]
+  },
+  "CO": {
+    "program": "Nonpublic home-based educational program",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify a Colorado school district",
+        "detail": "Give written notice at least 14 days before establishing the program. Renew it every year and check the age rules for your child.",
+        "source": "https://ed.cde.state.co.us/choice/homeschool-faq"
+      },
+      {
+        "group": "Records",
+        "title": "Track instructional days and contact hours",
+        "detail": "Provide at least 172 days of instruction averaging four contact hours per day. Keep attendance, evaluation results and the other records listed by CDE.",
+        "source": "https://ed.cde.state.co.us/choice/homeschool-faq"
+      },
+      {
+        "group": "Evaluation",
+        "title": "Arrange testing or a qualified evaluation",
+        "detail": "Grades 3, 5, 7, 9 and 11 require a nationally standardized achievement test or an evaluation by a qualified person. Follow CDE instructions to report results.",
+        "source": "https://ed.cde.state.co.us/choice/homeschool-faq",
+        "grades": [
+          3,
+          5,
+          7,
+          9,
+          11
+        ]
+      }
+    ]
+  },
+  "CT": {
+    "program": "Parent-provided home instruction",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "State guidance",
+        "title": "Check with your local district",
+        "detail": "Connecticut asks families to contact their district and plan the instruction required by state law. The state recommends a portfolio of assignments, samples and materials used.",
+        "source": "https://portal.ct.gov/SDE/homeschooling/homeschooling-in-connecticut"
+      }
+    ]
+  },
+  "DE": {
+    "program": "Single-family homeschool",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Reporting",
+        "title": "Report annual attendance and enrollment",
+        "detail": "Use the Nonpublic School System to report year-end attendance by July 31 and enrollment as of the last school day of September by September 30. Multi-family schools have a designated reporting liaison.",
+        "source": "https://education.delaware.gov/?page_id=5616"
+      }
+    ]
+  },
+  "DC": {
+    "program": "Parent or guardian homeschooling in the District",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Records",
+        "title": "Keep examples across subjects",
+        "detail": "Keep a portfolio with current examples of the child’s work. Plan regular instruction in language arts, math, science, social studies, art, music, health and physical education.",
+        "source": "https://osse.dc.gov/page/homeschooling-district-local-requirements"
+      }
+    ]
+  },
+  "HI": {
+    "program": "Parent-directed homeschooling",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify the designated school",
+        "detail": "Submit the signed Form 4140 or a letter of intent to the public school your child would attend. The state page lists the information required in a letter.",
+        "source": "https://hawaiipublicschools.org/enrolling-in-school/homeschool/"
+      },
+      {
+        "group": "Evaluation",
+        "title": "Plan for progress reports and testing",
+        "detail": "Prepare the annual progress report. State guidance also identifies standardized assessment years in grades 3, 5, 8 and 10. Check the accepted reporting options.",
+        "source": "https://hawaiipublicschools.org/enrolling-in-school/homeschool/"
+      }
+    ]
+  },
+  "IA": {
+    "program": "Independent private instruction (IPI)",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "When requested",
+        "title": "Respond to a written information request",
+        "detail": "For IPI, the superintendent or department director can request identifying information about the instructor, location, responsible authority and students. Iowa’s competent private instruction options use different reporting rules.",
+        "source": "https://educate.iowa.gov/pk-12/educational-choice/homeschooling"
+      }
+    ]
+  },
+  "LA": {
+    "program": "BESE-approved home study",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Apply to the Louisiana Department of Education",
+        "detail": "Use the department’s initial and renewal applications for this program. Louisiana also has a separate nonpublic-school option with its own instructions.",
+        "source": "https://doe.louisiana.gov/topic-pages/louisiana-school-choice/home-study"
+      }
+    ]
+  },
+  "MA": {
+    "program": "District-approved home schooling",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Approval",
+        "title": "Get district approval before starting",
+        "detail": "Contact your district of residence for its policy and submit a proposed plan. Wait for the district’s decision before withdrawing a child of compulsory school age.",
+        "source": "https://www.doe.mass.edu/homeschool/"
+      },
+      {
+        "group": "Planning",
+        "title": "Describe how your child will learn",
+        "detail": "Districts typically review subjects, materials, instructional methods and hours, and how progress will be evaluated. Use your district’s instructions when drafting the plan.",
+        "source": "https://www.doe.mass.edu/homeschool/"
+      }
+    ]
+  },
+  "ME": {
+    "program": "Equivalent instruction through home instruction",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Send the initial notice",
+        "detail": "Send written notice to the local school officials and the state commissioner within 10 calendar days of beginning home instruction.",
+        "source": "https://legislature.maine.gov/statutes/20-a/title20-Asec5001-A.html",
+        "afterStart": 10
+      },
+      {
+        "group": "Evaluation",
+        "title": "Send the annual continuation and assessment",
+        "detail": "By September 1 of each subsequent year, send the continuation letter and an accepted assessment of the child’s progress to the same recipients.",
+        "source": "https://legislature.maine.gov/statutes/20-a/title20-Asec5001-A.html"
+      }
+    ]
+  },
+  "MN": {
+    "program": "Home school reporting to the resident district",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Use the initial or continuing enrollment form",
+        "detail": "The state lists initial registration by October 1 or within 15 days after public-school withdrawal. Families already registered in the same district send the continuing enrollment form by October 1.",
+        "source": "https://education.mn.gov/mde/fam/nphs/home/"
+      }
+    ]
+  },
+  "MS": {
+    "program": "Home instruction program",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File the home school certificate of enrollment",
+        "detail": "The Mississippi Department of Education lists August 15 for the annual certificate. Use its current form and contact the school attendance officer for midyear enrollment.",
+        "source": "https://mdek12.org/OCSA/home-school/"
+      }
+    ]
+  },
+  "MT": {
+    "program": "Home school under MCA 20-5-109",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Records",
+        "title": "Notify the county and keep attendance",
+        "detail": "Notify the county superintendent each school fiscal year of the student’s attendance. Keep attendance records available if the superintendent requests them.",
+        "source": "https://archive.legmt.gov/content/Sessions/69th/Contractor_index/CH0724.pdf"
+      }
+    ]
+  },
+  "NE": {
+    "program": "Exempt school",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Use the exempt school filing process",
+        "detail": "File through the Nebraska Department of Education’s exempt school system or use the current paper forms. Paper filings go by mail or in person. Review the instructions for the applicable school year.",
+        "source": "https://www.education.ne.gov/fos/exempt-schools/"
+      }
+    ]
+  },
+  "NH": {
+    "program": "Home education under RSA 193-A",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Check whether a declaration applies",
+        "detail": "The statute identifies withdrawal from public school and access to public-school programs under RSA 193:1-c as circumstances requiring a declaration. Check the current text for your situation. Education Freedom Accounts use a separate program.",
+        "source": "https://gc.nh.gov/rsa/html/XV/193-A/193-A-mrg.htm"
+      }
+    ]
+  },
+  "NJ": {
+    "program": "Equivalent instruction at home",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Teaching",
+        "title": "Plan instruction equivalent to school",
+        "detail": "New Jersey permits equivalent academic instruction at home. Use the department’s FAQ for district responsibilities and the circumstances in which a family may be asked to show what it provides.",
+        "source": "https://www.nj.gov/education/safety/nontraditional/faq_homeschool.shtml"
+      }
+    ]
+  },
+  "NM": {
+    "program": "New Mexico home school",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify the Public Education Department",
+        "detail": "Notify NMPED within 30 days of establishing the school. In subsequent years renew by August 1.",
+        "source": "https://web.ped.nm.gov/bureaus/options-for-parents-and-families/home-schooling/",
+        "afterStart": 30
+      },
+      {
+        "group": "Teaching",
+        "title": "Plan basic academic instruction",
+        "detail": "The home study program includes reading, language arts, mathematics, social studies and science. The state also specifies qualifications for the instructor.",
+        "source": "https://web.ped.nm.gov/bureaus/options-for-parents-and-families/home-schooling/"
+      }
+    ]
+  },
+  "NV": {
+    "program": "Homeschool under NRS 388D.020",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File a written notice of intent",
+        "detail": "File with the superintendent of the district where your child lives. Use the notice and educational-plan instructions on the state page.",
+        "source": "https://doe.nv.gov/offices/craleo/nevada-homeschooling"
+      }
+    ]
+  },
+  "ND": {
+    "program": "Parent-supervised home education",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Records",
+        "title": "Keep annual academic records",
+        "detail": "State guidance sets a minimum of four hours of instruction per day and 175 days per year. Keep annual academic records and review the requirements for the supervising parent.",
+        "source": "https://www.nd.gov/dpi/familiescommunity/families/home-education"
+      }
+    ]
+  },
+  "OK": {
+    "program": "Parent-provided home instruction",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "State guidance",
+        "title": "Use the state’s planning guidance",
+        "detail": "Review the state’s subject list and plan how to document progress. Its home-school page distinguishes educational recommendations from statutory requirements.",
+        "source": "https://oklahoma.gov/education/services/school-choice/home-school.html"
+      }
+    ]
+  },
+  "OR": {
+    "program": "Parent-directed homeschooling reported to an ESD",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Contact your Education Service District",
+        "detail": "Your regional ESD receives the homeschool notification and may request test results. State guidance explains grade-based testing and exceptions, including sports participation and students with disabilities.",
+        "source": "https://www.oregon.gov/ode/learning-options/homeschool/pages/infofordistricts.aspx"
+      }
+    ]
+  },
+  "RI": {
+    "program": "At-home instruction approved by the local school committee",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Approval",
+        "title": "Seek approval in your district of residence",
+        "detail": "Contact the superintendent’s office for its process. The local school committee approves the plan. A move to a new district requires working with the new district.",
+        "source": "https://ride.ri.gov/students-families/education-programs/home-schooling?language=en"
+      },
+      {
+        "group": "Records",
+        "title": "Record attendance and report progress",
+        "detail": "Keep attendance and agree with the committee on how to evaluate progress. Submit regular reports to your district’s designated contact.",
+        "source": "https://ride.ri.gov/students-families/education-programs/home-schooling?language=en"
+      }
+    ]
+  },
+  "SD": {
+    "program": "Alternative instruction",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File the Alternative Instruction Notification",
+        "detail": "Use the state form for each child. An initial notification generally carries forward. Check whether a move or another change requires an updated notification within 30 days.",
+        "source": "https://doe.sd.gov/oatq/homeschooling.aspx"
+      }
+    ]
+  },
+  "TN": {
+    "program": "Independent home school registered with the local district",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Renew with your local district",
+        "detail": "File a notice of intent with the district each year. Church-related umbrella schools and accredited online schools have different procedures.",
+        "source": "https://www.tn.gov/content/dam/tn/education/nonpublic/Frequently_Asked_Questions_Home_School.pdf"
+      },
+      {
+        "group": "Records",
+        "title": "Keep instructional attendance",
+        "detail": "Plan for at least four hours per day for 180 days. Follow the district’s procedure for submitting attendance.",
+        "source": "https://www.tn.gov/content/dam/tn/education/nonpublic/Frequently_Asked_Questions_Home_School.pdf"
+      },
+      {
+        "group": "Testing",
+        "title": "Arrange the required tests",
+        "detail": "Independent homeschool students take the required tests in grades 5, 7 and 9. Contact the local district about arrangements.",
+        "source": "https://www.tn.gov/content/dam/tn/education/nonpublic/Frequently_Asked_Questions_Home_School.pdf",
+        "grades": [
+          5,
+          7,
+          9
+        ]
+      }
+    ]
+  },
+  "UT": {
+    "program": "Homeschool under Utah Code 53G-6-204",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify the local school board",
+        "detail": "Provide the one-time initial notice for each child to the board in the district of residence. The district provides a receipt within 30 days. Keep it with your records.",
+        "source": "https://www.schools.utah.gov/parent/homeschool"
+      }
+    ]
+  },
+  "VT": {
+    "program": "Vermont home study program",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Submit the enrollment notice in advance",
+        "detail": "Use the Agency of Education form at least 10 business days before starting. The statute also provides for annual notice before each following year.",
+        "source": "https://legislature.vermont.gov/statutes/section/16/003/00166b"
+      },
+      {
+        "group": "Evaluation",
+        "title": "Keep the annual assessment",
+        "detail": "Assess each child’s progress at the end of the school year and keep the assessment record. Choose a method provided in the statute.",
+        "source": "https://legislature.vermont.gov/statutes/section/16/003/00166b"
+      }
+    ]
+  },
+  "WV": {
+    "program": "Home instruction by notice of intent under § 18-8-1(c)",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify your county superintendent",
+        "detail": "Give your county the notice of intent and required credentials. If withdrawing from public school, give notice on or before the day home instruction begins.",
+        "source": "https://wvde.us/academics/school-choice/homeschool-state-code"
+      },
+      {
+        "group": "Evaluation",
+        "title": "Arrange the annual academic assessment",
+        "detail": "Choose an assessment option for the previous school year. The state page explains which grade-year results you submit and what to retain.",
+        "source": "https://wvde.us/academics/school-choice/homeschool-state-code"
+      }
+    ]
+  },
+  "WY": {
+    "program": "Home-based educational program",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Teaching",
+        "title": "Plan a sequential curriculum",
+        "detail": "Provide progressive instruction in reading, writing, mathematics, civics, history, literature and science. Wyoming reports that the requirement to submit that curriculum to the local district ended July 1, 2025.",
+        "source": "https://edu.wyoming.gov/parents/homeschooling/"
+      }
+    ]
+  },
+  "AL": {
+    "program": "Instruction by a private tutor under § 16-28-5",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Teaching",
+        "title": "Check the tutor’s qualifications and schedule",
+        "detail": "This pathway requires a tutor certified by the state superintendent. The statute specifies English-language instruction for at least three hours on 140 days per calendar year, between 8 a.m. and 4 p.m. Church-school and private-school arrangements have separate rules.",
+        "source": "https://alison.legislature.state.al.us/code-of-alabama?section=16-28-5&tab=code-of-alabama"
+      }
+    ]
+  },
+  "AK": {
+    "program": "Education at home by the parent or legal guardian",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Enrollment",
+        "title": "Identify the exception that fits your family",
+        "detail": "AS 14.30.010(b)(12) covers a child educated at home by a parent or legal guardian. Families enrolled in public correspondence programs should consult their program’s reporting and enrollment instructions.",
+        "source": "https://www.akleg.gov/statutesPDF/Title-14.pdf"
+      }
+    ]
+  },
+  "ID": {
+    "program": "Private instruction directed by a parent or guardian",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Teaching",
+        "title": "Cover the subjects taught in Idaho public schools",
+        "detail": "Section 33-202 addresses instruction for school-age children. A parent can direct private instruction and should plan subjects comparable to those ordinarily taught in Idaho public schools.",
+        "source": "https://legislature.idaho.gov/statutesrules/idstat/Title33/T33CH2/SECT33-202/"
+      }
+    ]
+  },
+  "IL": {
+    "program": "Homeschool operated as a private school",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Teaching",
+        "title": "Plan instruction in the six subject areas",
+        "detail": "Illinois identifies language arts, mathematics, biological and physical science, social science, fine arts, and physical development and health. The state guide specifies instruction in English.",
+        "source": "https://www.isbe.net/Documents/Illinois-Homeschooling.pdf"
+      }
+    ]
+  },
+  "IN": {
+    "program": "Parent-operated homeschool",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Records",
+        "title": "Keep an attendance record",
+        "detail": "Indiana requires attendance records. The state’s FAQ describes 180 days of instruction and explains how days at a previous accredited school count when a student starts homeschool midyear.",
+        "source": "https://www.in.gov/doe/files/Homeschool-FAQ-1.pdf"
+      }
+    ]
+  },
+  "KS": {
+    "program": "Nonaccredited private school",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Register the school’s name and address",
+        "detail": "Use the state board’s nonaccredited private school registration form. The same system allows updates and lets you mark the school inactive.",
+        "source": "https://www.ksde.gov/student-success/learning-alternatives/nonaccredited-private-schools"
+      }
+    ]
+  },
+  "KY": {
+    "program": "Kentucky homeschool operated as a private school",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Notify the local superintendent each school year",
+        "detail": "The annual notice identifies the children and their ages and addresses. Send it within two weeks of the beginning of the school year. Use the state’s homeschool packet for instructions about starting later.",
+        "source": "https://www.ed.gov/birth-grade-12-education/education-choice/state-regulation-of-private-and-home-schools/kentucky-state-regulation-of-private-and-home-schools"
+      }
+    ]
+  },
+  "MD": {
+    "program": "Home instruction supervised by the local school system",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "File your notice and prepare for portfolio review",
+        "detail": "Sign and send the prescribed form to the local superintendent at least 15 days before instruction begins. Keep samples across subjects for review under the local-supervision option.",
+        "source": "https://regs.maryland.gov/us/md/exec/comar/13A.10.01.01"
+      }
+    ]
+  },
+  "MI": {
+    "program": "Parent home education under MCL 380.1561(3)(f)",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Teaching",
+        "title": "Plan the program’s required subjects",
+        "classroomTip": "Use the spelling module or your own lessons. Add reading titles and writing samples to show the other parts of your language arts program.",
+        "detail": "Include reading and spelling alongside mathematics, science, history, civics, literature, writing and English grammar. BodeeGuard spelling results can document one part of that program.",
+        "source": "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-380-1561"
+      }
+    ]
+  },
+  "MO": {
+    "program": "Home school under RSMo § 167.012",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Records",
+        "title": "Track instruction by subject and location",
+        "detail": "For pupils covered by subsection 2, offer 1,000 hours, including 600 in the specified subject areas and 400 of those 600 at the regular homeschool location. Check the options for documenting instruction. Subsection 2 excludes pupils age 16 or older.",
+        "source": "https://revisor.mo.gov/main/OneSection.aspx?section=167.012"
+      }
+    ]
+  },
+  "SC": {
+    "program": "Homeschool association under § 59-65-47 (Option 3)",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Records",
+        "title": "Keep the association’s required records",
+        "detail": "Association standards include a 180-day year, an activity and subject log, a portfolio of work, and a semiannual progress report with attendance and progress by subject. Ask your association how it handles reviews.",
+        "source": "https://www.scstatehouse.gov/code/t59c065.php"
+      }
+    ]
+  },
+  "WI": {
+    "program": "Home-based private educational program",
+    "reviewed": "2026-11-27",
+    "items": [
+      {
+        "group": "Filing",
+        "title": "Submit the annual PI-1206 report",
+        "detail": "File the online homeschool enrollment report by October 15. DPI explains when to submit or update it if a child transfers into home education later.",
+        "source": "https://dpi.wi.gov/sites/default/files/imce/sspw/pdf/schlattendqa.pdf"
+      }
+    ]
+  }
+}

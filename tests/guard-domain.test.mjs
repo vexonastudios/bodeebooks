@@ -21,6 +21,9 @@ test('parent root and clean routes reuse the existing authenticated application'
   }
   assert.equal(guardRoute(BOOKS_ORIGIN+'/admin/'),null,'the bookstore admin stays separate');
   assert.equal(guardReturnPath('/admin/'),'/admin/');
+  assert.equal(guardReturnPath('/guard/homeschool/'),'/homeschool/');
+  assert.equal(guardRoute(GUARD_ORIGIN+'/homeschool/', 'POST').url, GUARD_ORIGIN+'/guard/homeschool/');
+  assert.equal(guardRoute(BOOKS_ORIGIN+'/guard/homeschool/', 'GET',true).url, GUARD_ORIGIN+'/homeschool/');
 });
 
 test('marketing, assets, embedded dashboard endpoints and lookalike hosts are not redirected', () => {

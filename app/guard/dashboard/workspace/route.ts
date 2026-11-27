@@ -32,6 +32,7 @@ export async function GET(request: Request) {
     const user = await currentUser();
     const name = user?.firstName?.trim() || user?.fullName?.trim() || "Parent account";
     const html = Object.entries(mediaPanels).reduce((html,[id,panel]) => html.replace(new RegExp(`<section class="tab-content" id="tab-${id}"[\\s\\S]*?<\\/section>`),panel),workspace.html)
+      .replace('<button id="cloud-report-export"', '<a href="/guard/homeschool/" class="btn btn-secondary" data-homeschool-guide target="_top">Homeschool guide &amp; learning records</a><button id="cloud-report-export"')
       .replace('<main class="main-content">', `<main class="main-content cloud-startup-loading" aria-busy="true">${dashboardLoading}`)
       .replace('</head>', `<script src="/guard-admin/parent-diagnostics.js?v=20260927" data-version="${/^[a-f0-9]{7,40}$/.test((process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA)||'')?(process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA):'unknown'}"></script></head>`)
       .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-student-preview.css?v=20261007-preview1"><link rel="stylesheet" href="/guard-admin/cloud-economy-controls.css?v=20261007-opening1"><link rel="stylesheet" href="/guard-admin/cloud-dashboard-loading.css?v=20260910-loading1"></head>')
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
       .replace(/(<div id="admin-badge-name"[^>]*>)[\s\S]*?(<\/div>)/, (_match, start, end) => `${start}${escapeHtml(name)}${end}`)
       .replace(/<section class="tab-content" id="tab-coloring-studio"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-coloring-studio" aria-label="Coloring Studio"><div id="cloud-coloring-studio"></div></section>')
       .replace(/<section class="tab-content" id="tab-math-coach"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-math-coach" aria-label="Math Coach"><div id="cloud-math-coach"></div></section>')
-      .replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/, '<script type="module" src="/guard-admin/cloud-workspace.js?v=20261125-support-reply"></script>')
+      .replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/, '<script type="module" src="/guard-admin/cloud-workspace.js?v=20261127-homeschool-guide"></script>')
       .replace('href="/guard-admin/cloud-abeka-assessments.css"', 'href="/guard-admin/cloud-abeka-assessments.css?v=20261125-report-locks"')
       .replace('src="/guard-admin/cloud-school-schedule.js"', 'src="/guard-admin/cloud-school-schedule.js?v=20261125-term"')
       .replace('href="/guard-admin/cloud-school-hours.css"', 'href="/guard-admin/cloud-school-hours.css?v=20261124-calendar"')
