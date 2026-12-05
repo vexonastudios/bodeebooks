@@ -795,3 +795,16 @@ test('parent dashboard startup imports all resolve to deployed assets', () => {
   }
   assert.ok(visited.size > 80, `Expected dashboard dependency graph, found ${visited.size} modules`);
 });
+
+test('iPad inspection is an authenticated read and cannot forward a household override',async()=>{
+  const calls=[],deviceId='11111111-1111-4111-8111-111111111111';
+  const route=load('bridge/route.ts',{api:async(path,init)=>{
+    calls.push([path,init.method,init.body]);return {deviceId};
+  }});
+  const input={action:'ipad-access',deviceId,householdId:'untrusted',locked:false};
+  assert.equal((await route.POST(request(input))).status,200);
+  assert.deepEqual(calls,[[`/devices/${deviceId}/ipad-access`,'GET',undefined]]);
+  assert.equal((await route.POST(request({...input,deviceId:'../other'}))).status,400);
+  assert.equal((await load('bridge/route.ts',{authenticated:false}).POST(request(input))).status,401);
+  assert.equal(calls.length,1);
+});

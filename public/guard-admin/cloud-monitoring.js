@@ -113,7 +113,7 @@ function ring(model, openProgress){
   }
   box.append(svg,node('span','ring-label',`${model.done}/${model.required}`));return box;
 }
-export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editProfilePhoto,mobile,setControls=()=>{}}){
+export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMessages,editProfilePhoto,mobile,setControls=()=>{}}){
   const notices = parentActionFeedback();
   const gameTimeRequests = new Map(), gameTimePending = new Set();
   let screenshotExpiry = null, connectionExpiry = null;
@@ -369,6 +369,34 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
       buttons.append(toggle);
     }
     details.append(buttons,node('p','','Time-limited subjects, games, media and school sites are unavailable. Progress stays on this iPad.'));
+    if(inspectIPad){
+      const result=node('div');
+      result.setAttribute('role','status');
+      const check=button('Check activity access','search',async el=>{
+        el.disabled=true;
+        result.textContent='Checking saved settings…';
+        try{
+          const report=await inspectIPad(device.id);
+          if(report.deviceId!==device.id||report.studentId!==student.id||report.revision!==Number(device.revision))
+            throw Error('Settings changed. Refresh the dashboard and check again.');
+          const selected=report.activities.filter(a=>a.enabled&&Object.hasOwn(labels,a.id));
+          result.replaceChildren(node('strong','','Saved settings · '+new Date(report.checkedAt).toLocaleTimeString()));
+          if(!report.received)result.append(node('p','','The iPad has not confirmed this change yet.'));
+          if(report.locked)result.append(node('p','','BodeeGuard is paused on this iPad.'));
+          else if(!selected.length)result.append(node('p','','All activities are off on this iPad.'));
+          else {
+            const allowed=selected.filter(a=>a.reason===null);
+            if(allowed.length)result.append(node('p','','Allowed now · '+allowed.map(a=>labels[a.id]).join(', ')));
+            for(const item of selected.filter(a=>a.reason!==null))
+              result.append(node('p','',labels[item.id]+' · '+item.reason));
+          }
+          result.append(node('small','','An offline iPad may still be using earlier settings.'));
+        }catch(error){result.textContent=error.message||'Could not check activity access.';}
+        finally{el.disabled=false;}
+      },'btn btn-secondary');
+      check.style.cssText='min-height:44px;white-space:normal;width:100%;margin:10px 0';
+      details.append(check,result);
+    }
     panel.append(details,feedback);
     return panel;
   }

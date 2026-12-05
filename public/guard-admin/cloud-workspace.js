@@ -482,6 +482,14 @@ function showRecovery(device) {
 setupSidebarGroups();
 const weeklyActivity = setupWeeklyActivity({ endpoint, getSnapshot: () => snapshot });
 const monitoring = setupMonitoring({
+  async inspectIPad(deviceId){
+    const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',
+      signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'ipad-access',deviceId})});
+    const value=await response.json();
+    if(!response.ok)throw Error(value.error||'Could not check the saved settings.');
+    return value;
+  },
   setControls,
   editProfilePhoto: student => editStudentProfile({ student, editor, field, mutate, photoOnly: true }),
   getSnapshot: () => snapshot,
