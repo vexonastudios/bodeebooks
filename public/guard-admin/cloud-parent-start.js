@@ -1,12 +1,12 @@
 import { inlineChildren, inlineSchool, setupField, setupSections, lockControls, decorateSetup } from './cloud-setup-controls.js?v=20261125-first-day';
-import { editSchedule } from './cloud-workspace-model.js';
+import { editSchedule } from './cloud-workspace-model.js?v=20261205-ipad-family';
 import { dailyPlanCards } from './cloud-daily-plan-model.js';
 import { showPlanPreview } from './cloud-daily-plan.js';
-import { familyReadiness, nextSetupStep, canFinishSetup, hasWorkingComputer } from './cloud-parent-readiness.js?v=20261125-first-day';
+import { familyReadiness, nextSetupStep, canFinishSetup, hasWorkingComputer } from './cloud-parent-readiness.js?v=20261205-ipad-family';
 import { setupPassword } from './cloud-setup-password.js?v=20261124-password-fields';
 import { createFamilyPrompt } from './cloud-family-prompt.js?v=20261109-microphone';
 import { loadFamilyActivities, familyActivityUpdate } from './cloud-family-activities.js?v=20261125-family-activities';
-import { computerHandoff } from './cloud-computer-handoff.js?v=20261125-pairing-dialog';
+import { computerHandoff } from './cloud-computer-handoff.js?v=20261205-ipad-family';
 import { activityAccent } from './cloud-activity-colors.js';
 
 const steps = [
@@ -17,12 +17,12 @@ const node = (tag,text='',cls='') => { const el=document.createElement(tag);el.t
 const button = (text,fn,primary=false) => { const el=node('button',text,`btn ${primary?'btn-primary':'btn-secondary'}`);el.type='button';el.onclick=()=>void fn();return el; };
 export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navigate,refresh=async()=>{}}) {
   let approval=null;
-  const connection=computerHandoff({node,button,onApproved:async computerName=>{
-    approval={computerName,known:new Set((getSnapshot().devices||[]).map(device=>device.id))};
+  const connection=computerHandoff({node,button,onApproved:async (computerName,ipad=false)=>{
+    approval={computerName,ipad,known:new Set((getSnapshot().devices||[]).map(device=>device.id))};
     await refreshApproval(approval);
   }});
   const mutate=(action,data)=>mutateRequest(action,data,{notify:false});
-  const style=node('link');style.rel='stylesheet';style.href='/guard-admin/cloud-parent-setup.css?v=20261125-pairing-dialog';document.head.append(style);
+  const style=node('link');style.rel='stylesheet';style.href='/guard-admin/cloud-parent-setup.css?v=20261205-ipad-family';document.head.append(style);
   const dialog=node('dialog','','parent-setup-dialog parent-start-dialog');dialog.setAttribute('aria-labelledby','parent-start-title');
   const frame=node('div','','setup-frame'),header=node('header'),title=node('h2'),progress=node('p','','setup-progress');title.id='parent-start-title';
   const body=node('div','','setup-body'),error=node('p','','setup-error'),footer=node('footer');error.setAttribute('role','alert');
@@ -288,7 +288,7 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
         :'Add a child to begin.','setup-copy'),node('p','Computers do not have to stay online to finish setup. A paused school day does not undo setup.','setup-copy'));
     if(deferred.length&&finishable)summary.append(node('p',deferred.map(row=>row.child.name).join(', ')+': no computer assigned yet. You can finish now and connect them later from Family setup. Their profiles and choices stay saved.','setup-copy'));
     const devices=(getSnapshot().devices||[]).filter(device=>!device.revoked_at);
-    const connections=connection.render(devices.length>0);
+    const connections=connection.render(devices.length>0,getSnapshot().capabilities?.includes('ipad-pilot'));
     const unassigned=devices.filter(device=>!device.student_id);
     const hasPrimaryTask=!devices.length||unassigned.length>0;
     const checklist=node(hasPrimaryTask?'details':'div','','setup-connection-status');
@@ -299,7 +299,7 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
       note.tabIndex=-1;note.setAttribute('role','status');
       note.append(node('strong',approval.computerName?approval.computerName+' approved':'Computer approved'));
       if(!confirmed){
-        note.append(node('p','Keep BodeeGuard open on the child’s computer. When it connects, choose who uses it below.'));
+        note.append(node('p',approval.ipad?'On the iPad tap Check approval, then Check again here to assign a child.':'Keep BodeeGuard open on the child’s computer. When it connects, choose who uses it below.'));
         const check=button('Check again',()=>refreshApproval(approval));
         check.classList.add('setup-check-approval');note.append(check);
       }
@@ -328,8 +328,8 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
     for(const device of unassigned){
       const row=node('section','','setup-child setup-computer-assignment'),field=node('label','','setup-field'),select=node('select');
       select.dataset.deviceId=device.id;
-      row.append(node('h3',device.computer_name || 'Child computer'),node('p','Choose the child who uses this computer, then select Save student.'));
-      field.append(node('span','Who uses this computer?'));
+      row.append(node('h3',device.computer_name || 'Child computer'),node('p',device.platform==='ipados'?'Choose a child, tap Save student, then tap Refresh on the iPad.':'Choose the child who uses this computer, then select Save student.'));
+      field.append(node('span',device.platform==='ipados'?'Who uses this iPad?':'Who uses this computer?'));
       const prompt=node('option','Choose a child');prompt.value='';select.append(prompt);
       for(const child of children()){const option=node('option',child.name);option.value=child.id;select.append(option);}
       const notice=node('p','','setup-copy');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
@@ -340,7 +340,7 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
         finally{busy=false;}
       },true);
       saveStudent.disabled=true;
-      select.onchange=()=>{saveStudent.disabled=!select.value;notice.textContent=select.value?'Not saved yet. Tap Save student to assign this computer.':'';};
+      select.onchange=()=>{saveStudent.disabled=!select.value;notice.textContent=select.value?'Not saved yet. Tap Save student to assign this device.':'';};
       pending.push(()=>{if(select.value)throw Error(`Tap Save student for ${device.computer_name || 'this computer'} first, or clear your selection.`);});
       field.append(select);row.append(field,saveStudent,notice);body.append(row);
     }
@@ -353,9 +353,9 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
       card.append(node('h3',row.child.name),node('strong',row.ready?'Setup checks complete':later?'Connect a computer when you’re ready':'Setup still needs attention'));
       if(row.device){
         const connection=row.connected?'Online now': 'Not connected right now';
-        card.append(node('p',(row.device.computer_name||'Assigned computer')+' · '+connection+(row.device.locked?' · School paused':''),'setup-device-status'));
-        if(row.ready&&!row.connected)card.append(node('p','This computer has already confirmed its setup. It can be offline while you finish the guide.','setup-copy'));
-        if(row.ready&&row.controlsPending)card.append(node('p','Your latest control changes are waiting for this computer to sync. Its initial setup is already confirmed.','setup-copy'));
+        card.append(node('p',(row.device.computer_name||'Assigned computer')+' · '+connection+(row.device.locked?(row.device.platform==='ipados'?' · BodeeGuard paused':' · School paused'):''),'setup-device-status'));
+        if(row.ready&&!row.connected)card.append(node('p','This device has already confirmed its setup. It can be offline while you finish the guide.','setup-copy'));
+        if(row.ready&&row.controlsPending)card.append(node('p','Your latest control changes are waiting for this device to sync. Its initial setup is already confirmed.','setup-copy'));
       }
       const details=node('details','','setup-check-details');details.open=!row.ready&&!later;details.append(node('summary',row.ready?'View completed checks':later?'View setup steps':'Required setup checks'));
       const checks=node('ul');for(const check of row.checks){const item=node('li',check.label);item.dataset.done=String(check.done);item.dataset.check=check.id;const icon=node('i');icon.dataset.lucide=check.done?'circle-check':'circle';icon.setAttribute('aria-hidden','true');item.prepend(icon);checks.append(item);}details.append(checks);card.append(details);
@@ -375,13 +375,29 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
         }
         card.append(action);
       }
-      if(row.child.main_school?.provider&&row.child.main_school.provider!=='none'){
+      if(row.device?.platform!=='ipados'&&row.child.main_school?.provider&&row.child.main_school.provider!=='none'){
         const schoolCheck=node('details','','setup-first-lesson');schoolCheck.append(node('summary','Before the first lesson'),node('p','On this child’s computer, open their school, sign in, and check that a lesson opens. Website sign-in cannot be checked here and does not keep the setup reminder visible.','setup-copy'));card.append(schoolCheck);
       }
-      card.append(button('Preview child activities',()=>previewChild(row.child)));
+      if(row.device?.platform!=='ipados')card.append(button('Preview child activities',()=>previewChild(row.child)));
+      for(const pad of row.devices.filter(d=>d.platform==='ipados')){
+        card.append(node('p','iPad activities start off. Choose what to allow on this child’s dashboard card.','setup-copy'),
+          button('Choose activities on '+pad.computer_name,async()=>{
+            if(!await save(true))return;
+            navigate('overview');
+            requestAnimationFrame(()=>{
+              const panel=Array.from(document.querySelectorAll('[data-ipad-id]')).find(p=>p.dataset.ipadId===pad.id);
+              if(!panel)return;
+              const toggle=panel.closest('.student-card')?.querySelector('.mobile-card-toggle');
+              if(toggle?.getAttribute('aria-expanded')==='false')toggle.click();
+              panel.querySelector('details').open=true;
+              panel.querySelector('summary').focus();
+              panel.scrollIntoView({block:'start'});
+            });
+          }));
+      }
       checklist.append(card);
     }
-    if(devices.length)checklist.append(node('p','After saving a student, keep BodeeGuard open on that computer. Tap Check again to see when it confirms the assignment and parent controls.','setup-copy'));
+    if(devices.length)checklist.append(node('p',devices.some(d=>d.platform==='ipados')?'Keep the child app open. On iPad, tap Refresh. Then tap Check again here.':'After saving a student, keep BodeeGuard open on that computer. Tap Check again to see when it confirms the assignment and parent controls.','setup-copy'));
     const activities=node('details','','setup-extra-options');
     activities.append(node('summary','Activity settings'),button('Review Daily Plan',()=>section('daily-plan')),
       button('Choose games for each child',()=>section('family-games')));
@@ -426,7 +442,7 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
     row.append(words,input);body.append(row);
   }
   function render() {
-    passwordControl?.clear();passwordControl=null;familyPrompt.unmount();manualChildren=null;manualEditor=null;footer.hidden=false;pending=[];body.replaceChildren();error.textContent='';title.textContent=steps[index].title;status();
+    passwordControl?.clear();passwordControl=null;familyPrompt.unmount();manualChildren=null;manualEditor=null;footer.hidden=false;pending=[];body.replaceChildren();error.textContent='';title.textContent=index===3&&getSnapshot().capabilities?.includes('ipad-pilot')?'Connect your child’s device':steps[index].title;status();
     if(index===0){
       passwordControl=setupPassword({host:body,getSnapshot,mutate,refresh,
         onBusy:value=>{busy=value;if(value){unlockPassword=lockControls(footer);dismiss.disabled=true;body.querySelector('.family-prompt')?.setAttribute('inert','');if(manualChildren)manualChildren.inert=true;}else{unlockPassword?.();unlockPassword=null;dismiss.disabled=false;body.querySelector('.family-prompt')?.removeAttribute('inert');if(manualChildren)manualChildren.inert=false;status();}},

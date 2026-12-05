@@ -18,7 +18,10 @@ export function applyConnectionStatus(snapshot, value) {
   return { ...snapshot, connectionCheckedAt: value.checkedAt, screenshotAvailability: value.screenshotAvailability,
     devices: snapshot.devices.map(device => {
       const row = value.devices.find(item => item.id === device.id && item.studentId === device.student_id);
-      return { ...device, connection: row?.connection || { state: 'unknown', checkedAt: value.checkedAt } };
+      // A receipt may confirm only the same assignment and visible settings.
+      const confirmed = device.platform === 'ipados' && Number.isSafeInteger(row?.receipt)
+        && row.receipt > 0 && row.receipt === Number(device.revision);
+      return { ...device, ...(confirmed ? {acknowledged_revision: row.receipt} : {}), connection: row?.connection || { state: 'unknown', checkedAt: value.checkedAt } };
     }) };
 }
 export function receivedTime(seconds) {
@@ -27,6 +30,8 @@ export function receivedTime(seconds) {
   return `${Math.floor(value / 60)}m ${value % 60}s`;
 }
 export function deliveryState(device) {
+  if (device.platform === 'ipados') return Number(device.revision) !== Number(device.acknowledged_revision)
+    ? 'Waiting for iPad' : device.locked ? 'BodeeGuard paused' : 'Settings received';
   return Number(device.revision) > Number(device.acknowledged_revision || 0)
     ? 'Waiting for computer confirmation'
     : device.locked ? 'School paused' : 'School available';

@@ -16,7 +16,7 @@ export function hasWorkingComputer(snapshot, setup) {
   const children = new Set((snapshot?.students || []).filter(child => !child.archived_at).map(child => child.id));
   const activeChildren = new Set((snapshot?.activity || []).filter(row => row.seconds > 0).map(row => row.student_id));
   return (snapshot?.devices || []).some(device => !device.revoked_at && children.has(device.student_id)
-    && device.recovery_configured === true
+    && (device.platform==='ipados' || device.recovery_configured === true)
     && (controlsConfirmed(device) || device.acknowledged_revision > 0 && (setup?.completed === true || activeChildren.has(device.student_id))));
 }
 
@@ -37,7 +37,9 @@ export function familyReadiness(snapshot, setup) {
     // different devices to incorrectly mark a child as set up.
     const score = device => Number(device.recovery_configured === true) * 4
       + Number(passwordConfirmed(device)) * 2 + Number(initialConfirmation(device));
-    const device = [...devices].sort((a,b) => score(b)-score(a))[0];
+    // An iPad receipt cannot stand in for a Windows password or recovery check.
+    const computers = devices.filter(d=>d.platform!=='ipados');
+    const device = [...(computers.length ? computers : devices)].sort((a,b) => score(b)-score(a))[0];
     const connected = !!device && connectionState(device, now) === 'Connected';
     const hasPlan = hasActivityPlan(snapshot.rules,child.id);
     const checks = [
@@ -48,6 +50,12 @@ export function familyReadiness(snapshot, setup) {
       {id:'password',label:'Latest parent password received',done:!!device && passwordConfirmed(device),step:3,action:'Sync parent password',detail:'Your parent password is already saved. Keep BodeeGuard open and connected on this child’s computer to receive it, then tap Check again here.'},
       {id:'controls',label:'Computer setup confirmed',done:!!device && initialConfirmation(device),step:3,action:'Get computer confirmation',detail:'Open BodeeGuard on this child’s computer and keep it connected to the internet until it confirms the saved assignment and controls. Then tap Check again.'}
     ].filter(check => check.id !== 'password' || snapshot.parentPassword?.configured);
+    if(device?.platform==='ipados'){
+      checks.splice(2);
+      checks.push({id:'computer',label:'iPad assigned',done:true,step:3},
+        {id:'controls',label:'iPad settings received',done:initialConfirmation(device),step:3,
+          action:'Confirm iPad settings',detail:'Tap Refresh in BodeeGuard on the iPad, then Check again here.'});
+    }
     const next = checks.find(check => !check.done);
     const connectLater = !(snapshot.devices || []).some(item=>item.student_id===child.id) && checks.filter(check=>check.step<3).every(check=>check.done);
     return {child,devices,device,checks,connected,ready:!next,next,connectLater,controlsPending:!!device && !controlsConfirmed(device)};

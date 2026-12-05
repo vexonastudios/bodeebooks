@@ -3,6 +3,7 @@ import { studentAvatar, profileIcon as icon } from './cloud-student-profile.js?v
 export function setupCloudScreenshots({ endpoint }) {
   const root = document.getElementById('cloud-screenshots');
   let active = false, epoch = 0, overview = null, students = [], devices = [];
+  let tablets = new Set();
   let present = true, controller = null, viewer = null;
   let availability = null, availabilityUntil = 0, expiryTimer = null, serverOffset = 0;
   const requests = new Map(), notices = new Map();
@@ -112,15 +113,18 @@ export function setupCloudScreenshots({ endpoint }) {
     const list = node('div', '', 'cloud-screenshot-list');
     for (const student of students.filter(item => !item.archived_at)) {
       const card = node('section', '', 'cloud-panel cloud-screenshot-card'), top = node('div', '', 'cloud-screenshot-child'), identity = node('div');
-      const assigned = devices.some(device => device.student_id === student.id);
+      const assigned = devices.some(device => device.platform !== 'ipados' && device.student_id === student.id);
+      const tablet = tablets.has(student.id);
       const connected = online(student.id);
       const connection = !assigned ? 'No computer connected' : Date.now() >= availabilityUntil || !availability?.known ? 'Refresh to check connection' : connected ? 'Online' : 'Offline';
-      identity.append(node('h2', student.name), node('p', connection, 'cloud-note')); top.append(studentAvatar(student), identity);
+      identity.append(node('h2', student.name), node('p', tablet ? (assigned ? 'Windows · ' + connection : 'Screen capture is unavailable on iPad.') : connection, 'cloud-note')); top.append(studentAvatar(student), identity);
       const status = node('p', notices.get(student.id) || '', 'cloud-screenshot-error'); status.setAttribute('role', 'status');
       const request = button('Take screenshot', 'camera', () => void requestScreenshot(student), 'btn btn-primary');
       request.disabled = !connected || requests.has(student.id) || pending(student.id);
       request.title = !connected ? 'Open BodeeGuard on this child’s computer, then refresh.' : pending(student.id) ? 'A screenshot request is already waiting for this child.' : 'Capture this child’s BodeeGuard screen';
-      card.dataset.studentId = student.id; card.append(top, request, status);
+      card.dataset.studentId = student.id; card.append(top);
+      if (!tablet || assigned) card.append(request);
+      card.append(status);
       const items = (byStudent.get(student.id) || []).sort((a, b) => Date.parse(b.requested_at) - Date.parse(a.requested_at));
       if (!items.length) { const empty = node('div', '', 'cloud-screenshot-empty'); empty.append(icon('image'), node('p', 'No screenshots yet')); card.append(empty); }
       else card.append(screenshotRow(items[0], student));
@@ -148,5 +152,5 @@ export function setupCloudScreenshots({ endpoint }) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(true); else if (visible()) void load(); });
   window.addEventListener('pagehide', () => { present = false; suspend(true); });
   window.addEventListener('pageshow', () => { present = true; if (visible()) void load(); });
-  return { refresh() { if (visible()) return load(); }, update(snapshot) { students = snapshot?.students || []; devices = snapshot?.devices || []; setAvailability(snapshot?.screenshotAvailability); if (visible() && overview) render(); }, setActive(value) { active = value; suspend(!value); if (value) return load(); } };
+  return { refresh() { if (visible()) return load(); }, update(snapshot) { students = snapshot?.students || []; devices = snapshot?.devices || []; tablets = new Set(devices.filter(d=>d.platform==='ipados').map(d=>d.student_id)); setAvailability(snapshot?.screenshotAvailability); if (visible() && overview) render(); }, setActive(value) { active = value; suspend(!value); if (value) return load(); } };
 }

@@ -46,7 +46,7 @@ export function setupCloudMobile({ navigate, refresh }) {
   accountLinks.setAttribute('aria-label', 'Parent account and computer setup');
   for (const [id, label, detail, href, symbol] of [
     ['computer-setup', 'Set up a child computer', 'Get the installer and connect a child’s PC from your phone.', '/guard/account/?setup=connect', 'laptop'],
-    ['approve-computer', 'Approve a computer', 'Enter the pairing code from a child’s PC.', '/guard/activate/', 'monitor-check'],
+    ['approve-computer', 'Approve a computer', 'Enter the pairing code shown in the child app.', '/guard/activate/', 'monitor-check'],
     ['parent-account', 'Parent account', 'Manage your account, subscription and computers.', '/guard/account/', 'user-round']
   ]) {
     const link = make('a', '');
@@ -313,14 +313,14 @@ export function setupCloudMobile({ navigate, refresh }) {
       }
       if (media.matches) main.scrollTop = 0;
     },
-    decorateCard(card, id) {
+    decorateCard(card, id, model) {
       card.classList.add('student-card');
       const top = card.querySelector('.monitor-card-top');
       const body = make('div', 'mobile-card-body'); body.id = `mobile-card-${id}`;
       for (const child of [...card.children]) if (child !== top) body.append(child);
       const shortcuts = make('div', 'cloud-actions cloud-mobile-only');
       shortcuts.append(button('Screenshots', () => navigate('screenshots'), 'btn btn-secondary'));
-      body.append(shortcuts);
+      if (model?.device?.platform !== 'ipados') body.append(shortcuts);
       const toggle = button('', () => {
         if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
         card.classList.toggle('is-open', expanded.has(id)); toggle.setAttribute('aria-expanded', String(expanded.has(id)));

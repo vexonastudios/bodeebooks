@@ -1,6 +1,6 @@
 import { setupAbekaParent } from './cloud-abeka-parent.js?v=20261125-report-locks';
 import { parentActionFeedback } from './cloud-action-feedback.js';
-import { connectionState, connectionExpiresAt, todaySeconds, subjectProgress, assignmentFor, abekaCourseLabel, abekaCourseStatus, abekaRefreshMessage } from './cloud-workspace-model.js?v=20261007-abeka-day1';
+import { connectionState, connectionExpiresAt, todaySeconds, subjectProgress, assignmentFor, abekaCourseLabel, abekaCourseStatus, abekaRefreshMessage } from './cloud-workspace-model.js?v=20261205-ipad-family';
 import { studentAvatar, studentPhotoShortcut } from './cloud-student-profile.js?v=20261007-avatar1';
 import { cardColor, activityAccent } from './cloud-activity-colors.js';
 
@@ -40,7 +40,10 @@ export function monitoringChildren(snapshot, now=Date.parse(snapshot.serverTime)
   const subjects=snapshot.rules?.subjects||[];
   return snapshot.students.filter(s=>!s.archived_at).map((student,index)=>{
     const devices=snapshot.devices.filter(d=>d.student_id===student.id).sort((a,b)=>(Date.parse(b.last_seen_at)||0)-(Date.parse(a.last_seen_at)||0));
-    const device=devices.find(d=>connectionState(d,now)==='Connected')||devices[0];
+    // Windows actions must never silently retarget a recently active iPad.
+    const pcs=devices.filter(d=>d.platform!=='ipados');
+    const targets=pcs.length?pcs:devices;
+    const device=targets.find(d=>connectionState(d,now)==='Connected')||targets[0];
     const connection=device?connectionState(device,now):'No computer connected';
     const online=connection==='Connected';
     const current=online&&now-Date.parse(device.last_seen_at)<90000?subjects.find(s=>s.id===device.current_subject):null;
@@ -321,6 +324,54 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
     const model=monitoringChildren(getSnapshot(),connectionNow()).find(item=>item.student.id===studentId);if(!model)return;
     quickStudentId=studentId;renderQuickDialog(model);if(!quickDialog.open)quickDialog.showModal();
   }
+  const openTablets=new Set();
+  function tabletPanel(device,student,now){
+    const panel=node('section','cloud-ipad-controls');
+    panel.style.cssText='display:grid;gap:10px;padding:14px;border:1px solid #64748b;border-radius:14px;min-width:0;overflow-wrap:anywhere';
+    panel.dataset.ipadId=device.id;
+    const name=device.computer_name+' · iPad';
+    panel.append(node('strong','',name));
+    const pending=Number(device.acknowledged_revision)!==Number(device.revision);
+    panel.append(node('small','',connectionState(device,now)+' · '+(pending?'Waiting for iPad':'Settings received')));
+    const feedback=node('div');
+    const control=(label,action,payload,glyph='sliders-horizontal')=>{
+      const b=button(label,glyph,el=>run(el,()=>mutate(action,payload),{
+        pending:'Saving…',title:'Saved for '+name,detail:'Applies when the iPad syncs.'}),'btn');
+      b.style.cssText='min-height:46px;white-space:normal;width:100%;padding:8px 6px;background:#223451;color:#fff;border:1px solid #7385a1;font-size:14px;line-height:1.3';
+      b.dataset.cloudMutation='true';
+      b.dataset.actionKeepLabel='true';
+      const group=device.id+':ipad:'+student.id, key=group+':'+(payload.subjectId||'pause');
+      notices.bind(b,key,group);
+      notices.mount(feedback,key);
+      return b;
+    };
+    panel.append(control(device.locked?'Resume BodeeGuard':'Pause BodeeGuard','set-school-pause',
+      {deviceId:device.id,locked:!device.locked},'lock-keyhole'));
+    const details=node('details'), summary=node('summary','','Choose iPad activities');
+    summary.style.cssText='cursor:pointer;min-height:44px;font-weight:600';
+    details.open=openTablets.has(device.id);
+    details.ontoggle=()=>{if(details.isConnected){if(details.open)openTablets.add(device.id);else openTablets.delete(device.id);}};
+    details.append(summary,node('p','','On allows practice on this iPad. Daily Plan can still block shared subjects. Bible and Math Practice use these switches alone.'));
+    const buttons=node('div');
+    buttons.style.cssText='display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0';
+    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',poems:'Poems',math:'Math Practice',bible:'Bible'};
+    const change=(label,id,allow)=>control(label,'computer-command',{kind:'ipad-activity',deviceId:device.id,
+      studentId:student.id,revision:Number(device.revision),subjectId:id,unlocked:allow});
+    const on=Object.keys(labels).every(id=>device.ipad_access?.[id]===true);
+    buttons.append(change(on?'Turn all off':'Allow all listed activities','all',!on));
+    buttons.firstChild.style.gridColumn='1 / -1';
+    for(const [id,label] of Object.entries(labels)){
+      const enabled=device.ipad_access?.[id]===true;
+      const toggle=change(label+' · '+(enabled?'On':'Off'),id,!enabled);
+      toggle.firstChild.remove();
+      if(enabled)toggle.style.background='#176252';
+      toggle.setAttribute('aria-pressed',String(enabled));
+      buttons.append(toggle);
+    }
+    details.append(buttons,node('p','','Time-limited subjects, games, media and school sites are unavailable. Progress stays on this iPad.'));
+    panel.append(details,feedback);
+    return panel;
+  }
   function render(){
     clearTimeout(screenshotExpiry);clearTimeout(connectionExpiry);
     const snapshot=getSnapshot();if(!snapshot)return;
@@ -331,12 +382,13 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
     })).filter(item=>item.kind);
     const now=connectionNow(),models=monitoringChildren(snapshot,now);grid.replaceChildren();stats.replaceChildren();
     const connected=connectedDevices(),online=connected.length;
-    for(const [glyph,value,total,label]of [['activity',models.filter(m=>m.online&&m.current&&!m.device.locked).length,models.length,'Studying'],['laptop',online,snapshot.devices.length,'Computers connected'],['circle-check',models.reduce((n,m)=>n+m.done,0),models.reduce((n,m)=>n+m.required,0),'Subject goals done']]){
+    for(const [glyph,value,total,label]of [['activity',models.filter(m=>m.online&&m.current&&!m.device.locked).length,models.length,'Studying'],['laptop',online,snapshot.devices.length,snapshot.devices.some(d=>d.platform==='ipados')?'Devices connected':'Computers connected'],['circle-check',models.reduce((n,m)=>n+m.done,0),models.reduce((n,m)=>n+m.required,0),'Subject goals done']]){
       const stat=node('div','cc-stat'),copy=node('div','cc-stat-body'),count=node('span','cc-stat-value',String(value));count.append(node('span','cc-of',` / ${total}`));copy.append(count,node('span','cc-stat-label',label));stat.append(icon(glyph),copy);stats.append(stat);
     }
     updated.dateTime=snapshot.serverTime;updated.textContent='Updated '+new Date(snapshot.serverTime).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
     const devices=snapshot.devices||[],allLocked=devices.length>0&&devices.every(d=>d.locked);
     lockAll.replaceChildren(icon(allLocked?'lock-open':'lock-keyhole'),node('span','',allLocked?'Unlock All Computers':'Lock All Computers'));
+    if(devices.some(d=>d.platform==='ipados'))lockAll.lastChild.textContent=allLocked?'Resume all devices':'Pause all devices';
     delete lockAll.dataset.actionLabel;lockAll.disabled=!devices.length;lockAll.dataset.requiresDevice=String(devices.length>0);
     lockAll.title=devices.length?'Save a lock or unlock for every family computer, including those offline.':'Connect a child computer first.';
     for(const model of models){
@@ -345,6 +397,16 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
       const top=node('div','monitor-card-top'),identity=node('div','monitor-card-identity'),avatar=editProfilePhoto?studentPhotoShortcut(student,()=>editProfilePhoto(student)):studentAvatar(student,'monitor-avatar');avatar.style.setProperty('--child-color',model.color);
       const names=node('div','monitor-name-status');names.append(node('h2','monitor-name',student.name),node('p',`monitor-status-badge ${model.online?'active':'idle'}`,!model.online?model.connection:device.locked?'Computer locked':model.current?.title||'BodeeGuard connected'));
       identity.append(avatar,names);top.append(identity,ring(model,openProgress));card.append(top);
+      const tablets=model.devices.filter(d=>d.platform==='ipados');
+      for(const tablet of tablets)card.append(tabletPanel(tablet,student,now));
+      if(device?.platform==='ipados'){
+        top.replaceChildren(identity);
+        names.querySelector('p').textContent='iPad · BodeeGuard only';
+        mobile()?.decorateCard(card,student.id,model);
+        grid.append(card);continue;
+      }
+      if(snapshot.devices.some(d=>d.platform==='ipados') && device)
+        card.append(node('strong','',device.computer_name+' · Windows'));
       const clocks=node('div','monitor-timer-row');
       for(const [label,time,cls]of [['Recorded today',model.total,''],['Current subject',model.currentSeconds,' monitor-timer-current']]){const box=node('div','monitor-timer-box');box.append(node('span','monitor-timer-label',label),node('span','monitor-timer-value'+cls,clockTime(time)));clocks.append(box);}
       clocks.title='Time reported by the child app, separate from verified lesson completion. Abeka playback-only timing requires the updated child app; older totals cannot distinguish idle time.';card.append(clocks);

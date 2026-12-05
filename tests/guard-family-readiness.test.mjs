@@ -112,3 +112,18 @@ test('missing family password points to step one even after pairing or older rec
  assert.equal(familyReadiness(s,{})[0].next.id,'family-password');
  s.students=[];assert.equal(nextSetupStep(s,{}).label,'Set your parent password');
 });
+
+test('iPad has its own checks and cannot satisfy Windows recovery for the same child',()=>{
+  const snapshot=family(), pc=snapshot.devices[0];
+  const pad={...pc,id:'pad',platform:'ipados',recovery_configured:false,family_password_revision:0};
+  snapshot.devices=[pad];
+  assert.equal(canFinishSetup(snapshot,{}),true);
+  assert.equal(hasWorkingComputer(snapshot,{}),true);
+  assert(!familyReadiness(snapshot,{})[0].checks.some(c=>['password','recovery'].includes(c.id)));
+  pad.acknowledged_revision=0;
+  assert.equal(canFinishSetup(snapshot,{completed:true}),false);
+  pad.acknowledged_revision=pad.revision;
+  snapshot.devices.push({...pc,recovery_configured:false});
+  assert.equal(canFinishSetup(snapshot,{}),false);
+  assert.equal(familyReadiness(snapshot,{})[0].next.id,'recovery');
+});

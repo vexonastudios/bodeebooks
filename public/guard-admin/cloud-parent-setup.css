@@ -106,3 +106,7 @@
 .setup-pairing-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .setup-pairing-actions .btn{min-height:44px}
 .setup-approval-status{display:grid;gap:8px;justify-items:start;background:#1b302d;border:1px solid #4d8978;border-radius:12px;padding:14px;margin-bottom:12px}
+
+.setup-platform-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.setup-platform-choice .btn{min-height:46px;min-width:0;white-space:normal;padding:8px 6px}
+.setup-platform-choice .btn svg{display:none}

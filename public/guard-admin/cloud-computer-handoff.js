@@ -1,12 +1,12 @@
 import { requestInstallerCode } from './cloud-installer-code.js?v=20261125-computer-handoff';
 
-import { openPairingDialog } from './cloud-pairing-dialog.js?v=20261125-pairing-dialog';
+import { openPairingDialog } from './cloud-pairing-dialog.js?v=20261205-ipad-family';
 
 // The download code belongs to the open parent guide. Renders can reuse it,
 // but closing the guide or reaching its expiry removes it from the screen.
 export function computerHandoff({node, button, onApproved}) {
   let grant=null, pending=null, timer=null, message='', update=null;
-  let pairingDialog=null;
+  let pairingDialog=null, tablet=false;
   async function createCode() {
     if(pending || grant)return;
     const request=requestInstallerCode();
@@ -26,12 +26,12 @@ export function computerHandoff({node, button, onApproved}) {
     }
   }
   function clear() {
-    pairingDialog?.close();
+    pairingDialog?.close();tablet=false;
     clearTimeout(timer);grant=pending=timer=null;message='';update?.();update=null;
   }
-  function render(hasComputer) {
+  function render(hasComputer, invited=false) {
     const guide=node(hasComputer?'details':'section','','setup-connection-guide parent-start-more');
-    if(hasComputer)guide.append(node('summary','Connect another Windows computer'));
+    if(hasComputer)guide.append(node('summary',invited?'Connect another device':'Connect another Windows computer'));
     const list=node('ol','','setup-device-steps');
     function step(title) {
       const item=node('li');item.append(node('strong',title));list.append(item);return item;
@@ -52,6 +52,36 @@ export function computerHandoff({node, button, onApproved}) {
     });
     pairing.setAttribute('aria-haspopup','dialog');
     approve.append(pairing);guide.append(list);
+    if(invited){
+      const chooser=node('div','','setup-platform-choice');
+      chooser.setAttribute('role','group');chooser.setAttribute('aria-label','Child’s device');
+      const windows=button('Windows PC',()=>choose(false));
+      const ipad=button('iPad pilot',()=>choose(true));
+      chooser.append(windows,ipad);list.before(chooser);
+      const steps=node('ol','','setup-device-steps');
+      function instruction(title,detail){
+        const item=node('li');item.append(node('strong',title),node('p',detail));steps.append(item);return item;
+      }
+      instruction('On the child’s iPad','Open BodeeGuard and tap Get pairing code.');
+      const here=instruction('In this parent dashboard','Enter the pairing code shown on the iPad.');
+      const pairPad=button('Enter iPad pairing code',()=>{
+        if(!pairingDialog?.open)pairingDialog=openPairingDialog({node,button,opener:pairPad,ipad:true,
+          onApproved:name=>onApproved(name,true)});
+      },true);
+      pairPad.setAttribute('aria-haspopup','dialog');here.append(pairPad);
+      instruction('Back on the iPad','Tap Check approval. Return to this dashboard to choose a child.');
+      guide.append(steps);
+      function choose(usePad){
+        tablet=usePad;
+        list.hidden=tablet;steps.hidden=!tablet;
+        list.style.display=tablet?'none':'';steps.style.display=tablet?'':'none';
+        for(const [b,selected] of [[windows,!tablet],[ipad,tablet]]){
+          b.setAttribute('aria-pressed',String(selected));
+          b.classList.toggle('btn-primary',selected);b.classList.toggle('btn-secondary',!selected);
+        }
+      }
+      choose(tablet);
+    }
     update=()=>{
       const focusCode=!!grant && document.activeElement===create;
       create.disabled=!!pending;create.hidden=!!grant;install.hidden=!grant;
