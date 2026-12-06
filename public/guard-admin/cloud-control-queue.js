@@ -8,7 +8,12 @@ export function isIndependentControl(action, data) {
 export function applyControlResult(snapshot, action, data, result) {
   if (!snapshot) return snapshot;
   if (action === 'computer-command' && result.quickUnlock) {
-    return { ...snapshot, students: snapshot.students.map(s => s.id === data.studentId ? { ...s, quick_unlock: result.quickUnlock } : s) };
+    const devices=snapshot.devices?.map(d=>{
+      const item=result.deviceRevisions?.find(row=>row.deviceId===d.id);
+      if(d.student_id!==data.studentId||!Number.isSafeInteger(item?.revision)||item.revision<=Number(d.revision||0))return d;
+      return {...d,revision:item.revision};
+    });
+    return { ...snapshot,...(devices?{devices}:{}),students: snapshot.students.map(s => s.id === data.studentId ? { ...s, quick_unlock: result.quickUnlock } : s) };
   }
   if (action === 'media' && data.body.operation === 'override') {
     const kind = data.path.split('/')[2].replace('audiobooks', 'audiobook');
@@ -16,7 +21,7 @@ export function applyControlResult(snapshot, action, data, result) {
     return { ...snapshot, monitoring: { ...snapshot.monitoring, media: [...rows.filter(r => r !== old), { ...old, studentId: data.body.student_id, kind, unlocked: result.body.unlocked }] } };
   }
   if (action === 'set-school-pause') {
-    return { ...snapshot, devices: snapshot.devices.map(d => d.id === data.deviceId ? { ...d, locked: data.locked, ...(['ipados','chromeos'].includes(d.platform) ? {revision:result.revision ?? Number(d.revision)+1} : {}) } : d) };
+    return { ...snapshot, devices: snapshot.devices.map(d => d.id === data.deviceId ? { ...d, locked: data.locked, ...(Number.isSafeInteger(result.revision) ? {revision:Math.max(result.revision,Number(d.revision)||0)} : {}) } : d) };
   }
   return snapshot;
 }

@@ -19,7 +19,7 @@ export function applyConnectionStatus(snapshot, value) {
     devices: snapshot.devices.map(device => {
       const row = value.devices.find(item => item.id === device.id && item.studentId === device.student_id);
       // A receipt may confirm only the same assignment and visible settings.
-      const confirmed = ['ipados','chromeos'].includes(device.platform) && Number.isSafeInteger(row?.receipt)
+      const confirmed = Number.isSafeInteger(row?.receipt)
         && row.receipt > 0 && row.receipt === Number(device.revision);
       return { ...device, ...(confirmed ? {acknowledged_revision: row.receipt} : {}), connection: row?.connection || { state: 'unknown', checkedAt: value.checkedAt } };
     }) };

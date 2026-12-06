@@ -292,33 +292,117 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       {pending:'Saving Family Game Room for '+model.student.name+'…',title:model.gamesUnlocked?'Usual game rules restored':'Family Game Room unlocked today',
       detail:'Saved for '+model.student.name+'. '+(model.gamesUnlocked?'Usual game settings apply.':'Ends tonight. Daily time limits, chores and computer locks still apply.')+' Applies when the child app connects.',errorTitle:'Could not confirm Family Game Room'});
   }
+  const lastQuick=new Map();
+  function quickTarget(device,subject,student){
+    const ipad=device.platform==='ipados', chrome=device.platform==='chromeos';
+    const platform=ipad?'iPad':chrome?'Chromebook':'Windows';
+    const label=(device.computer_name||device.id)+' · '+platform;
+    const status={label,supported:true,note:device.locked?'Paused. Resume first.':''};
+    if(!ipad&&!chrome)return status;
+    const unavailable=note=>({...status,supported:false,note});
+    if(subject.familyGames)return unavailable('Windows only');
+    const source=getSnapshot().rules?.subjects?.find(s=>s.id===subject.id);
+    if(!source)return unavailable('No assignment');
+    const plan=assignmentFor(source,student.id)?.dailyPlan||source.dailyPlan;
+    if(plan?.limitMinutes!=null)return unavailable('Daily cap requires Windows');
+    if(source.url?.startsWith('https://')&&source.siteType!=='local'&&!source.isReward){
+      if(chrome)return {...status,note:status.note||'Isolated kiosk app required'};
+      if(ipad&&/^https:\/\/academy\.abeka\.com\/(?:Login\.aspx|Student\/?)$/i.test(source.url))
+        return {...status,note:status.note||'Updated iPad pilot required'};
+      return unavailable('Site unavailable on iPad');
+    }
+    const slug=source.url?.replace(/^app:\/\//,'');
+    const id=['writing','journal','word-processor'].includes(slug)?'notebook':slug;
+    if(!['notebook','spelling','typing','logic','spanish','geography','poems','vocabulary'].includes(id))
+      return unavailable('Unavailable');
+    if(!device.ipad_access?.[id])status.note='Enable '+subject.label+' first';
+    return status;
+  }
   function renderQuickDialog(model){
+    const pilot=model.devices.some(d=>['ipados','chromeos'].includes(d.platform));
+    const windows=model.devices.some(d=>!['ipados','chromeos'].includes(d.platform));
+    const scroll=quickDialog.open?quickDialog.querySelector('.cloud-quick-dialog-choices')?.scrollTop||0:0;
     const priorStatus=quickDialog.querySelector('.cloud-quick-status')?.textContent||'';
     quickDialog.replaceChildren();
     const shell=node('div','cloud-quick-dialog-shell'),head=node('header','cloud-quick-dialog-header');
     const heading=node('div');heading.append(node('h2','','Quick Unlock · '+model.student.name),
-      node('p','','Tap as many activities as you need. Each saves separately for today; daily limits still apply.'));
+      node('p','',pilot?'Until midnight in your family’s time zone, across supported devices. Pauses, switches, chores and time limits still apply.':'Tap as many activities as you need. Each saves separately for today; daily limits still apply.'));
     heading.querySelector('h2').id='cloud-quick-unlock-title';
     const close=button('Close','x',()=>quickDialog.close(),'cloud-quick-close');close.setAttribute('aria-label','Close Quick Unlock');
     head.append(heading,close);
     const choices=node('div','cloud-quick-dialog-choices');
+    const omitted=[];
+    if(pilot){
+      const delivery=node('div','cloud-quick-empty');
+      delivery.style.overflowWrap='anywhere';
+      delivery.append(node('strong','','Device settings'));
+      for(const d of model.devices){
+        const label=quickTarget(d,{familyGames:true},model.student).label;
+        const receipt=d.revision>0&&Number(d.revision)===Number(d.acknowledged_revision)?'Settings received':'Waiting for confirmation';
+        const row=node('div');
+        row.style.cssText='margin:8px 0;padding:8px 10px;border:1px solid currentColor;border-radius:12px';
+        row.append(node('strong','',label+(d.locked?' · Paused':'')),
+          node('div','',connectionState(d,connectionNow())+' · '+receipt));
+        if(['ipados','chromeos'].includes(d.platform)){
+          const manage=button('Device controls','sliders-horizontal',()=>{
+            const panel=Array.from(grid.querySelectorAll('[data-ipad-id]')).find(n=>n.dataset.ipadId===d.id);
+            if(!panel)return;
+            quickDialog.close();
+            panel.querySelector('details').open=true;
+            panel.scrollIntoView({block:'start'});
+            panel.querySelector('summary').focus({preventScroll:true});
+          },'btn btn-secondary');
+          manage.setAttribute('aria-label','Device controls for '+label);
+          row.append(manage);
+        }
+        delivery.append(row);
+      }
+      delivery.append(node('small','','Receipt confirms settings. It does not confirm a lesson opened.'));
+      choices.append(delivery);
+    }
     for(const subject of quickUnlockChoices(model.goals)){
       const unlocked=subject.familyGames?model.gamesUnlocked:!!getSnapshot().activityDate&&model.student.quick_unlock?.date===getSnapshot().activityDate
         &&Array.isArray(model.student.quick_unlock.subjectIds)&&subject.subjectIds.every(id=>model.student.quick_unlock.subjectIds.includes(id));
+      const targets=pilot?model.devices.map(d=>({...quickTarget(d,subject,model.student),d})):[];
+      if(pilot&&!targets.some(t=>t.supported)&&(!unlocked||subject.familyGames)){
+        omitted.push(subject.label+' ('+[...new Set(targets.map(t=>t.note))].join(', ')+')');
+        continue;
+      }
       const key=model.student.id+':quick:'+(subject.familyGames?'games':subject.subjectIds.slice().sort().join(',')),item=node('div','cloud-quick-item');
       const choice=button(subject.label,unlocked?'circle-check':subject.icon,el=>subject.familyGames?saveGameUnlock(el,model):run(el,async()=>{
-        await mutate('computer-command',{kind:'quick-unlock',studentId:model.student.id,subjectId:subject.id,unlocked:!unlocked});
-      },{pending:'Saving '+subject.label+' for '+model.student.name+'…',title:subject.label+(unlocked?' rules restored':' unlocked for today'),detail:'Saved for '+model.student.name+'. Applies on the child app’s next sync.',errorTitle:'Could not confirm '+subject.label}),
+        const result=await mutate('computer-command',{kind:'quick-unlock',studentId:model.student.id,subjectId:subject.id,unlocked:!unlocked});
+        if(pilot&&result?.deviceRevisions){
+          lastQuick.set(key,result.deviceRevisions);
+          if(quickDialog.open&&quickStudentId===model.student.id)openQuickDialog(quickStudentId);
+        }
+      },{pending:'Saving '+subject.label+' for '+model.student.name+'…',title:subject.label+(unlocked?' rules restored':pilot?' unlock saved':' unlocked for today'),detail:pilot?'Check device settings above.':'Saved for '+model.student.name+'. Applies on the child app’s next sync.',errorTitle:'Could not confirm '+subject.label}),
       `cloud-quick-choice${unlocked?' is-unlocked':''}`);
       notices.bind(choice,key);choice.dataset.cloudIndependent='true';choice.dataset.actionKeepLabel='true';
       choice.style.setProperty('--quick-color',subject.color);
       choice.style.setProperty('--quick-accent',subject.accent);
       choice.setAttribute('aria-pressed',String(unlocked));choice.dataset.cloudMutation='true';
-      choice.append(node('small','',subject.familyGames?(unlocked?'Restore usual rules':'Unlock today'):(unlocked?'Unlocked today':'Tap to unlock')));item.append(choice);notices.mount(item,key);choices.append(item);
+      choice.append(node('small','',subject.familyGames?(unlocked?'Restore usual rules':'Unlock today'):(unlocked?(pilot?'Restore usual rules':'Unlocked today'):'Tap to unlock')));item.append(choice);
+      for(const {d,label,note,supported} of targets){
+        const saved=unlocked&&lastQuick.get(key)?.find(x=>x.deviceId===d.id&&x.revision===Number(d.revision));
+        const reason=!supported||note.startsWith('Enable ')?note:
+          saved?.reason&&!d.locked?'At save · '+saved.reason:note;
+        if(reason){
+          const limit=node('small','',(d.computer_name||label)+' · '+reason);
+          limit.style.cssText='display:block;overflow-wrap:anywhere;margin:5px 0';
+          item.append(limit);
+        }
+      }
+      notices.mount(item,key);choices.append(item);
     }
-    choices.append(node('p','cloud-quick-empty','Family Game Room: skip schoolwork requirements and game hours until tonight. Daily time limits, chores and computer locks still apply.'));
+    if(pilot&&choices.childElementCount===1)choices.append(node('p','cloud-quick-empty','No assigned subject can be unlocked here. Assign a supported subject in Daily Plan, or enable practice on the device card.'));
+    if(omitted.length){
+      const other=node('details','cloud-quick-empty');
+      other.append(node('summary','','Unavailable on these devices'),node('p','',omitted.join(' · ')));
+      choices.append(other);
+    }
+    if(!pilot||windows)choices.append(node('p','cloud-quick-empty','Family Game Room: skip schoolwork requirements and game hours until tonight. Daily time limits, chores and computer locks still apply.'));
     const foot=node('footer','cloud-quick-dialog-footer'),status=node('p','cloud-quick-status',priorStatus),done=button('Done','check',()=>quickDialog.close(),'btn btn-secondary');
-    status.setAttribute('role','status');foot.append(status,done);shell.append(head,choices,foot);quickDialog.append(shell);notices.render();window.lucide?.createIcons();
+    status.setAttribute('role','status');foot.append(status,done);shell.append(head,choices,foot);quickDialog.append(shell);choices.scrollTop=scroll;notices.render();window.lucide?.createIcons();
   }
   function openQuickDialog(studentId){
     const model=monitoringChildren(getSnapshot(),connectionNow()).find(item=>item.student.id===studentId);if(!model)return;
@@ -370,7 +454,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Time-limited subjects, games, media and school sites are unavailable. ')+'Practice and Writing drafts stay on this '+kind+'.'));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+'Practice and Writing drafts stay on this '+kind+'.'));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
@@ -431,6 +515,8 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       for(const tablet of tablets)card.append(tabletPanel(tablet,student,now));
       if(['ipados','chromeos'].includes(device?.platform)){
         top.replaceChildren(identity);
+        const quick=button('Quick Unlock…','key-round',()=>openQuickDialog(student.id),'btn monitor-quick-unlock');
+        card.insertBefore(quick,card.querySelector('.cloud-ipad-controls'));
         names.querySelector('p').textContent=(tablets.length>1?'Devices':device.platform==='chromeos'?'Chromebook':'iPad')+' · BodeeGuard only';
         mobile()?.decorateCard(card,student.id,model);
         grid.append(card);continue;
