@@ -454,11 +454,11 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+'Practice and Writing drafts stay on this '+kind+'.'));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+(kind==='Chromebook'?'Weekly quiz scores and finished typing lessons sync here. Answers and Writing drafts stay local.':'Practice and Writing drafts stay on this iPad.')));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
-      const check=button('Check activity access','search',async el=>{
+      const check=button(kind==='Chromebook'?'Check activity access & recent practice':'Check activity access','search',async el=>{
         el.disabled=true;
         result.textContent='Checking saved settings…';
         try{
@@ -477,6 +477,27 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
               result.append(node('p','',labels[item.id]+' · '+item.reason));
           }
           result.append(node('small','','An offline '+kind+' may still be using earlier settings.'));
+          if(kind==='Chromebook'){
+            const heading=node('h4','','Recent practice');
+            heading.style.cssText='margin:16px 0 6px;padding-top:12px;border-top:1px solid #718096';
+            result.append(heading);
+            if(!Array.isArray(report.practice))result.append(node('p','','Practice summaries are unavailable.'));
+            else if(!report.practice.length)result.append(node('p','','No results received yet. Offline results wait for the Chromebook to sync.'));
+            else{
+              result.append(node('small','','Latest result per lesson. Practice does not count toward grades or unlocks.'));
+              const list=node('ul');
+              list.style.cssText='list-style:none;padding:0;margin:8px 0;display:grid;gap:8px';
+              for(const score of report.practice){
+                const detail=score.subject==='typing'?'Completed':score.correct+' / '+score.total+' correct';
+                const row=node('li');
+                row.style.cssText='padding:10px 12px;border-radius:10px;background:rgba(120,160,180,.14);line-height:1.5';
+                row.append(node('strong','',labels[score.subject]),node('div','',score.title),
+                  node('small','',detail+' · '+new Date(score.finished).toLocaleDateString()));
+                list.append(row);
+              }
+              result.append(list);
+            }
+          }
         }catch(error){result.textContent=error.message||'Could not check activity access.';}
         finally{el.disabled=false;}
       },'btn btn-secondary');
