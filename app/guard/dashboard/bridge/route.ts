@@ -99,9 +99,10 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
     case "computer-command": path = "/computers/command"; method = "POST"; body = { kind: input.kind, locked: input.locked, deviceId: input.deviceId, studentId: input.studentId, subjectId: input.subjectId, unlocked: input.unlocked, revision: input.revision, requestId: input.requestId }; break;
     case "refresh-computers": path = "/refresh"; method = "POST"; body = {}; break;
     case "chores": path = "/chores"; method = "POST"; body = {operation:input.operation,requestId:input.requestId,enabled:input.enabled,revision:input.revision,id:input.id,date:input.date,studentIds:input.studentIds,definition:input.definition,studentId:input.studentId,minutes:input.minutes,targets:input.targets,note:input.note,editScope:input.editScope}; break;
+    case "chromeos-access":
     case "ipad-access":
-      if (typeof input.deviceId !== "string" || !uuid.test(input.deviceId)) return response({ error: "Choose a paired iPad." }, 400);
-      path = `/devices/${input.deviceId}/ipad-access`; method = "GET"; break;
+      if (typeof input.deviceId !== "string" || !uuid.test(input.deviceId)) return response({ error: "Choose a paired device." }, 400);
+      path = `/devices/${input.deviceId}/${input.action}`; method = "GET"; break;
     case "connection-status": path = "/connections"; method = "GET"; body = undefined; break;
     case "screenshots-overview": path = "/screenshots/overview"; method = "POST"; body = {}; break;
     case "request-screenshot": path = "/screenshots/request"; method = "POST"; body = { studentId: input.studentId }; break;
@@ -144,9 +145,10 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
     case "drivers-education-progress": path = "/drivers-education"; method = "POST"; body = {}; break;
     case "game-room": path = "/games/room"; method = "POST"; body = {}; break;
     case "game-tabletop": path = "/games/tabletop"; method = "POST"; body = { operation: input.operation, role: input.role, id: input.id, roomId: input.roomId, game: input.game, move: input.move }; break;
+    case "chromeos-access":
     case "ipad-access":
-      if (typeof input.deviceId !== "string" || !uuid.test(input.deviceId)) return response({ error: "Choose a paired iPad." }, 400);
-      path = `/devices/${input.deviceId}/ipad-access`; method = "GET"; break;
+      if (typeof input.deviceId !== "string" || !uuid.test(input.deviceId)) return response({ error: "Choose a paired device." }, 400);
+      path = `/devices/${input.deviceId}/${input.action}`; method = "GET"; break;
     case "connection-status": path = "/connections"; method = "GET"; body = undefined; break;
     case "game-settings": path = "/games/settings"; method = "POST"; body = { studentId: input.studentId, revision: input.revision, settings: input.settings, expectedSettings: input.expectedSettings }; break;
     case "game-add-time": path = "/games/add-time"; method = "POST"; body = { studentId: input.studentId, minutes: input.minutes, requestId: input.requestId }; break;

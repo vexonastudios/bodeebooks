@@ -16,7 +16,7 @@ export function applyControlResult(snapshot, action, data, result) {
     return { ...snapshot, monitoring: { ...snapshot.monitoring, media: [...rows.filter(r => r !== old), { ...old, studentId: data.body.student_id, kind, unlocked: result.body.unlocked }] } };
   }
   if (action === 'set-school-pause') {
-    return { ...snapshot, devices: snapshot.devices.map(d => d.id === data.deviceId ? { ...d, locked: data.locked, ...(d.platform==='ipados' ? {revision:result.revision ?? Number(d.revision)+1} : {}) } : d) };
+    return { ...snapshot, devices: snapshot.devices.map(d => d.id === data.deviceId ? { ...d, locked: data.locked, ...(['ipados','chromeos'].includes(d.platform) ? {revision:result.revision ?? Number(d.revision)+1} : {}) } : d) };
   }
   return snapshot;
 }

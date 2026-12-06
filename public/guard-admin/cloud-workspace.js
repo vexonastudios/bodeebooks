@@ -9,11 +9,11 @@ import { createParentSessionRecovery, createParentSessionNotice } from './cloud-
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { setupRecoveryBackups } from './cloud-retention.js';
 import { parentActionFeedback } from './cloud-action-feedback.js';
-import { createControlQueue, isIndependentControl, applyControlResult } from './cloud-control-queue.js?v=20261205-ipad-family';
+import { createControlQueue, isIndependentControl, applyControlResult } from './cloud-control-queue.js?v=20261206-kiosk-pilot';
 import { setupWeeklyActivity } from './cloud-weekly-activity.js';
 import { createConnectionRefresh } from './cloud-connection-refresh.js?v=20261119-visible1';
 import { setupDailyPlan } from './cloud-daily-plan.js';
-import { setupParentStart } from './cloud-parent-start.js?v=20261205-ipad-family';
+import { setupParentStart } from './cloud-parent-start.js?v=20261206-kiosk-pilot';
 import { setupMainSchool } from './cloud-school-setup.js';
 import { setupApprovedApps } from './cloud-approved-apps.js';
 import { setupCloudChores } from './cloud-chores.js?v=20261104-more-icons1';
@@ -22,10 +22,10 @@ import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
 import { setupActivityLibrary } from './cloud-activity-library.js?v=20261030-sites1';
 import { setupCloudSchoolReview } from './cloud-school-review.js?v=20261007-abeka-day1';
 import { setupSidebarGroups, activateSidebarGroupForItem } from './navigation-groups.js';
-import { connectionState, applyConnectionStatus, deliveryState, editSchedule } from './cloud-workspace-model.js?v=20261205-ipad-family';
+import { connectionState, applyConnectionStatus, deliveryState, editSchedule } from './cloud-workspace-model.js?v=20261206-kiosk-pilot';
 import { setupCloudMessages } from './cloud-messages.js?v=20261028-document-alert1';
 import { setupSongRequests } from './cloud-song-requests.js?v=20261101-collections1';
-import { setupCloudMobile } from './cloud-mobile.js?v=20261205-ipad-family';
+import { setupCloudMobile } from './cloud-mobile.js?v=20261206-kiosk-pilot';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudRecords } from './cloud-records.js';
 import { setupCloudFiles } from './cloud-files.js?v=20261028-document-alert1';
@@ -38,8 +38,8 @@ import { setupCloudPractice } from './cloud-practice.js';
 import { setupCloudGeography } from './cloud-geography.js';
 import { setupCloudSpanish } from './cloud-spanish.js';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js';
-import { setupCloudScreenshots } from './cloud-screenshots.js?v=20261205-ipad-family';
-import { setupMonitoring } from './cloud-monitoring.js?v=20261205-ipad-family';
+import { setupCloudScreenshots } from './cloud-screenshots.js?v=20261206-kiosk-pilot';
+import { setupMonitoring } from './cloud-monitoring.js?v=20261206-kiosk-pilot';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
 import { setupCloudSpelling } from './cloud-spelling.js?v=20261005-multi1';
 import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';
@@ -92,7 +92,7 @@ function feedback(text, error = false) {
 function showDeviceScope(id) {
   const tab=byId('tab-'+id);
   let note=byId('ipad-device-scope');
-  const paired=snapshot?.devices?.some(d=>d.platform==='ipados');
+  const paired=snapshot?.devices?.some(d=>['ipados','chromeos'].includes(d.platform));
   let copy='';
   if(paired){
     if(id==='daily-plan')copy='Shared subjects follow Daily Plan on iPad. Choose iPad activities on your child’s dashboard card. Time-limited activities stay closed.';
@@ -100,6 +100,9 @@ function showDeviceScope(id) {
       copy='iPad practice stays on that device. It does not update assignments, grades or time in this dashboard.';
     else if(['messages','apps','family-games','music','videos','audiobooks','learning-videos','math-coach','white-noise','coloring-studio','files'].includes(id))
       copy='This feature is available on Windows. The iPad pilot does not receive it.';
+  }
+  if(paired && snapshot.devices.some(d=>d.platform==='chromeos')){
+    copy=copy.replaceAll('iPad',snapshot.devices.some(d=>d.platform==='ipados')?'iPad and Chromebook':'Chromebook');
   }
   if(!copy || !tab){note?.remove();return;}
   if(!note){note=document.createElement('p');note.id='ipad-device-scope';note.className='cloud-panel cloud-note';}
@@ -156,7 +159,7 @@ function setControls() {
 }
 const pairingLinks=new Map();
 function updatePairingLinks(){
-  const invited=snapshot?.capabilities?.includes('ipad-pilot')===true;
+  const invited=snapshot?.capabilities?.some(c=>['ipad-pilot','chromeos-pilot'].includes(c))===true;
   for(const link of document.querySelectorAll('#overview-actions a[href="/guard/activate/"], [data-more-item="approve-computer"], [data-more-item="computer-setup"]')){
     if(invited&&!pairingLinks.has(link)){
       const label=link.querySelector('.mobile-more-label')||link;
@@ -173,7 +176,7 @@ function updatePairingLinks(){
         }
       };
       label.textContent=link.dataset.moreItem==='computer-setup'?'Set up a child device':'Pair a device';
-      if(detail)detail.textContent='Connect a Windows PC or an invited iPad here.';
+      if(detail)detail.textContent='Connect a child’s device here.';
       link.addEventListener('click',open);
       pairingLinks.set(link,()=>{link.removeEventListener('click',open);label.replaceChildren(...old);if(detail)detail.textContent=oldDetail;});
     }
@@ -312,15 +315,15 @@ function renderComputers() {
       const actions = node('div', 'cloud-actions');
       const recovery = button('Offline recovery', () => showRecovery(computerRows.get(device.id).device)); recovery.dataset.cloudMutation = 'true';
       const pause = button('', () => { const current = computerRows.get(device.id).device; void mutate('set-school-pause', { deviceId: current.id, locked: !current.locked }).catch(() => {}); });
-      pause.dataset.cloudMutation = 'true'; actions.append(pause); if(device.platform!=='ipados') actions.append(recovery);
+      pause.dataset.cloudMutation = 'true'; actions.append(pause); if(!['ipados','chromeos'].includes(device.platform)) actions.append(recovery);
       const controls = node('div', 'cloud-computer-controls'); controls.append(assignment.element, actions);
       row.append(info, controls); setup.append(row);
       item = { row, title, status, recoveryStatus, assignment, pause, device }; computerRows.set(device.id, item);
     }
-    item.device = device; item.title.textContent = device.computer_name + (device.platform==='ipados' ? ' · iPad' : '');
+    item.device = device; item.title.textContent = device.computer_name + (['ipados','chromeos'].includes(device.platform) ? (device.platform==='chromeos'?' · Chromebook':' · iPad') : '');
     item.status.textContent = `${connected} · ${device.app_version || 'Version unavailable'} · ${deliveryState(device)}`;
-    item.recoveryStatus.textContent = device.platform==='ipados' ? 'Assign a child, then choose iPad activities on their dashboard card.' : device.recovery_configured ? 'Recovery code configured' : 'Recovery code required before study';
-    item.pause.textContent = device.platform==='ipados' ? (device.locked?'Resume BodeeGuard':'Pause BodeeGuard') : (device.locked ? 'Resume cloud school' : 'Pause cloud school');
+    item.recoveryStatus.textContent = ['ipados','chromeos'].includes(device.platform) ? 'Assign a child, then choose device activities on their dashboard card.' : device.recovery_configured ? 'Recovery code configured' : 'Recovery code required before study';
+    item.pause.textContent = ['ipados','chromeos'].includes(device.platform) ? (device.locked?'Resume BodeeGuard':'Pause BodeeGuard') : (device.locked ? 'Resume cloud school' : 'Pause cloud school');
     item.assignment.update(device, snapshot.students);
     clients.append(button(`${student?.name || device.computer_name} · ${connected}`, () => {
       selectTab('overview');
@@ -482,10 +485,10 @@ function showRecovery(device) {
 setupSidebarGroups();
 const weeklyActivity = setupWeeklyActivity({ endpoint, getSnapshot: () => snapshot });
 const monitoring = setupMonitoring({
-  async inspectIPad(deviceId){
+  async inspectIPad(deviceId,platform){
     const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',
       signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'ipad-access',deviceId})});
+      body:JSON.stringify({action:platform==='chromeos'?'chromeos-access':'ipad-access',deviceId})});
     const value=await response.json();
     if(!response.ok)throw Error(value.error||'Could not check the saved settings.');
     return value;

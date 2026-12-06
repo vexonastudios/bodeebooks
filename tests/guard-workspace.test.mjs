@@ -31,7 +31,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261205-ipad-family/);
+  assert.match(html, /cloud-workspace\.js\?v=20261206-kiosk-pilot/);
   assert.match(html, /<a href="\/guard\/homeschool\/"[^>]+data-homeschool-guide[^>]*>Homeschool guide &amp; learning records<\/a>/);
   const connect = result.headers.get('content-security-policy').split(';').find(part => part.trim().startsWith('connect-src')).trim().split(/\s+/);
   assert.ok(connect.includes('https://bodeeguard-cloud-assets.james-7f8.workers.dev'));
@@ -421,7 +421,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261205-ipad-family/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261206-kiosk-pilot/, 'current controls replace an already-versioned generated bundle');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
 });
@@ -796,14 +796,14 @@ test('parent dashboard startup imports all resolve to deployed assets', () => {
   assert.ok(visited.size > 80, `Expected dashboard dependency graph, found ${visited.size} modules`);
 });
 
-test('iPad inspection is an authenticated read and cannot forward a household override',async()=>{
+for(const action of ['ipad-access','chromeos-access']) test(action+' inspection is an authenticated read and cannot forward a household override',async()=>{
   const calls=[],deviceId='11111111-1111-4111-8111-111111111111';
   const route=load('bridge/route.ts',{api:async(path,init)=>{
     calls.push([path,init.method,init.body]);return {deviceId};
   }});
-  const input={action:'ipad-access',deviceId,householdId:'untrusted',locked:false};
+  const input={action,deviceId,householdId:'untrusted',locked:false};
   assert.equal((await route.POST(request(input))).status,200);
-  assert.deepEqual(calls,[[`/devices/${deviceId}/ipad-access`,'GET',undefined]]);
+  assert.deepEqual(calls,[[`/devices/${deviceId}/${action}`,'GET',undefined]]);
   assert.equal((await route.POST(request({...input,deviceId:'../other'}))).status,400);
   assert.equal((await load('bridge/route.ts',{authenticated:false}).POST(request(input))).status,401);
   assert.equal(calls.length,1);

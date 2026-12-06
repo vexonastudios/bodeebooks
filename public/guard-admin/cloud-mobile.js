@@ -320,7 +320,7 @@ export function setupCloudMobile({ navigate, refresh }) {
       for (const child of [...card.children]) if (child !== top) body.append(child);
       const shortcuts = make('div', 'cloud-actions cloud-mobile-only');
       shortcuts.append(button('Screenshots', () => navigate('screenshots'), 'btn btn-secondary'));
-      if (model?.device?.platform !== 'ipados') body.append(shortcuts);
+      if (!['ipados','chromeos'].includes(model?.device?.platform)) body.append(shortcuts);
       const toggle = button('', () => {
         if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
         card.classList.toggle('is-open', expanded.has(id)); toggle.setAttribute('aria-expanded', String(expanded.has(id)));

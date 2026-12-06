@@ -110,3 +110,8 @@
 .setup-platform-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .setup-platform-choice .btn{min-height:46px;min-width:0;white-space:normal;padding:8px 6px}
 .setup-platform-choice .btn svg{display:none}
+.setup-platform-choice:has(:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:560px){
+  .setup-platform-choice:has(:nth-child(3)){grid-template-columns:1fr 1fr}
+  .setup-platform-choice .btn:nth-child(3){grid-column:1/-1}
+}

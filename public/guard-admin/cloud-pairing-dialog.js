@@ -1,15 +1,15 @@
-export function openPairingDialog({node,button,opener,onApproved,ipad=false}) {
+export function openPairingDialog({node,button,opener,onApproved,kind=''}) {
   const dialog=node('dialog','','setup-pairing-dialog');
-  const form=node('form'), title=node('h2',ipad?'Approve the child’s iPad':'Approve the child’s computer');
+  const form=node('form'), title=node('h2',kind?'Approve the child’s '+kind:'Approve the child’s computer');
   title.id='setup-pairing-title';dialog.setAttribute('aria-labelledby',title.id);
-  const label=node('label',ipad?'Pairing code from the iPad':'Pairing code from the child’s computer'),input=node('input');
+  const label=node('label',kind?'Pairing code from the '+kind:'Pairing code from the child’s computer'),input=node('input');
   input.id='setup-pairing-code';label.htmlFor=input.id;
   input.placeholder='e.g. ABCD-EFGH';input.maxLength=20;input.required=true;
   input.autocapitalize='characters';input.autocomplete='off';input.spellcheck=false;
   const feedback=node('p','','setup-pairing-feedback');feedback.id='setup-pairing-feedback';
   feedback.setAttribute('role','status');input.setAttribute('aria-describedby',feedback.id);
   const actions=node('div','','setup-pairing-actions'),cancel=button('Cancel',()=>dialog.close());
-  const submit=node('button',ipad?'Approve iPad':'Approve computer','btn btn-primary');submit.type='submit';
+  const submit=node('button',kind?'Approve '+kind:'Approve computer','btn btn-primary');submit.type='submit';
   actions.append(cancel,submit);form.append(title,label,input,feedback,actions);
   dialog.append(form);document.body.append(dialog);
   let submitting=false;
@@ -40,7 +40,7 @@ export function openPairingDialog({node,button,opener,onApproved,ipad=false}) {
       feedback.textContent='Could not confirm approval. Check your connection and the child app, then try again if it still shows a code.';
     }finally{
       submitting=false;submit.disabled=cancel.disabled=false;input.readOnly=false;
-      submit.textContent=ipad?'Approve iPad':'Approve computer';
+      submit.textContent=kind?'Approve '+kind:'Approve computer';
     }
     if(!dialog.open)return;
     if(approved){dialog.close('approved');await onApproved(computerName);}
