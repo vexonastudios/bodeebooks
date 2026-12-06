@@ -360,7 +360,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     const change=(label,id,allow)=>control(label,'computer-command',{kind:device.platform==='chromeos'?'chromeos-activity':'ipad-activity',deviceId:device.id,
       studentId:student.id,revision:Number(device.revision),subjectId:id,unlocked:allow});
     const on=Object.keys(labels).every(id=>device.ipad_access?.[id]===true);
-    buttons.append(change(on?'Turn all off':'Allow all listed activities','all',!on));
+    buttons.append(change(on?'Turn off listed activities':'Allow all listed activities','all',!on));
     buttons.firstChild.style.gridColumn='1 / -1';
     for(const [id,label] of Object.entries(labels)){
       const enabled=device.ipad_access?.[id]===true;
@@ -370,7 +370,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','','Time-limited subjects, games, media and school sites are unavailable. Progress stays on this '+kind+'.'));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Time-limited subjects, games, media and school sites are unavailable. ')+'Practice progress stays on this '+kind+'.'));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
@@ -385,7 +385,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
           result.replaceChildren(node('strong','','Saved settings · '+new Date(report.checkedAt).toLocaleTimeString()));
           if(!report.received)result.append(node('p','','The '+kind+' has not confirmed this change yet.'));
           if(report.locked)result.append(node('p','','BodeeGuard is paused on this '+kind+'.'));
-          else if(!selected.length)result.append(node('p','','All activities are off on this '+kind+'.'));
+          else if(!selected.length)result.append(node('p','','All practice activities are off on this '+kind+'.'));
           else {
             const allowed=selected.filter(a=>a.reason===null);
             if(allowed.length)result.append(node('p','','Allowed now · '+allowed.map(a=>labels[a.id]).join(', ')));
