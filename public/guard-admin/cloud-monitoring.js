@@ -356,7 +356,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     details.append(summary,node('p','','On allows practice on this '+kind+'. Daily Plan can still block shared subjects. Bible and Math Practice use these switches alone.'));
     const buttons=node('div');
     buttons.style.cssText='display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0';
-    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',poems:'Poems',math:'Math Practice',bible:'Bible'};
+    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing'};
     const change=(label,id,allow)=>control(label,'computer-command',{kind:device.platform==='chromeos'?'chromeos-activity':'ipad-activity',deviceId:device.id,
       studentId:student.id,revision:Number(device.revision),subjectId:id,unlocked:allow});
     const on=Object.keys(labels).every(id=>device.ipad_access?.[id]===true);
@@ -370,7 +370,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Time-limited subjects, games, media and school sites are unavailable. ')+'Practice progress stays on this '+kind+'.'));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Time-limited subjects, games, media and school sites are unavailable. ')+'Practice and Writing drafts stay on this '+kind+'.'));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
