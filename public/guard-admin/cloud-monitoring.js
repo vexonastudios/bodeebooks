@@ -458,7 +458,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+(kind==='Chromebook'?'Open Spelling, Vocabulary or Typing School for assigned work and results. Children can send Writing to your Papers.':'Practice and Writing drafts stay on this iPad.')));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+'Open Spelling, Vocabulary or Typing School for assigned work and results. '+(kind==='Chromebook'?'Children can send Writing to your Papers.':'Writing drafts stay on this iPad.')));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
@@ -481,13 +481,13 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
               result.append(node('p','',labels[item.id]+' · '+item.reason));
           }
           result.append(node('small','','An offline '+kind+' may still be using earlier settings.'));
+          const reports=node('div');
+          reports.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
+          for(const subject of ['spelling','vocabulary','typing']){
+            reports.append(button('Open '+labels[subject],'book-open',()=>navigate(subject),'btn btn-secondary'));
+          }
+          result.append(reports);
           if(kind==='Chromebook'){
-            const reports=node('div');
-            reports.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
-            for(const subject of ['spelling','vocabulary','typing']){
-              reports.append(button('Open '+labels[subject],'book-open',()=>navigate(subject),'btn btn-secondary'));
-            }
-            result.append(reports);
             const heading=node('h4','','Recent practice');
             heading.style.cssText='margin:16px 0 6px;padding-top:12px;border-top:1px solid #718096';
             result.append(heading);
