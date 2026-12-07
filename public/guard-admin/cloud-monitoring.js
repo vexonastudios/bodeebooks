@@ -300,7 +300,10 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     const status={label,supported:true,note:device.locked?'Paused. Resume first.':''};
     if(!ipad&&!chrome)return status;
     const unavailable=note=>({...status,supported:false,note});
-    if(subject.familyGames)return unavailable('Windows only');
+    if(subject.familyGames){
+      if(!chrome)return unavailable('Windows and Chromebook');
+      return device.ipad_access?.games?status:{...status,note:'Enable Family Games on this Chromebook first'};
+    }
     const source=getSnapshot().rules?.subjects?.find(s=>s.id===subject.id);
     if(!source)return unavailable('No assignment');
     const plan=assignmentFor(source,student.id)?.dailyPlan||source.dailyPlan;
@@ -400,7 +403,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       other.append(node('summary','','Unavailable on these devices'),node('p','',omitted.join(' · ')));
       choices.append(other);
     }
-    if(!pilot||windows)choices.append(node('p','cloud-quick-empty','Family Game Room: skip schoolwork requirements and game hours until tonight. Daily time limits, chores and computer locks still apply.'));
+    if(!pilot||windows||model.devices.some(d=>d.platform==='chromeos'))choices.append(node('p','cloud-quick-empty','Family Game Room: skip schoolwork requirements and game hours until tonight. Daily time limits, chores and computer locks still apply.'));
     const foot=node('footer','cloud-quick-dialog-footer'),status=node('p','cloud-quick-status',priorStatus),done=button('Done','check',()=>quickDialog.close(),'btn btn-secondary');
     status.setAttribute('role','status');foot.append(status,done);shell.append(head,choices,foot);quickDialog.append(shell);choices.scrollTop=scroll;notices.render();window.lucide?.createIcons();
   }
@@ -441,6 +444,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     const buttons=node('div');
     buttons.style.cssText='display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0';
     const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing'};
+    if(device.platform==='chromeos')labels.games='Family Games';
     const change=(label,id,allow)=>control(label,'computer-command',{kind:device.platform==='chromeos'?'chromeos-activity':'ipad-activity',deviceId:device.id,
       studentId:student.id,revision:Number(device.revision),subjectId:id,unlocked:allow});
     const on=Object.keys(labels).every(id=>device.ipad_access?.[id]===true);
@@ -454,7 +458,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+(kind==='Chromebook'?'Weekly practice scores appear here. Open Spelling or Vocabulary to see assigned work and results. Writing drafts stay on the Chromebook.':'Practice and Writing drafts stay on this iPad.')));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games uses the shared game-time limit. Other capped activities stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+(kind==='Chromebook'?'Open Spelling, Vocabulary or Typing School for assigned work and results. Children can send Writing to your Papers.':'Practice and Writing drafts stay on this iPad.')));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
@@ -480,7 +484,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
           if(kind==='Chromebook'){
             const reports=node('div');
             reports.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
-            for(const subject of ['spelling','vocabulary']){
+            for(const subject of ['spelling','vocabulary','typing']){
               reports.append(button('Open '+labels[subject],'book-open',()=>navigate(subject),'btn btn-secondary'));
             }
             result.append(reports);
