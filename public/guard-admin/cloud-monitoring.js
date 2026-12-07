@@ -454,7 +454,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+(kind==='Chromebook'?'Weekly practice scores appear here. Assigned pre-tests send answers for scoring in Spelling. Writing drafts stay local.':'Practice and Writing drafts stay on this iPad.')));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Games, media and time-limited subjects stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+(kind==='Chromebook'?'Weekly practice scores appear here. Assigned lessons and pre-tests send answers for scoring in Spelling. Writing drafts stay local.':'Practice and Writing drafts stay on this iPad.')));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
