@@ -443,7 +443,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     details.append(summary,node('p','','On allows practice on this '+kind+'. Daily Plan can still block shared subjects. Bible and Math Practice use these switches alone.'));
     const buttons=node('div');
     buttons.style.cssText='display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0';
-    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing'};
+    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing',music:'Music',videos:'Videos',audiobooks:'Audiobooks'};
     if(device.platform==='chromeos')labels.games='Family Games';
     const change=(label,id,allow)=>control(label,'computer-command',{kind:device.platform==='chromeos'?'chromeos-activity':'ipad-activity',deviceId:device.id,
       studentId:student.id,revision:Number(device.revision),subjectId:id,unlocked:allow});
@@ -458,7 +458,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games uses the shared game-time limit. Other capped activities stay closed. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Other sites, games, media and capped subjects stay closed. ')+(kind==='Chromebook'?'Open Spelling, Vocabulary or Typing School for assigned work and results. Children can send Writing to your Papers.':'Practice and Writing drafts stay on this iPad.')));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+(kind==='Chromebook'?'Open Spelling, Vocabulary or Typing School for assigned work and results. Children can send Writing to your Papers.':'Practice and Writing drafts stay on this iPad.')));
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
