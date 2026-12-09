@@ -412,7 +412,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     quickStudentId=studentId;renderQuickDialog(model);if(!quickDialog.open)quickDialog.showModal();
   }
   const openTablets=new Set();
-  function tabletPanel(device,student,now){
+  function tabletPanel(device,student,now,lockHelpOpen){
     const panel=node('section','cloud-ipad-controls');
     panel.style.cssText='display:grid;gap:10px;padding:14px;border:1px solid #64748b;border-radius:14px;min-width:0;overflow-wrap:anywhere';
     panel.dataset.ipadId=device.id;
@@ -420,7 +420,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     const name=device.computer_name+' · '+kind;
     panel.append(node('strong','',name));
     if(device.platform==='chromeos')panel.append(node('small','','Single-app launch is managed by Google Admin. BodeeGuard cannot verify kiosk mode.'));
-    const pending=Number(device.acknowledged_revision)!==Number(device.revision);
+    const pending=!(device.revision>0 && Number(device.acknowledged_revision)===Number(device.revision));
     panel.append(node('small','',connectionState(device,now)+' · '+(pending?'Waiting for '+kind:'Settings received')));
     const feedback=node('div');
     const control=(label,action,payload,glyph='sliders-horizontal')=>{
@@ -459,6 +459,9 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       buttons.append(toggle);
     }
     details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+'Open Spelling, Vocabulary or Typing School for assigned work and results. '+(kind==='Chromebook'?'Children can send Writing to your Papers.':'Writing drafts stay on this iPad.')));
+    if(device.platform==='ipados' && navigate){
+      details.append(button('Manage schoolwork in Daily Plan','calendar-days',()=>navigate('daily-plan'),'btn btn-secondary'));
+    }
     if(inspectIPad){
       const result=node('div');
       result.setAttribute('role','status');
@@ -515,6 +518,23 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       details.append(check,result);
     }
     panel.append(details,feedback);
+    if(device.platform==='ipados'){
+      const help=node('details');
+      help.dataset.ipadLockHelp='';
+      help.open=lockHelpOpen;
+      const heading=node('summary','','Single App Mode · Unverified');
+      heading.style.cssText='cursor:pointer;min-height:44px;font-weight:600';
+      const guide=node('a','','Apple’s Single App Mode instructions');
+      guide.href='https://support.apple.com/en-us/guide/apple-configurator-mac/cadbf9c172/mac';
+      guide.target='_top';
+      guide.rel='noopener noreferrer';
+      help.append(heading,
+        node('p','','Pause and Resume control schoolwork inside BodeeGuard. This dashboard cannot verify whether your child can leave the app.'),
+        node('p','','On a supervised iPad, install and open BodeeGuard Family Test first. On the supervising Mac, select the iPad in Apple Configurator and choose Actions → Advanced → Start Single App Mode. Select BodeeGuard Family Test.'),
+        node('p','','To leave, choose Stop Single App Mode on that Mac. Preparing a personal iPad for supervision can erase it.'),
+        guide);
+      panel.append(help);
+    }
     return panel;
   }
   function render(){
@@ -525,6 +545,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       studentId:detail.closest('[data-student-id]')?.dataset.studentId,
       kind:detail.closest('[data-media]')?.dataset.media
     })).filter(item=>item.kind);
+    const openLockHelp=new Set([...grid.querySelectorAll('[data-ipad-lock-help][open]')].map(el=>el.closest('[data-ipad-id]').dataset.ipadId));
     const now=connectionNow(),models=monitoringChildren(snapshot,now);grid.replaceChildren();stats.replaceChildren();
     const connected=connectedDevices(),online=connected.length;
     for(const [glyph,value,total,label]of [['activity',models.filter(m=>m.online&&m.current&&!m.device.locked).length,models.length,'Studying'],['laptop',online,snapshot.devices.length,snapshot.devices.some(d=>['ipados','chromeos'].includes(d.platform))?'Devices connected':'Computers connected'],['circle-check',models.reduce((n,m)=>n+m.done,0),models.reduce((n,m)=>n+m.required,0),'Subject goals done']]){
@@ -543,7 +564,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       const names=node('div','monitor-name-status');names.append(node('h2','monitor-name',student.name),node('p',`monitor-status-badge ${model.online?'active':'idle'}`,!model.online?model.connection:device.locked?'Computer locked':model.current?.title||'BodeeGuard connected'));
       identity.append(avatar,names);top.append(identity,ring(model,openProgress));card.append(top);
       const tablets=model.devices.filter(d=>['ipados','chromeos'].includes(d.platform));
-      for(const tablet of tablets)card.append(tabletPanel(tablet,student,now));
+      for(const tablet of tablets)card.append(tabletPanel(tablet,student,now,openLockHelp.has(tablet.id)));
       if(['ipados','chromeos'].includes(device?.platform)){
         top.replaceChildren(identity);
         const quick=button('Quick Unlock…','key-round',()=>openQuickDialog(student.id),'btn monitor-quick-unlock');
