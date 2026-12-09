@@ -7,6 +7,7 @@ import { openPairingDialog } from './cloud-pairing-dialog.js?v=20261206-kiosk-pi
 export function computerHandoff({node, button, onApproved}) {
   let grant=null, pending=null, timer=null, message='', update=null;
   let pairingDialog=null, selectedKind=false;
+  let iPadMode='guided';
   async function createCode() {
     if(pending || grant)return;
     const request=requestInstallerCode();
@@ -26,7 +27,7 @@ export function computerHandoff({node, button, onApproved}) {
     }
   }
   function clear() {
-    pairingDialog?.close();selectedKind=false;
+    pairingDialog?.close();selectedKind=false;iPadMode='guided';
     clearTimeout(timer);grant=pending=timer=null;message='';update?.();update=null;
   }
   function render(hasComputer, invited=false, chromebook=false) {
@@ -63,11 +64,12 @@ export function computerHandoff({node, button, onApproved}) {
       }
       add('','Windows PC',list);
       function pilot(kind,start){
+        const content=node('div');
         const steps=node('ol','','setup-device-steps');
         function instruction(title,detail){
           const item=node('li');item.append(node('strong',title),node('p',detail));steps.append(item);return item;
         }
-        instruction('On the child’s '+kind,start);
+        const first=instruction('On the child’s '+kind,start);
         const here=instruction('In this parent dashboard','Enter the pairing code shown on the '+kind+'.');
         const pair=button('Enter '+kind+' pairing code',()=>{
           if(!pairingDialog?.open)pairingDialog=openPairingDialog({node,button,opener:pair,kind,
@@ -75,9 +77,38 @@ export function computerHandoff({node, button, onApproved}) {
         },true);
         pair.setAttribute('aria-haspopup','dialog');here.append(pair);
         instruction('Back on the '+kind,'Select Check approval. Return to this dashboard to choose a child.');
-        guide.append(steps);add(kind,kind+' pilot',steps);
+        if(kind==='iPad'){
+          const modes=node('fieldset','','setup-activity-group setup-ipad-modes');
+          modes.append(node('legend','How will your family use this iPad?'));
+          const prepare=node('p');
+          first.querySelector('p').before(prepare);
+          const finish=instruction('','');
+          function showMode(mode){
+            iPadMode=mode;
+            const dedicated=mode==='dedicated';
+            prepare.hidden=!dedicated;
+            prepare.textContent=dedicated?'Check the top of Settings for a supervision message. If the iPad is unsupervised, back it up before preparing it with Apple Configurator on a Mac or iMazing on Windows.':'';
+            finish.querySelector('strong').textContent=dedicated?'Enable Single App Mode':'Start a Guided Access session';
+            finish.querySelector('p').textContent=dedicated
+              ? 'After pairing, use the supervising computer or management service to lock the iPad to BodeeGuard Family Test. The iPad will return to the app after a restart.'
+              : 'On the iPad, turn on Guided Access in Settings → Accessibility and set a passcode only you know. Open BodeeGuard. Triple-click the Home button (or the top button if there’s no Home button). Choose Guided Access if asked, then tap Start.';
+          }
+          for(const [mode,title,description] of [
+            ['guided','Keep this iPad as it is · Guided Access','Keep your apps and photos. Start school sessions on the iPad without erasing it.'],
+            ['dedicated','Dedicate this iPad to school · Single App Mode','If this iPad is already set up and unsupervised, turning on supervision requires erasing everything on it first.']
+          ]){
+            const label=node('label','','setup-choice'),radio=node('input'),copy=node('span');
+            radio.type='radio';radio.name='setup-ipad-use';radio.value=mode;radio.checked=mode===iPadMode;
+            radio.addEventListener('change',()=>showMode(mode));
+            copy.append(node('strong',title),node('small',description));
+            label.append(radio,copy);modes.append(label);
+          }
+          showMode(iPadMode);
+          content.append(modes);
+        }
+        content.append(steps);guide.append(content);add(kind,kind+' pilot',content);
       }
-      if(invited)pilot('iPad','Open BodeeGuard and tap Get pairing code.');
+      if(invited)pilot('iPad','Install BodeeGuard Family Test from your TestFlight invitation. Open the app and tap Get pairing code.');
       if(chromebook)pilot('Chromebook','Start the managed Chromebook. When BodeeGuard opens, select Get pairing code. Google Admin must set up kiosk launch first.');
       function choose(kind){
         selectedKind=kind;

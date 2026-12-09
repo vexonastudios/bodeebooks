@@ -531,7 +531,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       help.append(heading,
         node('p','','Pause and Resume control schoolwork inside BodeeGuard. This dashboard cannot verify whether your child can leave the app.'),
         node('p','','On a supervised iPad, install and open BodeeGuard Family Test first. On the supervising Mac, select the iPad in Apple Configurator and choose Actions → Advanced → Start Single App Mode. Select BodeeGuard Family Test.'),
-        node('p','','To leave, choose Stop Single App Mode on that Mac. Preparing a personal iPad for supervision can erase it.'),
+        node('p','','To leave, choose Stop Single App Mode on that Mac. Enabling supervision on an existing unsupervised iPad requires erasing it first. For school sessions on a shared iPad, use Guided Access.'),
         guide);
       panel.append(help);
     }

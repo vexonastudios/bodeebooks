@@ -6,7 +6,7 @@ import { familyReadiness, nextSetupStep, canFinishSetup, hasWorkingComputer } fr
 import { setupPassword } from './cloud-setup-password.js?v=20261124-password-fields';
 import { createFamilyPrompt } from './cloud-family-prompt.js?v=20261109-microphone';
 import { loadFamilyActivities, familyActivityUpdate } from './cloud-family-activities.js?v=20261125-family-activities';
-import { computerHandoff } from './cloud-computer-handoff.js?v=20261206-kiosk-pilot';
+import { computerHandoff } from './cloud-computer-handoff.js?v=20261209-ipad-setup';
 import { activityAccent } from './cloud-activity-colors.js';
 
 const steps = [
@@ -22,7 +22,7 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
     await refreshApproval(approval);
   }});
   const mutate=(action,data)=>mutateRequest(action,data,{notify:false});
-  const style=node('link');style.rel='stylesheet';style.href='/guard-admin/cloud-parent-setup.css?v=20261206-kiosk-pilot';document.head.append(style);
+  const style=node('link');style.rel='stylesheet';style.href='/guard-admin/cloud-parent-setup.css?v=20261209-ipad-setup';document.head.append(style);
   const dialog=node('dialog','','parent-setup-dialog parent-start-dialog');dialog.setAttribute('aria-labelledby','parent-start-title');
   const frame=node('div','','setup-frame'),header=node('header'),title=node('h2'),progress=node('p','','setup-progress');title.id='parent-start-title';
   const body=node('div','','setup-body'),error=node('p','','setup-error'),footer=node('footer');error.setAttribute('role','alert');
