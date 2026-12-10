@@ -18,6 +18,6 @@ export async function POST(request: Request) {
   } catch { return reply({ error: "The upload was invalid." }, 400); }
   finally { reader.releaseLock(); }
   try {
-    return reply(await cloudApi("/files/upload", { method: "POST", body: JSON.stringify({ id: input.id, studentId: input.studentId, purpose: input.purpose, name: input.name, mime: input.mime, data: input.data }) }));
+    return reply(await cloudApi("/files/upload", { method: "POST", body: JSON.stringify({ id: input.id, studentId: input.studentId, purpose: input.purpose, name: input.name, mime: input.mime, data: input.data, title: input.title, text: input.text }) }));
   } catch (error) { return reply({ error: error instanceof CloudApiError ? error.message : "The upload could not be confirmed. Keep this page open and retry the same file." }, error instanceof CloudApiError ? error.status : 503); }
 }
