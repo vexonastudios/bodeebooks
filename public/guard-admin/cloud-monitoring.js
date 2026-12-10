@@ -316,7 +316,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     }
     const slug=source.url?.replace(/^app:\/\//,'');
     const id=['writing','journal','word-processor'].includes(slug)?'notebook':slug;
-    if(!['notebook','spelling','typing','logic','spanish','geography','poems','vocabulary'].includes(id))
+    if(!['notebook','spelling','typing','logic','spanish','geography','quizzes','poems','vocabulary'].includes(id))
       return unavailable('Unavailable');
     if(!device.ipad_access?.[id])status.note='Enable '+subject.label+' first';
     return status;
@@ -443,7 +443,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     details.append(summary,node('p','','On allows practice on this '+kind+'. Daily Plan can still block shared subjects. Bible and Math Practice use these switches alone.'));
     const buttons=node('div');
     buttons.style.cssText='display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0';
-    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing',music:'Music',videos:'Videos',audiobooks:'Audiobooks'};
+    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',quizzes:'Family Quizzes',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing',music:'Music',videos:'Videos',audiobooks:'Audiobooks'};
     if(device.platform==='chromeos')labels.games='Family Games';
     const change=(label,id,allow)=>control(label,'computer-command',{kind:device.platform==='chromeos'?'chromeos-activity':'ipad-activity',deviceId:device.id,
       studentId:student.id,revision:Number(device.revision),subjectId:id,unlocked:allow});
@@ -458,7 +458,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+'Open Spelling, Vocabulary or Typing School for assigned work and results. '+(kind==='Chromebook'?'Children can send Writing to your Papers.':'Writing drafts stay on this iPad.')));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+'Open an activity below to assign work and review your child’s results. '+(kind==='Chromebook'?'Children can send Writing to your Papers.':'Writing drafts stay on this iPad.')));
     if(device.platform==='ipados' && navigate){
       details.append(button('Manage schoolwork in Daily Plan','calendar-days',()=>navigate('daily-plan'),'btn btn-secondary'));
     }
@@ -486,7 +486,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
           result.append(node('small','','An offline '+kind+' may still be using earlier settings.'));
           const reports=node('div');
           reports.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
-          for(const subject of ['spelling','vocabulary','typing']){
+          for(const subject of ['spelling','vocabulary','typing','quizzes','poems']){
             reports.append(button('Open '+labels[subject],'book-open',()=>navigate(subject),'btn btn-secondary'));
           }
           result.append(reports);
