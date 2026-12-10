@@ -7,7 +7,7 @@ import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-previ
 import './cloud-push-client.js';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
-import { setupRecoveryBackups } from './cloud-retention.js?v=20261210-ipad-papers';
+import { setupRecoveryBackups } from './cloud-retention.js?v=20261210-planner-recovery';
 import { parentActionFeedback } from './cloud-action-feedback.js';
 import { createControlQueue, isIndependentControl, applyControlResult } from './cloud-control-queue.js?v=20261206-daily-spelling';
 import { setupWeeklyActivity } from './cloud-weekly-activity.js';

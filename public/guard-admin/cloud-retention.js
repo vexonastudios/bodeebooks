@@ -69,7 +69,7 @@ export function setupRecoveryBackups({ endpoint, root }) {
     <details class="settings-explainer"><summary><i data-lucide="info" aria-hidden="true"></i> What gets backed up?<i data-lucide="chevron-down" aria-hidden="true"></i></summary>
     <p>Writing and planners are backed up privately in Cloudflare. Saving and reminders still work locally. Backups do not submit papers for grading.</p>
     <p>Parent settings and profiles are already saved with your family account and apply again when you connect a replacement computer. School logins, Windows passwords, device credentials and playback positions are excluded.</p>
-    <p>Windows backs up changed work about every 15 minutes while BodeeGuard is open and connected. On a Chromebook, choose Back up my documents in Writing. Keep up to seven recent versions and one from each of seven saved dates. The last good copy stays until you remove it. Family allowance: 256 MB.</p></details>
+    <p>Windows backs up changed work about every 15 minutes while BodeeGuard is open and connected. On an updated iPad or Chromebook, open Writing → Backup & recovery → Back up writing and planner when you want to save a copy. Keep up to seven recent versions and one from each of seven saved dates. The last good copy stays until you remove it. Family allowance: 256 MB.</p></details>
     <p role="status" class="settings-status" data-status></p><div data-list class="settings-backup-list"></div>`;
   root.append(section);
   const note = section.querySelector('[data-status]'), enabled = section.querySelector('[data-enabled]'), save = section.querySelector('[data-save]'), refresh = section.querySelector('[data-refresh]'), list = section.querySelector('[data-list]');
@@ -88,7 +88,7 @@ export function setupRecoveryBackups({ endpoint, root }) {
   }
   function render() {
     enabled.checked = state.settings.enabled; list.replaceChildren();
-    if (!state.backups.length) text('p', state.settings.enabled ? 'Waiting for the first backup. On a Chromebook, open Writing → Backup & recovery → Back up my documents. On Windows, leave BodeeGuard open and connected.' : 'Backups are off. Turn them on above to protect local writing and planners.', list);
+    if (!state.backups.length) text('p', state.settings.enabled ? 'Waiting for the first backup. On an updated iPad or Chromebook, open Writing → Backup & recovery → Back up writing and planner. On Windows, leave BodeeGuard open and connected.' : 'Backups are off. Turn them on above to protect local writing and planners.', list);
     for (const backup of state.backups) {
       const devices = state.devices.filter(device => device.student_id === backup.studentId &&
         !(device.restoreScope === 'writing' && backup.assignments > 0));
@@ -99,13 +99,13 @@ export function setupRecoveryBackups({ endpoint, root }) {
       const target = document.createElement('select'); target.className = 'admin-input'; target.setAttribute('aria-label', 'Computer to restore onto'); targetLabel.append(target);
       targetLabel.hidden = !devices.length;
       for (const device of devices) { const option = document.createElement('option'); option.value = device.id; option.textContent = device.name; target.append(option); }
-      if (!devices.length) text('p', backup.assignments > 0 ? 'Connect a Windows computer to this child to recover planner assignments.' : 'Connect a Windows computer, Chromebook or iPad to this child to recover writing.', card);
+      if (!devices.length) text('p', 'Assign a Windows computer, updated iPad or Chromebook to this child to recover their work.', card);
       const buttons = document.createElement('div'); buttons.className = 'settings-backup-actions'; card.append(buttons);
       const restore = text('button', 'Restore copies', buttons); restore.type = 'button'; restore.className = 'btn btn-primary'; restore.disabled = !devices.length;
       restore.addEventListener('click', () => {
         if (busy || !confirm('Restore copies of this saved work on the selected computer?')) return;
-        const chromebook = devices.find(device => device.id === target.value)?.restoreScope === 'writing';
-        const message = chromebook ? 'On the selected Chromebook, open Writing → Backup & recovery → Restore parent’s selected copy.' : 'Recovery requested. On the selected computer, close Writing and the planner and return to the dashboard.';
+        const destination = devices.find(device => device.id === target.value);
+        const message = ['chromeos','ipados'].includes(destination?.platform) ? 'On the selected device, open Writing → Backup & recovery → Restore parent’s selected copy.' : 'Recovery requested. On the selected computer, close Writing and the planner and return to the dashboard.';
         void perform('restore', { id: backup.id, deviceId: target.value }, message);
       });
       const download = text('button', 'Download backup', buttons); download.type = 'button'; download.className = 'btn btn-secondary';
@@ -133,7 +133,7 @@ export function setupRecoveryBackups({ endpoint, root }) {
       const child = device?.student_name || 'Child';
       if (restore.state === 'applied') text('p', `${child}’s work was recovered on ${new Date(restore.completed_at).toLocaleString()}.`, list);
       else if (!device) text('p', 'The selected computer is unavailable. Choose another computer to finish recovery.', list);
-      else if (device.restoreScope === 'writing') text('p', `On ${device.name}, open Writing → Backup & recovery → Restore parent’s selected copy.`, list);
+      else if (['chromeos','ipados'].includes(device.platform)) text('p', `On ${device.name}, open Writing → Backup & recovery → Restore parent’s selected copy.`, list);
       else text('p', `Waiting for ${device.name} to return to the BodeeGuard dashboard.`, list);
     }
     window.lucide?.createIcons?.();
