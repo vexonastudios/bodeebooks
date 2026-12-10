@@ -99,7 +99,7 @@ export function setupRecoveryBackups({ endpoint, root }) {
       const target = document.createElement('select'); target.className = 'admin-input'; target.setAttribute('aria-label', 'Computer to restore onto'); targetLabel.append(target);
       targetLabel.hidden = !devices.length;
       for (const device of devices) { const option = document.createElement('option'); option.value = device.id; option.textContent = device.name; target.append(option); }
-      if (!devices.length) text('p', backup.assignments > 0 ? 'Connect a Windows computer to this child to recover planner assignments.' : 'Connect a Windows computer or Chromebook to this child to recover writing.', card);
+      if (!devices.length) text('p', backup.assignments > 0 ? 'Connect a Windows computer to this child to recover planner assignments.' : 'Connect a Windows computer, Chromebook or iPad to this child to recover writing.', card);
       const buttons = document.createElement('div'); buttons.className = 'settings-backup-actions'; card.append(buttons);
       const restore = text('button', 'Restore copies', buttons); restore.type = 'button'; restore.className = 'btn btn-primary'; restore.disabled = !devices.length;
       restore.addEventListener('click', () => {

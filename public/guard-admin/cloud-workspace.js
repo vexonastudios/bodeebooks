@@ -7,7 +7,7 @@ import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-previ
 import './cloud-push-client.js';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
-import { setupRecoveryBackups } from './cloud-retention.js';
+import { setupRecoveryBackups } from './cloud-retention.js?v=20261210-ipad-papers';
 import { parentActionFeedback } from './cloud-action-feedback.js';
 import { createControlQueue, isIndependentControl, applyControlResult } from './cloud-control-queue.js?v=20261206-daily-spelling';
 import { setupWeeklyActivity } from './cloud-weekly-activity.js';
@@ -39,7 +39,7 @@ import { setupCloudGeography } from './cloud-geography.js';
 import { setupCloudSpanish } from './cloud-spanish.js';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js';
 import { setupCloudScreenshots } from './cloud-screenshots.js?v=20261206-daily-spelling';
-import { setupMonitoring } from './cloud-monitoring.js?v=20261210-family-assignments';
+import { setupMonitoring } from './cloud-monitoring.js?v=20261210-ipad-papers';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
 import { setupCloudSpelling } from './cloud-spelling.js?v=20261005-multi1';
 import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';

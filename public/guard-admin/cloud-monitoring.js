@@ -458,7 +458,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
       toggle.setAttribute('aria-pressed',String(enabled));
       buttons.append(toggle);
     }
-    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+'Open an activity below to assign work and review your child’s results. '+(kind==='Chromebook'?'Children can send Writing to your Papers.':'Writing drafts stay on this iPad.')));
+    details.append(buttons,node('p','',(kind==='Chromebook'?'Assign Abeka and other websites in Daily Plan. The isolated Chromebook app allows all pages on each approved host, even with practice off. Family Games and the three media libraries use your child’s shared allowances. ':'Assign Abeka Academy in Daily Plan for the updated iPad pilot. Music, Videos and Audiobooks use the shared family libraries. ')+'Open an activity below to assign work and review your child’s results. '+'Children using the updated pilot can send Writing to your Papers.'));
     if(device.platform==='ipados' && navigate){
       details.append(button('Manage schoolwork in Daily Plan','calendar-days',()=>navigate('daily-plan'),'btn btn-secondary'));
     }
