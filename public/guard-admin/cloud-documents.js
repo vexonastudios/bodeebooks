@@ -49,7 +49,7 @@ export function setupCloudDocuments({ request, gradePaper, getStudents, navigate
   const body = documentNode('textarea', 'admin-input'); body.rows = 10; body.maxLength = 100000;
   const textFields = documentNode('div', 'cloud-document-send-text'); textFields.hidden = false; fileField.hidden = true;
   textFields.append(field('Document title', title), field('Write or paste the document text', body));
-  const help = documentNode('p', 'cloud-note', 'Editable documents open in Writing → Documents from parent on your child’s Windows computer. Word imports the text. PDFs and photos open in My Papers.');
+  const help = documentNode('p', 'cloud-note', 'Editable documents open in Writing → Documents from parent on updated Windows, iPad and Chromebook apps. Word imports the text. PDFs and photos open in My Papers on Windows.');
   const sendStatus = documentNode('p', 'cloud-note'); sendStatus.setAttribute('role','status');
   const submit = documentButton('Send document', 'send', () => {} ,'btn btn-primary'); submit.type = 'submit';
   const cancel = documentButton('Cancel', 'x', () => { sendPanel.hidden = true; sendDocument.focus(); });
@@ -110,7 +110,7 @@ export function setupCloudDocuments({ request, gradePaper, getStudents, navigate
       const name = getStudents().find(child => child.id === delivery.studentId)?.name || 'Your child';
       const editable = delivery.text !== undefined;
       delivery = null; picker.value = title.value = body.value = '';
-      sendStatus.textContent = 'Sent to ' + name + '. On their Windows computer, open ' + (editable ? 'Writing → Documents from parent, then choose the document to edit it.' : 'My Papers → Check papers.');
+      sendStatus.textContent = 'Sent to ' + name + '. ' + (editable ? 'Open Writing → Documents from parent, then choose the document to edit it.' : 'On their Windows computer, open My Papers → Check papers.');
       void load(true);
     } catch (error) { sendStatus.textContent = error.message + (delivery ? ' Keep this page open and retry the same document.' : ''); }
     finally { sending = false; sendingControls(); }
