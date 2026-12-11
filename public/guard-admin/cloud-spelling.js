@@ -379,7 +379,7 @@ function setupSpelling() {
   const heading=document.querySelector('#tab-spelling h1');if(heading){heading.textContent='Spelling';const intro=heading.nextElementSibling;if(intro?.tagName==='P')intro.textContent='Scan a photo or type in your child’s spelling words.';}
   const add=byId('spelling-add-list');if(add){for(const child of add.childNodes)if(child.nodeType===Node.TEXT_NODE)child.textContent=' New List';}
 
-  byId('spelling-add-list')?.addEventListener('click', () => openModal());
+  byId('spelling-add-list')?.addEventListener('click', openNewList);
   byId('spelling-list-cancel')?.addEventListener('click', closeModal);
   byId('spelling-list-save')?.addEventListener('click', saveList);
   byId('spelling-list-archive')?.addEventListener('click', archiveList);
@@ -428,5 +428,22 @@ const previous=button('Newer weekly lists',async()=>{offset=Math.max(0,offset-10
 byId('spelling-admin-status').after(retry);byId('spelling-list-grid').after(previous,next);setupSpelling();
 byId('spelling-list-status').addEventListener('change',()=>recipients.setActive(byId('spelling-list-status').value==='active'));
 window.addEventListener('beforeunload',event=>{if(pending||saving){event.preventDefault();event.returnValue='';}});
-return{async openScanner(){if(!data.students.length){const students=getStudents().filter(student=>!student.archived_at);if(students.length){data={...data,students,date:getActivityDate()||data.date};populateSelectors();}}if(!data.students.length)await (loadingRequest||loadSpellingTab());if(!active)return;if(!data.students.length){notice('Add a child in Students first.');return;}openModal();(recipients.root.querySelector('input:not(:disabled)')||byId('spelling-list-student')).focus();},update(){},setActive(value){active=value;if(active&&!loading){loading=true;loadingRequest=loadSpellingTab().finally(()=>{loading=false;loadingRequest=null;});}if(!active)closeModal();}};
+async function openNewList() {
+  if (!data.students.length) {
+    const students = getStudents().filter(student => !student.archived_at);
+    if (students.length) {
+      data = {...data, students, date: getActivityDate() || data.date};
+      populateSelectors();
+    } else {
+      await (loadingRequest || loadSpellingTab());
+    }
+  }
+  if (!active) return;
+  if (!data.students.length) { notice('Check that your children have loaded in Students.'); return; }
+  openModal();
+  if (byId('spelling-list-modal').classList.contains('active')) {
+    (recipients.root.querySelector('input:not(:disabled)') || byId('spelling-list-student')).focus();
+  }
+}
+return{openScanner:openNewList,update(){},setActive(value){active=value;if(active&&!loading){loading=true;loadingRequest=loadSpellingTab().finally(()=>{loading=false;loadingRequest=null;});}if(!active)closeModal();}};
 }

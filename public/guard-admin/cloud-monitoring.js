@@ -443,7 +443,7 @@ export function setupMonitoring({getSnapshot,mutate,inspectIPad,navigate,openMes
     details.append(summary,node('p','','On allows practice on this '+kind+'. Daily Plan can still block shared subjects. Bible and Math Practice use these switches alone.'));
     const buttons=node('div');
     buttons.style.cssText='display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0';
-    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',quizzes:'Family Quizzes',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing',music:'Music',videos:'Videos',audiobooks:'Audiobooks'};
+    const labels={spelling:'Spelling',vocabulary:'Vocabulary',typing:'Typing School',spanish:'Spanish',geography:'US Geography',science:'Science Spelling',logic:'Logic',quizzes:'Family Quizzes',poems:'Poems',math:'Math Practice',bible:'Bible',notebook:'Writing','coloring-studio':'Coloring Studio',music:'Music',videos:'Videos',audiobooks:'Audiobooks'};
     if(device.platform==='chromeos')labels.games='Family Games';
     const change=(label,id,allow)=>control(label,'computer-command',{kind:device.platform==='chromeos'?'chromeos-activity':'ipad-activity',deviceId:device.id,
       studentId:student.id,revision:Number(device.revision),subjectId:id,unlocked:allow});
