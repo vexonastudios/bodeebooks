@@ -10,6 +10,21 @@ class CloudApiError extends Error { constructor(message, status) { super(message
 const origin = 'https://www.bodeebooks.com';
 const deviceId = '10000000-0000-4000-8000-000000000001';
 
+test('chores forwards the selected date and scope without caller-controlled refunds', async () => {
+  const calls = [];
+  const route = load('bridge/route.ts', { api: async (path, init) => {
+    calls.push({path, body: JSON.parse(init.body)});
+    return {items: [], history: [{id: deviceId, date: '2026-11-04', penaltyAmount: 10, penaltyRefunded: true}]};
+  }});
+  for (const operation of ['excuse', 'excuse-through-today', 'refund']) {
+    const input = {operation, id: deviceId, date: '2026-11-04', requestId: crypto.randomUUID(), ...(operation === 'refund' ? {} : {revision: 7})};
+    const result = await route.POST(request({action: 'chores', ...input, householdId: 'ignored', penaltyAmount: 1000}));
+    assert.equal(result.status, 200);
+    assert.deepEqual(calls.at(-1), {path: '/chores', body: input});
+    assert.equal((await result.json()).history[0].penaltyAmount, 10);
+  }
+});
+
 test('White Noise bridge restores every parent operation without forwarding caller authority', async () => {
   const calls = [], route = load('bridge/route.ts', { api: async (path, init) => { calls.push({path, body: JSON.parse(init.body)}); return {saved: true}; } });
   for (const operation of ['list', 'enabled', 'begin', 'finish', 'preview', 'remove']) {
@@ -31,7 +46,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261125-support-reply/);
+  assert.match(html, /cloud-workspace\.js\?v=20261212-chores/);
   const connect = result.headers.get('content-security-policy').split(';').find(part => part.trim().startsWith('connect-src')).trim().split(/\s+/);
   assert.ok(connect.includes('https://bodeeguard-cloud-assets.james-7f8.workers.dev'));
   assert.ok(!connect.includes('*') && !connect.includes('https:'));
@@ -420,7 +435,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261125-support-reply/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261212-chores/, 'current controls replace an already-versioned generated bundle');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
 });

@@ -49,17 +49,45 @@ export function chorePresetDefinition(preset,date) {
 const node = (tag, text = '', cls = '') => { const el=document.createElement(tag);el.textContent=text;el.className=cls;return el; };
 const icon = name => {const el=node('i','','chore-icon');el.dataset.lucide=name;el.setAttribute('aria-hidden','true');return el;};
 const paintIcons = () => window.lucide?.createIcons();
-const buttonIcons = {'Add chore':'plus','Temporary chore exception':'key-round','Refresh':'refresh-cw','Retry saved change':'rotate-cw','Refresh without retrying':'refresh-cw','Open chores':'arrow-right','Open Settings':'settings','Approve':'check','Mark done':'check','Mark completed early':'check-check','Send back':'undo-2','Excuse this date':'calendar-check','Excuse & refund this date':'calendar-check','Excuse missed dates through today':'calendar-check','Edit':'pencil','Stop assigning':'archive','Refund missed deduction':'undo-2','Cancel':'x'};
+const buttonIcons = {'Add chore':'plus','Temporary chore exception':'key-round','Refresh':'refresh-cw','Retry saved change':'rotate-cw','Refresh without retrying':'refresh-cw','Open chores':'arrow-right','Open Settings':'settings','Approve':'check','Mark done':'check','Mark completed early':'check-check','Send back':'undo-2','Excuse':'calendar-check','Excuse & refund':'calendar-check','Edit':'pencil','Stop assigning':'archive','Refund only':'undo-2','Cancel':'x'};
 const button = (label, action, cls='btn btn-secondary', glyph=buttonIcons[label]) => {const el=node('button','',cls);if(glyph)el.append(icon(glyph));el.append(node('span',label));el.type='button';el.onclick=()=>void action();return el;};
 const section = (form,title,glyph,copy='') => {const el=node('fieldset','','chore-form-section'),heading=node('legend',title);heading.prepend(icon(glyph));el.append(heading);if(copy)el.append(node('p',copy,'chore-help'));form.append(el);return el;};
 const targets = [['videos','Videos'],['games','Games & reward websites'],['music','Music'],['audiobooks','Audiobooks']];
 const names = {submitted:'Waiting for approval',upcoming:'Upcoming',overdue:'Overdue',returned:'Please try again',open:'To do',approved:'Done',excused:'Excused',finished:'Schedule finished'};
 
+const coinLabel=count=>`${count} coin${Number(count)===1?'':'s'}`;
+function timeLabel(value){
+  const [hour,minutes]=value.split(':');
+  return `${Number(hour)%12||12}:${minutes} ${Number(hour)<12?'AM':'PM'}`;
+}
+function prettyNote(note){
+  return note?.replace(/^Excused through (\d{4}-\d{2}-\d{2})\.$/,(_,date)=>`Excused through ${dayLabel(date)}.`);
+}
+function dayLabel(date,weekday=false){
+  // Calendar days already use the family's time zone. Don't shift them on a travelling parent's phone.
+  return new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',weekday:weekday?'short':undefined,month:'short',day:'numeric',year:'numeric'});
+}
+// Preview only. The service evaluates the schedule and all deductions under the household lock.
+function nextDateThrough(row,today){
+  const def=row.nextDefinition||row.definition;
+  const next=new Date(row.date+'T12:00:00Z');
+  next.setUTCDate(next.getUTCDate()+1);
+  const first=new Date(def.startDate+'T12:00:00Z');
+  if(first>next)next.setTime(first.getTime());
+  for(let i=0;i<7;i++){
+    const day=next.toISOString().slice(0,10);
+    if(day>today||def.endDate&&day>def.endDate)return null;
+    if(def.days.length?def.days.includes(next.getUTCDay()):day===def.startDate)return day;
+    next.setUTCDate(next.getUTCDate()+1);
+  }
+  return null;
+}
+
 export function setupCloudChores({endpoint,navigate}) {
   const root=document.getElementById('tab-chores');if(!root)return {setActive(){},refresh(){}};
-  const css=node('link');css.rel='stylesheet';css.href='/guard-admin/cloud-chores.css';document.head.append(css);
-  let data=null,busy=false,view='today',request=null,lastRead=0,active=false,lastChildren=[];
-  const status=node('p','','chore-status');status.setAttribute('role','status');
+  const css=node('link');css.rel='stylesheet';css.href='/guard-admin/cloud-chores.css?v=20261212-refunds';document.head.append(css);
+  let data=null,saving=false,reading=false,readVersion=0,view='today',request=null,lastRead=0,active=false,lastChildren=[];
+  const status=node('div','','chore-status');status.setAttribute('role','status');
   const tools=node('div','','chore-actions chore-toolbar'),tabs=node('div','','chore-tabs'),list=node('div','','chore-list');
   tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Chore views');
   const settings=node('section','','cloud-panel chore-settings'),choice=node('p');
@@ -69,22 +97,26 @@ export function setupCloudChores({endpoint,navigate}) {
   document.querySelector('#tab-settings .tab-header')?.after(settings);
   const summary=button('Chores & Routines',()=>navigate('chores'),'cloud-panel chore-summary');summary.hidden=true;
   document.querySelector('#overview-grid')?.before(summary);
-  const refresh=button('Refresh',()=>load(true));
-  const retry=button('Retry saved change',()=>change(request));retry.hidden=true;
-  const discard=button('Refresh without retrying',()=>{request=null;retry.hidden=discard.hidden=true;return load(true);});discard.hidden=true;
-  tools.append(button('Add chore',()=>library(), 'btn btn-primary'),button('Temporary chore exception',()=>exception()),refresh);
-  for(const [id,label,glyph] of [['today','Today','sun'],['pending','Needs approval','clipboard-check'],['schedule','Schedule','calendar-days'],['history','History','history']]){
+  const refresh=button('Refresh',()=>{if(!request){notice();return load(true);}},'btn btn-secondary chore-refresh');
+  refresh.title='Refresh chores';
+  const retry=button('Retry saved change',()=>change(request));
+  const discard=button('Refresh without retrying',()=>{request=null;notice();return load(true);});
+  const exceptionButton=button('Allow a break',()=>exception(),'btn btn-secondary','key-round');
+  exceptionButton.title='Allow a temporary chore exception';
+  tools.append(button('Add chore',()=>library(),'btn btn-primary'),exceptionButton,refresh);
+  for(const [id,label,glyph] of [['today','Today','sun'],['pending','Review','clipboard-check'],['schedule','Schedule','calendar-days'],['history','History','history']]){
     const tab=button(label,()=>{view=id;render();},'btn chore-tab',glyph);tab.dataset.view=id;tabs.append(tab);
   }
-  const header=node('header','','chore-header'),heading=node('div','','chore-heading'),titleIcon=node('div','','chore-title-icon'),intro=node('div');
-  titleIcon.append(icon('list-checks'));intro.append(node('p','FAMILY LIFE','chore-eyebrow'),node('h1','Chores & Routines'),node('p','Build everyday habits, celebrate follow-through, and keep track together.','chore-description'));heading.append(titleIcon,intro);
+  const header=node('header','','chore-header'),heading=node('div','','chore-heading'),intro=node('div'),dateLine=node('p','','chore-description');
+  intro.append(node('h1','Chores & Routines'),dateLine);heading.append(intro);
   header.append(heading,tools);
-  const help=node('p','Chores are separate from school goals. Only the rewards you select pause while a required chore is unfinished.','chore-page-help');help.prepend(icon('info'));
-  const feedback=node('div','','chore-feedback');feedback.append(status,retry,discard);
-  const libraryBanner=node('section','','chore-library-banner'),libraryCopy=node('div');libraryBanner.hidden=true;
-  libraryCopy.append(node('h2','Ready-made chores & routines'),node('p','40 everyday tasks with icons, instructions, and suggested schedules. Make them your own.'));
-  libraryBanner.append(icon('layout-grid'),libraryCopy,button('Browse chore library',()=>library(),'btn btn-secondary','plus'));
-  root.replaceChildren(header,help,feedback,libraryBanner,tabs,list);paintIcons();
+  const childFilter=node('select','','admin-input chore-filter');
+  childFilter.setAttribute('aria-label','Show chores for');
+  childFilter.onchange=()=>render();
+  const controls=node('div','','chore-controls');controls.append(tabs,childFilter);
+  const feedback=node('div','','chore-feedback'),dismiss=button('Dismiss',()=>notice(),'btn btn-secondary chore-dismiss','x');
+  feedback.append(status,dismiss,retry,discard);feedback.hidden=true;
+  root.replaceChildren(header,controls,feedback,list);paintIcons();
   const nav=document.querySelector('.sidebar [data-tab="chores"]');
   function updateCards(){
     for(const card of document.querySelectorAll('.monitor-card[data-student-id]')){
@@ -98,7 +130,7 @@ export function setupCloudChores({endpoint,navigate}) {
   }
   function showVisibility(){
     const enabled=data?.enabled===true;
-    if(nav)nav.hidden=!enabled;summary.hidden=!enabled;tools.hidden=tabs.hidden=libraryBanner.hidden=!enabled;
+    if(nav)nav.hidden=!enabled;summary.hidden=!enabled;tools.hidden=controls.hidden=!enabled;
     choice.textContent=enabled?'Chores are on for your family. School completion and its coins stay separate.':'Optional: assign chores, reward completion, and require chores before entertainment. Chores are currently off.';
     toggle.replaceChildren(icon(enabled?'toggle-right':'toggle-left'),node('span',enabled?'Turn chores off':'Use Chores & Routines'));
     const mobile=document.querySelector('#tab-mobile-more .chore-mobile-entry');
@@ -107,6 +139,16 @@ export function setupCloudChores({endpoint,navigate}) {
   }
   function render(){
     if(!data)return;showVisibility();updateCards();list.replaceChildren();
+    dateLine.textContent=`${dayLabel(data.date,true)} · ${data.timeZone.replaceAll('_',' ')}`;
+    const selected=childFilter.value;
+    childFilter.hidden=data.students.length<2;
+    childFilter.replaceChildren(new Option('All children',''),...data.students.map(student=>new Option(student.name,student.id)));
+    if(data.students.some(student=>student.id===selected))childFilter.value=selected;
+    const matches=row=>!childFilter.value||row.studentId===childFilter.value;
+    const waiting=data.items.filter(row=>matches(row)&&row.status==='submitted').length;
+    const review=tabs.querySelector('[data-view=pending]');
+    review.querySelector('span').textContent=waiting?`Review (${waiting})`:'Review';
+    review.setAttribute('aria-label',`Review chores, ${waiting} waiting for approval`);
     const summaryText=`Chores · ${data.items.filter(r=>r.status==='submitted').length} waiting for approval · ${data.items.filter(r=>r.blocking).length} requiring attention`;
     summary.setAttribute('aria-label',summaryText);summary.title=summaryText;
     summary.replaceChildren(icon('list-checks'),node('span',summaryText,'chore-summary-copy'),node('span','Chores','mobile-overview-shortcut-label cloud-mobile-only'),icon('chevron-right'));
@@ -114,21 +156,31 @@ export function setupCloudChores({endpoint,navigate}) {
     if(!data.enabled){emptyState('Start a routine that works for your family','Enable Chores & Routines in Settings to get started.','list-checks',button('Open Settings',()=>navigate('settings')));paintIcons();return;}
     const old=(data.computers||[]).filter(c=>c.studentId&&c.protocol!==1);
     if(old.length){const warning=node('aside','','chore-warning'),copy=node('div');copy.append(node('strong','Some computers need an update'),node('p',`${old.map(c=>c.name).join(', ')}. These computers have not confirmed support for pausing entertainment.`));warning.append(icon('triangle-alert'),copy);list.append(warning);}
-    const rows=view==='history'?data.history.filter(r=>['approved','excused'].includes(r.status)):data.items.filter(r=>view==='schedule'||view==='pending'&&r.status==='submitted'||view==='today'&&r.date&&r.date<=data.date);
-    if(!rows.length){const content={today:['No chores to do today','Add a chore with a time, a coin reward, and the children who will do it.','list-checks'],pending:['All caught up','Nothing is waiting for approval. Chores your children check off will appear here.','clipboard-check'],schedule:['Make room for a new routine','No chores scheduled. Add a one-time task or a chore that repeats each week.','calendar-days'],history:['Every little job adds up','Completed and excused chores will appear here.','history']}[view];emptyState(...content,...(['today','schedule'].includes(view)?[button('Add chore',()=>library(),'btn btn-primary')]:[]));}
+    const rows=view==='history'?data.history.filter(r=>matches(r)&&['approved','excused'].includes(r.status)):data.items.filter(r=>matches(r)&&(view==='schedule'||view==='pending'&&r.status==='submitted'||view==='today'&&r.date&&r.date<=data.date));
+    if(!rows.length){const content={today:['No chores to do today','See future chores in Schedule or past dates in History.','list-checks'],pending:['All caught up','Nothing is waiting for approval. Chores your children check off will appear here.','clipboard-check'],schedule:['Make room for a new routine','No chores scheduled. Add a one-time task or a chore that repeats each week.','calendar-days'],history:['Every little job adds up','Completed and excused chores will appear here.','history']}[view];emptyState(...content,...(['today','schedule'].includes(view)?[button('Add chore',()=>library(),'btn btn-primary')]:[]));}
     for(const row of rows){
       const card=node('article','','cloud-panel chore-card'),def=row.definition,child=data.students.find(s=>s.id===row.studentId)?.name||'Child';
       card.dataset.status=row.status;
       const top=node('div','','chore-card-top'),person=node('div','','chore-person'),avatar=node('span',child.slice(0,1).toUpperCase(),'chore-avatar'),state=node('span',names[row.status]||row.status,'chore-state');avatar.setAttribute('aria-hidden','true');person.append(avatar,node('span',child));state.prepend(icon(({submitted:'clock-3',upcoming:'calendar-clock',overdue:'circle-alert',returned:'undo-2',approved:'circle-check',excused:'calendar-check',finished:'calendar-check'})[row.status]||'circle'));top.append(person,state);
-      const schedule=node('p',`${row.date||'Finished'} · ${def.startTime}${def.dueTime?`–${def.dueTime}`:''}`,'chore-schedule');schedule.prepend(icon('clock-3'));
-      const reward=node('div','','chore-reward'),earned=node('span',`+${def.coins} coins when done`);earned.prepend(icon('coins'));reward.append(earned);if(def.missedCoins)reward.append(node('small',`Up to −${def.missedCoins} if not checked off by the deadline`));
+      const schedule=node('p',row.date?`${dayLabel(row.date,true)} · ${timeLabel(def.startTime)}${def.dueTime?' – '+timeLabel(def.dueTime):''}`:'Finished','chore-schedule');
+      schedule.prepend(icon('clock-3'));
+      const reward=node('div','','chore-reward'),refundable=row.penaltyAmount>0&&!row.penaltyRefunded;
+      if(def.coins&&row.status!=='excused'&&row.status!=='finished'){
+        const earned=node('span',`+${coinLabel(def.coins)} ${row.status==='approved'?'earned':'when done'}`);
+        earned.prepend(icon('coins'));reward.append(earned);
+      }
+      if(row.penaltyAssessed){
+        const text=row.penaltyRefunded&&row.penaltyAmount>0?`${coinLabel(row.penaltyAmount)} refunded`:refundable?`−${coinLabel(row.penaltyAmount)} deducted`:'No coins deducted';
+        reward.append(node('small',text,row.penaltyRefunded?'refunded':refundable?'deducted':''));
+      }else if(def.missedCoins&&view!=='history'&&row.date){
+        reward.append(node('small',`Up to −${def.missedCoins} if missed`));
+      }
       const choreTitle=node('h2',def.title,'chore-card-title');choreTitle.prepend(icon(CHORE_LIBRARY.find(p=>p.title.toLocaleLowerCase()===def.title.toLocaleLowerCase())?.icon||'list-checks'));
-      card.append(top,choreTitle,schedule,node('p',data.timeZone,'chore-timezone'),reward);
-      if(row.penaltyAssessed)card.append(node('p',row.penaltyRefunded?'Missed check-in deduction refunded.':row.penaltyAmount?`${row.penaltyAmount} coins deducted for the missed check-in.`:'Missed check-in recorded; no coins were available to deduct.'));
-      if(def.instructions)card.append(node('p',def.instructions,'chore-instructions'));if(row.note)card.append(node('p',row.note,'chore-note'));
-      if(def.targets.length){const restriction=node('p',`${def.targets.map(t=>targets.find(v=>v[0]===t)?.[1]).join(', ')} pause at ${def.blockFrom==='due'?def.dueTime:def.startTime} until ${def.approvalRequired?'approved':'done'}.`,'chore-restriction');restriction.prepend(icon('lock-keyhole'));card.append(restriction);}
+      card.append(top,choreTitle,schedule,reward);
+      if(def.instructions)card.append(node('p',def.instructions,'chore-instructions'));if(row.note)card.append(node('p',prettyNote(row.note),'chore-note'));
+      if(view!=='history'&&row.date&&def.targets.length){const restriction=node('p',`${def.targets.map(t=>targets.find(v=>v[0]===t)?.[1]).join(', ')} pause at ${timeLabel(def.blockFrom==='due'?def.dueTime:def.startTime)} until ${def.approvalRequired?'approved':'done'}.`,'chore-restriction');restriction.prepend(icon('lock-keyhole'));card.append(restriction);}
       if(row.nextDefinition)card.append(node('p','Future changes are saved. The current chore keeps its original requirements.'));
-      const actions=node('div','','chore-actions');
+      const actions=node('div','','chore-actions'),more=node('div','','chore-actions chore-more');
       const decide=(operation,note)=>change({operation,id:row.id,date:row.date,revision:row.revision,...(note?{note}:{})});
       if(view!=='history'){
         if(row.available||row.date===data.date){
@@ -136,32 +188,148 @@ export function setupCloudChores({endpoint,navigate}) {
           actions.append(button(row.status==='submitted'?'Approve':early?'Mark completed early':'Mark done',()=>early?
             noteDialog('Mark chore completed early',`Confirm ${child} finished “${def.title}” before its scheduled start. This awards ${def.coins} coins now and clears this occurrence.`,()=>decide('approve')):
             decide('approve'),'btn btn-primary'));
-          if(early)card.append(node('p','You can confirm a chore finished early today. Children can check it off when its scheduled time begins.','chore-early-help'));
           if(row.status==='submitted')actions.append(button('Send back',()=>noteDialog('Send chore back','Explain what still needs doing.',note=>decide('return',note))));
           if(row.available){
-            actions.append(button(row.penaltyAmount>0&&!row.penaltyRefunded?'Excuse & refund this date':'Excuse this date',()=>decide('excuse')));
-            if(row.date<data.date)actions.append(button('Excuse missed dates through today',()=>noteDialog('Excuse missed dates','This forgives outstanding chore dates through today and refunds any missed check-in deduction for the current occurrence.',()=>decide('excuse-through-today'))));
+            const excuse=button(refundable?'Excuse & refund':'Excuse',()=>excuseDialog(row,child,decide));
+            (row.status==='submitted'?more:actions).append(excuse);
           }
         }
-        if(row.date)actions.append(button('Edit',()=>editor(row)));
-        actions.append(button('Stop assigning',()=>noteDialog('Stop this chore','This removes unfinished restrictions and stops future repeats. Earned coins stay unchanged.',()=>decide('archive'))));
+        if(row.date)more.append(button('Edit',()=>editor(row)));
+        more.append(button('Stop assigning',()=>noteDialog('Stop this chore','This removes unfinished restrictions and stops future repeats. Earned coins stay unchanged.',()=>decide('archive'))));
       }
-      if(row.penaltyAmount>0&&!row.penaltyRefunded)actions.append(button('Refund missed deduction',()=>noteDialog('Refund missed deduction',`Return ${row.penaltyAmount} coins to ${child}? This is useful when the chore was done but not checked off.`,()=>change({operation:'refund',id:row.id,date:row.date}))));
-      card.append(actions);list.append(card);
+      if(refundable){
+        const copy=`Return ${coinLabel(row.penaltyAmount)} to ${child} for ${dayLabel(row.date)}? This keeps the chore’s status unchanged.`;
+        const refund=button('Refund only',()=>{
+          const {el,form}=dialog('Refund only');
+          form.append(node('p',copy));finishDialog(el,form,()=>change({operation:'refund',id:row.id,date:row.date}),'Refund coins');
+        });
+        if(view==='history')actions.append(refund);else more.prepend(refund);
+      }
+      if(more.childElementCount){
+        const menu=button('More',()=>{more.hidden=!more.hidden;menu.setAttribute('aria-expanded',String(!more.hidden));},'btn btn-secondary chore-menu','ellipsis');
+        more.hidden=true;menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label',`More options for ${child} · ${def.title}`);
+        top.append(menu);
+      }
+      card.append(actions,more);list.append(card);
     }
     paintIcons();
   }
   function emptyState(title,copy,glyph,action){const empty=node('section','','chore-empty'),art=node('div','','chore-empty-icon');art.append(icon(glyph));empty.append(art,node('h2',title),node('p',copy));if(action)empty.append(action);list.append(empty);}
-  async function call(input){const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'chores',...input}),signal:AbortSignal.timeout(15000)});const result=await response.json();if(!response.ok)throw Error(result.error||'Chores could not be loaded.');return result;}
-  async function load(force=false){if(busy||!force&&Date.now()-lastRead<(data?.enabled?30000:300000))return;busy=true;refresh.disabled=toggle.disabled=true;try{data=await call({operation:'list'});lastRead=Date.now();status.textContent='';render();}catch(error){status.textContent=error.message;}finally{busy=false;refresh.disabled=toggle.disabled=false;}}
+  function notice(title='',detail='',kind='success'){
+    feedback.hidden=!title;
+    feedback.dataset.kind=kind;
+    status.replaceChildren();
+    if(title)status.append(node('strong',title));
+    if(detail)status.append(node('p',detail));
+    retry.hidden=discard.hidden=!request;dismiss.hidden=!!request;
+    if(!title||!active)return;
+    requestAnimationFrame(()=>{
+      if(!active||feedback.hidden||document.querySelector('.chore-dialog[open]'))return;
+      const bounds=feedback.getBoundingClientRect();
+      if(bounds.top<90||bounds.bottom>window.innerHeight-90)feedback.scrollIntoView({block:'center'});
+    });
+  }
+  function receipt(input,previous){
+    const isExcuse=['excuse','excuse-through-today'].includes(input.operation);
+    if(!isExcuse&&input.operation!=='refund')return notice('Saved.');
+    const sameDate=r=>r.id===input.id&&r.date===input.date;
+    const current=data.items.find(r=>r.id===input.id);
+    const saved=data.history.find(sameDate)||data.items.find(sameDate);
+    const child=data.students.find(s=>s.id===(saved||previous)?.studentId)?.name||'Child';
+    const date=dayLabel(input.date);
+    const details=[];
+    if(isExcuse&&saved?.status!=='excused')return notice('Check History for this date.',`${child} · ${date}`);
+    if(saved?.penaltyRefunded&&saved.penaltyAmount>0){
+      details.push(`${coinLabel(saved.penaltyAmount)} ${previous?.penaltyRefunded?'already ':''}refunded for ${date}.`);
+    }else if(input.operation==='refund'||previous?.penaltyAmount>0){
+      details.push(`Check the deduction for ${date} in History.`);
+    }
+    if(isExcuse&&current?.date&&current.date>input.date){
+      const next=dayLabel(current.date);
+      if(current.penaltyAmount>0&&!current.penaltyRefunded){
+        details.push(`${next} is also overdue. ${coinLabel(current.penaltyAmount)} ${Number(current.penaltyAmount)===1?'was':'were'} deducted separately.`);
+      }else details.push(`Next chore on ${next}${current.status==='overdue'?' (overdue)':''}.`);
+    }
+    const through=input.operation==='excuse-through-today';
+    const outcome=through?(prettyNote(saved.note)||'Excused through today.'):isExcuse?`${date} excused.`:'Chore unchanged.';
+    notice(`${child} · ${saved?.definition?.title||previous?.definition?.title||'Chore'} · ${outcome}`,details.join(' '));
+  }
+  async function call(input){
+    const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'chores',...input}),signal:AbortSignal.timeout(15000)});
+    const result=await response.json();
+    if(!response.ok)throw Object.assign(Error(result.error||'Chores could not be loaded.'),{status:response.status});
+    return result;
+  }
+  async function load(force=false){
+    if(saving||reading||request||!force&&Date.now()-lastRead<(data?.enabled?30000:300000))return;
+    const version=++readVersion;
+    reading=refresh.disabled=toggle.disabled=true;
+    try{
+      const result=await call({operation:'list'});
+      if(version!==readVersion)return;
+      data=result;lastRead=Date.now();render();
+      if(['conflict','load-error'].includes(feedback.dataset.kind))notice();
+    }catch(error){
+      if(version===readVersion)notice('Could not refresh chores.',error.message,'load-error');
+    }finally{
+      if(version===readVersion)reading=refresh.disabled=toggle.disabled=false;
+    }
+  }
   async function change(input){
-    if(!input)return false;
-    if(busy){status.textContent='Chores are refreshing. Please try again shortly.';return false;}
-    if(request&&input!==request){status.textContent='Retry your saved change or refresh first.';return false;}
-    request=input.requestId?input:{...input,requestId:crypto.randomUUID()};busy=true;root.setAttribute('aria-busy','true');
-    try{data=await call(request);request=null;lastRead=Date.now();status.textContent='Saved. Connected computers will receive the change.';retry.hidden=discard.hidden=true;render();return true;}
-    catch(error){status.textContent=error.message;retry.hidden=discard.hidden=false;return false;}
-    finally{busy=false;root.removeAttribute('aria-busy');}
+    if(!input||saving)return false;
+    if(request&&input!==request){
+      notice('A change is waiting for confirmation.','Retry or refresh before making another change.','error');
+      return false;
+    }
+    // Invalidate a slow background read. It cannot swallow a tap or replace a newer write response.
+    ++readVersion;reading=false;
+    request=request||{...input,requestId:crypto.randomUUID()};
+    const sent=request;
+    const previous=[...(data?.items||[]),...(data?.history||[])].find(r=>r.id===sent.id&&r.date===sent.date);
+    saving=retry.disabled=discard.disabled=refresh.disabled=toggle.disabled=true;
+    root.setAttribute('aria-busy','true');list.inert=true;
+    try{
+      data=await call(sent);request=null;lastRead=Date.now();
+      render();receipt(sent,previous);return true;
+    }catch(error){
+      // Keep the exact request ID on an unknown result so retry cannot pay twice.
+      if(error.status>=400&&error.status<500&&error.status!==408)request=null;
+      if(error.status===409){
+        notice('Chore changed. Refresh to see the latest dates.',error.message,'conflict');
+      }else notice(request?'Save not confirmed.':'Could not save.',error.message,'error');
+      return false;
+    }finally{
+      saving=retry.disabled=discard.disabled=toggle.disabled=false;refresh.disabled=!!request;
+      root.removeAttribute('aria-busy');list.inert=false;
+    }
+  }
+  function excuseDialog(row,child,decide){
+    const refund=row.penaltyAmount>0&&!row.penaltyRefunded;
+    const {el,form}=dialog(refund?'Excuse & refund':'Excuse chore');
+    el.classList.add('chore-excuse');
+    const date=dayLabel(row.date),today=data.date,next=nextDateThrough(row,today);
+    form.append(node('strong',`${child} · ${row.definition.title}`,'chore-excuse-name'));
+    form.append(node('p',refund?`Return ${coinLabel(row.penaltyAmount)} to ${child} for ${date}.`:`Excuse ${date} without awarding completion coins.`));
+    let through;
+    if(next){
+      const group=node('fieldset','','chore-scopes');
+      group.append(node('legend','Which dates?'));form.append(group);
+      const option=(title,copy,checked)=>{
+        const label=node('label'),radio=node('input'),text=node('span');
+        radio.type='radio';radio.name='scope';radio.checked=checked;
+        text.append(node('strong',title),node('small',copy));label.append(radio,text);group.append(label);
+        return radio;
+      };
+      const penalty=(row.nextDefinition||row.definition).missedCoins;
+      option(`${date} only`,`${dayLabel(next)} comes next.${penalty?' If overdue, it can trigger a new deduction.':''}`,true);
+      through=option(`Through today, ${dayLabel(today)}`,'Skip all remaining dates for this chore through today. Keep future dates.',false);
+    }
+    finishDialog(el,form,async()=>{
+      if(data.date!==today)throw Error('The day changed. Cancel and review the dates again.');
+      if(through)form.querySelector('fieldset').disabled=true;
+      try{return await decide(through?.checked?'excuse-through-today':'excuse');}
+      finally{if(through)form.querySelector('fieldset').disabled=false;}
+    },'Confirm');
   }
   function dialog(title){const el=node('dialog','','chore-dialog'),form=node('form'),heading=node('h2',title);heading.id='chore-dialog-'+crypto.randomUUID();heading.prepend(icon('list-checks'));el.setAttribute('aria-labelledby',heading.id);form.append(heading);el.append(form);document.body.append(el);el.addEventListener('close',()=>el.remove());return {el,form};}
   function field(form,label,type,value){const wrap=node('label',label),input=node(type==='textarea'?'textarea':type==='select'?'select':'input');if(input.tagName==='INPUT')input.type=type;input.className='admin-input';if(type!=='select')input.value=value??'';wrap.append(input);form.append(wrap);return input;}
@@ -169,7 +337,18 @@ export function setupCloudChores({endpoint,navigate}) {
   function finishDialog(el,form,save,label='Save',onAnother=null){
     const error=node('p','','chore-form-error');error.setAttribute('role','alert');const actions=node('div','','chore-actions chore-dialog-actions'),submit=node('button','','btn btn-primary');submit.append(icon(label==='Save'?'check':'check-check'),node('span',label));submit.type='submit';const cancel=button('Cancel',()=>el.close()),another=onAnother?node('button','Save & add another','btn btn-secondary chore-save-another'):null;if(another)another.type='submit';actions.append(cancel,submit,...(another?[another]:[]));form.append(error,actions);
     let saving=false;el.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
-    form.onsubmit=async event=>{event.preventDefault();if(saving)return;saving=true;submit.disabled=cancel.disabled=true;if(another)another.disabled=true;const addAnother=another&&event.submitter===another;try{if(await save()){el.close();if(addAnother)onAnother();}else error.textContent=status.textContent;}catch(failure){error.textContent=failure.message;}finally{saving=false;submit.disabled=cancel.disabled=false;if(another)another.disabled=false;}};paintIcons();el.showModal();
+    form.onsubmit=async event=>{
+      event.preventDefault();if(saving)return;
+      saving=true;submit.disabled=cancel.disabled=true;if(another)another.disabled=true;
+      const addAnother=another&&event.submitter===another;
+      try{
+        if(await save()){el.close();if(addAnother)onAnother();}
+        else if(request||feedback.dataset.kind==='conflict')el.close();
+        else error.textContent=status.innerText;
+      }catch(failure){error.textContent=failure.message;}
+      finally{saving=false;submit.disabled=cancel.disabled=false;if(another)another.disabled=false;}
+    };
+    paintIcons();el.showModal();
   }
   function noteDialog(title,copy,save){const {el,form}=dialog(title);form.append(node('p',copy));const note=field(form,'Note (optional)','textarea','');note.maxLength=300;finishDialog(el,form,()=>save(note.value),'Confirm');}
   function disable(){noteDialog('Turn chores off','Chore restrictions stop when each computer receives the update. Assignments, history and earned coins stay saved.',()=>change({operation:'settings',revision:data.revision,enabled:false}));}
