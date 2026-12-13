@@ -1,4 +1,17 @@
 /* Finished pages are reviewed first; uncreated ideas stay compact. */
+#cloud-coloring-studio [hidden] { display: none !important; }
+#cloud-coloring-studio .cloud-coloring-child-settings,
+#cloud-coloring-studio .cloud-coloring-family-settings { margin: 0 0 12px; }
+#cloud-coloring-studio .cloud-coloring-child-settings > summary { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 16px; }
+.cloud-coloring-child-summary { font-size: 14px; color: var(--text-secondary); }
+.cloud-coloring-card h4 { padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; margin: 4px 0 0; }
+#cloud-coloring-studio .cloud-coloring-path { font-size: 14px; line-height: 1.5; margin: 0 0 8px; padding: 12px; border-radius: 10px; color: var(--text-primary); background: rgba(139,123,240,.12); }
+#cloud-coloring-studio .cloud-coloring-card .cloud-coloring-toggle { font-size: 14px; min-height: 44px; }
+@media (max-width: 720px) {
+  #cloud-coloring-studio .cloud-coloring-child-settings > summary { grid-template-columns: 1fr auto; }
+  .cloud-coloring-child-summary { grid-column: 1; }
+  #cloud-coloring-studio .cloud-coloring-child-settings > summary::after { grid-column: 2; grid-row: 1 / span 2; }
+}
 #cloud-coloring-studio { min-width: 0; max-width: 1560px; margin: 0 auto; padding-bottom: 24px; }
 #cloud-coloring-studio .cloud-coloring-intro { color: #adb4c8; font-size: 14px; line-height: 1.6; margin: 10px 0 0; }
 .cloud-coloring-sharing-setting { padding: 14px; margin: 12px 0 18px; border: 1px solid #f59e0b55; border-radius: 12px; background: #f59e0b0d; }
@@ -31,7 +44,7 @@
 #cloud-coloring-studio .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; white-space: normal; }
 #cloud-coloring-studio .btn > svg { width: 16px; height: 16px; flex: none; }
 #cloud-coloring-studio .cloud-panel { margin: 0; }
-.cloud-coloring-section { margin-top: 28px; }
+#cloud-coloring-studio .cloud-coloring-section { margin-top: 24px; }
 .cloud-coloring-section > h2, .cloud-coloring-section-head { margin-bottom: 16px !important; }
 .cloud-coloring-section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .cloud-coloring-remaining { display: flex; flex-wrap: wrap; gap: 8px; }
