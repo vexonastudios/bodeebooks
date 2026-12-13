@@ -21,6 +21,33 @@ function load(relative, overrides = {}) {
   return component.exports;
 }
 const { dashboardQuery } = load('app/guard/dashboard/navigation.ts');
+test('the dashboard retries missing local CSS only once without reloading the iframe', () => {
+  const { recoverDashboardStyles } = load('app/guard/dashboard/ParentWorkspace.tsx', {
+    '@clerk/nextjs': {}, 'next/image': {}
+  });
+  const original = globalThis.window;
+  const origin = 'https://guard.example';
+  const style = (href, sheet = null) => ({href, sheet, dataset: {}});
+  const aborted = {get cssRules(){throw new DOMException('Load aborted', 'SecurityError');}};
+  const styles = [style(origin+'/guard-admin/base.css?v=1',aborted), style(origin+'/guard-admin/monitoring.css',{cssRules:[]}),
+    style(origin+'/guard-admin/cloud-workspace.css'),
+    style(origin+'/guard-admin/other.css',{cssRules:[{}]}), style('https://fonts.example/font.css'),
+    {...style(origin+'/guard-admin/manual.css'), disabled:true}];
+  const frame = { contentDocument: {readyState:'loading',head:{querySelectorAll:()=>styles}} };
+  try {
+    globalThis.window = {location:{origin}};
+    recoverDashboardStyles(frame);
+    assert.ok(styles.every(link => !link.dataset.styleRetry));
+    frame.contentDocument.readyState = 'complete';
+    recoverDashboardStyles(frame);
+    assert.equal(styles[0].href,origin+'/guard-admin/base.css?v=1&style-retry=1');
+    assert.equal(styles[1].href,origin+'/guard-admin/monitoring.css?style-retry=1');
+    assert.equal(styles[2].href,origin+'/guard-admin/cloud-workspace.css?style-retry=1');
+    assert.ok(styles.slice(3).every(link => !link.dataset.styleRetry));
+    Object.freeze(styles[0]); Object.freeze(styles[1]);
+    recoverDashboardStyles(frame);
+  } finally { globalThis.window = original; }
+});
 const conversation = '11111111-1111-4111-8111-111111111111';
 test('dashboard destinations retain only supported setup, coloring and conversation choices', () => {
   assert.equal(dashboardQuery({ coloring: conversation }), '?coloring='+conversation);

@@ -6,6 +6,27 @@ import { dashboardQuery } from "./navigation";
 import { fitParentViewport } from "./visible-viewport";
 import styles from "./workspace.module.css";
 
+// A failed CSS download can leave a working dashboard with unreadable controls.
+// Retry only missing local sheets, in place, without reloading family data or drafts.
+export function recoverDashboardStyles(frame: HTMLIFrameElement | null) {
+  const doc = frame?.contentDocument;
+  if (!doc || doc.readyState !== "complete" || navigator.onLine === false) return;
+  for (const link of doc.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href^="/guard-admin/"]')) {
+    if (link.disabled || link.dataset.styleRetry) continue;
+    const url = new URL(link.href);
+    if (url.origin !== window.location.origin || !url.pathname.endsWith(".css")) continue;
+    try {
+      if (link.sheet?.cssRules.length) continue;
+    } catch (error) {
+      // Chrome can leave an unreadable sheet behind after a network abort.
+      if ((error as DOMException)?.name !== "SecurityError") continue;
+    }
+    link.dataset.styleRetry = "1";
+    url.searchParams.set("style-retry", "1");
+    link.href = url.href;
+  }
+}
+
 export default function ParentWorkspace({ query = "" }: { query?: string }) {
   const { getToken, isLoaded, isSignedIn } = useAuth();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -41,7 +62,12 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
         window.open('/guard/sign-in/?redirect_url=' + encodeURIComponent(target), '_blank', 'noopener');
       }
     };
-    const visible = () => { if (!document.hidden) void renew(); };
+    const visible = () => {
+      if (!document.hidden) {
+        recoverDashboardStyles(frame.current);
+        void renew();
+      }
+    };
     window.addEventListener('message', message);
     window.addEventListener('online', visible);
     document.addEventListener('visibilitychange', visible);
@@ -59,6 +85,7 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
     </div>
   </div>;
   return <iframe ref={frame} title="BodeeGuard Parent Dashboard" src={"/guard/dashboard/workspace/" + query} className={styles.frame}
+    onLoad={event => recoverDashboardStyles(event.currentTarget)}
     allow="autoplay; fullscreen; encrypted-media; microphone 'self'"
     sandbox="allow-same-origin allow-scripts allow-forms allow-modals allow-downloads allow-top-navigation-by-user-activation" />;
 }

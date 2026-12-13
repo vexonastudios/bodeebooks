@@ -44,6 +44,7 @@ test('parent workspace delegates microphone access only to its own authenticated
 test('remote computer commands require the parent session and same origin, and forward no submitted authority', async () => {
   let authenticated = false; const calls = [];
   const { POST } = load('app/guard/dashboard/bridge/route.ts', {
+    '../notification-cookie': load('app/guard/dashboard/notification-cookie.ts'),
     '@clerk/nextjs/server': { auth: async () => ({ isAuthenticated: authenticated }) },
     '../cloud-api': { CloudApiError: class extends Error {}, cloudApi: async (...args) => { calls.push(args); return { delivery: 'pending' }; } },
   });

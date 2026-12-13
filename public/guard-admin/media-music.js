@@ -398,7 +398,31 @@ function renderMusicYoutubePlaylistAssignments() {
   }).join('');
 }
 
-// Keep song assignments distinct from access to an entire YouTube playlist.
+function songSearchText(text) {
+  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+// Keep existing song buttons and in-flight assignments intact while typing.
+function filterApprovedSongs() {
+  const search = document.getElementById('playlist-available-search');
+  const list = document.getElementById('playlist-available-list');
+  const rows = list.querySelectorAll('[data-song-search]');
+  const terms = songSearchText(search.value).split(' ').filter(Boolean);
+  const filtering = Boolean(search.value.trim());
+  let shown = 0;
+  for (const row of rows) {
+    row.hidden = !terms.every(term => row.dataset.songSearch.includes(term));
+    if (!row.hidden) shown++;
+  }
+  document.getElementById('playlist-available-count').textContent = filtering
+    ? `${shown} of ${rows.length} songs` : `${rows.length} not individually assigned`;
+  document.getElementById('playlist-search-clear').hidden = !search.value;
+  document.getElementById('playlist-search-empty').hidden = !rows.length || shown > 0;
+  // This action assigns the full library outside playlists, never a search result.
+  document.getElementById('playlist-add-all-btn').hidden = filtering;
+}
+
 // Individual song assignments and whole-playlist access remain separate.
 function clarifyMusicLibraryViews() {
   const panel = document.getElementById('mplay');
@@ -415,8 +439,27 @@ function clarifyMusicLibraryViews() {
   available.parentElement.querySelector('h4').textContent = 'Other approved songs';
   const help = document.createElement('p');
   help.className = 'settings-hint';
-  help.textContent = 'Songs already available through an approved YouTube playlist are marked below. You can also add one individually if you want it to remain after playlist access is removed.';
+  help.textContent = 'Add a song individually to keep it available even if you remove its playlist.';
   available.before(help);
+  const searchBar = document.createElement('div');
+  searchBar.className = 'music-song-search';
+  searchBar.innerHTML = '<i data-lucide="search" aria-hidden="true"></i>' +
+    '<input type="search" id="playlist-available-search" placeholder="Search by title or artist" aria-label="Search other approved songs by title or artist" aria-controls="playlist-available-list" autocomplete="off" disabled>' +
+    '<button id="playlist-search-clear" type="button" hidden>Clear</button>';
+  const empty = document.createElement('p');
+  empty.id = 'playlist-search-empty';
+  empty.hidden = true;
+  empty.textContent = 'No matching songs. Try another title or artist.';
+  available.before(searchBar, empty);
+  const search = searchBar.querySelector('input');
+  search.addEventListener('input', () => { filterApprovedSongs(); available.scrollTop = 0; });
+  searchBar.querySelector('button').addEventListener('click', () => {
+    search.value = '';
+    filterApprovedSongs();
+    available.scrollTop = 0;
+    search.focus();
+  });
+  document.getElementById('playlist-available-count').setAttribute('role', 'status');
   const assignedHelp = document.createElement('p');
   assignedHelp.className = 'settings-hint';
   assignedHelp.textContent = 'Removing a song here removes its individual assignment. Access through an approved YouTube playlist is managed separately.';
@@ -425,6 +468,27 @@ function clarifyMusicLibraryViews() {
   document.getElementById('playlist-assigned-list').parentElement.parentElement.classList.add('music-playlist-columns');
   const layout = document.createElement('style');
   layout.textContent = '@media (max-width: 620px) { .music-playlist-columns { grid-template-columns: minmax(0, 1fr) !important; } .music-playlist-columns > div { min-width: 0; padding: 12px !important; } .music-playlist-columns > div > div:first-child { flex-wrap: wrap; } .music-playlist-song-row { flex-wrap: wrap; align-items: flex-start !important; } .music-playlist-song-row .music-playlist-song-info { flex: 1 1 calc(100% - 72px) !important; } .music-playlist-song-row .music-playlist-song-info > div:first-child { white-space: normal !important; overflow-wrap: anywhere; } .music-playlist-song-row .music-playlist-song-action { margin-left: 58px; max-width: calc(100% - 58px); white-space: normal; text-align: left; } }';
+  layout.textContent += `
+    #playlist-available-list > [hidden], #playlist-add-all-btn[hidden], #playlist-search-clear[hidden], #playlist-search-empty[hidden] { display:none !important; }
+    #mplay .music-playlist-columns { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+    #mplay .music-playlist-columns > div { min-width:0; }
+    #mplay .music-playlist-columns > div > div:first-child { flex-wrap:wrap; gap:8px; }
+    #mplay .music-song-search { display:flex; align-items:center; gap:10px; margin:12px 0; padding:0 12px; border:1px solid var(--border-hover); border-radius:10px; background:var(--bg-input); color:#b6b6d2; }
+    #mplay .music-song-search:focus-within { border-color:#a78bfa; box-shadow:0 0 0 2px #a78bfa38; }
+    #mplay .music-song-search svg { width:18px; height:18px; flex:none; }
+    #playlist-available-search { min-width:0; flex:1; padding:0; height:44px; background:transparent; border:0; outline:none; color:var(--text-primary); font:inherit; font-size:16px; }
+    #playlist-available-search::placeholder { color:#b6b6d2; }
+    #playlist-available-search::-webkit-search-cancel-button { display:none; }
+    #playlist-search-clear { border:0; padding:0 4px; min-height:44px; background:transparent; color:#c4b5fd; font-weight:600; cursor:pointer; }
+    #playlist-search-empty, #playlist-available-count { color:#b6b6d2 !important; font-size:13px; }
+    @media(max-width:820px) {
+      #mplay .music-playlist-columns { grid-template-columns:minmax(0,1fr) !important; }
+      #mplay .music-playlist-columns > div:last-child { order:-1; }
+      #playlist-available-list { max-height:min(48vh,420px); overflow-y:auto; }
+      #playlist-available-list .music-playlist-song-row { flex-shrink:0; }
+      #playlist-available-list .music-playlist-song-action { min-height:40px; }
+    }
+  `;
   panel.append(layout);
 }
 
@@ -492,6 +556,13 @@ function populateMusicStudents(select) {
 }
 
 function playlistNotice(message, retry = false) {
+  const search = document.getElementById('playlist-available-search');
+  if (search) {
+    search.disabled = true;
+    document.getElementById('playlist-search-clear').hidden = true;
+    document.getElementById('playlist-search-empty').hidden = true;
+    document.getElementById('playlist-available-count').textContent = '';
+  }
   for (const id of ['playlist-assigned-list', 'playlist-available-list']) {
     const list = document.getElementById(id);
     list.replaceChildren();
@@ -526,6 +597,7 @@ async function refreshPlaylistsTab() {
         void refreshMusicPlaylistAccess(sel.value);
       });
       addAllBtn.addEventListener('click', async () => {
+        if (document.getElementById('playlist-available-search').value.trim()) return;
         const sid = sel.value;
         if (!sid) return;
         const access = _playlistAccess;
@@ -582,7 +654,6 @@ function loadPlaylistAssignView() {
   const assignedList = document.getElementById('playlist-assigned-list');
   const availableList = document.getElementById('playlist-available-list');
   const currentTitle = document.getElementById('playlist-current-title');
-  const availableCount = document.getElementById('playlist-available-count');
 
   const student = _allStudents.find(s => s.id === sid);
   if (!student) { playlistNotice('Add a child to your family to create their music playlist.'); return; }
@@ -597,7 +668,6 @@ function loadPlaylistAssignView() {
   const individuallyAvailable = availableTracks.filter(t => !access.songs.has(t.youtube_id));
 
   if (currentTitle) currentTitle.textContent = `${student.name}'s individual songs (${assignedTracks.length} song${assignedTracks.length !== 1 ? 's' : ''})`;
-  if (availableCount) availableCount.textContent = `${availableTracks.length} not individually assigned`;
 
   document.getElementById('playlist-add-all-btn').disabled = _musicBatchBusy || access.status !== 'ready' || !individuallyAvailable.length;
   // 1. Render Left Column: Assigned Songs
@@ -643,7 +713,7 @@ function loadPlaylistAssignView() {
         : uncertain ? '<div style="font-size:11px;color:#fbbf24;">Could not confirm playlist access</div>' : '';
       const buttonText = source ? 'Also add individually' : uncertain ? 'Add individually' : checking ? 'Checking playlists…' : 'Add song';
       return `
-      <div class="music-playlist-song-row" style="display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:10px;">
+      <div class="music-playlist-song-row" data-song-search="${musicEscape(songSearchText([t.title, t.artist, source].join(' ')))}" style="display:flex; align-items:center; gap:10px; padding:10px 12px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:10px;">
         <img src="${musicEscape(thumb)}" style="width:48px; height:36px; object-fit:cover; border-radius:6px; flex-shrink:0;" alt="">
         <div class="music-playlist-song-info" style="flex:1; min-width:0;">
           <div style="font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#f1f5f9;">${musicEscape(t.title)}</div>
@@ -657,6 +727,8 @@ function loadPlaylistAssignView() {
     }).join('');
   }
 
+  document.getElementById('playlist-available-search').disabled = false;
+  filterApprovedSongs();
   if (window.lucide) { setTimeout(() => window.lucide.createIcons(), 0); }
 }
 
@@ -668,8 +740,9 @@ window.toggleAssign = async function(studentId, trackId, isAssigned, btn) {
       if (_assignments[studentId]) _assignments[studentId] = _assignments[studentId].filter(id => id !== trackId);
     } else {
       await mpost('/api/music/assign', { student_id: studentId, track_id: trackId });
-      if (!_assignments[studentId]) _assignments[studentId] = [];
-      _assignments[studentId].push(trackId);
+      rememberMusicAssignment(studentId, trackId);
+      const child = _allStudents.find(s => s.id === studentId);
+      window.showToast?.(child ? `Song added for ${child.name}.` : 'Song added.');
     }
     loadPlaylistAssignView();
   } catch(e) { btn.disabled = false; window.showToast?.(e.message || 'Could not update this playlist. Try again.', true); }
