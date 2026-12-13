@@ -6,11 +6,11 @@ import { createParentNotifications, defaultNotificationLabel, stopParentPhoneNot
 import { createConversationPresence } from "./conversation-presence.js";
 import styles from "./workspace.module.css";
 import NotificationReply, { type NotificationDraft } from "./NotificationReply";
-type Device={id:string;label:string;messagePreview?:boolean;revokedAt:string|null;lastAcceptedAt:string|null;lastFailure:string|null};
+type Device={id:string;label:string;messagePreview?:boolean;revokedAt:string|null;revokedReason?:string|null;lastAcceptedAt:string|null;lastFailure:string|null};
 type Unread={studentId:string;count:number;sequence:string};
 const validId=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value);
 export default function ParentNotifications() {
-  const { userId,isLoaded }=useAuth(),previousUser=useRef<string|null>(null);
+  const { userId,isLoaded,sessionId }=useAuth(),previousUser=useRef<string|null>(null);
   const client=useRef<ReturnType<typeof createParentNotifications>|null>(null),dialog=useRef<HTMLDialogElement>(null);
   const [open,setOpen]=useState(false),[dismissed,setDismissed]=useState(''),[label,setLabel]=useState('This device');
   const [replies,setReplies]=useState<NotificationDraft[]>([]);
@@ -22,7 +22,7 @@ export default function ParentNotifications() {
     previousUser.current=userId||null;
   },[isLoaded,userId]);
   useEffect(()=>{
-    if(!userId)return;
+    if(!isLoaded||!userId)return;
     void Promise.resolve().then(()=>setLabel(defaultNotificationLabel()));
     const frame=()=>document.querySelector<HTMLIFrameElement>('iframe[title="BodeeGuard Parent Dashboard"]')?.contentWindow;
     const query = new URLSearchParams(location.search).get('conversation');
@@ -34,7 +34,7 @@ export default function ParentNotifications() {
     };
     let notificationEnabled=false,lastView=0;
     const askView=()=>frame()?.postMessage({type:'bodeeguard-conversation-view-request'},location.origin);
-    const controller=createParentNotifications({userId,onChange:value=>{
+    const controller=createParentNotifications({userId,sessionId,onChange:value=>{
       setState(value);if(value.unread!==unread){unread=value.unread;sendUnread();}
       if(value.enabled!==notificationEnabled){notificationEnabled=value.enabled;presence?.refresh();askView();}
     }});client.current=controller;
@@ -85,7 +85,15 @@ export default function ParentNotifications() {
       window.history.replaceState(window.history.state, '', destination.pathname + destination.search + destination.hash);
       frame()?.postMessage({type:'bodeeguard-open-messages',studentId:pendingMessage},location.origin);
     };
-    const visible=()=>{presence?.refresh();if(!document.hidden){askView();void controller.renew().catch(()=>{});navigator.serviceWorker?.controller?.postMessage({type:'bodeeguard-replies-resume',accountUserId:userId});}};
+    const visible=(event?:Event)=>{
+      presence?.refresh();
+      // Remember a connection restored in the background. The controller
+      // waits until the dashboard is visible before making a request.
+      if(!document.hidden||event?.type==='online')void controller.renew(event?.type==='online').catch(()=>{});
+      if(document.hidden)return;
+      askView();
+      navigator.serviceWorker?.controller?.postMessage({type:'bodeeguard-replies-resume',accountUserId:userId});
+    };
     const activity=()=>{presence?.refresh();if(document.documentElement?.dataset.parentIdle!=='true')askView();};
     document.addEventListener('bodeeguard-parent-activity',activity);
     const hidden=()=>presence?.set(null);
@@ -95,11 +103,12 @@ export default function ParentNotifications() {
     window.addEventListener('pagehide',hidden);window.addEventListener('pageshow',visible);
     navigator.serviceWorker?.addEventListener('message',notification);visible();
     return()=>{document.removeEventListener('bodeeguard-parent-activity',activity);presence?.dispose();controller.dispose();client.current=null;window.removeEventListener('message',request);document.removeEventListener('visibilitychange',visible);window.removeEventListener('online',visible);window.removeEventListener('focus',visible);window.removeEventListener('blur',blur);window.removeEventListener('pagehide',hidden);window.removeEventListener('pageshow',visible);navigator.serviceWorker?.removeEventListener('message',notification);};
-  },[userId]);
+  },[isLoaded,userId,sessionId]);
   const openSettings=()=>{setOpen(true);void client.current?.load();};
   const enableHere=()=>void client.current?.enable(label).then(()=>setOpen(true));
   const suggestSetup=state.desktopApp&&state.supported&&state.ready&&!state.enabled&&!state.busy&&!state.setupDismissed&&state.permission!=='denied'&&!state.attention;
   const reply = replies.find(item=>item.accountUserId===userId);
+  const interrupted=state.devices.filter(device=>device.revokedAt&&device.revokedReason==='expired');
   return <>
     {reply&&<NotificationReply key={reply.replyId} draft={reply} done={()=>setReplies(items=>items.filter(item=>item.replyId!==reply.replyId))} />}
     {!open&&suggestSetup&&<aside className={styles.notificationSetup} aria-label="Desktop message notifications">
@@ -159,6 +168,17 @@ export default function ParentNotifications() {
           </form>)}
           {!state.devices.some(device=>!device.revokedAt)&&<p>No notification devices connected to your account.</p>}
         </div>
+        {interrupted.length>0&&<details className={styles.installSteps}>
+          <summary>Disconnected notification devices</summary>
+          <p>Devices you previously enabled can reconnect when you open the dashboard. Turn off a lost or unused device to prevent this.</p>
+          {interrupted.map(device=><div key={device.id} className={styles.notificationDevice}>
+            <strong>{device.label}</strong>
+            <small>Disconnected {new Date(device.revokedAt!).toLocaleString()}</small>
+            <div className={styles.notificationActions}>
+              <button type="button" disabled={state.busy} onClick={()=>void client.current?.revoke(device.id)}><BellOff size={16}/>Turn off device</button>
+            </div>
+          </div>)}
+        </details>}
         <p className={styles.notificationHint}>Service acceptance does not confirm the device displayed an alert. Focus, silent mode and browser or device settings control presentation.</p>
         <button type="button" disabled={state.busy} onClick={()=>setOpen(false)}><X size={18}/>Close</button>
       </section>

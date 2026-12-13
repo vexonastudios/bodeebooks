@@ -17,6 +17,176 @@ function fixture({ ios = false, standalone = true, permission = 'default', owner
   const client = createParentNotifications({ userId: 'parent', browser, request, onChange: value => states.push(value) });
   return { client, browser, state, calls, states, data,request };
 }
+const markerKey='bodeeguard-phone-notifications',priorId='a'.repeat(64),newId='b'.repeat(64);
+async function repairFixture(mode='expired'){
+  const f=fixture({owner:'parent',permission:'granted'});
+  const manager=(await f.browser.navigator.serviceWorker.ready).pushManager;
+  f.data.set(markerKey,JSON.stringify({userId:'parent',deviceId:priorId,renewed:Date.now()}));
+  const makeReplacement=()=>{
+    const current=f.state.sub;
+    const json=current.toJSON();
+    current.toJSON=()=>({...json,endpoint:json.endpoint+'/replacement'});
+    return current;
+  };
+  const subscribe=manager.subscribe;
+  manager.subscribe=async opts=>{await subscribe(opts);return makeReplacement();};
+  if(mode==='rotated')makeReplacement();
+  if(['missing','remote','off','absent'].includes(mode))f.state.sub=null;
+  const prior={id:priorId,label:'Windows',revokedAt:['rotated','missing','active'].includes(mode)?null:'2026-12-12',
+    revokedReason:['remote','off'].includes(mode)?mode:'expired'};
+  const endpoint={id:newId,revokedAt:null,label:'Windows'};
+  f.state.repaired=false;
+  const request=async(op,sub,userId,details)=>{
+    const result=await f.request(op,sub,userId,details);
+    if(op==='test'&&f.state.rejectTest){
+      if(f.state.rejectTest==='expired')prior.revokedAt='2026-12-12';
+      throw Error('Test failed');
+    }
+    if(op==='repair'){
+      assert.equal(userId,'parent');assert.equal(details.deviceId,priorId);
+      assert.match(sub.endpoint,/replacement$/);
+      if(f.state.refuse)throw Error('Denied');
+      f.state.repaired=true;
+      if(f.state.loseReply)throw Error('Lost response');
+    }
+    return {...result,canRepair:true,deviceId:!sub?null:sub.endpoint.endsWith('/replacement')?newId:priorId,
+      enabled:f.state.repaired,devices:f.state.repaired?[{...prior,revokedReason:'replaced'},endpoint]:mode==='absent'?[]:[prior]};
+  };
+  const client=(sessionId='session-A',fn=request)=>createParentNotifications({userId:'parent',sessionId,browser:f.browser,request:fn});
+  return {...f,client:client(),another:client,manager,request};
+}
+test('one approved Chrome device recovers a lost, expired or browser-rotated endpoint without a permission prompt',async()=>{
+  for(const mode of ['missing','expired','rotated']){
+    const f=await repairFixture(mode);
+    await f.client.load();
+    assert.equal(f.client.state().enabled,true,mode);
+    assert.equal(f.client.state().attention,'');
+    assert.deepEqual(f.calls.map(row=>row.operation),['status','repair']);
+    assert.equal(f.state.permissionCalls,0);
+    assert.equal(f.state.unsubscriptions,mode==='expired'?1:0);
+    assert.equal(f.state.subscriptions,mode==='rotated'?0:1);
+    const saved=JSON.parse(f.data.get(markerKey));
+    assert.equal(saved.deviceId,newId);assert.notEqual(saved.session,'session-A');
+    await f.client.renew();assert.equal(f.calls.length,2);
+  }
+});
+test('no repair after local or remote stop, missing ownership, blocked permission or a changed login',async()=>{
+  for(const mode of ['remote','off','absent','blocked','signed-out','changed-login','no-marker','no-push-permission']){
+    const f=await repairFixture(mode);
+    if(mode==='blocked')f.browser.Notification.permission='denied';
+    if(mode==='no-push-permission')f.manager.permissionState=async()=>'denied';
+    if(mode==='no-marker')f.data.delete(markerKey);
+    if(mode==='changed-login')f.data.set(markerKey,JSON.stringify({userId:'parent',deviceId:priorId,session:'another-session'}));
+    if(mode==='signed-out')await stopParentPhoneNotifications({browser:f.browser,userId:'parent',request:f.request});
+    const client=mode==='changed-login'?f.another():f.client;
+    await client.load();await client.load();
+    assert.equal(client.state().enabled,false,mode);
+    if(mode==='changed-login')assert.equal(f.data.has(markerKey),false);
+    assert.equal(f.state.permissionCalls+f.state.subscriptions,0);
+    assert.ok(!f.calls.some(row=>['repair','subscribe','renew'].includes(row.operation)),mode);
+  }
+});
+test('preserve opt-in through outages, hidden worker events and a lost repair reply',async()=>{
+  const f=await repairFixture('missing');
+  f.browser.document.hidden=true;await f.client.load();assert.equal(f.calls.length,0);
+  f.browser.document.hidden=false;f.state.offline=true;await f.client.renew();
+  assert.equal(f.state.subscriptions,0);assert.ok(f.data.has(markerKey));
+  f.state.offline=false;f.state.loseReply=true;await f.client.renew(true);
+  assert.equal(f.client.state().enabled,false);assert.ok(f.data.has(markerKey));
+  await f.client.load();
+  assert.equal(f.client.state().enabled,true);
+  assert.equal(f.state.subscriptions,1);
+  assert.equal(f.calls.filter(row=>row.operation==='repair').length,1);
+  assert.equal(f.state.permissionCalls,0);
+});
+test('a denied repair cannot loop, and sign-out during status prevents enrollment',async()=>{
+  const denied=await repairFixture();denied.state.refuse=true;
+  await denied.client.load();await denied.client.load();
+  assert.equal(denied.client.state().enabled,false);assert.ok(denied.client.state().attention);
+  assert.equal(denied.calls.filter(row=>row.operation==='repair').length,1);
+  const f=await repairFixture('missing');
+  const client=f.another('session-A',async(...args)=>{
+    const result=await f.request(...args);
+    await stopParentPhoneNotifications({browser:f.browser,userId:'parent',request:f.request});
+    return result;
+  });
+  await client.load();
+  assert.equal(f.state.subscriptions,0);assert.equal(f.data.has(markerKey),false);
+  assert.deepEqual(f.calls.map(row=>row.operation),['status','revoke']);
+});
+test('two visible tabs serialize repair and never create duplicate registrations',async()=>{
+  const f=await repairFixture('missing');
+  let tail=Promise.resolve();
+  f.browser.navigator.locks={request:(key,work)=>{assert.equal(key,'bodeeguard-parent-push');tail=tail.then(work);return tail;}};
+  const other=f.another();
+  await Promise.all([f.client.load(),other.load()]);
+  assert.equal(f.state.subscriptions,1);assert.equal(f.calls.filter(row=>row.operation==='repair').length,1);
+  assert.ok(f.client.state().enabled&&other.state().enabled);
+});
+test('Chrome dropping its address before the next scheduled check gets an immediate repair on focus',async()=>{
+  const f=await repairFixture('active');
+  await f.client.load();
+  assert.equal(f.client.state().enabled,true);
+  await f.client.renew();
+  assert.equal(f.calls.length,1);
+  f.state.sub=null;
+  await f.client.renew();
+  assert.deepEqual(f.calls.map(row=>row.operation),['status','status','repair']);
+  assert.equal(f.client.state().enabled,true);
+  assert.equal(f.state.permissionCalls,0);
+});
+test('a rejected test checks for provider expiry without resending or replacing a healthy device',async()=>{
+  for(const failure of ['expired','busy']){
+    const f=await repairFixture('active');
+    await f.client.load();
+    f.state.rejectTest=failure;
+    await f.client.test();
+    assert.equal(f.client.state().enabled,true);
+    assert.equal(f.state.subscriptions,failure==='expired'?1:0);
+    assert.equal(f.calls.filter(row=>row.operation==='test').length,1);
+    assert.equal(f.state.permissionCalls,0);
+    assert.match(f.client.state().message,failure==='expired'?/reconnected/:/Test failed/);
+  }
+});
+test('online retries a failed repair immediately using the existing replacement',async()=>{
+  const f=await repairFixture('missing');
+  f.state.refuse=true;
+  await f.client.load();
+  assert.equal(f.client.state().enabled,false);
+  f.state.refuse=false;
+  f.browser.document.hidden=true;
+  await f.client.renew(true);
+  assert.equal(f.calls.length,2);
+  f.browser.document.hidden=false;
+  await f.client.renew();
+  assert.equal(f.client.state().enabled,true);
+  assert.equal(f.state.subscriptions,1);
+  assert.equal(f.state.permissionCalls,0);
+});
+test('a stale tab cannot remove a newer login’s notifications when it regains focus',async()=>{
+  const f=await repairFixture('active');
+  await f.client.load();
+  const newer=JSON.stringify({userId:'parent',deviceId:newId,session:'new-login'});
+  f.data.set(markerKey,newer);
+  await f.client.renew();
+  assert.equal(f.client.state().enabled,false);
+  assert.equal(f.data.get(markerKey),newer);
+  assert.equal(f.state.unsubscriptions,0);
+  assert.equal(f.calls.length,1);
+});
+test('sign-out while the permission dialog is open wins even over a previous explicit enable click',async()=>{
+  const f=fixture();
+  await f.client.load();
+  let grant;
+  f.browser.Notification.requestPermission=()=>new Promise(resolve=>{grant=resolve;});
+  const enabling=f.client.enable();
+  await stopParentPhoneNotifications({browser:f.browser,userId:'parent',request:f.request});
+  grant('granted');await enabling;
+  assert.equal(f.state.subscriptions,0);
+  assert.equal(f.client.state().enabled,false);
+  assert.ok(!f.data.has(markerKey));
+  assert.deepEqual(f.calls.map(row=>row.operation),['status']);
+});
 test('enrollment requests permission directly on Enable, saves the device under the current account and sends a scoped test', async () => {
   const f = fixture(); await f.client.load(); assert.equal(f.state.permissionCalls, 0);
   const enabling = f.client.enable(); assert.equal(f.state.permissionCalls, 1); await enabling;
