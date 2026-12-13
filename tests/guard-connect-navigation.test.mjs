@@ -22,7 +22,12 @@ function load(relative, overrides = {}) {
 }
 const { dashboardQuery } = load('app/guard/dashboard/navigation.ts');
 const conversation = '11111111-1111-4111-8111-111111111111';
-test('dashboard destinations retain only supported setup and conversation choices', () => {
+test('dashboard destinations retain only supported setup, coloring and conversation choices', () => {
+  assert.equal(dashboardQuery({ coloring: conversation }), '?coloring='+conversation);
+  assert.equal(dashboardQuery({ coloring: 'review' }), '?coloring=review');
+  assert.equal(dashboardQuery({ coloring: 'https://foreign.invalid' }), '');
+  assert.equal(dashboardQuery({ coloring: ['review'] }), '');
+  assert.equal(dashboardQuery({ coloring: 'review', conversation }), '?conversation='+conversation);
   assert.equal(dashboardQuery({ setup: 'connect' }), '?setup=connect');
   assert.equal(dashboardQuery({ setup: '1', conversation }), '?setup=1&conversation=' + conversation);
   assert.equal(dashboardQuery({ setup: ['connect', '1'], conversation: ['bad'] }), '');
@@ -55,6 +60,7 @@ test('ready client workspace passes the selected destination into its real ifram
 
 test('a cold message notification survives the server sign-in redirect', async () => {
   await assert.rejects(page(false)({ searchParams: Promise.resolve({ conversation }) }), error => new URL(error.message,'https://guard.example').searchParams.get('redirect_url') === '/guard/dashboard/?conversation='+conversation);
+  await assert.rejects(page(false)({ searchParams: Promise.resolve({ coloring: conversation }) }), error => new URL(error.message,'https://guard.example').searchParams.get('redirect_url') === '/guard/dashboard/?coloring='+conversation);
 });
 
 function browser() {
@@ -107,7 +113,25 @@ test('a reused PWA remembers the newest notified child before forwarding to the 
     b.dispatch(b.worker,b.worker.controller,{type:'bodeeguard-open-messages',studentId:other});
     assert.equal(new URL(b.win.location.href).searchParams.get('conversation'),other);assert.equal(b.posted.at(-1).studentId,other);
     b.dispatch(b.worker,b.worker.controller,{type:'bodeeguard-open-messages',studentId:'https://evil.example'});
-    assert.equal(new URL(b.win.location.href).searchParams.get('conversation'),null);assert.equal(b.posted.at(-1).studentId,'');stop();
+    assert.equal(new URL(b.win.location.href).searchParams.get('conversation'),null);assert.equal(b.posted.at(-1).studentId,'');
+    const art={type:'bodeeguard-open-coloring',requestId:other,accountUserId:'fixture-parent'};
+    const count=b.posted.length;
+    b.dispatch(b.worker,{},art);
+    b.dispatch(b.worker,b.worker.controller,{...art,accountUserId:'another-parent'});
+    b.dispatch(b.worker,b.worker.controller,{...art,requestId:'https://evil.example'});
+    assert.equal(b.posted.length,count);
+    b.dispatch(b.worker,b.worker.controller,art);
+    assert.equal(b.win.location.search,'?coloring='+other);
+    assert.deepEqual(b.posted.at(-1),{type:art.type,requestId:other});
+    b.dispatch(b.win,b.contentWindow,{type:'bodeeguard-coloring-opened',requestId:other});
+    assert.equal(b.win.location.search,'');
+    stop();
+    // A fresh dashboard opened by the notification may mount before its frame.
+    b.win.history.replaceState(b.win.history.state,'','/dashboard/?coloring=review');
+    const close=effects[2]();await settle();
+    b.dispatch(b.win,b.contentWindow,{type:'bodeeguard-messages-ready'});
+    assert.deepEqual(b.posted.filter(item=>item.type===art.type).at(-1),{type:art.type,requestId:'review'});
+    close();
   } finally {b.restore();}
 });
 

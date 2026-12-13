@@ -25,7 +25,7 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
             frame.current?.contentWindow?.postMessage({type:'bodeeguard-session-required'}, window.location.origin); return;
           }
           const current = new URLSearchParams(window.location.search);
-          const target = '/guard/dashboard/' + dashboardQuery({ setup: current.get('setup') || undefined, conversation: current.get('conversation') || undefined });
+          const target = '/guard/dashboard/' + dashboardQuery({ setup: current.get('setup') || undefined, conversation: current.get('conversation') || undefined, coloring: current.get('coloring') || undefined });
           window.location.assign('/guard/sign-in/?redirect_url=' + encodeURIComponent(target)); return;
         }
         opened = true; setReady(true);

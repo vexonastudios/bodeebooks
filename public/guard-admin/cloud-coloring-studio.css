@@ -108,6 +108,11 @@
 .cloud-coloring-requests { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); gap: 20px; align-items: start; }
 .cloud-coloring-review .cloud-coloring-requests { grid-template-columns: repeat(auto-fill,minmax(min(100%,460px),1fr)); }
 .cloud-coloring-review .cloud-coloring-request { display: grid; grid-template-columns: minmax(0,1fr); }
+.cloud-coloring-review .cloud-coloring-request.cloud-coloring-target {
+  outline: 3px solid #ffba45;
+  outline-offset: 3px;
+  scroll-margin-block: 84px;
+}
 .cloud-coloring-review .cloud-coloring-request-body { padding: 20px; gap: 12px; }
 .cloud-coloring-review .cloud-coloring-actions { margin-top: 8px; }
 #cloud-coloring-studio .cloud-coloring-review h3 { font-size: 24px; line-height: 1.3; }

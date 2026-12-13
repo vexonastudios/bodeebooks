@@ -26,6 +26,11 @@ export default function ParentNotifications() {
     void Promise.resolve().then(()=>setLabel(defaultNotificationLabel()));
     const frame=()=>document.querySelector<HTMLIFrameElement>('iframe[title="BodeeGuard Parent Dashboard"]')?.contentWindow;
     const query = new URLSearchParams(location.search).get('conversation');
+    const coloring = new URLSearchParams(location.search).get('coloring');
+    let pendingReview = !validId(query) && (coloring === 'review' || validId(coloring)) ? coloring : null;
+    const sendReview = () => {
+      if (pendingReview) frame()?.postMessage({ type:'bodeeguard-open-coloring', requestId:pendingReview }, location.origin);
+    };
     let unread:Unread[]=[],pendingMessage:string|null=validId(query)?query:null,checkingUnread=false,checkAgain=false;
     const reading=new Set<string>();
     const sendUnread=()=>{
@@ -50,11 +55,18 @@ export default function ParentNotifications() {
     const request=(event:MessageEvent)=>{
       if(event.origin!==location.origin||event.source!==frame())return;
       if(event.data?.type==='bodeeguard-messages-ready'){
+        sendReview();
         askView();sendUnread();if(pendingMessage!==null)frame()?.postMessage({type:'bodeeguard-open-messages',studentId:pendingMessage},location.origin);
         navigator.serviceWorker?.controller?.postMessage({type:'bodeeguard-replies-resume',accountUserId:userId});
       }
       if(event.data?.type==='bodeeguard-conversation-view'&&(event.data.studentId===null||validId(event.data.studentId))){lastView=Date.now();presence?.set(event.data.studentId);}
       if(event.data?.type==='bodeeguard-message-opened')pendingMessage=null;
+      if(event.data?.type==='bodeeguard-coloring-opened' && pendingReview && event.data.requestId===pendingReview){
+        pendingReview=null;
+        const url=new URL(location.href);
+        url.searchParams.delete('coloring');
+        window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+      }
       if(event.data?.type==='bodeeguard-message-hint')void refreshUnread();
       if(event.data?.type==='bodeeguard-conversation-read'&&validId(event.data.studentId)&&validId(event.data.messageId)&&!document.hidden&&document.documentElement?.dataset.parentIdle!=='true'){
         const key=event.data.studentId+event.data.messageId;if(reading.has(key))return;reading.add(key);
@@ -66,6 +78,18 @@ export default function ParentNotifications() {
     };
     const notification=(event:MessageEvent)=>{
       if(event.source!==navigator.serviceWorker?.controller)return;
+      if(event.data?.type==='bodeeguard-open-coloring'){
+        const {requestId,accountUserId}=event.data;
+        if(accountUserId!==userId || (requestId!=='review'&&!validId(requestId)))return;
+        pendingMessage=null;pendingReview=requestId;
+        const url=new URL(location.href);
+        url.searchParams.delete('conversation');
+        url.searchParams.delete('setup');
+        url.searchParams.set('coloring',requestId);
+        window.history.replaceState(window.history.state,'',url.pathname+url.search);
+        sendReview();
+        return;
+      }
       if(event.data?.type==='bodeeguard-message-hint'){void refreshUnread();return;}
       if(event.data?.type==='bodeeguard-reply-draft'){
         const draft=event.data.draft;
@@ -79,6 +103,7 @@ export default function ParentNotifications() {
       pendingMessage=validId(event.data.studentId)?event.data.studentId:'';
       // A warm notification must survive reauthentication just like a cold launch.
       const destination = new URL(window.location.href);
+      pendingReview=null;destination.searchParams.delete('coloring');
       if (pendingMessage) destination.searchParams.set('conversation', pendingMessage);
       else destination.searchParams.delete('conversation');
       destination.hash = 'messages' + (pendingMessage ? '/' + pendingMessage : '');
@@ -102,7 +127,7 @@ export default function ParentNotifications() {
     window.addEventListener('message',request);document.addEventListener('visibilitychange',visible);window.addEventListener('online',visible);
     window.addEventListener('focus',visible);window.addEventListener('blur',blur);
     window.addEventListener('pagehide',hidden);window.addEventListener('pageshow',visible);
-    navigator.serviceWorker?.addEventListener('message',notification);visible();
+    navigator.serviceWorker?.addEventListener('message',notification);visible();sendReview();
     return()=>{window.removeEventListener('offline',controller.offline);document.removeEventListener('bodeeguard-parent-activity',activity);presence?.dispose();controller.dispose();client.current=null;window.removeEventListener('message',request);document.removeEventListener('visibilitychange',visible);window.removeEventListener('online',visible);window.removeEventListener('focus',visible);window.removeEventListener('blur',blur);window.removeEventListener('pagehide',hidden);window.removeEventListener('pageshow',visible);navigator.serviceWorker?.removeEventListener('message',notification);};
   },[isLoaded,userId,sessionId]);
   const openSettings=()=>{setOpen(true);void client.current?.load();};
@@ -116,7 +141,7 @@ export default function ParentNotifications() {
   return <>
     {reply&&<NotificationReply key={reply.replyId} draft={reply} done={()=>setReplies(items=>items.filter(item=>item.replyId!==reply.replyId))} />}
     {!open&&suggestSetup&&<aside className={styles.notificationSetup} aria-label="Desktop message notifications">
-      <Bell size={22} aria-hidden="true"/><div><strong>Get alerts from your kids</strong><span>Enable message notifications on this computer.</span></div>
+      <Bell size={22} aria-hidden="true"/><div><strong>Get alerts from your kids</strong><span>Get messages and Coloring Studio requests on this computer.</span></div>
       <button type="button" onClick={enableHere}>Enable notifications</button>
       <button type="button" onClick={()=>client.current?.dismissSetup()}>Not now</button>
     </aside>}
@@ -136,10 +161,11 @@ export default function ParentNotifications() {
           {state.iosInstall?<p>Add BodeeGuard to your Home Screen and open it there to enable alerts.</p>
             :!state.supported?<p>For alerts, use Chrome or Edge on a computer, Chrome on Android, or the Home Screen app on iPhone.</p>
             :state.enabled?<label className={styles.alertSwitch}>
-              <span>Message alerts<small id="alert-device">{currentDevice?.label||'On for this device'}</small></span>
-              <input type="checkbox" role="switch" aria-label="Message alerts on this device" aria-describedby="alert-device" checked disabled={state.busy} onChange={()=>void client.current?.disable()}/>
+              <span>Messages &amp; Coloring Studio<small id="alert-device">{currentDevice?.label||'On for this device'}</small></span>
+              <input type="checkbox" role="switch" aria-label="Messages and Coloring Studio alerts on this device" aria-describedby="alert-device" checked disabled={state.busy} onChange={()=>void client.current?.disable()}/>
             </label>
             :<div className={styles.alertEnable}>
+              <p>Get messages and grouped Coloring Studio requests here.</p>
               <label className={styles.notificationLabel}>Device name<input maxLength={60} value={label} onChange={event=>setLabel(event.target.value)} autoComplete="off"/></label>
               <button type="button" disabled={state.busy||!state.ready||!label.trim()} onClick={enableHere}><Bell size={17} aria-hidden="true"/>Enable notifications</button>
             </div>}
@@ -196,6 +222,7 @@ export default function ParentNotifications() {
               <p>{state.windows&&'Choose Send reply in a Windows alert, or Reply in app to use Enter. '}Tap a message to open the conversation. Replies require your parent sign-in. Test alerts have no reply button.</p>
               <strong>School check-ins</strong>
               <p>Check-ins follow your school calendar and time zone. This setting applies to all your devices with alerts enabled.</p>
+              <p>Tap a Coloring Studio alert to review requests. Names, ideas and pictures stay off the lock screen.</p>
             </div>
           </details>
         </div>

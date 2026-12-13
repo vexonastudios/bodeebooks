@@ -14,6 +14,18 @@ function replyDraft(data) {
   return validAccount(data?.accountUserId) && validId(data?.studentId) && validId(data?.replyId) && recent(data.createdAt) &&
     typeof data.pendingReply === 'string' && data.pendingReply.trim() && data.pendingReply.length <= 10000;
 }
+async function openColoring(data) {
+  if (!validAccount(data.accountUserId)) return;
+  const requestId = validId(data.requestId) ? data.requestId : 'review';
+  const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const dashboard = tabs.find(client => {
+    const url = new URL(client.url);
+    return url.origin === self.location.origin && /^\/(?:guard\/)?dashboard\/?$/.test(url.pathname);
+  });
+  if (!dashboard) return self.clients.openWindow('/dashboard/?coloring=' + requestId);
+  try { await dashboard.focus(); } catch { /* Still deliver to a background dashboard. */ }
+  dashboard.postMessage({ type: 'bodeeguard-open-coloring', requestId, accountUserId: data.accountUserId });
+}
 async function openConversation(data) {
   const studentId = validId(data?.studentId) ? data.studentId : '';
   const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -70,6 +82,19 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data?.json() || {}; } catch { /* Empty pushes still display an alert. */ }
+  if (data.type === 'coloring-review') {
+    const { pending, children, accountUserId, group } = data;
+    if (!validAccount(accountUserId) || typeof group !== 'string' || !/^[a-f0-9]{20}$/.test(group) ||
+        !Number.isSafeInteger(pending) || pending < 1 || !Number.isSafeInteger(children) || children < 1 || children > pending) return;
+    const requestId = pending === 1 && validId(data.requestId) ? data.requestId : 'review';
+    const body = pending === 1 ? 'One request is ready for your review.' :
+      pending + ' requests' + (children > 1 ? ' from ' + children + ' children' : '') + ' are ready for your review.';
+    event.waitUntil(self.registration.showNotification('BodeeGuard · Coloring Studio', {
+      body, icon: '/guard-icons/bodeeguard-parent-192.png', tag: 'bodeeguard-coloring-' + group,
+      renotify: false, data: { type: 'coloring-review', accountUserId, requestId }
+    }));
+    return;
+  }
   if(data.type==='school-check-in' && /^\d{4}-\d{2}-\d{2}$/.test(data.schoolDate||'')) {
     event.waitUntil(self.registration.showNotification('BodeeGuard · Noon school check-in',{
       body:'Some school activity or lesson tracking needs checking. Open your dashboard for details.',
@@ -208,6 +233,11 @@ self.addEventListener('pushsubscriptionchange', event => {
 });
 self.addEventListener('notificationclick', event => {
   const data = event.notification.data || {};
+  if (data.type === 'coloring-review') {
+    event.notification.close();
+    event.waitUntil(openColoring(data));
+    return;
+  }
   if(data.type==='school-check-in') {
     event.notification.close();event.waitUntil(self.clients.openWindow('/dashboard/#overview'));return;
   }

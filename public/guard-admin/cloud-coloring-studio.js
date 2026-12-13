@@ -41,10 +41,7 @@ export function setupCloudColoringStudio({ endpoint, navigate }) {
   const badge = node('span', '', 'cloud-coloring-approval-count');
   shortcut.append(icon('palette'), node('strong', 'Coloring Studio'), badge,
     node('span', 'Review', 'cloud-coloring-approval-action'), icon('chevron-right'));
-  shortcut.onclick = () => {
-    reviewRequested = true;
-    navigate('coloring-studio');
-  };
+  shortcut.onclick = () => openReview('review');
   if (navigate) document.querySelector('#tab-overview > .tab-header')?.after(shortcut);
   function announcePending(pending) {
     if (!Number.isSafeInteger(pending) || pending < 0) return;
@@ -350,10 +347,11 @@ export function setupCloudColoringStudio({ endpoint, navigate }) {
           }
           const feedback = root.querySelector('.cloud-coloring-review-feedback');
           feedback.textContent = creates && updated.status === 'pending_image_review' ? 'Picture ready. Approve it to send it to your child.'
-            : updated.status === 'completed' && (creates || action === 'approve-image') ? 'Ready in Saved pages. Your child can select Refresh to see it.'
+            : updated.status === 'completed' && (creates || action === 'approve-image') ? 'Approved. Your child can open it in Saved pages.'
             : updated.status === 'error' ? 'Couldn’t make this page. Check the retry section below.'
             : 'Your decision was saved.';
-          updateReviewSections(); window.lucide?.createIcons(); await refreshPending(true);
+          updateReviewSections(); window.lucide?.createIcons();
+          if (action !== 'share' && action !== 'unshare') signal();
         } catch (error) {
           updating = false; buttons.forEach(value => { value.disabled = approveControls.includes(value) && !previewReady; }); if (share) share.input.disabled = false;
           status.textContent = error.message; status.dataset.error = 'true';
@@ -416,7 +414,8 @@ export function setupCloudColoringStudio({ endpoint, navigate }) {
   }
   async function refreshPending(force = false) {
     if (document.hidden) return;
-    // A burst of media signals during one read needs at most one follow-up.
+    clearTimeout(signalTimer); signalTimer = null;
+    // A burst of Studio signals during one read needs at most one follow-up.
     if (pendingRead) {
       if (force) pendingChanged = true;
       return pendingRead;
@@ -453,24 +452,67 @@ export function setupCloudColoringStudio({ endpoint, navigate }) {
     return pendingRead;
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) pendingController?.abort(); });
+  let signalTimer;
+  function signal() {
+    if (signalTimer || document.hidden) return;
+    signalTimer = setTimeout(() => {
+      signalTimer = null;
+      void refreshPending(true);
+    }, 350);
+  }
+  function focusDecision(id) {
+    const card = [...root.querySelectorAll('[data-state="pending_image_review"], [data-state="pending_parent"]')]
+      .find(item => item.dataset.requestId === id);
+    const target = card || root.querySelector('[data-review-stage="images"]:not([hidden]) h2, [data-review-stage="ideas"]:not([hidden]) h2')
+      || root.querySelector('.cloud-coloring-review-count');
+    if (!target) return;
+    if (id !== 'review' && !card) {
+      const notice = node('p', 'That request is no longer waiting for review.', 'cloud-coloring-empty');
+      notice.role = 'status';
+      root.querySelector('.cloud-coloring-queue')?.before(notice);
+      notice.tabIndex = -1;
+      notice.focus();
+      return;
+    }
+    if (card) card.classList.add('cloud-coloring-target');
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  }
+  function openReview(id) {
+    if (!navigate) return;
+    if (active) {
+      const dialog = document.querySelector('.cloud-coloring-dialog[open]');
+      if (dialog) dialog.close();
+      void load(id);
+      return;
+    }
+    reviewRequested = id;
+    navigate('coloring-studio');
+  }
   async function load(focusReview = false) {
     const current = ++epoch;
     if (!active) return;
+    // The full overview includes the count. Do not also read the badge.
+    clearTimeout(signalTimer); signalTimer = null;
+    pendingController?.abort();
+    pendingChanged = false;
+    const editors = focusReview ? [...root.querySelectorAll('details.cloud-coloring-section:not(.cloud-coloring-library)')] : [];
     root.setAttribute('aria-busy', 'true');
     root.replaceChildren(node('p', 'Loading Coloring Studio…', 'cloud-coloring-empty'));
     try {
       const value = await call({ action: 'coloring-overview' });
       if (!active || current !== epoch) return;
       overview = value;
+      lastPendingRead = Date.now();
       render();
-      if (focusReview) {
-        // Another parent might have cleared the queue while we were opening it.
-        const target = root.querySelector('[data-review-stage="images"]:not([hidden]) h2, [data-review-stage="ideas"]:not([hidden]) h2')
-          || root.querySelector('.cloud-coloring-review-count');
-        target.tabIndex = -1;
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'start' });
+      // Opening a notification inside Studio must not wipe a settings draft.
+      for (const editor of editors) {
+        if (!editor.open && !editor.querySelector('[data-dirty="true"]')) continue;
+        const replacement = [...root.querySelectorAll('details.cloud-coloring-section')].find(item => item.className === editor.className);
+        replacement?.replaceWith(editor);
       }
+      if (focusReview) focusDecision(focusReview);
     } catch (error) {
       if (active && current === epoch) {
         const notice = node('div', '', 'cloud-coloring-empty'), retry = button('Try again', 'refresh-cw');
@@ -481,7 +523,7 @@ export function setupCloudColoringStudio({ endpoint, navigate }) {
       }
     } finally { if (current === epoch) root.removeAttribute('aria-busy'); }
   }
-  return { update() {}, refreshPending, setActive(value) {
+  return { update() {}, refreshPending, signal, openReview, setActive(value) {
     active = value; epoch++;
     document.body.classList.toggle('cloud-coloring-active', value);
     if (value) void load(reviewRequested);

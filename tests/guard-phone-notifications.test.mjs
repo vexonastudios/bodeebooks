@@ -254,6 +254,31 @@ function worker() {
   return { self,notifications, opened, posted, setTabs: value => { tabs = value; },
     async event(name, data) { let work; handlers.get(name)({ ...data, waitUntil: promise => { work = promise; } }); await work; } };
 }
+test('Coloring Studio replaces one family alert, protects content and opens only an authorized review route',async()=>{
+  const w=worker(),requestId='11111111-1111-4111-8111-111111111111';
+  const single={type:'coloring-review',accountUserId:'parent',requestId,group:'0123456789abcdef0123',
+    pending:1,children:1,studentId:requestId,preview:{studentName:'Private name'},prompt:'Private idea',url:'https://wrong.example'};
+  const push=overrides=>w.event('push',{data:{json:()=>({...single,...overrides})}});
+  await push({});
+  const [title,first]=w.notifications[0];
+  assert.match(title,/Coloring Studio/);assert.equal(first.actions,undefined);
+  assert.doesNotMatch(JSON.stringify(first),/Private|wrong\.example|studentId/);
+  assert.equal(w.self.badge,undefined);
+  await w.event('notificationclick',{notification:first});
+  assert.deepEqual(w.opened,['/dashboard/?coloring='+requestId]);
+  await push({pending:4,children:3});
+  const group=w.notifications[1][1];
+  assert.equal(first.tag,group.tag);assert.equal(group.renotify,false);
+  assert.match(group.body,/4 requests from 3 children/);assert.equal(group.data.requestId,'review');
+  let focus=0;
+  w.setTabs([{url:w.self.location.origin+'/dashboard/',focus:async()=>{focus++;},postMessage:item=>w.posted.push(item)}]);
+  await w.event('notificationclick',{notification:group});
+  assert.equal(focus,1);assert.equal(w.opened.length,1);assert.equal(w.posted[0].type,'bodeeguard-open-coloring');
+  assert.equal(w.posted[0].requestId,'review');assert.equal(w.posted[0].accountUserId,'parent');
+  await push({group:'invalid'});await push({pending:0});assert.equal(w.notifications.length,2);
+  await push({requestId:'https://wrong.example',group:'0123456789abcdef0124'});
+  assert.notEqual(w.notifications[2][1].tag,first.tag);assert.equal(w.notifications[2][1].data.requestId,'review');
+});
 test('push notifications hide message contents and reject notification-provided navigation URLs', async () => {
   const w = worker(); await w.event('push', { data: { json: () => ({ body: 'Private child message', url: 'https://evil.test', studentId: 'bad' }) } });
   const [title, options] = w.notifications[0]; assert.equal(title, 'BodeeGuard'); assert.ok(!JSON.stringify(options).includes('Private child message')); assert.equal(options.data.studentId, '');

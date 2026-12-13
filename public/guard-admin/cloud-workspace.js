@@ -4,7 +4,7 @@ import { setupQuizletReview } from './cloud-quizlet-review.js?v=20261103-overvie
 import { setupCloudBible } from './cloud-bible-family.js';
 import { setupWhiteNoise } from './cloud-white-noise.js?v=20261109-white-noise1';
 import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-preview1';
-import './cloud-push-client.js?v=20261213-coloring';
+import './cloud-push-client.js?v=20261213-review';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { setupRecoveryBackups } from './cloud-retention.js';
@@ -37,7 +37,7 @@ import { setupCloudDailyQuestions } from './cloud-daily-questions.js';
 import { setupCloudPractice } from './cloud-practice.js';
 import { setupCloudGeography } from './cloud-geography.js';
 import { setupCloudSpanish } from './cloud-spanish.js';
-import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-coloring';
+import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-review';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
 import { setupMonitoring } from './cloud-monitoring.js?v=20261125-report-locks';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
@@ -51,7 +51,7 @@ import { setupCloudTyping } from './cloud-typing.js?v=20260911-controls1';
 import { setupCloudEconomy } from './cloud-economy.js?v=20261007-opening1';
 import { setupCloudLegacyArchive } from './cloud-legacy-archive.js';
 
-import { setupNotificationNavigation } from './cloud-notification-navigation.js?v=20261005-reply-focus1';
+import { setupNotificationNavigation } from './cloud-notification-navigation.js?v=20261213-review';
 const endpoint = '/guard/dashboard/bridge/';
 let currentTab = 'overview', messageReturnTab = 'overview';
 const messaging = setupCloudMessages({ endpoint, onBack: () => selectTab(messageReturnTab), getSnapshot: () => snapshot, saveControl: (action,data) => mutate(action,data,{notify:false}) });
@@ -556,7 +556,8 @@ const livePush=window.CloudPush.createCloudPushClient({
     if(hint.kind==='settings')void chores.refresh(true);
     if(hint.kind==='messages'){void documents.refreshPending(true);messaging.notify(hint.studentId);window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);}
     if(hint.kind==='screenshots')screenshots.refresh();
-    if(hint.kind==='media'){void songRequests.refreshPending(true); void coloringStudio.refreshPending(true);}
+    if(hint.kind==='media')void songRequests.refreshPending(true);
+    if(hint.kind==='coloring')coloringStudio.signal();
   }
 });
 
@@ -578,7 +579,7 @@ setupCloudAssistant({ endpoint, navigate: selectTab, onChange: feature => {
 setupStudentPreview({getSnapshot:()=>snapshot,endpoint});
 mobile = setupCloudMobile({ navigate: selectTab, refresh: refreshDashboard });
 mobile.setActive('overview');
-const notificationNavigation = setupNotificationNavigation({ messaging, navigate: selectTab, getStudents: () => snapshot?.students || [] });
+const notificationNavigation = setupNotificationNavigation({ messaging, coloringStudio, navigate: selectTab, getStudents: () => snapshot?.students || [] });
 window.lucide?.createIcons();
 setControls();
 connectionRefresh.start();
