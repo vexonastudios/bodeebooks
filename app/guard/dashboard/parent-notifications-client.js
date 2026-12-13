@@ -5,11 +5,28 @@ const stopVersion = browser => {try{return browser.localStorage.getItem(stopKey)
 const stopped = browser => Boolean(stopVersion(browser));
 const locked = (browser,work) => browser.navigator.locks?.request
   ? browser.navigator.locks.request('bodeeguard-parent-push',work) : work();
+const recoveryTag = 'bodeeguard-alert-repair-v1';
+const recoverySlot = '/_local-parent-device-id';
+async function forgetRecovery(browser) {
+  try {
+    await browser.caches?.delete(recoveryTag);
+    const worker=await browser.navigator.serviceWorker?.getRegistration?.();
+    await worker?.periodicSync?.unregister(recoveryTag);
+  } catch { /* Browser storage or scheduling can be disabled. */ }
+}
+async function queueRecovery(browser) {
+  if(stopped(browser)||!savedMarker(browser)?.deviceId)return;
+  try {
+    const worker=await browser.navigator.serviceWorker?.getRegistration?.();
+    await worker?.sync?.register(recoveryTag);
+  } catch { /* The visible dashboard will retry on reconnect. */ }
+}
 function blockRecovery(browser) {
   // Set this before any await. Other tabs and in-flight status reads must
   // not restore this installation during sign-out, even if the API is offline.
   try {browser.localStorage.setItem(stopKey,crypto.randomUUID());} catch { /* Storage unavailable. */ }
   clearMarker(browser);
+  void forgetRecovery(browser);
 }
 const reminderKey = 'bodeeguard-notification-reminder';
 export async function notificationRequest(operation, subscription, accountUserId, details = {}) {
@@ -34,6 +51,7 @@ export async function stopParentPhoneNotifications({browser=window,userId=savedM
   return locked(browser,()=>stopRegistration(browser,userId,request,previous));
 }
 async function stopRegistration(browser,userId,request,previous) {
+  await forgetRecovery(browser);
   if(!browser.navigator.serviceWorker)return;
   const worker=await browser.navigator.serviceWorker.getRegistration?.();
   const sub=await worker?.pushManager?.getSubscription();
@@ -61,9 +79,9 @@ export function createParentNotifications({userId,sessionId,browser=window,reque
   const supported=Boolean(browser.Notification&&browser.PushManager&&nav.serviceWorker&&(!ios||standalone));
   const desktopApp=Boolean(standalone&&!ios&&!/Android/.test(nav.userAgent));
   let reminder=null;try{reminder=JSON.parse(browser.localStorage.getItem(reminderKey)||'null');}catch{/* Optional reminder. */}
-  let state={supported,desktopApp,windows:/Windows/.test(nav.userAgent)&&!ios,ready:false,permission:browser.Notification?.permission||'default',setupDismissed:Boolean(reminder?.userId===userId&&reminder.until>Date.now()),enabled:false,busy:false,message:'',iosInstall:Boolean(ios&&!standalone),attention:'',devices:[],unread:[],deviceId:null,schoolCheckIn:{enabled:false}};
+  let state={supported,desktopApp,windows:/Windows/.test(nav.userAgent)&&!ios,ready:false,permission:browser.Notification?.permission||'default',setupDismissed:Boolean(reminder?.userId===userId&&reminder.until>Date.now()),enabled:false,busy:false,message:'',iosInstall:Boolean(ios&&!standalone),attention:'',devices:[],unread:[],deviceId:null,schoolCheckIn:{enabled:false},emailBackup:{enabled:false,available:false}};
   let publicKey=null,canRepair=false,pending=false,disposed=false,lastCheck=0,lastRepair=0,recheck=false;
-  let checkedAddress=null;
+  let checkedAddress=null,reconnectUntil=0;
   // Bind opt-in to the login, without persisting the login identifier.
   const login=sessionId ? crypto.subtle.digest('SHA-256',new TextEncoder().encode(sessionId))
     .then(hash=>Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')) : Promise.resolve(null);
@@ -71,12 +89,32 @@ export function createParentNotifications({userId,sessionId,browser=window,reque
   const initialMarker=marker();
   const publish=value=>{state={...state,...value};if(!disposed)onChange(state);};
   const call=(operation,sub,details={})=>{if(disposed)throw Error('The parent account changed. Reopen notification settings.');return request(operation,sub,userId,details);};
+  async function armRecovery(deviceId) {
+    if(!browser.caches||!validDevice(deviceId)||!publicKey||!(reconnectUntil>Date.now())||
+        stopped(browser)||marker()?.deviceId!==deviceId||disposed)return;
+    try {
+      // The worker needs only the address hash and public VAPID key.
+      // Authentication stays in a path-restricted HttpOnly cookie.
+      const store=await browser.caches.open(recoveryTag);
+      if(stopped(browser)||disposed)return;
+      await store.put(recoverySlot,new Response(JSON.stringify({deviceId,publicKey,reconnectUntil})));
+      if(!standalone||stopped(browser)||disposed)return;
+      const worker=await registration(browser),periodic=worker.periodicSync;
+      if(!periodic||!nav.permissions||stopped(browser)||disposed)return;
+      const access=await nav.permissions.query({name:'periodic-background-sync'});
+      if(access.state==='granted'&&!(await periodic.getTags()).includes(recoveryTag)&&!stopped(browser))
+        await periodic.register(recoveryTag,{minInterval:86400000});
+    } catch { /* Optional. Never request another permission in the background. */ }
+  }
   async function saveMarker(deviceId,renewed=Date.now()) {
     const session=await login;
     if(disposed||stopped(browser))return;
     try{browser.localStorage.setItem(markerKey,JSON.stringify({userId,deviceId,renewed,session}));}catch{/* Browser permission remains available. */}
+    await armRecovery(deviceId);
   }
   function update(data) {
+    if(data.reconnectUntil)reconnectUntil=data.reconnectUntil;
+    if(data.emailBackup)publish({emailBackup:data.emailBackup});
     publish({...('schoolCheckIn' in data?{schoolCheckIn:data.schoolCheckIn}:{}),...('devices' in data?{devices:data.devices}:{}),...('unread' in data?{unread:data.unread}:{}),...('deviceId' in data?{deviceId:data.deviceId}: {})});
   }
   async function run(work) {
@@ -133,6 +171,7 @@ export function createParentNotifications({userId,sessionId,browser=window,reque
       publish({enabled:true,attention:'',message:'Notifications reconnected on this device.'});
     } catch {
       if(!allowed())return;
+      void queueRecovery(browser);
       publish({enabled:false,attention:'Alerts could not reconnect. Review notification settings to try again.'});
     }
   }
@@ -191,6 +230,7 @@ export function createParentNotifications({userId,sessionId,browser=window,reque
             const result=await call('renew',sub.toJSON());update(result);
             await saveMarker(result.deviceId);
           }else if(stored.session!==session)await saveMarker(device.id,stored.renewed);
+          else await armRecovery(device.id);
           if(disposed||stopped(browser))return;
           checkedAddress=sub.endpoint;
           publish({enabled:true,attention:device.lastFailure==='permanent'||device.lastFailure==='exhausted'?'Recent alerts could not be delivered. Use Send test notification to check this device.':''});
@@ -250,6 +290,11 @@ export function createParentNotifications({userId,sessionId,browser=window,reque
       publish({message:'Alerts are off for that device. It cannot reconnect automatically.'});
     });},
     rename(deviceId,label){return run(async()=>{update(await call('rename',null,{deviceId,label}));publish({message:'Device name saved.'});});},
+    offline(){if(!disposed)void queueRecovery(browser);},
+    setEmailBackup(enabled){return run(async()=>{
+      update(await call('email-backup',null,{enabled}));
+      publish({message:state.emailBackup.enabled?'Backup email is on.':'Backup email is off.'});
+    });},
     setSchoolCheckIn(enabled){return run(async()=>{
       update(await call('school-check-in',null,{enabled}));
       publish({message:enabled?'Noon school check-ins are on. Alerts use your school calendar and time zone.':'Noon school check-ins are off.'});

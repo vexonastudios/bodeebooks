@@ -119,6 +119,7 @@ self.addEventListener('message', event => {
       }
       return;
     }
+    if(data.type==='bodeeguard-notifications-stop')await forgetDevice().catch(()=>{});
     if(data.type==='bodeeguard-conversation-read' && !validId(data.studentId))return;
     await badge(data.type==='bodeeguard-notifications-stop'?0:count(data.totalUnread));
     if(data.type==='bodeeguard-notifications-unread')return;
@@ -130,10 +131,75 @@ self.addEventListener('message', event => {
     }
   })());
 });
+// The only cached item is non-content device metadata. The scoped, HttpOnly
+// repair cookie never enters Cache Storage. Healthy events do zero network I/O.
+const recoveryTag='bodeeguard-alert-repair-v1';
+const recoverySlot='/_local-parent-device-id';
+async function savedDevice(){
+  if(!self.caches)return null;
+  const saved=await self.caches.match(recoverySlot,{cacheName:recoveryTag});
+  return saved?await saved.json():null;
+}
+async function forgetDevice(){
+  await self.caches?.delete(recoveryTag);
+  try{await self.registration.periodicSync?.unregister(recoveryTag);}catch{/* Browser-managed. */}
+}
+async function addressHash(subscription){
+  const bytes=await self.crypto.subtle.digest('SHA-256',new TextEncoder().encode(subscription.endpoint));
+  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function repairInWorker(){
+  if(!self.navigator?.locks?.request)return;
+  return self.navigator.locks.request('bodeeguard-parent-push',async()=>{
+    const saved=await savedDevice();
+    if(!saved)return;
+    if(!/^[a-f0-9]{64}$/.test(saved.deviceId)||!/^[A-Za-z0-9_-]{87}$/.test(saved.publicKey)||
+       !(saved.reconnectUntil>Date.now())||self.Notification?.permission!=='granted')return forgetDevice();
+    const manager=self.registration.pushManager;
+    const current=await manager.getSubscription();
+    if(current&&await addressHash(current)===saved.deviceId)return;
+    const key=Uint8Array.from(atob(saved.publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    const options={userVisibleOnly:true,applicationServerKey:key};
+    const allowed=async()=>self.Notification?.permission==='granted'&&(await savedDevice())?.deviceId===saved.deviceId;
+    if(await manager.permissionState(options)!=='granted'||!await allowed())return;
+    const sub=current||await manager.subscribe(options);
+    const actual=new Uint8Array(sub.options?.applicationServerKey||[]);
+    if(actual.length!==key.length||!actual.every((byte,i)=>byte===key[i]))return;
+    const nextId=await addressHash(sub);
+    if(nextId===saved.deviceId||!await allowed())return;
+    const res=await fetch('/guard/dashboard/notification-reconnect/',{
+      method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(16000),
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({deviceId:saved.deviceId,subscription:sub.toJSON()})
+    });
+    if(!await allowed())return;
+    if([400,401,403,404,409,410].includes(res.status)){
+      await forgetDevice();
+      if(!current)await sub.unsubscribe().catch(()=>{});
+      return;
+    }
+    if(!res.ok)throw Error('Notification repair delayed');
+    const result=await res.json();
+    if(result.enabled!==true||result.deviceId!==nextId||!await allowed())return;
+    const store=await self.caches.open(recoveryTag);
+    await store.put(recoverySlot,new Response(JSON.stringify({...saved,deviceId:nextId})));
+  });
+}
+async function tryRepair(){
+  try{await repairInWorker();}
+  catch{
+    // One-shot Background Sync needs a live client on some Chrome versions.
+    try{await self.registration.sync?.register(recoveryTag);}catch{/* Next app visit or periodic event. */}
+  }
+}
+self.addEventListener('sync',event=>{
+  if(event.tag===recoveryTag)event.waitUntil(repairInWorker());
+});
+self.addEventListener('periodicsync',event=>{
+  if(event.tag===recoveryTag)event.waitUntil(tryRepair());
+});
 self.addEventListener('pushsubscriptionchange', event => {
-  // Never subscribe without the parent's permission/account. Visible-page checks
-  // also repair browsers that do not implement this event.
   event.waitUntil((async()=>{
+    await tryRepair();
     for(const client of await self.clients.matchAll({type:'window'})){
       const url=new URL(client.url);
       if(url.origin===self.location.origin)client.postMessage({type:'bodeeguard-notifications-attention'});

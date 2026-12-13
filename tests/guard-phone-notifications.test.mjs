@@ -18,6 +18,39 @@ function fixture({ ios = false, standalone = true, permission = 'default', owner
   return { client, browser, state, calls, states, data,request };
 }
 const markerKey='bodeeguard-phone-notifications',priorId='a'.repeat(64),newId='b'.repeat(64);
+test('only an opted-in installed app with periodic permission requests one daily local check',async()=>{
+  for(const [standalone,access,expected] of [[true,'granted',1],[false,'granted',0],[true,'denied',0]]) {
+    const f=fixture({standalone}),sw=await f.browser.navigator.serviceWorker.ready;
+    let registrations=0,saved=null,sync=0;
+    f.browser.navigator.serviceWorker.getRegistration=async()=>sw;
+    sw.periodicSync={getTags:async()=>registrations?['bodeeguard-alert-repair-v1']:[],register:async(tag,options)=>{
+      assert.equal(options.minInterval,86400000);registrations++;
+    },unregister:async()=>{}};
+    sw.sync={register:async()=>{sync++;}};
+    f.browser.navigator.permissions={query:async()=>({state:access})};
+    f.browser.caches={open:async()=>({put:async(_,r)=>{saved=await r.json();}}),delete:async()=>{saved=null;}};
+    const client=createParentNotifications({userId:'parent',browser:f.browser,request:async(...args)=>({
+      ...await f.request(...args),deviceId:priorId,devices:[{id:priorId}],reconnectUntil:Date.now()+3600000
+    })});
+    await client.load();assert.equal(registrations,0);assert.equal(saved,null);
+    await client.enable();await client.load();
+    assert.equal(saved.deviceId,priorId);assert.equal(registrations,expected);
+    client.offline();await new Promise(resolve=>setImmediate(resolve));assert.equal(sync,1);
+    await client.disable();assert.equal(saved,null);client.offline();await new Promise(resolve=>setImmediate(resolve));assert.equal(sync,1);
+  }
+});
+test('account email backup stays off until saved and does not silently toggle on failure',async()=>{
+  const f=fixture();
+  const client=createParentNotifications({userId:'parent',browser:f.browser,request:async(...args)=>{
+    const data=await f.request(...args);
+    return {...data,emailBackup:{available:true,enabled:args[0]==='email-backup'&&args[3]?.enabled===true}};
+  }});
+  await client.load();assert.equal(client.state().emailBackup.enabled,false);
+  await client.setEmailBackup(true);assert.equal(client.state().emailBackup.enabled,true);
+  f.state.offline=true;await client.setEmailBackup(false);assert.equal(client.state().emailBackup.enabled,true);
+  f.state.offline=false;await client.setEmailBackup(false);assert.equal(client.state().emailBackup.enabled,false);
+  assert.equal(f.state.permissionCalls,0);
+});
 async function repairFixture(mode='expired'){
   const f=fixture({owner:'parent',permission:'granted'});
   const manager=(await f.browser.navigator.serviceWorker.ready).pushManager;

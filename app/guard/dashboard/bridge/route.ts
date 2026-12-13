@@ -1,5 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { cloudApi, CloudApiError } from "../cloud-api";
+import { notificationResponse } from "../notification-cookie";
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -240,6 +241,10 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
     }
     default: return response({ error: "That dashboard feature is not connected to cloud yet." }, 400);
   }
-  try { return response(await cloudApi(path, { method, body: JSON.stringify(body) })); }
+  try {
+    const result = await cloudApi<Record<string, unknown>>(path, { method, body: JSON.stringify(body) });
+    if (path === "/notifications") return notificationResponse(result, input.operation === "unsubscribe");
+    return response(result);
+  }
   catch (error) { return failure(error); }
 }

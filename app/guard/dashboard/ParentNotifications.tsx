@@ -14,7 +14,7 @@ export default function ParentNotifications() {
   const client=useRef<ReturnType<typeof createParentNotifications>|null>(null),dialog=useRef<HTMLDialogElement>(null);
   const [open,setOpen]=useState(false),[dismissed,setDismissed]=useState(''),[label,setLabel]=useState('This device');
   const [replies,setReplies]=useState<NotificationDraft[]>([]);
-  const [state,setState]=useState({supported:false,desktopApp:false,windows:false,ready:false,permission:'default',setupDismissed:false,enabled:false,busy:true,message:'',iosInstall:false,attention:'',devices:[] as Device[],unread:[] as Unread[],deviceId:null as string|null,schoolCheckIn:{enabled:false}});
+  const [state,setState]=useState({supported:false,desktopApp:false,windows:false,ready:false,permission:'default',setupDismissed:false,enabled:false,busy:true,message:'',iosInstall:false,attention:'',devices:[] as Device[],unread:[] as Unread[],deviceId:null as string|null,schoolCheckIn:{enabled:false},emailBackup:{enabled:false,available:false}});
   useEffect(()=>{if(open)dialog.current?.showModal();},[open]);
   useEffect(()=>{
     if(!isLoaded)return;
@@ -98,11 +98,12 @@ export default function ParentNotifications() {
     document.addEventListener('bodeeguard-parent-activity',activity);
     const hidden=()=>presence?.set(null);
     const blur=()=>presence?.refresh();
+    window.addEventListener('offline',controller.offline);
     window.addEventListener('message',request);document.addEventListener('visibilitychange',visible);window.addEventListener('online',visible);
     window.addEventListener('focus',visible);window.addEventListener('blur',blur);
     window.addEventListener('pagehide',hidden);window.addEventListener('pageshow',visible);
     navigator.serviceWorker?.addEventListener('message',notification);visible();
-    return()=>{document.removeEventListener('bodeeguard-parent-activity',activity);presence?.dispose();controller.dispose();client.current=null;window.removeEventListener('message',request);document.removeEventListener('visibilitychange',visible);window.removeEventListener('online',visible);window.removeEventListener('focus',visible);window.removeEventListener('blur',blur);window.removeEventListener('pagehide',hidden);window.removeEventListener('pageshow',visible);navigator.serviceWorker?.removeEventListener('message',notification);};
+    return()=>{window.removeEventListener('offline',controller.offline);document.removeEventListener('bodeeguard-parent-activity',activity);presence?.dispose();controller.dispose();client.current=null;window.removeEventListener('message',request);document.removeEventListener('visibilitychange',visible);window.removeEventListener('online',visible);window.removeEventListener('focus',visible);window.removeEventListener('blur',blur);window.removeEventListener('pagehide',hidden);window.removeEventListener('pageshow',visible);navigator.serviceWorker?.removeEventListener('message',notification);};
   },[isLoaded,userId,sessionId]);
   const openSettings=()=>{setOpen(true);void client.current?.load();};
   const enableHere=()=>void client.current?.enable(label).then(()=>setOpen(true));
@@ -130,6 +131,10 @@ export default function ParentNotifications() {
           <input type="checkbox" aria-label="Noon school check-in" checked={state.schoolCheckIn.enabled} disabled={state.busy||!state.ready} onChange={event=>void client.current?.setSchoolCheckIn(event.target.checked)}/>
           <span>Noon school check-in<small>One alert on school days for low activity, an offline computer, or lesson tracking that needs checking. Uses your school time zone. Turn on this device’s alerts to receive it.</small></span>
         </label>
+        {(state.emailBackup.available||state.emailBackup.enabled)&&<label className={styles.notificationPreview}>
+          <input type="checkbox" aria-label="Backup email" checked={state.emailBackup.enabled} disabled={state.busy} onChange={event=>void client.current?.setEmailBackup(event.target.checked)}/>
+          <span>Backup email<small>If no device accepts an alert and a private message is still unread after 10 minutes, email my verified address. No names or message text. At most once an hour, even when device alerts are off.</small></span>
+        </label>}
         {state.attention&&<p className={styles.notificationAttention} role="status">{state.attention}</p>}
         {state.iosInstall?<p>Add BodeeGuard to your Home Screen and open that icon to enable phone alerts.</p>:!state.supported?<p>Use Chrome or Edge on desktop, Chrome on Android, or the Home Screen app on iPhone for notifications.</p>:<>
           <p className={styles.notificationStatus}>{state.enabled?'On for this device':'Off for this device'}</p>
@@ -170,7 +175,7 @@ export default function ParentNotifications() {
         </div>
         {interrupted.length>0&&<details className={styles.installSteps}>
           <summary>Disconnected notification devices</summary>
-          <p>Devices you previously enabled can reconnect when you open the dashboard. Turn off a lost or unused device to prevent this.</p>
+          <p>Enabled devices can reconnect in the background when the browser allows it, or when you reopen the dashboard. Turn off a lost or unused device here.</p>
           {interrupted.map(device=><div key={device.id} className={styles.notificationDevice}>
             <strong>{device.label}</strong>
             <small>Disconnected {new Date(device.revokedAt!).toLocaleString()}</small>
