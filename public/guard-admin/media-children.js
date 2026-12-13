@@ -46,6 +46,22 @@ styles.textContent = `
     .media-title-row .media-choose { display:inline-flex; gap:6px; align-items:center; justify-content:center; background:#a78bfa17; color:#d6c5ff; border:1px solid #a78bfa55; border-radius:8px; font-size:13px; font-weight:600; padding:7px 10px; cursor:pointer; }
     .media-title-row .media-choose:hover { background:#a78bfa33; }
     .media-title-row .media-choose svg { width:16px; height:16px; }
+    .media-source-row, .media-source-row > div { min-width:0; overflow-wrap:anywhere; }
+    .media-source-row > div:first-child { flex-wrap:wrap; }
+    .media-source-row label:has(input) { white-space:normal !important; color:#ccc6e7 !important; }
+    .media-source-row label input { flex:none; }
+    .media-source-row > .media-choose { margin-top:6px; }
+    .media-source-row .media-title-actions { min-width:0; }
+    @container (max-width:520px) {
+      #music-ypl-list .media-source-row > div:first-of-type,
+      #video-channel-list .media-source-row > div:nth-child(2),
+      #youtube-playlist-list .media-source-row > div:nth-child(2),
+      #ab-channel-list .media-source-row > div:first-child > div:nth-child(2),
+      #ab-ypl-list .media-source-row > div:first-child > div:nth-child(2) { flex:1 1 55% !important; }
+      #video-channel-list .media-source-row > div:nth-child(3),
+      #youtube-playlist-list .media-source-row > div:nth-child(3) { flex-flow:row wrap !important; align-items:center; max-width:100%; }
+      .media-source-row .media-title-actions .media-choose { flex:1; }
+    }
     .media-title-columns { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
     .media-title-columns > div { min-width:0; }
     @container (max-width:520px) {
@@ -57,7 +73,7 @@ styles.textContent = `
 `;
 document.head.append(styles);
 
-export function chooseMediaChildren({ kind, heading, title, limits, itemId, students, assignments, currentId, opener, search, submit, onSaved }) {
+export function chooseMediaChildren({ kind, heading, title, limits, note, itemId, students, assignments, currentId, opener, search, submit, onSaved }) {
   if (!students.length || document.getElementById('media-children')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'media-children';
@@ -113,7 +129,7 @@ export function chooseMediaChildren({ kind, heading, title, limits, itemId, stud
     cancel.disabled = saving;
     save.disabled = saving || !count;
     save.textContent = saving ? 'Adding…' : count ? `Add for ${count} ${count === 1 ? 'child' : 'children'}` : `Add ${kind}`;
-    status.textContent = choices.length ? `${limits} stay the same.` : `All children already have this ${kind}.`;
+    status.textContent = choices.length ? (note || `${limits} stay the same.`) : `All children already have this ${kind}.`;
   }
   all.addEventListener('change', () => {
     for (const box of choices) box.checked = all.checked;
@@ -149,7 +165,7 @@ export function chooseMediaChildren({ kind, heading, title, limits, itemId, stud
   dialog.showModal();
 }
 
-function setupTitleSearch(list, kind, rows) {
+function setupTitleSearch(list, placeholder, rows) {
   const id = list.id + '-search';
   let input = document.getElementById(id);
   if (!input) {
@@ -158,7 +174,7 @@ function setupTitleSearch(list, kind, rows) {
     input = document.createElement('input');
     input.id = id;
     input.type = 'search';
-    input.placeholder = kind === 'video' ? 'Search by title or channel' : 'Search by title or author';
+    input.placeholder = placeholder;
     input.setAttribute('aria-label', input.placeholder);
     input.setAttribute('aria-controls', list.id);
     const count = document.createElement('span');
@@ -193,9 +209,72 @@ export function bindMediaTitles(list, items, { kind, view, currentId, students, 
     return { row, item, title, text: mediaSearchText(title) };
   });
   if (!library) list.parentElement.parentElement.classList.add('media-title-columns');
-  const search = current ? null : setupTitleSearch(list, kind, rows);
-  for (const { row, item, title } of rows) {
-    if (item.is_global || !item.screened || !item.active) continue;
+  const search = current ? null : setupTitleSearch(list, video ? 'Search by title or channel' : 'Search by title or author', rows);
+  bindChoices(list, rows.filter(({item}) => item.screened && item.active), {
+    library, current, search, currentId, students, getAssignments, submit, onSaved, kind,
+    heading: video ? 'Add video to playlists' : 'Add audiobook to shelves',
+    limits: video ? 'Video limits' : 'Audiobook limits'
+  });
+}
+
+export function labelSourceAccess(...ids) {
+  for (const id of ids) {
+    const input = document.getElementById(id);
+    const label = input?.labels?.[0];
+    if (!label || label.dataset.sourceAccess) continue;
+    label.dataset.sourceAccess = 'true';
+    const text = document.createElement('span');
+    text.textContent = 'All current and future children';
+    if (label.contains(input)) label.replaceChildren(input, text);
+    else label.replaceChildren(text);
+    const hint = document.createElement('small');
+    hint.style.cssText = 'display:block;color:#c1bfd9;font-size:12px;margin-top:4px';
+    hint.textContent = 'Leave unchecked to choose children after saving.';
+    if (label.contains(input)) label.after(hint);
+    else text.append(hint);
+  }
+}
+
+// Reuse the maps on the personal shelves. A source library without those maps
+// fetches each kind once, only when the parent asks to see its recipients.
+export function createSourcePicker(students, request) {
+  const maps = new Map();
+  async function getAssignments(kind) {
+    if (!maps.has(kind)) {
+      const pending = request(kind === 'channel' ? 'channel-assignments' : 'youtube-playlist-assignments');
+      maps.set(kind, pending);
+      try { await pending; } catch (error) {
+        if (maps.get(kind) === pending) maps.delete(kind);
+        throw error;
+      }
+    }
+    return maps.get(kind);
+  }
+  return {
+    reset() { maps.clear(); },
+    remember(kind, assignments) { maps.set(kind, assignments); },
+    bind(list, items, type, { currentId, current = false, onSaved } = {}) {
+      const library = currentId === undefined;
+      const rows = items.map((item, index) => {
+        const row = list.children[index];
+        row.classList.add('media-title-row', 'media-source-row');
+        const kind = type === 'mixed' ? item.source_type : type;
+        return { row, item, kind, title: item.name, text: mediaSearchText(item.name + ' ' + kind) };
+      });
+      if (!library && list.id !== 'music-ypl-assignments') list.parentElement.parentElement.classList.add('media-title-columns');
+      const placeholder = type === 'mixed' ? 'Search channels or playlists' : 'Search ' + type + 's';
+      const search = current ? null : setupTitleSearch(list, placeholder, rows);
+      bindChoices(list, rows, {
+        library, current, currentId, search, students, getAssignments, onSaved,
+        submit: (id, ids, kind) => request(`assign-${kind}-many`, { [kind + '_id']: id, student_ids: ids })
+      });
+    }
+  };
+}
+
+function bindChoices(list, rows, { library, current, search, currentId, students, getAssignments, submit, onSaved, kind: fixedKind, heading, limits }) {
+  for (const { row, item, title, kind = fixedKind } of rows) {
+    if (item.is_global || item.active === 0 || item.active === false) continue;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'media-choose';
@@ -216,16 +295,17 @@ export function bindMediaTitles(list, items, { kind, view, currentId, students, 
       if (button.disabled) return;
       button.disabled = true;
       try {
-        const assignments = await getAssignments();
+        const assignments = await getAssignments(kind);
         if (!button.isConnected || !button.getClientRects().length) return;
         const children = students();
         if (!children.length) throw new Error('No children loaded. Refresh the library and try again.');
         button.disabled = false;
         chooseMediaChildren({
           kind, title, currentId, itemId: item.id, students: children, assignments, opener: button, search,
-          heading: video ? 'Add video to playlists' : 'Add audiobook to shelves',
-          limits: video ? 'Video limits' : 'Audiobook limits',
-          submit: ids => submit(item.id, ids),
+          heading: heading || (kind === 'channel' ? 'Assign YouTube channel' : 'Assign YouTube playlist'),
+          limits,
+          note: fixedKind ? undefined : 'Includes future additions. Blocked videos and time limits stay in place.',
+          submit: ids => submit(item.id, ids, kind),
           onSaved(ids) {
             for (const id of ids) {
               const assigned = assignments[id] ||= [];

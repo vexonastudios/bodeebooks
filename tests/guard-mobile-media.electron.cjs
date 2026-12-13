@@ -21,6 +21,16 @@ const writes = [];
 const students = [{ id: 'child-1', name: 'Ava' }, { id: 'child-2', name: 'Ben' }];
 const family = [...students, ...['Casey', 'Drew', 'Emery', 'Fran', 'Gabe', 'Hope'].map((name, index) => ({id:'sib-'+index, name}))];
 let picker = null;
+const sources = new Map();
+for (const library of ['music','video','audiobooks']) {
+  for (const kind of library === 'music' ? ['playlist'] : ['playlist','channel']) {
+    const id=library+'-'+kind, base='/api/'+library+'/';
+    sources.set(id,{id,kind,field:kind+'_id',map:{'child-2':[id]},reads:0,fail:false,
+      collection:base+(kind==='playlist'?'youtube-playlists':'channels'),
+      assignments:base+(kind==='playlist'?'youtube-playlist-assignments':'channel-assignments'),
+      action:base+'assign-'+kind+'-many'});
+  }
+}
 const reply = (res, body, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture');
@@ -37,6 +47,22 @@ const server = http.createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
     const command = JSON.parse(raw); const route = command.path;
     if (command.method !== 'GET') writes.push(command);
+    for (const source of sources.values()) {
+      const {id,kind,field,map}=source;
+      const ok=body=>reply(res,{status:200,body});
+      if (route===source.collection && command.method==='GET') {
+        const common={active:1,sync_status:'ready',catalog_video_count:16,[field]:'synthetic-'+kind,
+          thumbnail_url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#293753"/><path d="M0 54L32 14L60 54Z" fill="#69ad9e"/><circle cx="61" cy="16" r="9" fill="#f3ce80"/></svg>')};
+        return ok([{...common,id,name:kind==='playlist'?'Piano Favorites':'Nature Explorers',is_global:0},
+          {...common,id:'global-'+id,name:'Every child',is_global:1}]);
+      }
+      if (route===source.assignments) { source.reads++; return ok(map); }
+      if (route===source.action) {
+        if (source.fail) return reply(res,{status:409,body:{error:'Try again.'}});
+        for (const student of command.body.student_ids) (map[student] ||= []).push(command.body[field]);
+        return ok({success:true,studentCount:command.body.student_ids.length,changedCount:command.body.student_ids.length});
+      }
+    }
     if (picker) {
       if (route === '/api/students') return reply(res, {status:200, body:family});
       const ok = body => reply(res, {status:200, body});
@@ -60,7 +86,7 @@ const server = http.createServer(async (req, res) => {
       if (route.startsWith(base)) return ok(route.endsWith('assignments') || route.endsWith('settings') ? {} : []);
     }
     if (route.startsWith('/api/youtube/search')) return reply(res, { status: 200, body: { results: [{ title: 'Test video', channel: 'Test channel', youtube_url: 'https://www.youtube.com/watch?v=abcdefghijk', thumbnail_url: '' }] } });
-    if (route === '/api/students') return reply(res, { status: 200, body: students });
+    if (route === '/api/students') return reply(res, { status: 200, body: family });
     if (route === '/api/music/settings') return reply(res, { status: 200, body: {} });
     if (route === '/api/music/tracks' && command.method === 'POST') return reply(res, { status: 200, body: { id: 'song-1' } });
     if (route === '/api/music/tracks') return reply(res, { status: 200, body: [] });
@@ -114,6 +140,60 @@ const server = http.createServer(async (req, res) => {
       await new Promise(resolve=>setTimeout(resolve,250));
       fs.writeFileSync(path.join(folder,label+'.png'), (await win.webContents.capturePage()).toPNG());
     };
+    const checkSource = async (id, lib, personal, current, openList) => {
+      const source=sources.get(id), before=writes.length;
+      const term=source.kind==='channel'?'Nature':'Piano';
+      const choose=list=>'#'+list+' .media-choose[title*="'+term+'"]';
+      const open=async list=>{await click(choose(list));await shown('#media-children[open]');};
+      const close=async action=>{await click('#media-children-'+action);await wait('!document.getElementById("media-children")');};
+      await shown(choose(lib));
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-choose').length`),1,'global access stays separate');
+      const reads=source.reads;
+      await search(lib,term.toLowerCase());
+      assert.equal(source.reads,reads);
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-source-row:not([hidden])').length`),1);
+      await evalJs(`document.getElementById('${lib}').scrollIntoView({block:'center',behavior:'instant'})`);
+      assert.ok(await evalJs(`document.querySelector('#${lib}').closest('[id^="tab-"]').scrollWidth<=document.querySelector('.main-content').clientWidth+1`),id+' should fit the phone width');
+      await capture(id+'-library');
+      await open(lib);
+      assert.equal(await evalJs('document.querySelector("#media-children-save").disabled'),true);
+      assert.equal(await evalJs('document.querySelectorAll("#media-children input:disabled:checked").length'),1);
+      await click('#media-select-all');
+      await close('cancel');
+      assert.equal(writes.length,before);
+      const loaded=source.reads;
+      await open(lib);
+      await click('#media-children input[value="sib-0"]');
+      await click('#media-children input[value="sib-1"]');
+      await capture(id+'-picker');
+      source.fail=true;
+      await evalJs('document.getElementById("media-children-save").click();document.getElementById("media-children-save").click()');
+      await wait('document.querySelector("#media-children [role=status]").textContent.includes("Try again")');
+      assert.equal(writes.length,before+1);
+      source.fail=false;
+      await close('save');
+      assert.equal(writes.at(-1).path,source.action);
+      assert.deepEqual(writes.at(-1).body,{[source.field]:id,student_ids:['sib-0','sib-1']});
+      assert.equal(source.reads,loaded);
+      if(openList) await click(openList);
+      await shown(choose(personal));
+      const listReads=source.reads;
+      await open(personal);
+      assert.equal(await evalJs('document.querySelectorAll("#media-children input:disabled:checked").length'),3);
+      assert.equal(await evalJs('document.querySelector("#media-children-save").textContent'),'Add for 1 child');
+      await click('#media-select-all');
+      assert.equal(await evalJs('document.querySelector("#media-children-save").textContent'),'Add for 5 children');
+      await close('save');
+      await shown(choose(current));
+      await open(current);
+      assert.ok(await evalJs('document.getElementById("media-children-save").disabled'));
+      await close('cancel');
+      assert.equal(source.reads,listReads);
+      assert.equal(writes.length,before+3);
+      assert.ok(family.every(child=>source.map[child.id]?.join(',')===id));
+      console.log(id+' source assignment and retries passed');
+    };
+    await checkSource('music-playlist','music-ypl-list','music-ypl-assignments','music-ypl-assignments');
     for (const video of [true,false]) {
       const kind = video ? 'video' : 'audiobooks', field = video ? 'video_id' : 'audiobook_id';
       const lib = video ? 'video-track-list' : 'ab-library-list';
@@ -183,6 +263,16 @@ const server = http.createServer(async (req, res) => {
       assert.equal(writes.length,before+4);
       assert.equal(picker.reads,reads,'no reads for filtering, opening from shelves or saving');
       assert.ok(family.every(child=>picker.map[child.id]?.join(',')==='one'));
+      win.setContentSize(390,844);
+      await wait('innerWidth===390');
+      for(const source of ['channel','playlist']){
+        const channel=source==='channel';
+        await click(video?'[data-vstab="vchannels"]':channel?'[data-abtab="ab-channels"]':'[data-abtab="ab-youtube-playlists"]');
+        const libraryList=video?(channel?'video-channel-list':'youtube-playlist-list'):(channel?'ab-channel-list':'ab-ypl-list');
+        const suffix=video?'sources':channel?'channels':'youtube-playlists';
+        await checkSource(kind+'-'+source,libraryList,prefix+'-available-'+suffix,prefix+'-assigned-'+suffix,
+          video?'[data-vstab="vplay"]':'[data-abtab="ab-playlists"]');
+      }
       picker=null;
       win.setContentSize(390,844);
       await wait('innerWidth===390');
@@ -226,8 +316,8 @@ const server = http.createServer(async (req, res) => {
         await waitWrite(() => writes.some(item => item.path === '/api/video/videos/video-1' && item.body?.is_global === true && item.body?.screened === true));
       } else if (kind === 'music') {
         await evalJs(`document.getElementById('music-screened-input').checked=true;document.getElementById('music-add-btn').click()`);
-        await waitWrite(() => writes.filter(item => item.path === '/api/music/assign').length === students.length);
-        assert.deepEqual(writes.filter(item => item.path === '/api/music/assign').map(item => item.body.student_id).sort(), students.map(student => student.id));
+        await waitWrite(() => writes.filter(item => item.path === '/api/music/assign').length === family.length);
+        assert.deepEqual(writes.filter(item => item.path === '/api/music/assign').map(item => item.body.student_id).sort(), family.map(student => student.id).sort());
       } else {
         await evalJs(`document.getElementById('ab-title').value='Test book';document.getElementById('ab-screened').checked=true;document.getElementById('ab-add').click()`);
         await waitWrite(() => writes.some(item => item.path === '/api/audiobooks/items' && item.body?.is_global === true && item.body?.screened === true));

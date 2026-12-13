@@ -2,7 +2,7 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles } from './media-children.js?v=20261213-family-titles';
+import { bindMediaTitles, createSourcePicker, labelSourceAccess } from './media-children.js?v=20261213-source-children';
 
 const VIDEO_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.video.dailyMinutes;
 
@@ -188,6 +188,7 @@ async function dismissVideoFlag(id) {
 
 // Shared students list (loaded once)
 let _students = [];
+const videoSources = createSourcePicker(() => _students, (path, body) => videoJson(path, body));
 let _channelSyncPollTimer = null;
 let _channelSyncInFlight = false;
 const _channelSyncPaused = new Map();
@@ -220,6 +221,7 @@ export function setupVideoTab() {
 }
 
 export function loadVideoTab() {
+  videoSources.reset();
   loadVideoFlags();
   loadVideoSettings();
   loadVideoChannels();
@@ -475,6 +477,7 @@ window._videoDelete = async (id, title) => {
 //  CHANNELS
 // ─────────────────────────────────────────────
 function setupVideoChannels() {
+  labelSourceAccess('channel-global-input', 'youtube-playlist-global-input');
   document.getElementById('channel-add-btn')?.addEventListener('click', addChannel);
   document.getElementById('youtube-playlist-add-btn')?.addEventListener('click', addYouTubePlaylist);
   document.getElementById('youtube-playlist-url-input')?.addEventListener('keydown', event => {
@@ -586,6 +589,7 @@ function renderChannelList(channels) {
 
   if (_channelSyncPollTimer) clearTimeout(_channelSyncPollTimer);
   if (!channels.length) {
+    videoSources.bind(list, [], 'channel');
     list.innerHTML = '<p style="color:var(--text-muted); font-size:14px; padding:12px 0;">No channels added yet. Add one above.</p>';
     return;
   }
@@ -633,7 +637,7 @@ function renderChannelList(channels) {
         <label style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-size:12px;color:${ch.is_global ? '#818cf8' : 'var(--text-muted)'};">
           <input type="checkbox" ${ch.is_global ? 'checked' : ''} onchange="window._channelToggleGlobal('${ch.id}', this.checked)"
                  style="width:13px;height:13px;cursor:pointer;">
-          🌐 Visible to all students
+          🌐 All current and future children
         </label>
         <label style="display:flex;align-items:center;gap:6px;margin-top:5px;cursor:pointer;font-size:12px;color:${ch.exclude_shorts !== 0 ? '#fbbf24' : 'var(--text-muted)'};">
           <input type="checkbox" ${ch.exclude_shorts !== 0 ? 'checked' : ''} onchange="window._channelToggleShorts('${ch.id}', this.checked)"
@@ -662,7 +666,7 @@ function renderChannelList(channels) {
     </div>
   `; }).join('');
 
-  if (window.lucide) lucide.createIcons({ el: list });
+  videoSources.bind(list, channels, 'channel');
 }
 
 window._channelToggleGlobal = async (id, is_global) => {
@@ -752,6 +756,7 @@ function renderYouTubePlaylistList(playlists) {
   const list = document.getElementById('youtube-playlist-list');
   if (!list) return;
   if (!playlists.length) {
+    videoSources.bind(list, [], 'playlist');
     list.innerHTML = '<p style="color:var(--text-muted);font-size:14px;padding:12px 0;">No YouTube playlists added yet.</p>';
     return;
   }
@@ -762,11 +767,11 @@ function renderYouTubePlaylistList(playlists) {
         ? `<img src="${playlist.thumbnail_url}" style="width:72px;height:48px;object-fit:cover;border-radius:7px;flex-shrink:0;">`
         : '<div style="width:48px;height:48px;background:rgba(99,102,241,0.15);border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i data-lucide="list-video" style="width:22px;height:22px;color:#818cf8;"></i></div>'}
       <div style="flex:1;min-width:0;">
-        <div style="font-weight:700;font-size:13px;">${playlist.name}</div>
+        <div style="font-weight:700;font-size:13px;">${escapeHtml(playlist.name)}</div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:2px;font-family:monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${playlist.playlist_id}</div>
         <label style="display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;font-size:12px;color:${playlist.is_global ? '#818cf8' : 'var(--text-muted)'};">
           <input type="checkbox" ${playlist.is_global ? 'checked' : ''} onchange="window._youtubePlaylistToggleGlobal('${playlist.id}', this.checked)" style="width:13px;height:13px;cursor:pointer;">
-          Visible to all students
+          All current and future children
         </label>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
@@ -776,7 +781,7 @@ function renderYouTubePlaylistList(playlists) {
       </div>
     </div>
   `).join('');
-  if (window.lucide) lucide.createIcons({ el: list });
+  videoSources.bind(list, playlists, 'playlist');
 }
 
 window._youtubePlaylistToggleGlobal = async (id, is_global) => {
@@ -936,6 +941,11 @@ async function renderVideoPlaylistTab(loadedVideos) {
   if (!sel?.value) return;
   const epoch = ++playlistEpoch;
   const studentId = sel.value;
+  // A reopened tab must not offer the previous child's controls during a refresh.
+  for (const id of ['vplay-available-list', 'vplay-assigned-list', 'vplay-available-sources', 'vplay-assigned-sources']) {
+    document.getElementById(id)?.replaceChildren();
+  }
+  document.getElementById('vplay-current-title').textContent = 'Loading playlist…';
   try {
     const [videos, assignments] = await Promise.all([loadedVideos ?? videoJson('videos'), videoJson('assignments')]);
     if (epoch !== playlistEpoch || sel.value !== studentId) return;
@@ -944,9 +954,6 @@ async function renderVideoPlaylistTab(loadedVideos) {
   } catch (error) {
     if (epoch === playlistEpoch) {
       document.getElementById('vplay-current-title').textContent = 'Could not load this playlist. Open Playlists to retry.';
-      for (const id of ['vplay-available-list', 'vplay-assigned-list','vplay-available-sources','vplay-assigned-sources']) {
-        document.getElementById(id)?.replaceChildren();
-      }
       window.showToast?.(error.message, true);
     }
     return;
@@ -1029,46 +1036,46 @@ async function renderVideoSourceAssignments(studentId) {
   const availableElement = document.getElementById('vplay-available-sources');
   if (!currentElement || !availableElement) return;
   try {
-    const [channelsResponse, channelAssignmentsResponse, playlistsResponse, playlistAssignmentsResponse] = await Promise.all([
-      fetch(`${API}/video/channels`, { headers: { 'x-kiosk-key': apiKey() } }),
-      fetch(`${API}/video/channel-assignments`, { headers: authHeaders() }),
-      fetch(`${API}/video/youtube-playlists`, { headers: { 'x-kiosk-key': apiKey() } }),
-      fetch(`${API}/video/youtube-playlist-assignments`, { headers: authHeaders() })
-    ]);
     const [channels, channelAssignments, playlists, playlistAssignments] = await Promise.all([
-      channelsResponse.json(), channelAssignmentsResponse.json(), playlistsResponse.json(), playlistAssignmentsResponse.json()
+      videoJson('channels'), videoJson('channel-assignments'), videoJson('youtube-playlists'), videoJson('youtube-playlist-assignments')
     ]);
     if (document.getElementById('vplay-student-sel').value !== studentId) return;
-    const assignedChannelIds = new Set(channelAssignments[studentId] || []);
-    const assignedPlaylistIds = new Set(playlistAssignments[studentId] || []);
-    const sources = [
-      ...channels.map(source => ({ ...source, source_type: 'channel', assigned: assignedChannelIds.has(source.id) })),
-      ...playlists.map(source => ({ ...source, source_type: 'playlist', assigned: assignedPlaylistIds.has(source.id) }))
-    ];
-    const current = sources.filter(source => source.is_global || source.assigned);
-    const available = sources.filter(source => !source.is_global && !source.assigned);
+    videoSources.remember('channel', channelAssignments);
+    videoSources.remember('playlist', playlistAssignments);
+    const render = () => {
+      if (document.getElementById('vplay-student-sel').value !== studentId) return;
+      const assignedChannelIds = new Set(channelAssignments[studentId] || []);
+      const assignedPlaylistIds = new Set(playlistAssignments[studentId] || []);
+      const sources = [
+        ...channels.map(source => ({ ...source, source_type: 'channel', assigned: assignedChannelIds.has(source.id) })),
+        ...playlists.map(source => ({ ...source, source_type: 'playlist', assigned: assignedPlaylistIds.has(source.id) }))
+      ];
+      const current = sources.filter(source => source.is_global || source.assigned);
+      const available = sources.filter(source => !source.is_global && !source.assigned);
 
-    const sourceRow = (source, action) => `
-      <div style="display:flex;align-items:center;gap:9px;padding:9px 10px;background:${source.is_global ? 'rgba(99,102,241,0.07)' : 'rgba(255,255,255,0.03)'};border:1px solid ${source.is_global ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.07)'};border-radius:8px;">
-        <i data-lucide="${source.source_type === 'channel' ? 'tv-2' : 'list-video'}" style="width:16px;height:16px;color:${source.source_type === 'channel' ? '#34d399' : '#a78bfa'};flex-shrink:0;"></i>
-        <div style="flex:1;min-width:0;">
-          <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${source.name}</div>
-          <div style="font-size:10px;color:${source.is_global ? '#818cf8' : 'var(--text-muted)'};">${source.is_global ? 'Global — all students' : source.source_type === 'channel' ? 'YouTube channel' : 'YouTube playlist'}</div>
-        </div>
-        ${action ? `<button onclick="window._videoSourceAssignment('${source.source_type}','${source.id}','${studentId}','${action}')" style="font-size:11px;padding:3px 8px;background:${action === 'add' ? 'rgba(52,211,153,0.1)' : 'rgba(239,68,68,0.1)'};border:1px solid ${action === 'add' ? 'rgba(52,211,153,0.2)' : 'rgba(239,68,68,0.2)'};color:${action === 'add' ? '#34d399' : '#f87171'};border-radius:6px;cursor:pointer;">${action === 'add' ? '+ Add' : 'Remove'}</button>` : ''}
-      </div>`;
+      const sourceRow = (source, action) => `
+        <div style="display:flex;align-items:center;gap:9px;padding:9px 10px;background:${source.is_global ? 'rgba(99,102,241,0.07)' : 'rgba(255,255,255,0.03)'};border:1px solid ${source.is_global ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.07)'};border-radius:8px;">
+          <i data-lucide="${source.source_type === 'channel' ? 'tv-2' : 'list-video'}" style="width:16px;height:16px;color:${source.source_type === 'channel' ? '#34d399' : '#a78bfa'};flex-shrink:0;"></i>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(source.name)}</div>
+            <div style="font-size:10px;color:${source.is_global ? '#818cf8' : 'var(--text-muted)'};">${source.is_global ? 'Global — all students' : source.source_type === 'channel' ? 'YouTube channel' : 'YouTube playlist'}</div>
+          </div>
+          ${action ? `<button onclick="window._videoSourceAssignment('${source.source_type}','${source.id}','${studentId}','${action}')" style="font-size:11px;padding:3px 8px;background:${action === 'add' ? 'rgba(52,211,153,0.1)' : 'rgba(239,68,68,0.1)'};border:1px solid ${action === 'add' ? 'rgba(52,211,153,0.2)' : 'rgba(239,68,68,0.2)'};color:${action === 'add' ? '#34d399' : '#f87171'};border-radius:6px;cursor:pointer;">${action === 'add' ? '+ Add' : 'Remove'}</button>` : ''}
+        </div>`;
 
-    currentElement.innerHTML = current.length
-      ? current.map(source => sourceRow(source, source.is_global ? null : 'remove')).join('')
-      : '<p style="color:var(--text-muted);font-size:13px;">No approved sources assigned.</p>';
-    availableElement.innerHTML = available.length
-      ? available.map(source => sourceRow(source, 'add')).join('')
-      : '<p style="color:var(--text-muted);font-size:13px;">No other non-global sources available.</p>';
-    if (window.lucide) {
-      lucide.createIcons({ el: currentElement });
-      lucide.createIcons({ el: availableElement });
-    }
+      currentElement.innerHTML = current.length
+        ? current.map(source => sourceRow(source, source.is_global ? null : 'remove')).join('')
+        : '<p style="color:var(--text-muted);font-size:13px;">No approved sources assigned.</p>';
+      availableElement.innerHTML = available.length
+        ? available.map(source => sourceRow(source, 'add')).join('')
+        : '<p style="color:var(--text-muted);font-size:13px;">No other non-global sources available.</p>';
+      videoSources.bind(currentElement, current, 'mixed', { currentId: studentId, current: true, onSaved: render });
+      videoSources.bind(availableElement, available, 'mixed', { currentId: studentId, onSaved: render });
+    };
+    render();
   } catch (error) {
+    if (document.getElementById('vplay-student-sel').value !== studentId) return;
+    videoSources.bind(availableElement, [], 'mixed', { currentId: studentId });
     logger.warn('video', 'Failed to load approved source assignments', error);
     currentElement.innerHTML = '<p style="color:var(--accent-red);font-size:12px;">Failed to load sources.</p>';
     availableElement.innerHTML = '';

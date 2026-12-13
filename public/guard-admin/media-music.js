@@ -1,6 +1,6 @@
 import { mediaFetch as fetch } from './cloud-media-transport.js';
 /* global AbortSignal, URL, Option */
-let musicRecipients;
+let musicRecipients, musicSources;
 let _musicInited = false;
 let _musicReady = null;
 let _playlistWired = false;
@@ -77,7 +77,7 @@ async function initMusicAdmin() {
 }
 async function initializeMusicAdmin() {
   if (!_musicInited) {
-    musicRecipients = await import('./media-children.js?v=20261213-family-titles');
+    musicRecipients = await import('./media-children.js?v=20261213-source-children');
     _musicInited = true;
     wireLibraryButtons();
     wireMusicYoutubePlaylistButtons();
@@ -273,6 +273,9 @@ window.deleteMusicTrack = async function(id, btn) {
 
 // ── Approved YouTube Playlists ───────────────────────
 function wireMusicYoutubePlaylistButtons() {
+  musicRecipients.labelSourceAccess('music-ypl-global');
+  musicSources = musicRecipients.createSourcePicker(() => _allStudents, (path, body) =>
+    body ? mpost('/api/music/' + path, body) : mget('/api/music/' + path));
   const studentSelect = document.getElementById('music-ypl-student');
   studentSelect.innerHTML = _allStudents.map(student =>
     `<option value="${musicEscape(student.id)}">${musicEscape(student.name)}</option>`
@@ -362,6 +365,7 @@ async function refreshMusicYoutubePlaylists() {
     _youtubePlaylists = [];
     _youtubePlaylistAssignments = {};
   }
+  musicSources.remember('playlist', _youtubePlaylistAssignments);
   renderMusicYoutubePlaylists();
   renderMusicYoutubePlaylistAssignments();
 }
@@ -369,6 +373,7 @@ async function refreshMusicYoutubePlaylists() {
 function renderMusicYoutubePlaylists() {
   const list = document.getElementById('music-ypl-list');
   if (!_youtubePlaylists.length) {
+    musicSources.bind(list, [], 'playlist');
     list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">No approved music playlists yet.</p>';
     return;
   }
@@ -376,10 +381,11 @@ function renderMusicYoutubePlaylists() {
     <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,.03);border:1px solid ${playlist.is_global ? 'rgba(139,92,246,.35)' : 'rgba(255,255,255,.08)'};border-radius:10px;">
       <img src="${musicEscape(playlist.thumbnail_url || '')}" alt="" style="width:72px;height:48px;object-fit:cover;border-radius:7px;background:rgba(255,255,255,.05);">
       <div style="flex:1;min-width:0;"><div style="font-weight:700;">${musicEscape(playlist.name)}</div><div style="font-size:11px;color:var(--text-muted);font-family:monospace;margin-top:3px;">${musicEscape(playlist.playlist_id)}</div></div>
-      <label style="font-size:12px;color:#a78bfa;white-space:nowrap;"><input type="checkbox" data-music-ypl-global="${playlist.id}" ${playlist.is_global ? 'checked' : ''}> All Students</label>
+      <label style="font-size:12px;color:#a78bfa;white-space:nowrap;"><input type="checkbox" data-music-ypl-global="${playlist.id}" ${playlist.is_global ? 'checked' : ''}> All current and future children</label>
       <a href="https://www.youtube.com/playlist?list=${encodeURIComponent(playlist.playlist_id)}" target="_blank" rel="noopener" style="font-size:12px;color:#a78bfa;text-decoration:none;">Preview</a>
       <button class="btn btn-secondary" data-music-ypl-delete="${playlist.id}" style="font-size:11px;padding:4px 8px;color:#f87171;">Delete</button>
     </div>`).join('');
+  musicSources.bind(list, _youtubePlaylists, 'playlist', { onSaved: renderMusicYoutubePlaylistAssignments });
 }
 
 function renderMusicYoutubePlaylistAssignments() {
@@ -388,6 +394,7 @@ function renderMusicYoutubePlaylistAssignments() {
   const personal = _youtubePlaylists.filter(playlist => !playlist.is_global);
   const assigned = new Set(_youtubePlaylistAssignments[studentId] || []);
   if (!personal.length) {
+    musicSources.bind(container, [], 'playlist', { currentId: studentId });
     container.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">All approved playlists are currently global.</p>';
     return;
   }
@@ -398,6 +405,7 @@ function renderMusicYoutubePlaylistAssignments() {
       <button class="btn btn-secondary" data-music-ypl-assign="${hasAccess ? 'remove' : 'add'}" data-id="${playlist.id}" style="font-size:11px;padding:4px 9px;">${hasAccess ? 'Remove' : 'Add'}</button>
     </div>`;
   }).join('');
+  musicSources.bind(container, personal, 'playlist', { currentId: studentId, onSaved: renderMusicYoutubePlaylistAssignments });
 }
 
 function chooseChildrenButton(track, compact = false) {

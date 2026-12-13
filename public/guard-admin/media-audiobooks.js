@@ -2,7 +2,7 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles } from './media-children.js?v=20261213-family-titles';
+import { bindMediaTitles, createSourcePicker, labelSourceAccess } from './media-children.js?v=20261213-source-children';
 
 const AUDIOBOOK_API = `${API}/audiobooks`;
 const AUDIOBOOK_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.audiobook.dailyMinutes;
@@ -20,6 +20,8 @@ let channels = [];
 let channelAssignments = {};
 let youtubePlaylists = [];
 let youtubePlaylistAssignments = {};
+const bookSources = createSourcePicker(() => students, (path, body) =>
+  jsonFetch(`${AUDIOBOOK_API}/${path}`, body ? { method: 'POST', body: JSON.stringify(body) } : {}));
 
 function apiKey() { return window._adminApiKey || ''; }
 function headers() { return { 'Content-Type': 'application/json', 'x-kiosk-key': apiKey() }; }
@@ -132,16 +134,16 @@ function renderShell() {
       <div class="settings-section" style="margin-bottom:24px;">
         <h3><i data-lucide="radio-tower" class="h3-icon"></i> Add an Audiobook Channel</h3>
         <p class="settings-hint">Add a curated YouTube audiobook or read-aloud channel. Its recent uploads appear together on the children's Audiobook shelf.</p>
-        <div style="display:grid;grid-template-columns:minmax(180px,0.8fr) minmax(280px,1.5fr);gap:12px;margin-top:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:14px;">
           <div class="form-group" style="margin:0;"><label>Channel Name</label><input type="text" id="ab-channel-name" class="admin-input" placeholder="e.g. Classic Read Alouds"></div>
-          <div class="form-group" style="margin:0;"><label>YouTube Channel ID or URL</label><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" id="ab-channel-id" class="admin-input" placeholder="UC... or youtube.com/@handle" style="flex:1;min-width:220px;"><button type="button" class="btn btn-primary" data-youtube-search-target="audiobook-channel" data-youtube-search-type="channel">Search YouTube</button><button class="btn btn-secondary" id="ab-channel-resolve">Extract ID</button></div></div>
+          <div class="form-group" style="margin:0;"><label>YouTube Channel ID or URL</label><div style="display:flex;gap:8px;flex-wrap:wrap;"><input type="text" id="ab-channel-id" class="admin-input" placeholder="UC... or youtube.com/@handle" style="flex:1;min-width:min(100%,220px);"><button type="button" class="btn btn-primary" data-youtube-search-target="audiobook-channel" data-youtube-search-type="channel">Search YouTube</button><button class="btn btn-secondary" id="ab-channel-resolve">Extract ID</button></div></div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:#fbbf24;"><input type="checkbox" id="ab-channel-global" checked style="width:14px;height:14px;"> Visible to every student</label>
         <button class="btn btn-primary" id="ab-channel-add" style="margin-top:14px;"><i data-lucide="plus" style="width:16px;height:16px;margin-right:4px;vertical-align:-3px;"></i> Add Channel</button>
       </div>
       <div class="settings-section">
         <h3><i data-lucide="list" class="h3-icon"></i> Approved Audiobook Channels</h3>
-        <p class="settings-hint">Global channels appear for every student. Personal channels can be assigned from Student Shelves.</p>
+        <p class="settings-hint">Choose children here or manage individual access in Student Shelves.</p>
         <div id="ab-channel-list" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     </div>
@@ -150,7 +152,7 @@ function renderShell() {
       <div class="settings-section" style="margin-bottom:24px;">
         <h3><i data-lucide="list-video" class="h3-icon"></i> Add an Audiobook Playlist</h3>
         <p class="settings-hint">Paste a complete YouTube playlist of audiobooks or read-alouds. New items added on YouTube stay synchronized here.</p>
-        <div style="display:grid;grid-template-columns:minmax(180px,.7fr) minmax(300px,1.4fr);gap:12px;margin-top:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:14px;">
           <div class="form-group" style="margin:0;"><label>Display Name</label><input id="ab-ypl-name" class="admin-input" placeholder="e.g. Classic Adventures"></div>
           <div class="form-group" style="margin:0;"><label>YouTube Playlist URL</label><input id="ab-ypl-url" class="admin-input" placeholder="https://youtube.com/playlist?list=PL..."></div>
         </div>
@@ -160,7 +162,7 @@ function renderShell() {
       </div>
       <div class="settings-section">
         <h3><i data-lucide="list" class="h3-icon"></i> Approved Audiobook Playlists</h3>
-        <p class="settings-hint">Global playlists appear for everyone. Personal playlists are assigned from Student Shelves.</p>
+        <p class="settings-hint">Choose children here or manage individual access in Student Shelves.</p>
         <div id="ab-ypl-list" style="margin-top:14px;display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     </div>
@@ -240,6 +242,7 @@ export function setupAudiobookTab() {
   if (initialized) return;
   initialized = true;
   renderShell();
+  labelSourceAccess('ab-channel-global', 'ab-ypl-global');
 
   document.querySelectorAll('.audiobook-stab').forEach(button => {
     button.addEventListener('click', async () => {
@@ -299,6 +302,7 @@ export function setupAudiobookTab() {
 
 export async function loadAudiobookTab() {
   if (!initialized) setupAudiobookTab();
+  bookSources.reset();
   await Promise.all([loadGlobalSettings(), loadStudents(), loadLibrary(), loadChannels(), loadYoutubePlaylists()]);
   populateStudentSelects();
   if (document.querySelector('.audiobook-stab.active-stab')?.dataset.abtab === 'ab-playlists') await loadAssignmentsAndRender();
@@ -554,6 +558,7 @@ function renderChannels() {
   const list = document.getElementById('ab-channel-list');
   if (!list) return;
   if (!channels.length) {
+    bookSources.bind(list, [], 'channel');
     list.innerHTML = '<p style="color:var(--text-muted);font-size:14px;">No audiobook channels yet.</p>';
     return;
   }
@@ -562,7 +567,7 @@ function renderChannels() {
       <div style="display:flex;align-items:center;gap:12px;">
         <div style="width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,0.12);color:#f59e0b;flex-shrink:0;"><i data-lucide="radio-tower" style="width:22px;height:22px;"></i></div>
         <div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:14px;">${escapeHtml(channel.name)}</div><div style="font-size:11px;color:var(--text-muted);font-family:monospace;margin-top:3px;">${escapeHtml(channel.channel_id)}</div></div>
-        <label style="font-size:12px;color:#fbbf24;white-space:nowrap;"><input type="checkbox" data-ab-channel-global="${channel.id}" ${channel.is_global ? 'checked' : ''}> All Students</label>
+        <label style="font-size:12px;color:#fbbf24;white-space:nowrap;"><input type="checkbox" data-ab-channel-global="${channel.id}" ${channel.is_global ? 'checked' : ''}> All current and future children</label>
         <a href="https://www.youtube.com/channel/${encodeURIComponent(channel.channel_id)}" target="_blank" rel="noopener" style="font-size:12px;color:#f59e0b;text-decoration:none;">Preview</a>
         <button class="btn btn-secondary" data-ab-channel-exclusions="${channel.id}" style="font-size:11px;padding:4px 8px;">Flagged</button>
         <button class="btn btn-secondary" data-ab-channel-delete="${channel.id}" style="font-size:11px;padding:4px 8px;color:#f87171;">Delete</button>
@@ -570,7 +575,7 @@ function renderChannels() {
       <div id="ab-channel-exclusions-${channel.id}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);"></div>
     </div>
   `).join('');
-  window.lucide?.createIcons({ el: list });
+  bookSources.bind(list, channels, 'channel');
 }
 
 async function addAudiobookYoutubePlaylist() {
@@ -615,6 +620,7 @@ function renderYoutubePlaylists() {
   const list = document.getElementById('ab-ypl-list');
   if (!list) return;
   if (!youtubePlaylists.length) {
+    bookSources.bind(list, [], 'playlist');
     list.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">No approved audiobook playlists yet.</p>';
     return;
   }
@@ -623,13 +629,14 @@ function renderYoutubePlaylists() {
       <div style="display:flex;align-items:center;gap:12px;">
         <img src="${escapeHtml(playlist.thumbnail_url || '')}" alt="" style="width:72px;height:48px;object-fit:cover;border-radius:7px;background:rgba(255,255,255,.05);">
         <div style="flex:1;min-width:0;"><div style="font-weight:700;">${escapeHtml(playlist.name)}</div><div style="font-size:11px;color:var(--text-muted);font-family:monospace;margin-top:3px;">${escapeHtml(playlist.playlist_id)}</div></div>
-        <label style="font-size:12px;color:#fbbf24;white-space:nowrap;"><input type="checkbox" data-ab-ypl-global="${playlist.id}" ${playlist.is_global ? 'checked' : ''}> All Students</label>
+        <label style="font-size:12px;color:#fbbf24;white-space:nowrap;"><input type="checkbox" data-ab-ypl-global="${playlist.id}" ${playlist.is_global ? 'checked' : ''}> All current and future children</label>
         <a href="https://www.youtube.com/playlist?list=${encodeURIComponent(playlist.playlist_id)}" target="_blank" rel="noopener" style="font-size:12px;color:#f59e0b;text-decoration:none;">Preview</a>
         <button class="btn btn-secondary" data-ab-ypl-exclusions="${playlist.id}" style="font-size:11px;padding:4px 8px;">Flagged</button>
         <button class="btn btn-secondary" data-ab-ypl-delete="${playlist.id}" style="font-size:11px;padding:4px 8px;color:#f87171;">Delete</button>
       </div>
       <div id="ab-ypl-exclusions-${playlist.id}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);"></div>
     </div>`).join('');
+  bookSources.bind(list, youtubePlaylists, 'playlist');
 }
 
 async function handleYoutubePlaylistChange(event) {
@@ -773,20 +780,28 @@ function populateStudentSelects() {
   });
 }
 
+let shelfEpoch = 0;
 async function loadAssignmentsAndRender() {
+  const epoch = ++shelfEpoch;
+  assignments = null;
+  document.getElementById('ab-current-title').textContent = 'Loading shelves…';
+  for (const id of ['ab-assigned-list', 'ab-available-list', 'ab-assigned-channels', 'ab-available-channels',
+    'ab-assigned-youtube-playlists', 'ab-available-youtube-playlists']) document.getElementById(id).replaceChildren();
   try {
-    [assignments, channelAssignments, youtubePlaylistAssignments] = await Promise.all([
+    const maps = await Promise.all([
       jsonFetch(`${AUDIOBOOK_API}/assignments`),
       jsonFetch(`${AUDIOBOOK_API}/channel-assignments`),
       jsonFetch(`${AUDIOBOOK_API}/youtube-playlist-assignments`)
     ]);
+    if (epoch !== shelfEpoch) return;
+    [assignments, channelAssignments, youtubePlaylistAssignments] = maps;
   } catch (error) {
-    assignments = null;
+    if (epoch !== shelfEpoch) return;
     document.getElementById('ab-current-title').textContent = 'Could not load the shelves. Open Student Shelves to retry.';
-    for (const id of ['ab-assigned-list', 'ab-available-list', 'ab-assigned-channels', 'ab-available-channels',
-      'ab-assigned-youtube-playlists', 'ab-available-youtube-playlists']) document.getElementById(id).replaceChildren();
     return;
   }
+  bookSources.remember('channel', channelAssignments);
+  bookSources.remember('playlist', youtubePlaylistAssignments);
   renderStudentShelf();
 }
 
@@ -837,7 +852,12 @@ function renderStudentShelf() {
   document.getElementById('ab-available-youtube-playlists').innerHTML = availableYoutubePlaylists.length
     ? availableYoutubePlaylists.map(playlist => youtubePlaylistShelfRow(playlist, 'add')).join('')
     : '<p style="color:var(--text-muted);font-size:13px;">No additional personal playlists available.</p>';
-  window.lucide?.createIcons({ el: document.getElementById('ab-playlists') });
+  const options = { currentId: studentId, onSaved: renderStudentShelf };
+  const currentOptions = { ...options, current: true };
+  bookSources.bind(document.getElementById('ab-assigned-channels'), currentChannels, 'channel', currentOptions);
+  bookSources.bind(document.getElementById('ab-available-channels'), availableChannels, 'channel', options);
+  bookSources.bind(document.getElementById('ab-assigned-youtube-playlists'), currentYoutubePlaylists, 'playlist', currentOptions);
+  bookSources.bind(document.getElementById('ab-available-youtube-playlists'), availableYoutubePlaylists, 'playlist', options);
 }
 
 function channelShelfRow(channel, action) {
