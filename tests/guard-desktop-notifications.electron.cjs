@@ -23,10 +23,10 @@ for (const name of ['ParentNotifications.tsx', 'parent-notifications-client.js',
 modules['@clerk/nextjs'] = "exports.useAuth=()=>({userId:'fixture-parent',isLoaded:true});";
 modules['./NotificationReply'] = 'exports.__esModule=true;exports.default=()=>null;';
 modules['./workspace.module.css'] = 'exports.__esModule=true;exports.default=new Proxy({},{get:(_,key)=>key});';
-modules['lucide-react'] = `const React=require('react');for(const name of ['Bell','BellOff','Send','X','Smartphone','Save','AlertTriangle'])exports[name]=props=>React.createElement('svg',{...props,width:props.size||24,height:props.size||24,viewBox:'0 0 24 24'},React.createElement('circle',{cx:12,cy:12,r:8,fill:'none',stroke:'currentColor'}));`;
+modules['lucide-react'] = fs.readFileSync(require.resolve('lucide-react'),'utf8');
 const bundle = Object.entries(modules).map(([id, source]) => `factories[${JSON.stringify(id)}]=function(module,exports,require){\n${source}\n};`).join('\n');
 let mode = 'setup', registered = false, messagePreview = false, unreadItems = [];
-let schoolCheckIn=false;
+let schoolCheckIn=false,otherName='Android phone',removed=false,mobileView=false,hereName='Android phone';
 const calls = [], errors = [];
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture.local');
@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
       function makeSub(){return {options:{applicationServerKey:key.buffer},toJSON:()=>({endpoint:'https://fcm.googleapis.com/fcm/send/synthetic-desktop',keys:{}}),unsubscribe:async()=>{fixture.unsubscriptions++;sub=null;return true;}};}
       Object.defineProperty(window,'Notification',{configurable:true,value:{permission:mode==='blocked'?'denied':mode==='recovery'||mode==='foreign'?'granted':'default',requestPermission:()=>{fixture.permissionCalls++;Notification.permission='granted';return Promise.resolve('granted');}}});
       Object.defineProperty(window,'PushManager',{configurable:true,value:{}});
-      Object.defineProperty(navigator,'userAgent',{configurable:true,value:mode==='mobile'?'Android Chrome/140':'Windows Chrome/140'});
+      Object.defineProperty(navigator,'userAgent',{configurable:true,value:mode==='mobile'||${mobileView}?'Android Chrome/140':'Windows Chrome/140'});
       const media=window.matchMedia.bind(window);window.matchMedia=query=>query==='(display-mode: standalone)'?{matches:true}:media(query);
       const worker={pushManager:{getSubscription:async()=>sub,subscribe:async()=>{fixture.subscriptions++;sub=makeSub();return sub;}}};
       const listeners=new Set(),controller=mode==='unread-sync'?{postMessage(){}}:null;
@@ -67,6 +67,14 @@ const server = http.createServer(async (req, res) => {
     if (body.operation === 'preview') messagePreview = body.messagePreview;
     if(body.operation==='school-check-in') schoolCheckIn=body.enabled;
     const devices = registered || mode === 'recovery' ? [{id:'a'.repeat(64),label:'Windows · Chrome',messagePreview,revokedAt:null,lastAcceptedAt:null,lastFailure:null}] : [];
+    if(mode==='recovery'){
+      if(body.operation==='rename'&&body.deviceId==='a'.repeat(64))hereName=body.label;
+      if(mobileView)devices[0].label=hereName;
+      if(body.operation==='rename'&&body.deviceId==='b'.repeat(64))otherName=body.label;
+      if(body.operation==='revoke'&&body.deviceId==='b'.repeat(64))removed=true;
+      if(!removed)devices.push({id:'b'.repeat(64),label:otherName,revokedAt:null});
+      devices.push({id:'c'.repeat(64),label:'Previous laptop',revokedAt:'2026-10-01',revokedReason:'expired'});
+    }
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({supported:true,publicKey:Buffer.alloc(65,4).toString('base64url'),...(body.subscription?{deviceId:'a'.repeat(64)}:{}),devices,unread:unreadItems,sent:true,schoolCheckIn:{enabled:schoolCheckIn}})); return;
   }
@@ -85,7 +93,7 @@ const until = async (win, expression) => {
   await win.loadURL(base);await until(win,"Boolean(document.querySelector('[aria-label=\"Desktop message notifications\"]'))");
   assert.equal(await win.webContents.executeJavaScript('fixture.permissionCalls'),0);
   await win.webContents.executeJavaScript("document.querySelector('[aria-label=\"Desktop message notifications\"] button').click()");
-  await until(win,"Boolean(document.querySelector('dialog[open]'))&&document.querySelector('dialog').textContent.includes('On for this device')");
+  await until(win,`document.querySelector('dialog[open] [aria-label="Message alerts on this device"]')?.checked===true`);
   assert.deepEqual(await win.webContents.executeJavaScript('({...fixture})'),{permissionCalls:1,subscriptions:1,unsubscriptions:0});
   assert.equal(calls.filter(x=>x.operation==='subscribe').length,1);
   await win.webContents.executeJavaScript("[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Send test notification')).click()");
@@ -111,9 +119,71 @@ const until = async (win, expression) => {
   await until(win,'document.querySelector("[data-school-check-in] input").checked && !document.querySelector("[data-school-check-in] input").disabled');
   assert.equal(calls.filter(x=>x.operation==='school-check-in'&&x.enabled===true).length,1);
   assert.equal(await win.webContents.executeJavaScript('fixture.permissionCalls'),0,'Check-in preference does not prompt');
-  await win.setSize(390,844);
-  assert.ok(await win.webContents.executeJavaScript("document.querySelector('dialog section').scrollWidth<=document.querySelector('dialog section').clientWidth"));
-  fs.writeFileSync(path.join(site,'.tmp/notification-previews-20260929/phone-notification-settings.png'),(await win.webContents.capturePage()).toPNG());
+  const ui=script=>win.webContents.executeJavaScript(script);
+  const measure=()=>ui(`(()=>{
+    const dialog=document.querySelector('.alertPanel'),body=document.querySelector('.alertBody');
+    const done=document.querySelector('.alertDone').getBoundingClientRect();
+    return {width:dialog.clientWidth,overflow:dialog.scrollWidth>dialog.clientWidth||body.scrollWidth>body.clientWidth,
+      visible:done.top>=0&&done.bottom<=innerHeight&&done.right<=innerWidth&&done.width>0,scrolls:body.scrollHeight>body.clientHeight};
+  })()`);
+  const resize=async(w,h)=>{
+    win.setContentSize(w,h);
+    await until(win,`Math.abs(innerWidth-${w})<=1 && Math.abs(innerHeight-${h})<=1`);
+    await new Promise(resolve=>setTimeout(resolve,80));
+  };
+  const openSettings=async()=>{
+    await ui("document.querySelector('h1').hidden=true");
+    await ui(`window.dispatchEvent(new MessageEvent('message',{origin:location.origin,source:document.querySelector('iframe').contentWindow,data:{type:'bodeeguard-phone-notifications'}}))`);
+    await until(win,"document.querySelector('dialog[open] .alertDone:not(:disabled)')!==null");
+  };
+  await ui("document.querySelector('.alertHeader button').click()");
+  await until(win,"!document.querySelector('dialog')");
+  await openSettings();
+  await resize(1280,720);
+  assert.equal(await ui("document.querySelectorAll('dialog details[open]').length"),0);
+  assert.equal(await ui("document.querySelectorAll('dialog [role=switch]').length"),3);
+  const large=await measure();
+  assert.ok(large.visible&&!large.scrolls&&!large.overflow&&large.width>550);
+  const snap=async name=>{
+    const area=await ui(`(()=>{const r=document.querySelector('.alertPanel').getBoundingClientRect();return {x:Math.floor(r.x)-8,y:Math.floor(r.y)-8,width:Math.ceil(r.width)+16,height:Math.ceil(r.height)+16}})()`);
+    fs.writeFileSync(path.join(site,'.tmp/notification-previews-20260929',name+'.png'),(await win.webContents.capturePage(area)).toPNG());
+  };
+  await snap('desktop-ready');
+  mobileView=true;otherName='Windows · Chrome';
+  await resize(390,844);
+  await win.loadURL(base);await until(win,"Boolean(localStorage.getItem('bodeeguard-phone-notifications'))");
+  await openSettings();
+  await new Promise(resolve=>setTimeout(resolve,80));
+  assert.equal(await ui("document.querySelector('#alert-device').textContent"),'Android phone');
+  assert.equal(await ui("document.querySelector('a[href=\"ms-settings:notifications\"]')"),null);
+  assert.equal((await measure()).overflow,false);
+  await snap('phone-ready');
+  await ui("document.querySelector('.alertDetails summary').click()");
+  await ui("document.querySelector('.notificationDevices details summary').click()");
+  await ui("document.querySelector('.alertBody > details:last-child summary').click()");
+  await resize(320,480);
+  const short=await measure();assert.ok(short.scrolls&&short.visible&&!short.overflow);
+  await ui("const scroller=document.querySelector('.alertBody');scroller.scrollTop=scroller.scrollHeight");
+  assert.deepEqual(await measure(),short,'footer stays visible after scrolling');
+  await ui("const here=document.querySelector('form.notificationDevice');here.querySelector('input').value='W'.repeat(60);here.requestSubmit()");
+  await until(win,"document.querySelector('#alert-device').textContent==='W'.repeat(60)");
+  assert.equal((await measure()).overflow,false,'long device name wraps at narrow widths');
+  await ui("const remote=document.querySelectorAll('form.notificationDevice')[1];remote.querySelector('input').value='Other computer';remote.requestSubmit()");
+  await until(win,"!!document.querySelector('[aria-label=\"Name for Other computer\"]')");
+  assert.equal(otherName,'Other computer');
+  await ui("document.querySelectorAll('form.notificationDevice')[1].querySelector('button[type=button]').click()");
+  await until(win,"document.querySelectorAll('form.notificationDevice').length===1");
+  assert.equal(removed,true);assert.equal(await ui('fixture.unsubscriptions'),0);
+  await ui("document.querySelector('.alertDone').click()");
+  await until(win,"!document.querySelector('dialog')");
+  assert.equal(calls.filter(x=>x.operation==='school-check-in').length,1,'Done does not save twice');
+  await openSettings();
+  await ui(`document.querySelector('[aria-label="Message alerts on this device"]').click()`);
+  await until(win,"document.querySelector('.alertEnable button:not(:disabled)')!==null");
+  assert.equal(await ui('fixture.unsubscriptions'),1);
+  assert.equal(await ui("document.querySelector('.testAlert')"),null);
+  assert.ok((await measure()).visible);
+  mobileView=false;
   win.setSize(1400,900);
   mode='foreign';registered=false;calls.length=0;await win.loadURL(base);await until(win,'fixture.unsubscriptions===1');
   assert.equal(await win.webContents.executeJavaScript('fixture.subscriptions'),0);assert.ok(!calls.some(x=>x.operation==='renew'));

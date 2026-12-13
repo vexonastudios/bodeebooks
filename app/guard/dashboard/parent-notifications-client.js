@@ -297,12 +297,12 @@ export function createParentNotifications({userId,sessionId,browser=window,reque
     });},
     setSchoolCheckIn(enabled){return run(async()=>{
       update(await call('school-check-in',null,{enabled}));
-      publish({message:enabled?'Noon school check-ins are on. Alerts use your school calendar and time zone.':'Noon school check-ins are off.'});
+      publish({message:'School check-in setting saved.'});
     });},
     setPreview(messagePreview){return run(async()=>{
       if(!state.enabled||!state.deviceId||marker()?.userId!==userId)throw Error('Enable notifications on this device first.');
       update(await call('preview',null,{deviceId:state.deviceId,messagePreview}));
-      publish({message:messagePreview?'Child names and message previews are on for this device.':'Message previews are off for this device.'});
+      publish({message:'Message preview setting saved.'});
     });},
     async test(){
       let failed=null;

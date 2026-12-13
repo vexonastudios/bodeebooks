@@ -1,6 +1,6 @@
 "use client";
 import { useAuth } from "@clerk/nextjs";
-import { Bell, BellOff, Send, X, Smartphone, Save, AlertTriangle } from "lucide-react";
+import { Bell, BellOff, Send, X, Smartphone, Save, AlertTriangle, Check, ChevronDown, CircleHelp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createParentNotifications, defaultNotificationLabel, stopParentPhoneNotifications } from "./parent-notifications-client.js";
 import { createConversationPresence } from "./conversation-presence.js";
@@ -109,7 +109,10 @@ export default function ParentNotifications() {
   const enableHere=()=>void client.current?.enable(label).then(()=>setOpen(true));
   const suggestSetup=state.desktopApp&&state.supported&&state.ready&&!state.enabled&&!state.busy&&!state.setupDismissed&&state.permission!=='denied'&&!state.attention;
   const reply = replies.find(item=>item.accountUserId===userId);
+  const active=state.devices.filter(device=>!device.revokedAt);
+  const currentDevice=active.find(device=>device.id===state.deviceId);
   const interrupted=state.devices.filter(device=>device.revokedAt&&device.revokedReason==='expired');
+  const closeSettings=()=>setOpen(false);
   return <>
     {reply&&<NotificationReply key={reply.replyId} draft={reply} done={()=>setReplies(items=>items.filter(item=>item.replyId!==reply.replyId))} />}
     {!open&&suggestSetup&&<aside className={styles.notificationSetup} aria-label="Desktop message notifications">
@@ -121,71 +124,88 @@ export default function ParentNotifications() {
       <AlertTriangle size={20} aria-hidden="true"/><span>{state.attention}</span><button type="button" onClick={openSettings}>Review</button>
       <button type="button" aria-label="Dismiss notification reminder" onClick={()=>setDismissed(state.attention)}><X size={18}/></button>
     </aside>}
-    {open&&<dialog ref={dialog} className={styles.installBackdrop} aria-labelledby="phone-notifications-title" onCancel={event=>{if(state.busy)event.preventDefault();else setOpen(false);}}>
-      <section className={[styles.installCard,styles.notificationCard].join(' ')}>
-        <div className={styles.notificationHeading}><Bell size={26} aria-hidden="true"/><h2 id="phone-notifications-title">Message notifications</h2></div>
-        <p>Get desktop or phone alerts when your children send messages. Choose whether alerts show your child’s name and a message preview.</p>
-        {state.desktopApp&&<p className={styles.notificationHint}>Installing BodeeGuard and enabling alerts are separate steps. This computer needs its own notification permission, even if alerts already work on your phone.</p>}
-        <p className={styles.notificationHint}>In a Windows alert, type your message and choose Send reply. For Enter-to-send, choose Reply in app. On other devices, tap the notification to open the conversation. Replies require your parent sign-in; test alerts have no reply button.</p>
-        <label className={styles.notificationPreview} data-school-check-in>
-          <input type="checkbox" aria-label="Noon school check-in" checked={state.schoolCheckIn.enabled} disabled={state.busy||!state.ready} onChange={event=>void client.current?.setSchoolCheckIn(event.target.checked)}/>
-          <span>Noon school check-in<small>One alert on school days for low activity, an offline computer, or lesson tracking that needs checking. Uses your school time zone. Turn on this device’s alerts to receive it.</small></span>
-        </label>
-        {(state.emailBackup.available||state.emailBackup.enabled)&&<label className={styles.notificationPreview}>
-          <input type="checkbox" aria-label="Backup email" checked={state.emailBackup.enabled} disabled={state.busy} onChange={event=>void client.current?.setEmailBackup(event.target.checked)}/>
-          <span>Backup email<small>If no device accepts an alert and a private message is still unread after 10 minutes, email my verified address. No names or message text. At most once an hour, even when device alerts are off.</small></span>
-        </label>}
-        {state.attention&&<p className={styles.notificationAttention} role="status">{state.attention}</p>}
-        {state.iosInstall?<p>Add BodeeGuard to your Home Screen and open that icon to enable phone alerts.</p>:!state.supported?<p>Use Chrome or Edge on desktop, Chrome on Android, or the Home Screen app on iPhone for notifications.</p>:<>
-          <p className={styles.notificationStatus}>{state.enabled?'On for this device':'Off for this device'}</p>
-          {!state.enabled&&<label className={styles.notificationLabel}>Device name<input maxLength={60} value={label} onChange={event=>setLabel(event.target.value)} autoComplete="off"/></label>}
-          {state.enabled&&<label className={styles.notificationPreview}>
-            <input type="checkbox" checked={state.devices.find(device=>device.id===state.deviceId)?.messagePreview===true} disabled={state.busy} onChange={event=>void client.current?.setPreview(event.target.checked)}/>
-            <span>Show child name and message preview<small>For this device. Names and message text may also appear on its lock screen.</small></span>
+    {open&&<dialog ref={dialog} className={[styles.installBackdrop,styles.alertBackdrop].join(' ')} aria-labelledby="phone-notifications-title" onCancel={event=>{if(state.busy)event.preventDefault();else closeSettings();}}>
+      <section className={[styles.installCard,styles.notificationCard,styles.alertPanel].join(' ')}>
+        <header className={styles.alertHeader}>
+          <Bell size={24} aria-hidden="true"/>
+          <h2 id="phone-notifications-title">Message notifications</h2>
+          <button type="button" aria-label="Close notification settings" disabled={state.busy} onClick={closeSettings}><X size={20}/></button>
+        </header>
+        <div className={styles.alertBody}>
+          {state.attention&&<p className={styles.notificationAttention} role="alert">{state.attention}</p>}
+          {state.iosInstall?<p>Add BodeeGuard to your Home Screen and open it there to enable alerts.</p>
+            :!state.supported?<p>For alerts, use Chrome or Edge on a computer, Chrome on Android, or the Home Screen app on iPhone.</p>
+            :state.enabled?<label className={styles.alertSwitch}>
+              <span>Message alerts<small id="alert-device">{currentDevice?.label||'On for this device'}</small></span>
+              <input type="checkbox" role="switch" aria-label="Message alerts on this device" aria-describedby="alert-device" checked disabled={state.busy} onChange={()=>void client.current?.disable()}/>
+            </label>
+            :<div className={styles.alertEnable}>
+              <label className={styles.notificationLabel}>Device name<input maxLength={60} value={label} onChange={event=>setLabel(event.target.value)} autoComplete="off"/></label>
+              <button type="button" disabled={state.busy||!state.ready||!label.trim()} onClick={enableHere}><Bell size={17} aria-hidden="true"/>Enable notifications</button>
+            </div>}
+          {state.enabled&&<label className={[styles.alertSwitch,styles.notificationPreview].join(' ')}>
+            <span>Message previews<small id="alert-preview">Show names and messages, even on the lock screen.</small></span>
+            <input type="checkbox" role="switch" aria-label="Message previews" aria-describedby="alert-preview" checked={currentDevice?.messagePreview===true} disabled={state.busy} onChange={event=>void client.current?.setPreview(event.target.checked)}/>
           </label>}
-          <div className={styles.notificationActions}>
-            <button type="button" disabled={state.busy||!state.enabled&&!state.ready} onClick={()=>void(state.enabled?client.current?.disable():client.current?.enable(label))}>
-              {state.enabled?<BellOff size={18}/>:<Bell size={18}/>} {state.enabled?'Turn off':'Enable notifications'}
-            </button>
-            {state.enabled&&<button type="button" disabled={state.busy} onClick={()=>void client.current?.test()}><Send size={18}/>Send test notification</button>}
-          </div>
-        </>}
-        <p role="status" aria-live="polite">{state.busy?'Updating notification settings…':state.message}</p>
-        {state.windows&&<section className={styles.notificationWindows} aria-label="Windows notification settings">
-          <strong>No alert after sending a test?</strong>
-          <a className={styles.notificationSettingsLink} href="ms-settings:notifications">Open Windows notification settings</a>
-          <p className={styles.notificationHint}>Turn on Notifications at the top of that page. Then allow notification banners for BodeeGuard or the browser that installed it, and turn off Do not disturb.</p>
-          <p className={styles.notificationHint}>If the shortcut does not open, go to Windows Settings → System → Notifications.</p>
-        </section>}
-        {state.desktopApp&&<details className={styles.installSteps}>
-          <summary>If the test alert does not appear</summary>
-          <p>Allow notifications for guard.bodeebooks.com in the browser that installed this app. In Windows Settings → System → Notifications, allow BodeeGuard or that browser and turn off Do not disturb.</p>
-          <p>Keep BodeeGuard open or minimized while checking. Alerts while the app is closed depend on your browser’s background settings.</p>
-          <a href="https://support.microsoft.com/en-us/windows/experience/notifications-and-do-not-disturb-in-windows" target="_blank" rel="noopener noreferrer">Windows notification help</a>
-        </details>}
-        <h3 className={styles.notificationSubheading}><Smartphone size={18}/>Your notification devices</h3>
-        <p className={styles.notificationHint}>Turn off an old or lost device here. This list is for your parent account.</p>
-        <div className={styles.notificationDevices}>
-          {state.devices.filter(device=>!device.revokedAt).map(device=><form key={device.id} className={styles.notificationDevice} onSubmit={event=>{event.preventDefault();const data=new FormData(event.currentTarget);void client.current?.rename(device.id,String(data.get('label')||''));}}>
-            <label className={styles.notificationLabel}>{device.id===state.deviceId?'This device':'Device name'}<input name="label" defaultValue={device.label} maxLength={60} required aria-label={'Name for '+device.label}/></label>
-            <small>{device.lastFailure?'Recent delivery needs attention':device.lastAcceptedAt?'Last alert accepted '+new Date(device.lastAcceptedAt).toLocaleString():'No alert accepted yet'}</small>
-            <div className={styles.notificationActions}><button type="submit" disabled={state.busy}><Save size={16}/>Save name</button><button type="button" disabled={state.busy} onClick={()=>void client.current?.revoke(device.id)}><BellOff size={16}/>Turn off device</button></div>
-          </form>)}
-          {!state.devices.some(device=>!device.revokedAt)&&<p>No notification devices connected to your account.</p>}
-        </div>
-        {interrupted.length>0&&<details className={styles.installSteps}>
-          <summary>Disconnected notification devices</summary>
-          <p>Enabled devices can reconnect in the background when the browser allows it, or when you reopen the dashboard. Turn off a lost or unused device here.</p>
-          {interrupted.map(device=><div key={device.id} className={styles.notificationDevice}>
-            <strong>{device.label}</strong>
-            <small>Disconnected {new Date(device.revokedAt!).toLocaleString()}</small>
-            <div className={styles.notificationActions}>
-              <button type="button" disabled={state.busy} onClick={()=>void client.current?.revoke(device.id)}><BellOff size={16}/>Turn off device</button>
+          <label className={[styles.alertSwitch,styles.notificationPreview].join(' ')} data-school-check-in>
+            <span>Noon school check-in<small id="alert-check-in">On school days, alert me to low activity, offline computers or missing lesson updates.{!state.enabled&&' Enable notifications here to receive it on this device.'}</small></span>
+            <input type="checkbox" role="switch" aria-label="Noon school check-in" aria-describedby="alert-check-in" checked={state.schoolCheckIn.enabled} disabled={state.busy||!state.ready} onChange={event=>void client.current?.setSchoolCheckIn(event.target.checked)}/>
+          </label>
+          {(state.emailBackup.available||state.emailBackup.enabled)&&<label className={styles.alertSwitch}>
+            <span>Backup email<small>After 10 minutes, email me if a message is unread and no device accepted the alert. No names or message text. At most once an hour, even with alerts off.</small></span>
+            <input type="checkbox" role="switch" aria-label="Backup email" checked={state.emailBackup.enabled} disabled={state.busy} onChange={event=>void client.current?.setEmailBackup(event.target.checked)}/>
+          </label>}
+          <details className={styles.alertDetails}>
+            <summary><Smartphone size={19} aria-hidden="true"/>Manage devices<span className={styles.alertCount}>{active.length} active</span><ChevronDown size={18} aria-hidden="true"/></summary>
+            <div className={styles.notificationDevices}>
+              {active.map(device=><form key={device.id} className={styles.notificationDevice} onSubmit={event=>{
+                event.preventDefault();
+                const name=String(new FormData(event.currentTarget).get('label')||'').trim();
+                if(name&&name!==device.label)void client.current?.rename(device.id,name);
+              }}>
+                <label className={styles.notificationLabel}>{device.id===state.deviceId?'This device':'Device name'}<input name="label" defaultValue={device.label} maxLength={60} required pattern=".*\S.*" aria-label={'Name for '+device.label}/></label>
+                <small>{device.lastFailure?'Recent delivery needs attention':device.lastAcceptedAt?'Last alert accepted '+new Date(device.lastAcceptedAt).toLocaleString():'No alert accepted yet'}</small>
+                <div className={styles.notificationActions}>
+                  <button type="submit" disabled={state.busy}><Save size={16} aria-hidden="true"/>Save name</button>
+                  {device.id!==state.deviceId&&<button type="button" disabled={state.busy} onClick={()=>void client.current?.revoke(device.id)}><BellOff size={16} aria-hidden="true"/>Turn off device</button>}
+                </div>
+              </form>)}
+              {!active.length&&<p>No devices are receiving alerts.</p>}
+              {interrupted.length>0&&<details className={styles.alertDetails}>
+                <summary>Disconnected devices ({interrupted.length})<ChevronDown size={18} aria-hidden="true"/></summary>
+                <p>These devices can reconnect automatically. Turn off a lost or unused device to prevent this.</p>
+                {interrupted.map(device=><div key={device.id} className={styles.notificationDevice}>
+                  <strong>{device.label}</strong>
+                  <small>Disconnected {new Date(device.revokedAt!).toLocaleString()}</small>
+                  <button type="button" disabled={state.busy} onClick={()=>void client.current?.revoke(device.id)}><BellOff size={16} aria-hidden="true"/>Turn off device</button>
+                </div>)}
+              </details>}
             </div>
-          </div>)}
-        </details>}
-        <p className={styles.notificationHint}>Service acceptance does not confirm the device displayed an alert. Focus, silent mode and browser or device settings control presentation.</p>
-        <button type="button" disabled={state.busy} onClick={()=>setOpen(false)}><X size={18}/>Close</button>
+          </details>
+          <details className={styles.alertDetails}>
+            <summary><CircleHelp size={19} aria-hidden="true"/>Notification help<ChevronDown size={18} aria-hidden="true"/></summary>
+            <div className={styles.alertHelp}>
+              <strong>If the test alert does not appear</strong>
+              <p>Allow notifications for guard.bodeebooks.com on each device. Check Focus or Do not disturb. Your browser decides when alerts can arrive with the dashboard closed.</p>
+              {state.windows&&<section aria-label="Windows notification settings">
+                <a className={styles.notificationSettingsLink} href="ms-settings:notifications">Open Windows notification settings</a>
+                <p>Turn on Notifications at the top and allow banners for BodeeGuard or your browser. You can also go to Settings → System → Notifications.</p>
+                <a href="https://support.microsoft.com/en-us/windows/experience/notifications-and-do-not-disturb-in-windows" target="_blank" rel="noopener noreferrer">Windows notification help</a>
+              </section>}
+              <strong>Replying to messages</strong>
+              <p>{state.windows&&'Choose Send reply in a Windows alert, or Reply in app to use Enter. '}Tap a message to open the conversation. Replies require your parent sign-in. Test alerts have no reply button.</p>
+              <strong>School check-ins</strong>
+              <p>Check-ins follow your school calendar and time zone. This setting applies to all your devices with alerts enabled.</p>
+            </div>
+          </details>
+        </div>
+        <footer className={styles.alertFooter}>
+          <p role="status" aria-live="polite">{state.busy?'Updating…':state.message||'Alert settings save automatically.'}</p>
+          <div className={styles.notificationActions}>
+            {state.enabled&&<button type="button" className={styles.testAlert} disabled={state.busy} onClick={()=>void client.current?.test()}><Send size={17} aria-hidden="true"/>Send test notification</button>}
+            <button type="button" className={styles.alertDone} disabled={state.busy} onClick={closeSettings}><Check size={18} aria-hidden="true"/>Done</button>
+          </div>
+        </footer>
       </section>
     </dialog>}
   </>;

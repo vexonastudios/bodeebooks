@@ -36,23 +36,164 @@
 .notificationCard button:disabled { opacity: .55; cursor: wait; }
 .notificationActions { display: flex; flex-wrap: wrap; gap: 10px; }
 .notificationActions button { margin: 0; }
-.notificationPreview { display: flex; align-items: flex-start; gap: 10px; padding: 12px; margin-bottom: 16px; border: 1px solid #38435a; border-radius: 10px; cursor: pointer; font-size: 14px; }
-.notificationPreview input { flex-shrink: 0; width: 20px; height: 20px; accent-color: #a78bfa; margin: 2px 0; }
-.notificationPreview small { display: block; color: #b4bfd2; font-size: 12px; margin-top: 4px; }
-.notificationWindows { margin-top: 16px; padding: 14px; border: 1px solid #38435a; border-radius: 12px; background: #0d1123; }
-.notificationWindows strong { display: block; }
-.notificationSettingsLink { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; margin-top: 10px; padding: 10px 14px; border: 1px solid #8177cb; border-radius: 10px; color: #e4ddff; background: #29284f; font-size: 14px; text-decoration: none; }
-.notificationSettingsLink:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 3px; }
-.notificationCard .notificationStatus { color: #d4caff; font-weight: 700; }
-.notificationCard .notificationHint { font-size: 13px; }
+.alertBackdrop {
+  --gutter: 24px;
+  --edge: 20px;
+  --rule: #303851;
+  --muted: #b5bfd5;
+  padding: var(--edge);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.alertPanel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 640px);
+  max-height: 100%;
+  overflow: hidden;
+  padding: 0;
+  background: #13172b;
+  box-shadow: 0 22px 72px #0007;
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+.alertPanel button { margin: 0; }
+.alertPanel :is(button, input, summary, a):focus-visible { outline: 3px solid #c4b5fd; outline-offset: 3px; }
+.alertPanel button:not(:disabled):hover { background-color: #393965; }
+.alertPanel p { font-size: 14px; line-height: 1.45; color: var(--muted); margin: 0; }
+.alertHeader, .alertFooter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #171c33;
+  padding: 14px var(--gutter);
+}
+.alertHeader { border-bottom: 1px solid var(--rule); }
+.alertHeader > svg { flex: none; color: #bba9ff; }
+.alertHeader h2 { margin: 0; font: 700 21px/1.25 system-ui; letter-spacing: -.02em; }
+.alertHeader button {
+  margin-left: auto;
+  margin-right: -8px;
+  color: #d5dbee;
+  width: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+}
+.alertBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #525c79 transparent;
+  padding: 4px var(--gutter) 8px;
+  scroll-padding: 10px;
+}
+.alertBody > p { margin: 12px 0; }
+.alertSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 17px 0;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 650;
+  border-bottom: 1px solid var(--rule);
+}
+.alertSwitch small { display: block; color: var(--muted); margin-top: 3px; font: 400 14px/1.45 system-ui; }
+.notificationPreview small { max-width: 48ch; }
+.alertSwitch input {
+  appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  cursor: inherit;
+  margin: 0;
+  width: 46px;
+  height: 26px;
+  border: 1px solid #8190ae;
+  border-radius: 18px;
+  background: #404a62;
+}
+.alertSwitch input::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  background: white;
+  box-shadow: 0 1px 4px #0004;
+}
+.alertSwitch input:checked { border-color: #55d9ac; background: #208664; }
+.alertSwitch input:checked::before { transform: translateX(20px); }
+.alertSwitch:has(input:disabled) { cursor: default; }
+.alertEnable { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.alertEnable label { flex: 1 1 210px; margin: 0; }
+.alertDetails + .alertDetails { border-top: 1px solid var(--rule); }
+.alertDetails summary {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  list-style: none;
+  gap: 10px;
+  font: 600 15px/1.35 system-ui;
+  color: #e3e6fb;
+  cursor: pointer;
+}
+.alertDetails summary::-webkit-details-marker { display: none; }
+.alertDetails summary:hover { color: white; }
+.alertDetails summary svg { flex-shrink: 0; color: #bdaaff; }
+.alertDetails summary svg:last-child { margin-left: auto; }
+.alertDetails[open] > summary svg:last-child { transform: rotate(180deg); }
+.alertCount { color: #c9cdf1; background: #282e49; padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.alertHelp, .alertHelp section { display: grid; justify-items: start; gap: 8px; }
+.alertHelp { padding-bottom: 16px; font-size: 14px; }
+.alertHelp strong:not(:first-child) { margin-top: 8px; }
+.alertHelp a { text-decoration: underline; text-underline-offset: 3px; }
+.alertHelp .notificationSettingsLink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid #7068a3; border-radius: 10px; color: #e4ddff; background: #29284f; text-decoration: none; }
+.alertFooter { border-top: 1px solid var(--rule); flex-wrap: wrap; }
+.alertFooter p { flex: 1 1 170px; font-size: 13px; max-height: 4.4em; overflow-y: auto; }
+.alertFooter .notificationActions { margin-left: auto; }
+.alertFooter .testAlert { border-color: #505a79; background: transparent; color: #e0ddff; }
+.alertFooter .alertDone, .alertEnable button { background: #197452; border-color: #339777; min-width: 104px; }
+.alertPanel .alertDone:not(:disabled):hover, .alertEnable button:not(:disabled):hover { background: #166848; }
+@media (max-width: 580px) {
+  .alertBackdrop { --gutter: 16px; --edge: 10px; padding-block: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-bottom)); }
+  .alertPanel { border-radius: 15px; }
+  .alertHeader { gap: 8px; padding-block: 9px; }
+  .alertHeader h2 { font-size: 18px; }
+  .alertHeader > svg { width: 20px; }
+  .alertSwitch { gap: 12px; padding: 14px 0; font-size: 15px; }
+  .alertSwitch small { font-size: 13px; }
+  .alertDetails summary { gap: 7px; font-size: 14px; }
+  .alertFooter { gap: 8px; padding-block: 12px; }
+  .alertFooter p { flex-basis: 100%; }
+  .alertFooter .notificationActions { width: 100%; gap: 8px; flex-wrap: nowrap; }
+  .alertFooter button { padding: 8px; font-size: 13px; }
+  .alertFooter .testAlert { flex: 1; }
+  .alertFooter .alertDone { min-width: 88px; margin-left: auto; }
+  .alertEnable button { flex: 1 1 auto; }
+}
+@media (max-height: 440px) {
+  .alertBackdrop { --edge: 5px; }
+  .alertHeader, .alertFooter { padding-block: 5px; }
+  .alertFooter p { max-height: 2.9em; }
+}
+@media (forced-colors: active) {
+  .alertSwitch input { appearance: auto; }
+  .alertSwitch input::before { display: none; }
+}
 .notificationWarning { position: fixed; z-index: 190; bottom: max(90px,env(safe-area-inset-bottom)); right: 20px; max-width: min(580px,calc(100vw - 40px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px solid #a58b36; border-radius: 14px; background: #292413; color: #fff1be; font: 14px/1.5 system-ui; box-shadow: 0 8px 30px #0006; }
 .notificationWarning > svg { flex-shrink: 0; }
 .notificationWarning button { min-width: 44px; min-height: 44px; border: 1px solid #a58b36; border-radius: 8px; color: inherit; background: #4b4020; padding: 8px; cursor: pointer; }
 .notificationAttention { padding: 10px; border-radius: 8px; background: #4b4020; color: #fff1be !important; }
-.notificationSubheading { display: flex; align-items: center; gap: 8px; font-size: 17px; margin-top: 24px; }
 .notificationLabel { display: grid; gap: 6px; color: #c9d2e3; font: 14px system-ui; margin-bottom: 12px; }
 .notificationLabel input { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #596078; border-radius: 9px; background: #090d1e; color: #fff; padding: 10px; font: 16px system-ui; }
-.notificationDevices { display: grid; gap: 12px; }
+.notificationDevices { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 0 16px; }
 .notificationLabel textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: 12px; border: 1px solid #596078; border-radius: 9px; background: #090d1e; color: #fff; font: 16px/1.5 system-ui; }
 .notificationDevice { padding: 14px; border: 1px solid #38435a; border-radius: 12px; }
 .notificationDevice small { display: block; color: #b4bfd2; margin-bottom: 12px; }
