@@ -58,9 +58,19 @@ styles.textContent = `
     .media-title-row .media-choose svg { width:16px; height:16px; }
     .media-source-row, .media-source-row > div { min-width:0; overflow-wrap:anywhere; }
     .media-source-row > div:first-child { flex-wrap:wrap; }
-    .media-source-row label:has(input) { white-space:normal !important; color:#ccc6e7 !important; }
-    .media-source-row label input { flex:none; }
-    .media-source-row > .media-choose { margin-top:6px; }
+    .media-source-row label:has(input) { display:inline-flex; align-items:center; gap:7px; cursor:pointer; min-height:30px; margin-bottom:0; white-space:normal !important; color:#ccc6e7 !important; }
+    .media-source-row label input[type=checkbox] { flex:none; width:17px !important; height:17px !important; min-height:0; margin:0; padding:0; accent-color:#5ed6b7; }
+    .media-source-access { display:flex; flex:1 0 100%; width:100%; align-items:center; gap:10px; border-top:1px solid var(--border,#42435d); padding-top:10px; }
+    .media-source-access > span { flex:1; display:flex; gap:8px; align-items:baseline; color:#c1bfd9; line-height:1.5; font-size:14px; min-width:0; }
+    .media-source-access svg { width:16px; height:16px; flex:none; align-self:flex-start; margin-top:2px; }
+    .media-source-access strong { color:#9ae3ce; font-weight:600; overflow-wrap:anywhere; }
+    .media-source-access .media-choose { flex:none; }
+    .media-source-access .media-choose svg { margin:0; align-self:center; }
+    #ab-channel-list .media-source-access, #ab-ypl-list .media-source-access { margin-top:12px; }
+    @container (max-width:520px) {
+      .media-source-access { flex-direction:column; align-items:stretch; }
+      .media-source-access .media-choose { width:100%; }
+    }
     .media-source-row .media-title-actions { min-width:0; }
     @container (max-width:520px) {
       #music-ypl-list .media-source-row > div:first-of-type,
@@ -297,24 +307,75 @@ function sourceForm(input) {
   };
 }
 
-// Reuse the maps on the personal shelves. A source library without those maps
-// fetches each kind once, only when the parent asks to see its recipients.
+// The parent list includes direct grants. Global access always follows the roster.
+function sourceAssignments(items) {
+  const map = Object.create(null);
+  for (const item of items) {
+    if (item.is_global) continue;
+    if (!Array.isArray(item.assigned_student_ids)) return null;
+    for (const id of item.assigned_student_ids) (map[id] ??= []).push(item.id);
+  }
+  return map;
+}
+
+function addAccessLine(row) {
+  const line = document.createElement('div');
+  line.className = 'media-source-access';
+  line.innerHTML = '<span><i data-lucide="user-check" aria-hidden="true"></i><span></span></span>';
+  row.append(line);
+  return line.querySelector('span > span');
+}
+
 export function createSourcePicker(students, request) {
   const maps = new Map();
   const forms = new Map();
+  const libraries = new Map();
+  const loading = new Map();
+  function renderNames(kind) {
+    const view = libraries.get(kind);
+    if (!view) return;
+    const roster = students();
+    const map = maps.get(kind);
+    for (const entry of view.rows) {
+      const { item, label } = entry;
+      const known = roster.length && (item.is_global || map);
+      const names = known ? roster.filter(child => item.is_global || map[child.id]?.includes(item.id))
+        .map(child => child.name) : [];
+      label.textContent = !known ? 'Access list unavailable' : !names.length ? 'Library only · No children assigned' : 'Assigned to ';
+      if (names.length) {
+        const strong = document.createElement('strong');
+        strong.textContent = names.join(', ');
+        label.append(strong);
+      }
+      entry.text = mediaSearchText([item.name, kind, ...names].join(' '));
+    }
+    view.search.oninput();
+  }
+  function remember(kind, assignments) {
+    maps.set(kind, assignments);
+    renderNames(kind);
+  }
+  // Older library responses may omit the inline assignments.
+  function loadMap(kind) {
+    return request(kind === 'channel' ? 'channel-assignments' : 'youtube-playlist-assignments');
+  }
   async function getAssignments(kind) {
-    if (!maps.has(kind)) {
-      const pending = request(kind === 'channel' ? 'channel-assignments' : 'youtube-playlist-assignments');
-      maps.set(kind, pending);
-      try { await pending; } catch (error) {
-        if (maps.get(kind) === pending) maps.delete(kind);
-        throw error;
+    if (maps.has(kind)) return maps.get(kind);
+    if (!loading.has(kind)) {
+      const pending = loadMap(kind);
+      loading.set(kind, pending);
+      try {
+        const result = await pending;
+        if (loading.get(kind) === pending && !maps.has(kind)) remember(kind, result);
+      } finally {
+        if (loading.get(kind) === pending) loading.delete(kind);
       }
     }
-    return maps.get(kind);
+    return maps.get(kind) ?? loading.get(kind);
   }
   return {
-    reset() { maps.clear(); },
+    reset() { maps.clear(); libraries.clear(); loading.clear(); },
+    assignmentsFor(kind, items) { return sourceAssignments(items) ?? loadMap(kind); },
     setupForms(...ids) {
       for (const id of ids) {
         const input = document.getElementById(id);
@@ -324,33 +385,55 @@ export function createSourcePicker(students, request) {
     },
     refreshForms() {
       for (const form of forms.values()) form.refresh(students());
+      for (const kind of libraries.keys()) renderNames(kind);
     },
     async create(id, send) {
       const result = await forms.get(id).save(send);
-      maps.clear();
+      maps.delete(id.includes('channel') ? 'channel' : 'playlist');
       return result;
     },
-    remember(kind, assignments) { maps.set(kind, assignments); },
-    bind(list, items, type, { currentId, current = false, onSaved } = {}) {
+    remember,
+    bind(list, items, type, { currentId, current = false, onSaved, assignments } = {}) {
       const library = currentId === undefined;
       const rows = items.map((item, index) => {
         const row = list.children[index];
         row.classList.add('media-title-row', 'media-source-row');
         const kind = type === 'mixed' ? item.source_type : type;
-        return { row, item, kind, title: item.name, text: mediaSearchText(item.name + ' ' + kind) };
+        const label = library ? addAccessLine(row) : null;
+        return { row, item, kind, label, title: item.name, text: mediaSearchText(item.name + ' ' + kind) };
       });
       if (!library && list.id !== 'music-ypl-assignments') list.parentElement.parentElement.classList.add('media-title-columns');
-      const placeholder = type === 'mixed' ? 'Search channels or playlists' : 'Search ' + type + 's';
+      const placeholder = type === 'mixed' ? 'Search channels or playlists' : 'Search ' + type + 's' + (library ? ' or children' : '');
       const search = current ? null : setupTitleSearch(list, placeholder, rows);
+      if (library) {
+        libraries.set(type, { rows, search });
+        const map = assignments ?? sourceAssignments(items);
+        if (map) maps.set(type, map);
+        renderNames(type);
+      }
       bindChoices(list, rows, {
-        library, current, currentId, search, students, getAssignments, onSaved,
+        library, current, currentId, search, students, getAssignments,
+        onSaved,
+        onRecipientsChanged(kind, id, ids, previous) {
+          // A channel sync may replace the list while the picker is still open.
+          const latest = maps.get(kind);
+          if (latest && latest !== previous) addGrants(latest, id, ids);
+          renderNames(kind);
+        },
         submit: (id, ids, kind) => request(`assign-${kind}-many`, { [kind + '_id']: id, student_ids: ids })
       });
     }
   };
 }
 
-function bindChoices(list, rows, { library, current, search, currentId, students, getAssignments, submit, onSaved, kind: fixedKind, heading, limits }) {
+function addGrants(assignments, sourceId, ids) {
+  for (const id of ids) {
+    const assigned = assignments[id] ||= [];
+    if (!assigned.includes(sourceId)) assigned.push(sourceId);
+  }
+}
+
+function bindChoices(list, rows, { library, current, search, currentId, students, getAssignments, submit, onSaved, onRecipientsChanged, kind: fixedKind, heading, limits }) {
   for (const { row, item, title, kind = fixedKind } of rows) {
     if (item.is_global || item.active === 0 || item.active === false) continue;
     const button = document.createElement('button');
@@ -362,7 +445,8 @@ function bindChoices(list, rows, { library, current, search, currentId, students
     button.innerHTML = '<i data-lucide="users" aria-hidden="true"></i>';
     if (!current) button.append('Choose children');
     if (library) {
-      row.append(button);
+      const actions = fixedKind ? row : row.querySelector('.media-source-access');
+      actions.append(button);
     } else {
       const actions = document.createElement('div');
       actions.className = 'media-title-actions';
@@ -385,10 +469,8 @@ function bindChoices(list, rows, { library, current, search, currentId, students
           note: fixedKind ? undefined : 'Includes future additions. Blocked videos and time limits stay in place.',
           submit: ids => submit(item.id, ids, kind),
           onSaved(ids) {
-            for (const id of ids) {
-              const assigned = assignments[id] ||= [];
-              if (!assigned.includes(item.id)) assigned.push(item.id);
-            }
+            addGrants(assignments, item.id, ids);
+            onRecipientsChanged?.(kind, item.id, ids, assignments);
             onSaved?.();
           }
         });

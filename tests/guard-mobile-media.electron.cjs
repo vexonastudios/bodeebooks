@@ -57,8 +57,14 @@ const server = http.createServer(async (req, res) => {
       if (route===source.collection && command.method==='GET') {
         const common={active:1,sync_status:'ready',catalog_video_count:16,[field]:'synthetic-'+kind,
           thumbnail_url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#293753"/><path d="M0 54L32 14L60 54Z" fill="#69ad9e"/><circle cx="61" cy="16" r="9" fill="#f3ce80"/></svg>')};
-        return ok([{...common,id,name:kind==='playlist'?'Piano Favorites':'Nature Explorers',is_global:0},
+        const assigned_student_ids = Object.keys(map).filter(child => map[child].includes(id));
+        return ok([{...common,id,name:kind==='playlist'?'Piano Favorites':'Nature Explorers',is_global:0,assigned_student_ids},
+          {...common,id:'unused-'+id,name:'New collection',is_global:0,assigned_student_ids:[]},
           {...common,id:'global-'+id,name:'Every child',is_global:1}]);
+      }
+      if (route===source.collection+'/'+id+'/assign/child-1' && command.method==='DELETE') {
+        delete map['child-1'];
+        return ok({success:true});
       }
       if (route===source.assignments) { source.reads++; return ok(map); }
       if (route===source.action) {
@@ -211,7 +217,15 @@ const server = http.createServer(async (req, res) => {
       const open=async list=>{await click(choose(list));await shown('#media-children[open]');};
       const close=async action=>{await click('#media-children-'+action);await wait('!document.getElementById("media-children")');};
       await shown(choose(lib));
-      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-choose').length`),1,'global access stays separate');
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-choose').length`),2,'global access stays separate');
+      const names = () => evalJs(`[...document.querySelectorAll('#${lib} .media-source-access > span')].map(el=>el.textContent.trim())`);
+      const everyone = 'Assigned to '+family.map(child=>child.name).join(', ');
+      assert.deepEqual(await names(),['Assigned to Ben','Library only · No children assigned',everyone]);
+      if (!id.startsWith('audiobooks')) assert.equal(source.reads,0,'library avoids separate grant requests');
+      await search(lib,'Ben '+term);
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-source-row:not([hidden])').length`),1);
+      await search(lib,'Casey '+term);
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-source-row:not([hidden])').length`),0);
       const reads=source.reads;
       await search(lib,term.toLowerCase());
       assert.equal(source.reads,reads);
@@ -220,6 +234,7 @@ const server = http.createServer(async (req, res) => {
       assert.ok(await evalJs(`document.querySelector('#${lib}').closest('[id^="tab-"]').scrollWidth<=document.querySelector('.main-content').clientWidth+1`),id+' should fit the phone width');
       await capture(id+'-library');
       await open(lib);
+      assert.equal(source.reads,reads,'open uses recipients from source list');
       assert.equal(await evalJs('document.querySelector("#media-children-save").disabled'),true);
       assert.equal(await evalJs('document.querySelectorAll("#media-children input:disabled:checked").length'),1);
       await click('#media-select-all');
@@ -234,11 +249,22 @@ const server = http.createServer(async (req, res) => {
       await evalJs('document.getElementById("media-children-save").click();document.getElementById("media-children-save").click()');
       await wait('document.querySelector("#media-children [role=status]").textContent.includes("Try again")');
       assert.equal(writes.length,before+1);
+      assert.equal((await names())[0],'Assigned to Ben','failed changes should leave access labels alone');
       source.fail=false;
       await close('save');
       assert.equal(writes.at(-1).path,source.action);
       assert.deepEqual(writes.at(-1).body,{[source.field]:id,student_ids:['sib-0','sib-1']});
       assert.equal(source.reads,loaded);
+      assert.equal((await names())[0],'Assigned to Ben, Casey, Drew');
+      await search(lib,'Casey '+term);
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-source-row:not([hidden])').length`),1);
+      for(const width of [320,1280,390]){
+        win.setContentSize(width,844);
+        await wait('innerWidth==='+width);
+        await evalJs(`document.getElementById('${lib}').scrollIntoView({block:'center',behavior:'instant'})`);
+        assert.ok(await evalJs(`[...document.querySelectorAll('#${lib} .media-source-access')].every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth+1)`),id+' recipients fit '+width);
+        if(width!==320) await capture(id+'-names-'+width);
+      }
       if(openList) await click(openList);
       await shown(choose(personal));
       const listReads=source.reads;
@@ -255,7 +281,11 @@ const server = http.createServer(async (req, res) => {
       assert.equal(source.reads,listReads);
       assert.equal(writes.length,before+3);
       assert.ok(family.every(child=>source.map[child.id]?.join(',')===id));
-      console.log(id+' source assignment and retries passed');
+      assert.equal((await names())[0],everyone,'a save on a child list updates the library');
+      await evalJs(`document.querySelector('${choose(current)}').parentElement.querySelector('button').click()`);
+      await wait(`document.querySelector('#${lib} .media-source-access > span').textContent==='Assigned to Ben, Casey, Drew, Emery, Fran, Gabe, Hope'`);
+      assert.equal(writes.at(-1).method,'DELETE');
+      console.log(id+' recipient labels, search, assignment, retry and removal passed');
     };
     await checkSource('music-playlist','music-ypl-list','music-ypl-assignments','music-ypl-assignments');
     for (const video of [true,false]) {

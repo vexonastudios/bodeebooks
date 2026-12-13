@@ -2,7 +2,7 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-create-children';
+import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-source-names';
 
 const AUDIOBOOK_API = `${API}/audiobooks`;
 const AUDIOBOOK_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.audiobook.dailyMinutes;

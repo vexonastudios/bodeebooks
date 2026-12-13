@@ -2,7 +2,7 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-create-children';
+import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-source-names';
 
 const VIDEO_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.video.dailyMinutes;
 
@@ -1027,8 +1027,9 @@ async function renderVideoSourceAssignments(studentId) {
   const availableElement = document.getElementById('vplay-available-sources');
   if (!currentElement || !availableElement) return;
   try {
-    const [channels, channelAssignments, playlists, playlistAssignments] = await Promise.all([
-      videoJson('channels'), videoJson('channel-assignments'), videoJson('youtube-playlists'), videoJson('youtube-playlist-assignments')
+    const [channels, playlists] = await Promise.all([videoJson('channels'), videoJson('youtube-playlists')]);
+    const [channelAssignments, playlistAssignments] = await Promise.all([
+      videoSources.assignmentsFor('channel', channels), videoSources.assignmentsFor('playlist', playlists)
     ]);
     if (document.getElementById('vplay-student-sel').value !== studentId) return;
     videoSources.remember('channel', channelAssignments);

@@ -77,7 +77,7 @@ async function initMusicAdmin() {
 }
 async function initializeMusicAdmin() {
   if (!_musicInited) {
-    musicRecipients = await import('./media-children.js?v=20261213-create-children');
+    musicRecipients = await import('./media-children.js?v=20261213-source-names');
     _musicInited = true;
     wireLibraryButtons();
     wireMusicYoutubePlaylistButtons();
@@ -358,15 +358,13 @@ function wireMusicYoutubePlaylistButtons() {
 async function refreshMusicYoutubePlaylists() {
   _playlistVideosCache.clear();
   try {
-    [_youtubePlaylists, _youtubePlaylistAssignments] = await Promise.all([
-      musicPlaylistFetch('/api/music/youtube-playlists'),
-      musicPlaylistFetch('/api/music/youtube-playlist-assignments')
-    ]);
+    const playlists = await musicPlaylistFetch('/api/music/youtube-playlists');
+    _youtubePlaylistAssignments = await musicSources.assignmentsFor('playlist', playlists);
+    _youtubePlaylists = playlists;
   } catch (error) {
     _youtubePlaylists = [];
     _youtubePlaylistAssignments = {};
   }
-  musicSources.remember('playlist', _youtubePlaylistAssignments);
   renderMusicYoutubePlaylists();
   renderMusicYoutubePlaylistAssignments();
 }
@@ -386,7 +384,7 @@ function renderMusicYoutubePlaylists() {
       <a href="https://www.youtube.com/playlist?list=${encodeURIComponent(playlist.playlist_id)}" target="_blank" rel="noopener" style="font-size:12px;color:#a78bfa;text-decoration:none;">Preview</a>
       <button class="btn btn-secondary" data-music-ypl-delete="${playlist.id}" style="font-size:11px;padding:4px 8px;color:#f87171;">Delete</button>
     </div>`).join('');
-  musicSources.bind(list, _youtubePlaylists, 'playlist', { onSaved: renderMusicYoutubePlaylistAssignments });
+  musicSources.bind(list, _youtubePlaylists, 'playlist', { assignments: _youtubePlaylistAssignments, onSaved: renderMusicYoutubePlaylistAssignments });
 }
 
 function renderMusicYoutubePlaylistAssignments() {
