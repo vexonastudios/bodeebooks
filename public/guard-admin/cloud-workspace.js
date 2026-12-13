@@ -4,7 +4,7 @@ import { setupQuizletReview } from './cloud-quizlet-review.js?v=20261103-overvie
 import { setupCloudBible } from './cloud-bible-family.js';
 import { setupWhiteNoise } from './cloud-white-noise.js?v=20261109-white-noise1';
 import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-preview1';
-import './cloud-push-client.js';
+import './cloud-push-client.js?v=20261213-coloring';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { setupRecoveryBackups } from './cloud-retention.js';
@@ -37,7 +37,7 @@ import { setupCloudDailyQuestions } from './cloud-daily-questions.js';
 import { setupCloudPractice } from './cloud-practice.js';
 import { setupCloudGeography } from './cloud-geography.js';
 import { setupCloudSpanish } from './cloud-spanish.js';
-import { setupCloudColoringStudio } from './cloud-coloring-studio.js';
+import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-coloring';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
 import { setupMonitoring } from './cloud-monitoring.js?v=20261125-report-locks';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
@@ -184,6 +184,9 @@ async function refresh() {
       byId('live-indicator').dataset.connected = 'true';
       feedback('');
       showSnapshot();
+      // Bootstrap even if the live connection is unavailable. While connected,
+      // media hints keep the count current without another periodic query.
+      if (!livePush.isConnected()) void coloringStudio.refreshPending();
       void songRequests.refreshPending();
       if (!document.hidden) { connectionRefresh.start(); livePush.start(); }
     } catch (error) {
@@ -459,7 +462,7 @@ const dailyQuestions = setupCloudDailyQuestions({ endpoint, getSnapshot: () => s
 const practice = setupCloudPractice({ endpoint, getSnapshot: () => snapshot });
 const geography = setupCloudGeography({ endpoint, getSnapshot: () => snapshot });
 const spanish = setupCloudSpanish({ endpoint, getSnapshot: () => snapshot });
-const coloringStudio = setupCloudColoringStudio({ endpoint });
+const coloringStudio = setupCloudColoringStudio({ endpoint, navigate: selectTab });
 const screenshots = setupCloudScreenshots({ endpoint });
 const mathCoach = setupCloudMathCoach({ endpoint, navigate: selectTab });
 const spelling = setupCloudSpelling({ endpoint });
@@ -501,7 +504,11 @@ document.querySelectorAll('.nav-item[data-tab]').forEach(item => {
 });
 document.querySelectorAll('[data-open-tab]').forEach(item => item.addEventListener('click', () => selectTab(item.dataset.openTab)));
 const assignmentConfirmation = createAssignmentConfirmation({ refresh, hasPending: () => [...computerRows.values()].some(item => item.assignment.hasPending()) });
-byId('cloud-refresh').addEventListener('click', refresh);
+function refreshDashboard() {
+  if (usable && livePush.isConnected()) void coloringStudio.refreshPending();
+  return refresh();
+}
+byId('cloud-refresh').addEventListener('click', refreshDashboard);
 byId('add-student-btn').addEventListener('click', () => editor('Add Student', [field('Name', 'name'), field('Grade level (optional)', 'grade', '', { required: false, maxLength: 30 })], form => mutate('add-student', { name: form.get('name'), grade: form.get('grade') })));
 
 byId('add-school-break').addEventListener('click', () => addSchoolBreak());
@@ -544,12 +551,12 @@ const livePush=window.CloudPush.createCloudPushClient({
     return response.json();
   },
   onConnection:connected=>{byId('live-indicator').dataset.messagesConnected=String(connected);messaging.setLive(connected);},
-  onReady:()=>{void documents.refreshPending(true);window.dispatchEvent(new Event('cloud-student-report-refresh'));window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);void songRequests.refreshPending();},
+  onReady:()=>{void documents.refreshPending(true);window.dispatchEvent(new Event('cloud-student-report-refresh'));window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);void songRequests.refreshPending();void coloringStudio.refreshPending();},
   onSignal:hint=>{if(hint.kind==='refresh'){window.dispatchEvent(new Event('cloud-student-report-refresh'));void refresh();}
     if(hint.kind==='settings')void chores.refresh(true);
     if(hint.kind==='messages'){void documents.refreshPending(true);messaging.notify(hint.studentId);window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);}
     if(hint.kind==='screenshots')screenshots.refresh();
-    if(hint.kind==='media')void songRequests.refreshPending(true);
+    if(hint.kind==='media'){void songRequests.refreshPending(true); void coloringStudio.refreshPending(true);}
   }
 });
 
@@ -569,7 +576,7 @@ setupCloudAssistant({ endpoint, navigate: selectTab, onChange: feature => {
   window.dispatchEvent(new CustomEvent('cloud-parent-settings-saved',{detail:{feature}}));
 } });
 setupStudentPreview({getSnapshot:()=>snapshot,endpoint});
-mobile = setupCloudMobile({ navigate: selectTab, refresh });
+mobile = setupCloudMobile({ navigate: selectTab, refresh: refreshDashboard });
 mobile.setActive('overview');
 const notificationNavigation = setupNotificationNavigation({ messaging, navigate: selectTab, getStudents: () => snapshot?.students || [] });
 window.lucide?.createIcons();

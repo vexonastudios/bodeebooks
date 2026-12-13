@@ -46,7 +46,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261212-chores/);
+  assert.match(html, /cloud-workspace\.js\?v=20261213-coloring/);
   const connect = result.headers.get('content-security-policy').split(';').find(part => part.trim().startsWith('connect-src')).trim().split(/\s+/);
   assert.ok(connect.includes('https://bodeeguard-cloud-assets.james-7f8.workers.dev'));
   assert.ok(!connect.includes('*') && !connect.includes('https:'));
@@ -129,13 +129,15 @@ test('dashboard removes its initial loading cover after success or a visible con
       controlQueue: {version:0, mergeSnapshot:value=>value}, songRequests:{refreshPending(){}},
       AbortController, setTimeout: () => 1, clearTimeout() {}, byId: id => elements[id], setControls() {},
       feedback: (message, error) => messages.push({ message, error }), showSnapshot: () => { rendered = true; },
-      connectionRefresh: { start() {}, isIdle: () => false }, livePush: {start() {}},
+      connectionRefresh: { start() {}, isIdle: () => false }, livePush: {start() {}, isConnected: () => false},
+      coloringStudio: {refreshPending() { messages.push('coloring-count'); }},
       parentSession: { read: async () => ({ ok, status: ok ? 200 : 503, json: async () => ok ? { serverTime: '2026-09-22T14:00:00Z' } : { error: 'Synthetic connection failure' } }) },
     });
     assert.equal(removed, true);
     assert.equal(classes.has('cloud-startup-loading'), false);
     assert.equal(attributes['aria-busy'], 'false');
     assert.equal(rendered, ok);
+    assert.equal(messages.includes('coloring-count'), ok);
     if (!ok) assert.equal(messages.at(-1).error, true);
   }
 });
@@ -435,7 +437,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261212-chores/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261213-coloring/, 'current controls replace an already-versioned generated bundle');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
 });

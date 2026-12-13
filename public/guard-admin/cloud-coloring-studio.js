@@ -1,9 +1,9 @@
-export function setupCloudColoringStudio({ endpoint }) {
+export function setupCloudColoringStudio({ endpoint, navigate }) {
   const root = document.getElementById('cloud-coloring-studio');
   let active = false, epoch = 0, overview = null;
   let pendingRead = null, lastPendingRead = 0, pendingController = null;
   const imageReads = new Map();
-  const announcePending = pending => document.dispatchEvent(new CustomEvent('cloud-coloring-pending', { detail: { pending } }));
+  let reviewRequested = false, pendingChanged = false;
 
   // Keep text and classes separate so styling names never become page content.
   const node = (tag, text = '', className = '') => {
@@ -33,6 +33,25 @@ export function setupCloudColoringStudio({ endpoint }) {
     const value = node('p', '', 'cloud-coloring-status');
     value.setAttribute('role', 'status');
     return value;
+  }
+  // Share the existing count. The dashboard never needs prompts or image bytes.
+  const shortcut = node('button', '', 'cloud-coloring-approval');
+  shortcut.type = 'button';
+  shortcut.hidden = true;
+  const badge = node('span', '', 'cloud-coloring-approval-count');
+  shortcut.append(icon('palette'), node('strong', 'Coloring Studio'), badge,
+    node('span', 'Review', 'cloud-coloring-approval-action'), icon('chevron-right'));
+  shortcut.onclick = () => {
+    reviewRequested = true;
+    navigate('coloring-studio');
+  };
+  if (navigate) document.querySelector('#tab-overview > .tab-header')?.after(shortcut);
+  function announcePending(pending) {
+    if (!Number.isSafeInteger(pending) || pending < 0) return;
+    shortcut.hidden = pending === 0;
+    badge.textContent = pending > 99 ? '99+' : String(pending);
+    shortcut.setAttribute('aria-label', 'Coloring Studio, review ' + pending + (pending === 1 ? ' request' : ' requests'));
+    document.dispatchEvent(new CustomEvent('cloud-coloring-pending', { detail: { pending } }));
   }
   const call = async input => {
     const generating = input.action === 'coloring-request-action' && ['approve', 'retry'].includes(input.requestAction);
@@ -397,7 +416,11 @@ export function setupCloudColoringStudio({ endpoint }) {
   }
   async function refreshPending(force = false) {
     if (document.hidden) return;
-    if (pendingRead) { await pendingRead; if (!force) return; }
+    // A burst of media signals during one read needs at most one follow-up.
+    if (pendingRead) {
+      if (force) pendingChanged = true;
+      return pendingRead;
+    }
     if (!force && Date.now() - lastPendingRead < 1000) return;
     pendingController = new AbortController();
     const controller = pendingController;
@@ -417,12 +440,20 @@ export function setupCloudColoringStudio({ endpoint }) {
           newer.onclick = () => void load(); root.querySelector('.cloud-coloring-queue')?.append(newer); window.lucide?.createIcons();
         }
       } catch (_) { /* Keep the last known count; reconnect/manual refresh retries. */ }
-      finally { if (pendingController === controller) { pendingRead = null; pendingController = null; } }
+      finally {
+        if (pendingController === controller) {
+          pendingRead = null; pendingController = null;
+          if (pendingChanged) {
+            pendingChanged = false;
+            await refreshPending(true);
+          }
+        }
+      }
     })();
     return pendingRead;
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) pendingController?.abort(); });
-  async function load() {
+  async function load(focusReview = false) {
     const current = ++epoch;
     if (!active) return;
     root.setAttribute('aria-busy', 'true');
@@ -432,10 +463,18 @@ export function setupCloudColoringStudio({ endpoint }) {
       if (!active || current !== epoch) return;
       overview = value;
       render();
+      if (focusReview) {
+        // Another parent might have cleared the queue while we were opening it.
+        const target = root.querySelector('[data-review-stage="images"]:not([hidden]) h2, [data-review-stage="ideas"]:not([hidden]) h2')
+          || root.querySelector('.cloud-coloring-review-count');
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start' });
+      }
     } catch (error) {
       if (active && current === epoch) {
         const notice = node('div', '', 'cloud-coloring-empty'), retry = button('Try again', 'refresh-cw');
-        retry.onclick = () => void load();
+        retry.onclick = () => void load(focusReview);
         notice.append(node('p', error.message), retry);
         root.replaceChildren(notice);
         window.lucide?.createIcons();
@@ -445,10 +484,11 @@ export function setupCloudColoringStudio({ endpoint }) {
   return { update() {}, refreshPending, setActive(value) {
     active = value; epoch++;
     document.body.classList.toggle('cloud-coloring-active', value);
-    if (value) void load();
+    if (value) void load(reviewRequested);
     else {
       imageObserver.disconnect(); imageReads.clear();
       document.querySelectorAll('.cloud-coloring-dialog').forEach(dialog => dialog.close());
     }
+    reviewRequested = false;
   } };
 }

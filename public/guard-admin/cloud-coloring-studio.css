@@ -1,3 +1,24 @@
+/* One compact, actionable count on Live Monitoring. */
+#tab-overview > .cloud-coloring-approval {
+  display: flex; align-items: center; gap: 10px; box-sizing: border-box;
+  width: fit-content; max-width: 100%; min-height: 46px; margin: 0 0 14px;
+  padding: 9px 13px; border-radius: 14px; border: 1px solid #835c26;
+  color: #ffda93; background: #2b221c; cursor: pointer; font: 600 14px/1.35 system-ui, sans-serif;
+}
+#tab-overview > .cloud-coloring-approval[hidden] { display: none !important; }
+#tab-overview > .cloud-coloring-approval:hover { background: #3d2d1a; border-color: #e8aa52; }
+#tab-overview > .cloud-coloring-approval:focus-visible { outline: 3px solid #ffd38c; outline-offset: 3px; }
+.cloud-coloring-approval strong { color: #fff5e5; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.cloud-coloring-approval svg { width: 20px; height: 20px; flex: none; }
+.cloud-coloring-approval svg:last-child { width: 16px; margin-left: -7px; }
+.cloud-coloring-approval-count { flex: none; min-width: 24px; padding: 3px 6px; box-sizing: border-box;
+  color: #301e09; background: #ffc466; text-align: center; border-radius: 20px; font: 750 13px/18px system-ui, sans-serif; }
+.cloud-coloring-approval-action { margin-left: auto; padding-left: 5px; }
+#cloud-coloring-studio :is(.cloud-coloring-review h2,.cloud-coloring-review-count) { scroll-margin-top: 16px; }
+@media (max-width: 600px) {
+  #tab-overview > .cloud-coloring-approval { width: 100%; gap: 8px; padding-inline: 10px; }
+}
+
 /* Finished pages are reviewed first; uncreated ideas stay compact. */
 #cloud-coloring-studio [hidden] { display: none !important; }
 #cloud-coloring-studio .cloud-coloring-child-settings,

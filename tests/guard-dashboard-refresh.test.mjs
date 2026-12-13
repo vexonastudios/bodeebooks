@@ -119,14 +119,21 @@ test('parent push socket closes when hidden; there are no pings or ticket reques
     send(value) { this.sent.push(value); }
     close() { this.closed = true; this.onclose?.(); }
   }
+  const hints = [];
   const push = createCloudPushClient({ getIdentity: () => f.dashboard.isVisible() ? 'parent' : null,
     getTicket: async () => { tickets++; return { url: 'wss://bodeeguard-cloud-assets.james-7f8.workers.dev/v1/push/connect?ticket=synthetic' }; },
-    onSignal() {}, WebSocketImpl: Socket, ...f.clock,
+    onSignal: hint => hints.push(hint.kind), WebSocketImpl: Socket, ...f.clock,
   });
   f.dashboard.start(); push.start(); await flush(); sockets[0].onopen();
+  const studentId = '12345678-abcd-4000-8000-000000000001';
+  for (const hint of [{kind:'media',studentId}, {kind:'media',studentId:'bad'}, {kind:'unknown',studentId}])
+    sockets[0].onmessage({data:JSON.stringify(hint)});
+  assert.deepEqual(hints, ['media']);
   await f.advance(30000); assert.deepEqual(sockets[0].sent, ['ping']);
   await f.visibility(true); push.stop();
   assert.equal(sockets[0].closed, true);
+  sockets[0].onmessage({data:JSON.stringify({kind:'media',studentId})});
+  assert.deepEqual(hints, ['media'], 'a closed dashboard ignores late media hints');
   await f.advance(12 * 3600000);
   assert.equal(tickets, 1); assert.deepEqual(sockets[0].sent, ['ping']);
   await f.visibility(false); push.start(); await flush();
