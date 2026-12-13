@@ -403,6 +403,106 @@ function songSearchText(text) {
     .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+function chooseChildrenButton(track, compact = false) {
+  if (_allStudents.length < 2) return '';
+  const label = 'Choose children for ' + musicEscape(track.title);
+  return `<button type="button" class="music-choose-children" data-song-children="${musicEscape(track.id)}" aria-haspopup="dialog" aria-label="${label}" title="${label}">
+    <i data-lucide="users" aria-hidden="true"></i>${compact ? '' : 'Choose children'}</button>`;
+}
+
+function chooseSongChildren(track, opener) {
+  if (_musicBatchBusy || _playlistLoading || document.getElementById('music-song-children')) return;
+  const currentId = document.getElementById('playlist-student-sel').value;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'music-song-children';
+  dialog.setAttribute('aria-labelledby', 'song-children-heading');
+  dialog.setAttribute('aria-describedby', 'song-children-track');
+  dialog.innerHTML = `
+    <header>
+      <h3 id="song-children-heading">Add song to playlists</h3>
+      <p id="song-children-track"></p>
+      <label class="song-children-all"><input type="checkbox" id="song-select-all"> Select all children</label>
+    </header>
+    <div class="song-children-list"></div>
+    <footer>
+      <p role="status"></p>
+      <div><button type="button" class="btn btn-secondary" id="song-children-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="song-children-save"></button></div>
+    </footer>`;
+  dialog.querySelector('#song-children-track').textContent = [track.title, track.artist].filter(Boolean).join(' · ');
+  const all = dialog.querySelector('#song-select-all');
+  const list = dialog.querySelector('.song-children-list');
+  const save = dialog.querySelector('#song-children-save');
+  const cancel = dialog.querySelector('#song-children-cancel');
+  const status = dialog.querySelector('[role=status]');
+  const choices = [];
+  for (const child of _allStudents) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = child.id;
+    const assigned = (_assignments[child.id] || []).includes(track.id);
+    input.disabled = assigned;
+    input.checked = assigned || child.id === currentId;
+    const name = document.createElement('span');
+    name.textContent = child.name;
+    label.append(input, name);
+    if (assigned) {
+      const badge = document.createElement('small');
+      badge.textContent = 'Already added';
+      label.append(badge);
+    } else {
+      choices.push(input);
+    }
+    list.append(label);
+  }
+  let saving = false;
+  function updateSelection() {
+    const count = choices.filter(box => box.checked).length;
+    all.indeterminate = count > 0 && count < choices.length;
+    all.checked = count === choices.length;
+    all.disabled = saving || !choices.length;
+    for (const box of choices) box.disabled = saving;
+    cancel.disabled = saving;
+    save.disabled = saving || !count;
+    save.textContent = saving ? 'Adding…' : count ? `Add for ${count} ${count === 1 ? 'child' : 'children'}` : 'Add song';
+    status.textContent = choices.length ? 'Only this song will be added. Music limits stay the same.' : 'All children already have this song.';
+  }
+  all.addEventListener('change', () => {
+    for (const box of choices) box.checked = all.checked;
+    updateSelection();
+  });
+  list.addEventListener('change', updateSelection);
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (!opener.isConnected) document.getElementById('playlist-available-search')?.focus({preventScroll:true});
+  }, {once:true});
+  save.addEventListener('click', async () => {
+    const ids = choices.filter(box => box.checked).map(box => box.value);
+    if (saving || !ids.length) return;
+    saving = true;
+    updateSelection();
+    try {
+      const result = await mpost('/api/music/assign-many', { track_id: track.id, student_ids: ids });
+      if (!result.success || result.studentCount !== ids.length) throw Error('Could not confirm the change. Please try again.');
+    } catch (error) {
+      saving = false;
+      updateSelection();
+      status.textContent = error.message || 'Could not add the song. Please try again.';
+      return;
+    }
+    for (const id of ids) rememberMusicAssignment(id, track.id);
+    dialog.close();
+    loadPlaylistAssignView();
+    window.showToast?.(`Song saved for ${ids.length} ${ids.length === 1 ? 'child' : 'children'}.`);
+  });
+  updateSelection();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 // Keep existing song buttons and in-flight assignments intact while typing.
 function filterApprovedSongs() {
   const search = document.getElementById('playlist-available-search');
@@ -426,6 +526,12 @@ function filterApprovedSongs() {
 // Individual song assignments and whole-playlist access remain separate.
 function clarifyMusicLibraryViews() {
   const panel = document.getElementById('mplay');
+  panel.addEventListener('click', event => {
+    const button = event.target.closest('[data-song-children]');
+    if (!button) return;
+    const track = _allTracks.find(t => t.id === button.dataset.songChildren && t.screened && t.active !== 0);
+    if (track) chooseSongChildren(track, button);
+  });
   const tab = document.querySelector('#tab-music [data-stab="mplay"]');
   tab.innerHTML = '<i data-lucide="list-music" style="width:16px;height:16px;"></i> Individual songs';
   panel.querySelector('h3').innerHTML = '<i data-lucide="list-music" class="h3-icon"></i> Individual songs for each child';
@@ -469,6 +575,37 @@ function clarifyMusicLibraryViews() {
   const layout = document.createElement('style');
   layout.textContent = '@media (max-width: 620px) { .music-playlist-columns { grid-template-columns: minmax(0, 1fr) !important; } .music-playlist-columns > div { min-width: 0; padding: 12px !important; } .music-playlist-columns > div > div:first-child { flex-wrap: wrap; } .music-playlist-song-row { flex-wrap: wrap; align-items: flex-start !important; } .music-playlist-song-row .music-playlist-song-info { flex: 1 1 calc(100% - 72px) !important; } .music-playlist-song-row .music-playlist-song-info > div:first-child { white-space: normal !important; overflow-wrap: anywhere; } .music-playlist-song-row .music-playlist-song-action { margin-left: 58px; max-width: calc(100% - 58px); white-space: normal; text-align: left; } }';
   layout.textContent += `
+    #mplay .music-choose-children { display:inline-flex; flex:none; gap:6px; align-items:center; justify-content:center; min-width:36px; min-height:36px; padding:6px 9px; border-radius:8px; color:#d5c9ff; background:#a78bfa12; border:1px solid #a78bfa52; font-family:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+    #mplay .music-choose-children:hover { background:#a78bfa30; }
+    #mplay .music-choose-children svg { width:16px; height:16px; flex:none; }
+    #mplay .music-song-actions { display:flex; align-items:stretch; flex-wrap:wrap; gap:6px; }
+    #mplay .music-song-actions .music-playlist-song-action { margin:0; max-width:none; }
+    #mplay .music-playlist-song-row { container-type:inline-size; flex-wrap:wrap; }
+    @container (max-width:540px) {
+      #mplay .music-song-actions { width:100%; }
+      #mplay .music-song-actions button { min-height:42px; }
+    }
+    #music-song-children { width:min(440px,94vw); max-height:90vh; max-height:90dvh; margin:auto; border:1px solid #504970; border-radius:18px; background:#14142a; color:#f1f5f9; box-shadow:0 20px 80px #0009; overflow:auto; }
+    #music-song-children[open] { display:flex; flex-direction:column; }
+    #music-song-children::backdrop { background:#050510bb; }
+    #music-song-children header, #music-song-children footer { padding:18px 20px; flex:none; }
+    #music-song-children header { padding-bottom:10px; border-bottom:1px solid var(--border); }
+    #music-song-children h3 { font-size:21px; margin:0; }
+    #music-song-children p { color:#c1bfd9; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+    #song-children-track { margin:6px 0 14px; max-height:12vh; overflow:auto; }
+    #music-song-children label { display:flex; align-items:center; gap:12px; padding:8px 12px; margin:0; min-height:46px; font-size:15px; font-weight:600; cursor:pointer; border-radius:10px; }
+    #music-song-children .song-children-all { background:#a78bfa1c; color:#ddd4ff; }
+    #music-song-children input { width:20px; height:20px; min-height:0; margin:0; padding:0; flex:none; accent-color:#5ed6b7; }
+    #music-song-children .song-children-list label:has(:checked:not(:disabled)) { background:#42d3ac12; color:#a7f3d0; }
+    #music-song-children .song-children-list label:has(:disabled) { cursor:default; }
+    #music-song-children .song-children-list { overflow:auto; min-height:56px; padding:8px 20px; }
+    #music-song-children label:hover { background:#ffffff0a; }
+    #music-song-children label span { overflow-wrap:anywhere; }
+    #music-song-children small { color:#9ae3ce; margin-left:auto; font-size:12px; flex:none; }
+    #music-song-children footer { border-top:1px solid var(--border); }
+    #music-song-children footer div { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+    #music-song-children .btn { min-height:44px; padding:10px 12px; font-size:14px; }
+    #song-children-save { flex:1; }
     #playlist-available-list > [hidden], #playlist-add-all-btn[hidden], #playlist-search-clear[hidden], #playlist-search-empty[hidden] { display:none !important; }
     #mplay .music-playlist-columns { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
     #mplay .music-playlist-columns > div { min-width:0; }
@@ -691,6 +828,7 @@ function loadPlaylistAssignView() {
         <button onclick="toggleAssign('${sid}','${t.id}',true,this)" style="display:flex;align-items:center;padding:5px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#f87171;">
           <i data-lucide="x" style="width:12px;height:12px;margin-right:4px;"></i> Remove
         </button>
+        ${chooseChildrenButton(t, true)}
       </div>`;
     }).join('');
   }
@@ -720,9 +858,12 @@ function loadPlaylistAssignView() {
           <div style="font-size:11px; color:var(--text-muted);">${musicEscape(t.artist || '—')}</div>
           ${note}
         </div>
+        <div class="music-song-actions">
         <button class="music-playlist-song-action" data-music-track="${musicEscape(t.id)}" ${checking ? 'disabled' : ''} onclick="toggleAssign('${sid}','${t.id}',false,this)" style="display:flex;align-items:center;padding:5px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; flex-shrink:0; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.3); color:#34d399;">
           <i data-lucide="plus" style="width:12px;height:12px;margin-right:4px;"></i> ${buttonText}
         </button>
+        ${chooseChildrenButton(t)}
+        </div>
       </div>`;
     }).join('');
   }
