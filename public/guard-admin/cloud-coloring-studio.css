@@ -4,9 +4,8 @@
 #cloud-coloring-studio .cloud-coloring-family-settings { margin: 0 0 12px; }
 #cloud-coloring-studio .cloud-coloring-child-settings > summary { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 16px; }
 .cloud-coloring-child-summary { font-size: 14px; color: var(--text-secondary); }
-.cloud-coloring-card h4 { padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; margin: 4px 0 0; }
 #cloud-coloring-studio .cloud-coloring-path { font-size: 14px; line-height: 1.5; margin: 0 0 8px; padding: 12px; border-radius: 10px; color: var(--text-primary); background: rgba(139,123,240,.12); }
-#cloud-coloring-studio .cloud-coloring-card .cloud-coloring-toggle { font-size: 14px; min-height: 44px; }
+
 @media (max-width: 720px) {
   #cloud-coloring-studio .cloud-coloring-child-settings > summary { grid-template-columns: 1fr auto; }
   .cloud-coloring-child-summary { grid-column: 1; }
@@ -59,14 +58,32 @@
 #cloud-coloring-studio .cloud-coloring-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; font-size: 13px; color: var(--text-primary); cursor: pointer; line-height: 1.45; }
 .cloud-coloring-toggle input { width: 18px; height: 18px; flex: none; accent-color: #f59e0b; cursor: pointer; }
 .cloud-coloring-budget-fields .cloud-coloring-toggle { padding: 10px 12px; background: rgba(255,255,255,.025); border: 1px solid var(--border); border-radius: 9px; }
-.cloud-coloring-students { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); gap: 16px; align-items: start; }
-#cloud-coloring-studio .cloud-coloring-card { display: grid; gap: 6px; padding: 18px; border-radius: 14px; min-width: 0; }
-.cloud-coloring-student-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.cloud-coloring-student-head > div { min-width: 0; }
+.cloud-coloring-students { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:10px; align-items:start; }
+#cloud-coloring-studio .cloud-coloring-child { min-width:0; background:var(--bg-card); border:1px solid var(--border); border-radius:16px; }
+#cloud-coloring-studio .cloud-coloring-child[open] { border-color:rgba(167,139,250,.55); }
+#cloud-coloring-studio .cloud-coloring-child > summary { display:flex; gap:12px; padding:13px 16px; border:0; background:transparent; }
+#cloud-coloring-studio .cloud-coloring-child > summary::after { display:none; }
+#cloud-coloring-studio .cloud-coloring-child > summary > svg { flex:none; margin-left:auto; color:var(--text-secondary); width:19px; height:19px; }
+#cloud-coloring-studio .cloud-coloring-child[open] > summary > svg { transform:rotate(180deg); }
+.cloud-coloring-identity { min-width:0; overflow-wrap:anywhere; display:grid; text-align:start; }
+#cloud-coloring-studio summary[data-dirty=true] .cloud-coloring-muted { color:#fde68a; }
+#cloud-coloring-studio .cloud-coloring-card { display:grid; gap:12px; padding:0 16px 16px; background:transparent; border:0; box-shadow:none; min-width:0; }
+#cloud-coloring-studio .cloud-coloring-card fieldset { margin:0; padding:0; min-width:0; border:none; }
+#cloud-coloring-studio .cloud-coloring-card legend { color:var(--text-primary); font-size:15px; font-weight:650; padding:6px 0; gap:8px; }
+#cloud-coloring-studio .cloud-coloring-card legend svg { width:18px; height:18px; color:#c4b5fd; }
+#cloud-coloring-studio .cloud-coloring-card label { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; min-height:44px; padding:3px 0; font-size:14px; border:0; }
+#cloud-coloring-studio .cloud-coloring-card label svg { color:#9ddff2; width:18px; height:18px; }
+#cloud-coloring-studio .cloud-coloring-card label:has(input[type="checkbox"]:not(:checked)) svg { color:#adb4c8; }
+#cloud-coloring-studio .cloud-coloring-card .cloud-coloring-approvals { padding-top:4px; }
+#cloud-coloring-studio .cloud-coloring-card .cloud-coloring-approvals svg { color:#fde68a; }
+#cloud-coloring-studio .cloud-coloring-card .cloud-coloring-path { padding:8px 10px; margin:4px 0 0; font-size:13px; }
+#cloud-coloring-studio .cloud-coloring-card input[type="checkbox"] { width:20px; height:20px; margin:0; }
+#cloud-coloring-studio .cloud-coloring-card input[type="number"] { width:68px; min-height:40px; font-size:16px; }
+#cloud-coloring-studio .cloud-coloring-child-settings > summary::after,
+#cloud-coloring-studio .cloud-coloring-family-settings > summary::after { flex:none; }
 .cloud-coloring-avatar { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; color: #fbbf24; background: rgba(245,158,11,.12); font-weight: 700; }
 #cloud-coloring-studio .cloud-coloring-muted { margin: 3px 0 0; font-size: 13px; color: #adb4c8; }
-.cloud-coloring-card > label { padding: 8px 0; border-top: 1px solid var(--border); }
-#cloud-coloring-studio .cloud-coloring-card > .btn { margin-top: 10px; width: 100%; border-color: rgba(245,158,11,.28); color: #fde68a; background: rgba(245,158,11,.08); }
+#cloud-coloring-studio .cloud-coloring-card > .btn { min-height:44px; margin-top:0; width: 100%; border-color: rgba(245,158,11,.28); color: #fde68a; background: rgba(245,158,11,.08); }
 .cloud-coloring-requests { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); gap: 20px; align-items: start; }
 .cloud-coloring-review .cloud-coloring-requests { grid-template-columns: repeat(auto-fill,minmax(min(100%,460px),1fr)); }
 .cloud-coloring-review .cloud-coloring-request { display: grid; grid-template-columns: minmax(0,1fr); }

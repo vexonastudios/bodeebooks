@@ -129,50 +129,73 @@ export function setupCloudColoringStudio({ endpoint }) {
   function childSummary() {
     const total = overview.students.length;
     const enabled = overview.students.filter(student => student.settings.enabled).length;
-    return total ? total === 1 ? 'Page creation is ' + (enabled ? 'on' : 'off') : 'Page creation on for ' + enabled + ' of ' + total + ' children' : 'Set up page creation';
+    return total ? total === 1 ? 'Page creation is ' + (enabled ? 'on' : 'off') : enabled + ' of ' + total + ' enabled' : 'Set up page creation';
   }
   function studentCard(student) {
-    const card = node('form', '', 'cloud-panel cloud-coloring-card');
-    card.setAttribute('aria-label', student.name + ' Coloring Studio settings');
-    const head = node('div', '', 'cloud-coloring-student-head');
+    const panel = node('details', '', 'cloud-coloring-child');
+    panel.open = overview.students.length === 1;
+    const head = node('summary', '', 'cloud-coloring-student-head');
     const avatar = node('span', student.name.slice(0, 1).toUpperCase(), 'cloud-coloring-avatar');
     avatar.setAttribute('aria-hidden', 'true');
-    const identity = node('div');
-    identity.append(node('h3', student.name), node('p', student.used_today + (student.used_today === 1 ? ' page used today' : ' pages used today'), 'cloud-coloring-muted'));
-    head.append(avatar, identity);
-    card.append(head);
+    const identity = node('span', '', 'cloud-coloring-identity');
+    const summary = node('span', '', 'cloud-coloring-muted');
+    const chevron = icon('chevron-down');
+    identity.append(node('strong', student.name), summary);
+    head.append(avatar, identity, chevron);
+    const card = node('form', '', 'cloud-panel cloud-coloring-card');
+    card.setAttribute('aria-label', student.name + ' Coloring Studio settings');
+    const save = button('Save settings', 'save'), status = statusNode();
     const controls = {
-      enabled: checkbox('Allow new coloring pages', student.settings.enabled),
-      daily: number('Daily page limit', student.settings.daily_limit, 1, 10),
-      custom: checkbox('Let them type their own ideas', student.settings.custom_prompts_enabled),
-      people: checkbox('Allow pictures of people', student.settings.allow_people),
-      promptReview: checkbox('Approve typed ideas before creation', student.settings.require_parent_approval),
-      imageReview: checkbox('Review pictures before kids see them', student.settings.require_image_approval),
+      enabled: checkbox('Create pages', student.settings.enabled),
+      daily: number('Pages per day', student.settings.daily_limit, 1, 10),
+      custom: checkbox('Type ideas', student.settings.custom_prompts_enabled),
+      people: checkbox('Include people', student.settings.allow_people),
+      promptReview: checkbox('Typed ideas', student.settings.require_parent_approval),
+      imageReview: checkbox('Finished pictures', student.settings.require_image_approval),
     };
-    const explanation = node('p', '', 'cloud-coloring-path');
-    const update = () => {
-      const { enabled, custom, promptReview, imageReview } = controls;
-      promptReview.wrap.hidden = !custom.input.checked;
-      const idea = custom.input.checked && promptReview.input.checked;
-      explanation.textContent = !enabled.input.checked ? 'Saved pages only. New pages are off.'
-        : imageReview.input.checked
-          ? idea ? 'You review typed ideas, then finished pictures. Built-in ideas only need picture approval.' : 'You review each picture before your child sees it.'
-          : idea ? 'You review typed ideas. Finished pictures appear automatically.' : 'Pages appear after automatic safety checks. No parent approval required.';
+    const row = (key, glyph) => {
+      const { wrap, input } = controls[key];
+      input.name = key;
+      wrap.prepend(icon(glyph));
+      return wrap;
     };
-    card.onchange = () => { status.textContent = ''; update(); };
-    card.append(controls.enabled.wrap, controls.daily.wrap, controls.custom.wrap, controls.people.wrap,
-      node('h4', 'Parent approval'), controls.promptReview.wrap, controls.imageReview.wrap, explanation);
-    update();
-    const save = button('Save child settings', 'save'), status = statusNode();
-    saveForm(card, save, status, () => ({ action: 'coloring-student-settings', studentId: student.id,
+    const permissions = node('fieldset');
+    permissions.append(heading('legend', 'Page settings', 'user-round'), row('enabled', 'image-plus'),
+      row('daily', 'calendar-days'), row('custom', 'pencil-line'), row('people', 'users'));
+    const approvals = node('fieldset', '', 'cloud-coloring-approvals');
+    const hint = node('p', '', 'cloud-coloring-path');
+    approvals.append(heading('legend', 'I approve', 'shield-check'), row('promptReview', 'lightbulb'),
+      row('imageReview', 'image'), hint);
+    card.append(permissions, approvals, save, status);
+    panel.append(head, card);
+    const payload = () => ({ action: 'coloring-student-settings', studentId: student.id,
       enabled: controls.enabled.input.checked, daily_limit: Number(controls.daily.input.value),
       custom_prompts_enabled: controls.custom.input.checked, allow_people: controls.people.input.checked,
-      require_parent_approval: controls.promptReview.input.checked, require_image_approval: controls.imageReview.input.checked }), value => {
-        student.settings = value;
-        root.querySelector('.cloud-coloring-child-summary').textContent = childSummary();
-      });
-    card.append(save, status);
-    return card;
+      require_parent_approval: controls.promptReview.input.checked, require_image_approval: controls.imageReview.input.checked });
+    const update = () => {
+      const value = payload();
+      const dirty = Object.keys(student.settings).some(key => key in value && student.settings[key] !== value[key]);
+      const typed = value.custom_prompts_enabled && value.require_parent_approval;
+      const picture = value.require_image_approval;
+      const review = typed && picture ? 'Review ideas & pictures' : typed ? 'Review ideas' : picture ? 'Review pictures' : 'Auto after checks';
+      controls.promptReview.wrap.hidden = !value.custom_prompts_enabled;
+      summary.textContent = dirty ? 'Unsaved changes' : value.enabled
+        ? student.used_today + ' of ' + value.daily_limit + ' today · ' + review : 'Saved pages only';
+      head.dataset.dirty = String(dirty);
+      hint.textContent = !value.enabled ? 'Only saved pages are available.'
+        : typed && picture ? 'Built-in ideas skip the first approval.'
+        : typed ? 'Checked pictures appear automatically.'
+        : picture ? 'You review each picture before it appears.'
+        : 'Pictures appear after automatic safety checks.';
+    };
+    card.oninput = () => { status.textContent = ''; update(); };
+    update();
+    saveForm(card, save, status, payload, value => {
+      student.settings = value;
+      update();
+      root.querySelector('.cloud-coloring-child-summary').textContent = childSummary();
+    });
+    return panel;
   }
   function globalCard() {
     const card = node('form', '', 'cloud-panel cloud-coloring-budget');
@@ -200,7 +223,7 @@ export function setupCloudColoringStudio({ endpoint }) {
   }
   const stageFor = request => ({ pending_image_review: 'images', pending_parent: 'ideas', generating: 'progress', error: 'progress', completed: 'saved' })[request.status];
   const reviewStages = [
-    { id: 'images', title: 'Images ready for review', glyph: 'image-check', description: 'Inspect the full page, choose who can see it, then approve or reject the image.', empty: 'No finished images are waiting. Ideas below have not been created yet.' },
+    { id: 'images', title: 'Images ready for review', glyph: 'image', description: 'Inspect the full page, choose who can see it, then approve or reject the image.', empty: 'No finished images are waiting. Ideas below have not been created yet.' },
     { id: 'ideas', title: 'Ideas to approve', glyph: 'lightbulb', description: 'Approve an idea to start making a picture.', empty: 'No new ideas need your approval.' },
     { id: 'progress', title: 'In progress or ready to retry', glyph: 'clock', description: 'Follow pages being created or retry a request that failed.', empty: 'No pages are being created or waiting for a retry.' },
   ];
@@ -332,13 +355,13 @@ export function setupCloudColoringStudio({ endpoint }) {
     if (!overview.configured) root.append(node('p', 'New page generation is temporarily unavailable. You can still manage saved pages and settings.', 'cloud-coloring-notice'));
     const children = node('details', '', 'cloud-coloring-section cloud-coloring-child-settings');
     const childHeading = node('summary');
-    childHeading.append(heading('span', 'Child settings & approvals', 'users'), node('span', childSummary(), 'cloud-coloring-child-summary'));
+    childHeading.append(heading('span', 'Child settings', 'users'), node('span', childSummary(), 'cloud-coloring-child-summary'));
     const cards = node('div', '', 'cloud-coloring-students');
     overview.students.forEach(student => cards.append(studentCard(student)));
     if (!overview.students.length) cards.append(node('p', 'Add a child to set up Coloring Studio.', 'cloud-coloring-empty'));
     children.append(childHeading, cards);
     const settings = node('details', '', 'cloud-coloring-section cloud-coloring-family-settings'), settingsHeading = node('summary');
-    settingsHeading.append(heading('span', 'Family limits & sharing', 'settings-2')); settings.append(settingsHeading, globalCard());
+    settingsHeading.append(heading('span', 'Limits & sharing', 'settings-2')); settings.append(settingsHeading, globalCard());
     root.append(children, settings);
     const queue = node('div', '', 'cloud-coloring-queue'), total = node('span', reviewCount(overview.pending), 'cloud-coloring-review-count');
     const shortcuts = node('div', '', 'cloud-coloring-shortcuts');
