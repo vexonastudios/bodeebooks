@@ -1,0 +1,245 @@
+// Shared by the three parent media libraries. Each caller owns its assignment map.
+export function mediaSearchText(text) {
+  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+const styles = document.createElement('style');
+styles.textContent = `
+    #media-children { width:min(440px,94vw); max-height:94vh; max-height:94dvh; margin:auto; border:1px solid #504970; border-radius:18px; background:#14142a; color:#f1f5f9; box-shadow:0 20px 80px #0009; overflow:auto; }
+    #media-children[open] { display:flex; flex-direction:column; }
+    #media-children::backdrop { background:#050510bb; }
+    #media-children header, #media-children footer { padding:14px 18px; flex:none; }
+    #media-children header { padding-bottom:10px; border-bottom:1px solid var(--border); }
+    #media-children h3 { font-size:21px; margin:0; }
+    #media-children p { color:#c1bfd9; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+    #media-children-track { margin:6px 0 14px; max-height:12vh; overflow:auto; }
+    #media-children label { display:flex; align-items:center; gap:12px; padding:8px 12px; margin:0; min-height:44px; font-size:15px; font-weight:600; cursor:pointer; border-radius:10px; }
+    #media-children .media-children-all { background:#a78bfa1c; color:#ddd4ff; }
+    #media-children input { width:20px; height:20px; min-height:0; margin:0; padding:0; flex:none; accent-color:#5ed6b7; }
+    #media-children .media-children-list label:has(:checked:not(:disabled)) { background:#42d3ac12; color:#a7f3d0; }
+    #media-children .media-children-list label:has(:disabled) { cursor:default; }
+    #media-children .media-children-list { overflow:auto; min-height:56px; padding:8px 20px; }
+    #media-children label:hover { background:#ffffff0a; }
+    #media-children label span { overflow-wrap:anywhere; }
+    #media-children small { color:#9ae3ce; margin-left:auto; font-size:12px; flex:none; }
+    #media-children footer { border-top:1px solid var(--border); }
+    #media-children footer div { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+    #media-children .btn { min-height:44px; padding:10px 12px; font-size:14px; }
+    #media-children-save { flex:1; }
+    @media (max-width:480px) {
+      #media-children header, #media-children footer { padding:12px 14px; }
+      #media-children .media-children-list { padding:6px 14px; }
+      #media-children small { font-size:11px; }
+    }
+    #video-count-label + .settings-hint { display:block !important; line-height:1.5; }
+    #video-count-label + .settings-hint strong { margin:0 !important; }
+    .media-title-row label:has(input[data-ab-toggle="global"]),
+    #video-track-list .media-title-row label:has(input:not(:checked)) { color:#c1bfd9 !important; }
+    .media-title-search { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
+    .media-title-search input { flex:1 1 200px; width:100%; min-width:0; min-height:44px; border:1px solid var(--border-hover); color:inherit; background:var(--bg-input); padding:8px 12px; border-radius:10px; font-size:16px; }
+    .media-title-search span { color:#c1bfd9; font-size:13px; }
+    .media-title-row[hidden], .media-title-search[hidden] { display:none !important; }
+    .media-title-row { container-type:inline-size; flex-wrap:wrap; }
+    .media-title-actions { display:flex; align-items:stretch; flex-wrap:wrap; gap:6px; }
+    .media-title-actions button, .media-title-row .media-choose { min-height:38px; min-width:38px; }
+    .media-title-row .media-choose { display:inline-flex; gap:6px; align-items:center; justify-content:center; background:#a78bfa17; color:#d6c5ff; border:1px solid #a78bfa55; border-radius:8px; font-size:13px; font-weight:600; padding:7px 10px; cursor:pointer; }
+    .media-title-row .media-choose:hover { background:#a78bfa33; }
+    .media-title-row .media-choose svg { width:16px; height:16px; }
+    .media-title-columns { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+    .media-title-columns > div { min-width:0; }
+    @container (max-width:520px) {
+      .media-title-actions { width:100%; }
+      .media-title-actions button, .media-title-row .media-choose { min-height:44px; }
+      .media-title-row > .media-choose { width:100%; }
+    }
+    @media (max-width:1000px) { .media-title-columns { grid-template-columns:minmax(0,1fr) !important; } }
+`;
+document.head.append(styles);
+
+export function chooseMediaChildren({ kind, heading, title, limits, itemId, students, assignments, currentId, opener, search, submit, onSaved }) {
+  if (!students.length || document.getElementById('media-children')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'media-children';
+  dialog.setAttribute('aria-labelledby', 'media-children-heading');
+  dialog.setAttribute('aria-describedby', 'media-children-track');
+  dialog.innerHTML = `
+    <header>
+      <h3 id="media-children-heading"></h3>
+      <p id="media-children-track"></p>
+      <label class="media-children-all"><input type="checkbox" id="media-select-all"> Select all children</label>
+    </header>
+    <div class="media-children-list"></div>
+    <footer>
+      <p role="status"></p>
+      <div><button type="button" class="btn btn-secondary" id="media-children-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="media-children-save"></button></div>
+    </footer>`;
+  dialog.querySelector('h3').textContent = heading;
+  dialog.querySelector('#media-children-track').textContent = title;
+  const all = dialog.querySelector('#media-select-all');
+  const list = dialog.querySelector('.media-children-list');
+  const save = dialog.querySelector('#media-children-save');
+  const cancel = dialog.querySelector('#media-children-cancel');
+  const status = dialog.querySelector('[role=status]');
+  const choices = [];
+  for (const child of students) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = child.id;
+    const assigned = (assignments[child.id] || []).includes(itemId);
+    input.disabled = assigned;
+    input.checked = assigned || child.id === currentId;
+    const name = document.createElement('span');
+    name.textContent = child.name;
+    label.append(input, name);
+    if (assigned) {
+      const badge = document.createElement('small');
+      badge.textContent = 'Already added';
+      label.append(badge);
+    } else {
+      choices.push(input);
+    }
+    list.append(label);
+  }
+  let saving = false;
+  function updateSelection() {
+    const count = choices.filter(box => box.checked).length;
+    all.indeterminate = count > 0 && count < choices.length;
+    all.checked = count === choices.length;
+    all.disabled = saving || !choices.length;
+    for (const box of choices) box.disabled = saving;
+    cancel.disabled = saving;
+    save.disabled = saving || !count;
+    save.textContent = saving ? 'Adding…' : count ? `Add for ${count} ${count === 1 ? 'child' : 'children'}` : `Add ${kind}`;
+    status.textContent = choices.length ? `${limits} stay the same.` : `All children already have this ${kind}.`;
+  }
+  all.addEventListener('change', () => {
+    for (const box of choices) box.checked = all.checked;
+    updateSelection();
+  });
+  list.addEventListener('change', updateSelection);
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (!opener.isConnected) search?.focus({preventScroll:true});
+  }, {once:true});
+  save.addEventListener('click', async () => {
+    const ids = choices.filter(box => box.checked).map(box => box.value);
+    if (saving || !ids.length) return;
+    saving = true;
+    updateSelection();
+    try {
+      const result = await submit(ids);
+      if (!result.success || result.studentCount !== ids.length) throw Error('Could not confirm the change. Please try again.');
+    } catch (error) {
+      saving = false;
+      updateSelection();
+      status.textContent = error.message || `Could not add this ${kind}. Please try again.`;
+      return;
+    }
+    dialog.close();
+    onSaved(ids);
+    window.showToast?.(`${kind[0].toUpperCase() + kind.slice(1)} saved for ${ids.length} ${ids.length === 1 ? 'child' : 'children'}.`);
+  });
+  updateSelection();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function setupTitleSearch(list, kind, rows) {
+  const id = list.id + '-search';
+  let input = document.getElementById(id);
+  if (!input) {
+    const bar = document.createElement('div');
+    bar.className = 'media-title-search';
+    input = document.createElement('input');
+    input.id = id;
+    input.type = 'search';
+    input.placeholder = kind === 'video' ? 'Search by title or channel' : 'Search by title or author';
+    input.setAttribute('aria-label', input.placeholder);
+    input.setAttribute('aria-controls', list.id);
+    const count = document.createElement('span');
+    count.setAttribute('role', 'status');
+    bar.append(input, count);
+    list.before(bar);
+  }
+  input.parentElement.hidden = !rows.length;
+  input.oninput = () => {
+    const terms = mediaSearchText(input.value).split(' ').filter(Boolean);
+    let shown = 0;
+    for (const { row, text } of rows) {
+      row.hidden = !terms.every(term => text.includes(term));
+      if (!row.hidden) shown++;
+    }
+    input.nextElementSibling.textContent = !terms.length ? '' : shown ? `${shown} of ${rows.length}` : 'No matches';
+  };
+  input.oninput();
+  return input;
+}
+
+// Only individual, screened titles get a picker. The library has no selected
+// child, so there the parent starts with no new recipients checked.
+export function bindMediaTitles(list, items, { kind, view, currentId, students, getAssignments, submit, onSaved }) {
+  const video = kind === 'video';
+  const library = view === 'library';
+  const current = view === 'current';
+  const rows = [...list.querySelectorAll(':scope > [data-title-index]')].map(row => {
+    const item = items[Number(row.dataset.titleIndex)];
+    const title = [item.title, video ? item.channel : item.author].filter(Boolean).join(' · ');
+    row.classList.add('media-title-row');
+    return { row, item, title, text: mediaSearchText(title) };
+  });
+  if (!library) list.parentElement.parentElement.classList.add('media-title-columns');
+  const search = current ? null : setupTitleSearch(list, kind, rows);
+  for (const { row, item, title } of rows) {
+    if (item.is_global || !item.screened || !item.active) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'media-choose';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.title = 'Choose children for ' + title;
+    button.setAttribute('aria-label', button.title);
+    button.innerHTML = '<i data-lucide="users" aria-hidden="true"></i>';
+    if (!current) button.append('Choose children');
+    if (library) {
+      row.append(button);
+    } else {
+      const actions = document.createElement('div');
+      actions.className = 'media-title-actions';
+      actions.append(row.lastElementChild, button);
+      row.append(actions);
+    }
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const assignments = await getAssignments();
+        if (!button.isConnected || !button.getClientRects().length) return;
+        const children = students();
+        if (!children.length) throw new Error('No children loaded. Refresh the library and try again.');
+        button.disabled = false;
+        chooseMediaChildren({
+          kind, title, currentId, itemId: item.id, students: children, assignments, opener: button, search,
+          heading: video ? 'Add video to playlists' : 'Add audiobook to shelves',
+          limits: video ? 'Video limits' : 'Audiobook limits',
+          submit: ids => submit(item.id, ids),
+          onSaved(ids) {
+            for (const id of ids) {
+              const assigned = assignments[id] ||= [];
+              if (!assigned.includes(item.id)) assigned.push(item.id);
+            }
+            onSaved?.();
+          }
+        });
+      } catch (error) {
+        window.showToast?.(error.message || 'Could not load the children. Try again.', true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+  window.lucide?.createIcons({ el: list });
+}

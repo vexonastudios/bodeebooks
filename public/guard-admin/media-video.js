@@ -2,6 +2,8 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
+import { bindMediaTitles } from './media-children.js?v=20261213-family-titles';
+
 const VIDEO_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.video.dailyMinutes;
 
 // ─────────────────────────────────────────────
@@ -193,7 +195,8 @@ const _channelSyncPaused = new Map();
 async function loadStudents() {
   try {
     const res = await fetch(`${API}/students`, { headers: { 'x-kiosk-key': apiKey() } });
-    _students = await res.json();
+    const data = await res.json();
+    _students = res.ok && Array.isArray(data) ? data : [];
   } catch(e) { _students = []; }
 }
 
@@ -219,10 +222,10 @@ export function setupVideoTab() {
 export function loadVideoTab() {
   loadVideoFlags();
   loadVideoSettings();
-  loadVideoLibrary();
   loadVideoChannels();
-  loadStudents().then(() => {
+  return Promise.all([loadStudents(), loadVideoLibrary()]).then(([, videos]) => {
     populateVideoStudentSelects();
+    if (document.querySelector('.video-stab.active-stab')?.dataset.vstab === 'vplay') return renderVideoPlaylistTab(videos);
   });
 }
 
@@ -386,12 +389,15 @@ async function addVideoToLibrary() {
 async function loadVideoLibrary() {
   try {
     const res = await fetch(`${API}/video/videos`, { headers: { 'x-kiosk-key': apiKey() } });
+    if (!res.ok) throw new Error('Video library unavailable');
     const videos = await res.json();
     renderVideoLibrary(videos);
+    return videos;
   } catch(e) { logger.warn('video', 'Failed to load video library', e); }
 }
 
 function renderVideoLibrary(videos) {
+  _assignedMap = null;
   const list = document.getElementById('video-track-list');
   const countLabel = document.getElementById('video-count-label');
   if (!list) return;
@@ -399,18 +405,19 @@ function renderVideoLibrary(videos) {
 
   if (!videos.length) {
     list.innerHTML = '<p style="color:var(--text-muted); font-size:14px; padding:12px 0;">No videos yet. Add one above.</p>';
+    bindVideoTitles(list, [], 'library');
     return;
   }
 
-  list.innerHTML = videos.map(v => `
-    <div style="display:flex; align-items:center; gap:12px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid ${v.is_global ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.07)'}; border-radius:10px; position:relative;">
+  list.innerHTML = videos.map((v, index) => `
+    <div data-title-index="${index}" style="display:flex; align-items:center; gap:12px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid ${v.is_global ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.07)'}; border-radius:10px; position:relative;">
       ${v.is_global ? '<div style="position:absolute;top:8px;right:8px;background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.35);color:#818cf8;border-radius:20px;font-size:10px;padding:2px 8px;font-weight:600;">🌐 Global</div>' : ''}
       <img src="${v.thumbnail_url || `https://img.youtube.com/vi/${v.youtube_id}/default.jpg`}"
            style="width:72px; height:54px; object-fit:cover; border-radius:6px; flex-shrink:0;"
            onerror="this.src='https://img.youtube.com/vi/${v.youtube_id}/default.jpg'">
       <div style="flex:1; min-width:0;">
-        <div style="font-weight:700; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${v.title}</div>
-        <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${v.channel || ''} &bull; <code style="font-size:10px;">${v.youtube_id}</code></div>
+        <div style="font-weight:700; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(v.title)}</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${escapeHtml(v.channel || '')}${v.youtube_id ? ` &bull; <code style="font-size:10px;">${escapeHtml(v.youtube_id)}</code>` : ''}</div>
         <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:6px;">
           <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:${v.screened ? '#34d399' : 'var(--text-muted)'};">
             <input type="checkbox" ${v.screened ? 'checked' : ''} onchange="window._videoToggleScreened('${v.id}', this.checked)"
@@ -420,7 +427,7 @@ function renderVideoLibrary(videos) {
           <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:${v.is_global ? '#818cf8' : 'var(--text-muted)'};">
             <input type="checkbox" ${v.is_global ? 'checked' : ''} onchange="window._videoToggleGlobal('${v.id}', this.checked)"
                    style="width:13px;height:13px;cursor:pointer;">
-            🌐 All Students
+            All current and future children
           </label>
         </div>
       </div>
@@ -437,7 +444,7 @@ function renderVideoLibrary(videos) {
     </div>
   `).join('');
 
-  if (window.lucide) lucide.createIcons({ el: list });
+  bindVideoTitles(list, videos, 'library');
 }
 
 window._videoToggleScreened = async (id, screened) => {
@@ -882,7 +889,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function setupVideoPlaylists() {
   const sel = document.getElementById('vplay-student-sel');
   if (sel) {
-    sel.addEventListener('change', renderVideoPlaylistTab);
+    sel.addEventListener('change', () => renderVideoPlaylistTab());
   }
 }
 
@@ -897,30 +904,62 @@ function populateVideoStudentSelects() {
           return `<option value="${s.id}">${av} ${s.name}</option>`;
         }).join('')
       : '<option value="">No students</option>';
-    if (val) sel.value = val;
+    if (_students.some(student => student.id === val)) sel.value = val;
   });
 }
 
 let _allLibraryVideos = [];
-let _assignedMap = {};
+let _assignedMap = null;
+let playlistEpoch = 0;
 
-async function renderVideoPlaylistTab() {
+async function videoJson(path, body) {
+  const response = await fetch(`${API}/video/${path}`, {
+    headers: authHeaders(),
+    ...(body ? { method: 'POST', body: JSON.stringify(body) } : {})
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Could not update the video library. Try again.');
+  return data;
+}
+
+function bindVideoTitles(list, videos, view, currentId) {
+  bindMediaTitles(list, videos, {
+    kind: 'video', view, currentId, students: () => _students,
+    getAssignments: async () => (_assignedMap ??= await videoJson('assignments')),
+    submit: (video_id, student_ids) => videoJson('assign-many', { video_id, student_ids }),
+    onSaved: view === 'library' ? null : renderVideoTitles
+  });
+}
+
+async function renderVideoPlaylistTab(loadedVideos) {
   const sel = document.getElementById('vplay-student-sel');
-  if (!sel || !sel.value) return;
+  if (!sel?.value) return;
+  const epoch = ++playlistEpoch;
   const studentId = sel.value;
-  const student = _students.find(s => s.id === studentId);
-  const childName = student ? student.name : 'Student';
-
-  document.getElementById('vplay-current-title').textContent = `${childName}'s Playlist`;
-
   try {
-    const [libRes, assignRes] = await Promise.all([
-      fetch(`${API}/video/videos`, { headers: { 'x-kiosk-key': apiKey() } }),
-      fetch(`${API}/video/assignments`, { headers: authHeaders() })
-    ]);
-    _allLibraryVideos = await libRes.json();
-    _assignedMap = await assignRes.json();
-  } catch(e) { return; }
+    const [videos, assignments] = await Promise.all([loadedVideos ?? videoJson('videos'), videoJson('assignments')]);
+    if (epoch !== playlistEpoch || sel.value !== studentId) return;
+    _allLibraryVideos = videos;
+    _assignedMap = assignments;
+  } catch (error) {
+    if (epoch === playlistEpoch) {
+      document.getElementById('vplay-current-title').textContent = 'Could not load this playlist. Open Playlists to retry.';
+      for (const id of ['vplay-available-list', 'vplay-assigned-list','vplay-available-sources','vplay-assigned-sources']) {
+        document.getElementById(id)?.replaceChildren();
+      }
+      window.showToast?.(error.message, true);
+    }
+    return;
+  }
+  renderVideoTitles();
+  await renderVideoSourceAssignments(studentId);
+}
+
+function renderVideoTitles() {
+  if (!_assignedMap) return;
+  const studentId = document.getElementById('vplay-student-sel').value;
+  const childName = _students.find(s => s.id === studentId)?.name || 'Student';
+  document.getElementById('vplay-current-title').textContent = `${childName}'s Playlist`;
 
   const assignedIds = new Set(_assignedMap[studentId] || []);
   const assigned  = _allLibraryVideos.filter(v => assignedIds.has(v.id) && !v.is_global);
@@ -936,19 +975,19 @@ async function renderVideoPlaylistTab() {
         <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(99,102,241,0.07);border:1px solid rgba(99,102,241,0.2);border-radius:8px;margin-bottom:4px;">
           <img src="${v.thumbnail_url || `https://img.youtube.com/vi/${v.youtube_id}/default.jpg`}" style="width:52px;height:39px;object-fit:cover;border-radius:5px;flex-shrink:0;">
           <div style="flex:1;min-width:0;">
-            <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v.title}</div>
+            <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(v.title)}</div>
             <div style="font-size:10px;color:#818cf8;">🌐 Global — all students see this</div>
           </div>
         </div>`).join('');
     }
     if (assigned.length) {
-      if (globalVids.length) html += `<div style="font-size:11px;color:var(--text-muted);font-weight:600;margin:10px 0 6px;display:flex;align-items:center;gap:5px;"><i data-lucide="user" style="width:12px;height:12px;"></i> ${childName}'s Personal Playlist</div>`;
-      html += assigned.map(v => `
-        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;margin-bottom:4px;">
+      if (globalVids.length) html += `<div style="font-size:11px;color:var(--text-muted);font-weight:600;margin:10px 0 6px;display:flex;align-items:center;gap:5px;"><i data-lucide="user" style="width:12px;height:12px;"></i> ${escapeHtml(childName)}'s Personal Playlist</div>`;
+      html += assigned.map((v, index) => `
+        <div data-title-index="${index}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;margin-bottom:4px;">
           <img src="${v.thumbnail_url || `https://img.youtube.com/vi/${v.youtube_id}/default.jpg`}" style="width:52px;height:39px;object-fit:cover;border-radius:5px;flex-shrink:0;">
           <div style="flex:1;min-width:0;">
-            <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v.title}</div>
-            <div style="font-size:10px;color:var(--text-muted);">${v.channel || ''}</div>
+            <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(v.title)}</div>
+            <div style="font-size:10px;color:var(--text-muted);">${escapeHtml(v.channel || '')}</div>
           </div>
           <button onclick="window._videoUnassign('${studentId}','${v.id}')"
             style="font-size:11px;padding:3px 8px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:#f87171;border-radius:6px;cursor:pointer;flex-shrink:0;">
@@ -960,7 +999,7 @@ async function renderVideoPlaylistTab() {
       html = '<p style="color:var(--text-muted);font-size:13px;padding:12px 0;">No videos assigned yet. Add some from the library →</p>';
     }
     assignedList.innerHTML = html;
-    if (window.lucide) lucide.createIcons({ el: assignedList });
+    bindVideoTitles(assignedList, assigned, 'current', studentId);
   }
 
   const availList = document.getElementById('vplay-available-list');
@@ -968,12 +1007,12 @@ async function renderVideoPlaylistTab() {
   if (availCount) availCount.textContent = `${available.length} screened video${available.length !== 1 ? 's' : ''}`;
   if (availList) {
     availList.innerHTML = available.length
-      ? available.map(v => `
-          <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;margin-bottom:4px;">
+      ? available.map((v, index) => `
+          <div data-title-index="${index}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;margin-bottom:4px;">
             <img src="${v.thumbnail_url || `https://img.youtube.com/vi/${v.youtube_id}/default.jpg`}" style="width:52px;height:39px;object-fit:cover;border-radius:5px;flex-shrink:0;">
             <div style="flex:1;min-width:0;">
-              <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${v.title}</div>
-              <div style="font-size:10px;color:var(--text-muted);">${v.channel || ''}</div>
+              <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(v.title)}</div>
+              <div style="font-size:10px;color:var(--text-muted);">${escapeHtml(v.channel || '')}</div>
             </div>
             <button onclick="window._videoAssign('${studentId}','${v.id}')"
               style="font-size:11px;padding:3px 8px;background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.2);color:#34d399;border-radius:6px;cursor:pointer;flex-shrink:0;">
@@ -981,8 +1020,8 @@ async function renderVideoPlaylistTab() {
             </button>
           </div>`).join('')
       : '<p style="color:var(--text-muted);font-size:13px;padding:12px 0;">All screened videos are already assigned, or the library is empty.</p>';
+    bindVideoTitles(availList, available, 'available', studentId);
   }
-  await renderVideoSourceAssignments(studentId);
 }
 
 async function renderVideoSourceAssignments(studentId) {
@@ -999,6 +1038,7 @@ async function renderVideoSourceAssignments(studentId) {
     const [channels, channelAssignments, playlists, playlistAssignments] = await Promise.all([
       channelsResponse.json(), channelAssignmentsResponse.json(), playlistsResponse.json(), playlistAssignmentsResponse.json()
     ]);
+    if (document.getElementById('vplay-student-sel').value !== studentId) return;
     const assignedChannelIds = new Set(channelAssignments[studentId] || []);
     const assignedPlaylistIds = new Set(playlistAssignments[studentId] || []);
     const sources = [
@@ -1046,10 +1086,7 @@ window._videoSourceAssignment = async (sourceType, sourceId, studentId, action) 
 };
 
 window._videoAssign = async (studentId, videoId) => {
-  await fetch(`${API}/video/assign`, {
-    method: 'POST', headers: authHeaders(),
-    body: JSON.stringify({ student_id: studentId, video_id: videoId })
-  });
+  await videoJson('assign', { student_id: studentId, video_id: videoId });
   renderVideoPlaylistTab();
   if (window.showToast) window.showToast('✅ Video added to playlist!');
 };

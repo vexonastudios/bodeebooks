@@ -2,6 +2,8 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
+import { bindMediaTitles } from './media-children.js?v=20261213-family-titles';
+
 const AUDIOBOOK_API = `${API}/audiobooks`;
 const AUDIOBOOK_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.audiobook.dailyMinutes;
 
@@ -13,7 +15,7 @@ let globalSettingsReady = false;
 let globalSettingsSaving = false;
 let students = [];
 let items = [];
-let assignments = {};
+let assignments = null;
 let channels = [];
 let channelAssignments = {};
 let youtubePlaylists = [];
@@ -290,7 +292,6 @@ export function setupAudiobookTab() {
     const activePanel = document.querySelector('.audiobook-stab.active-stab')?.dataset.abtab;
     if (activePanel === 'ab-channels') await loadChannels();
     if (activePanel === 'ab-youtube-playlists') await loadYoutubePlaylists();
-    if (activePanel === 'ab-playlists') await loadAssignmentsAndRender();
     if (activePanel === 'ab-settings') await loadStudentSettings();
     if (activePanel === 'ab-history') await loadHistory();
   };
@@ -300,6 +301,7 @@ export async function loadAudiobookTab() {
   if (!initialized) setupAudiobookTab();
   await Promise.all([loadGlobalSettings(), loadStudents(), loadLibrary(), loadChannels(), loadYoutubePlaylists()]);
   populateStudentSelects();
+  if (document.querySelector('.audiobook-stab.active-stab')?.dataset.abtab === 'ab-playlists') await loadAssignmentsAndRender();
 }
 
 function audiobookSettingsStatus(scope, message, isError = false) {
@@ -423,25 +425,39 @@ async function loadLibrary() {
   }
 }
 
+function bindAudiobookTitles(list, books, view, currentId) {
+  bindMediaTitles(list, books, {
+    kind: 'audiobook', view, currentId, students: () => students,
+    getAssignments: async () => (assignments ??= await jsonFetch(`${AUDIOBOOK_API}/assignments`)),
+    submit: (audiobook_id, student_ids) => jsonFetch(`${AUDIOBOOK_API}/assign-many`, {
+      method: 'POST', body: JSON.stringify({ audiobook_id, student_ids })
+    }),
+    onSaved: view === 'library' ? null : renderStudentShelf
+  });
+}
+
 function renderLibrary() {
+  assignments = null;
   document.getElementById('ab-count').textContent = `${items.length} audiobook${items.length === 1 ? '' : 's'} in library`;
   const list = document.getElementById('ab-library-list');
   if (!items.length) {
     list.innerHTML = '<p style="color:var(--text-muted);font-size:14px;">No audiobooks yet. Add the first one above.</p>';
+    bindAudiobookTitles(list, [], 'library');
     return;
   }
-  list.innerHTML = items.map(item => `
-    <div style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,0.03);border:1px solid ${item.is_global ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.07)'};border-radius:10px;">
+  list.innerHTML = items.map((item, index) => `
+    <div data-title-index="${index}" style="display:flex;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,0.03);border:1px solid ${item.is_global ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.07)'};border-radius:10px;">
       <img src="${escapeHtml(item.thumbnail_url || `https://img.youtube.com/vi/${item.youtube_id}/mqdefault.jpg`)}" alt="" style="width:80px;height:60px;object-fit:cover;border-radius:7px;flex-shrink:0;">
       <div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.title)}</div><div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(item.author || 'Unknown author')}</div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:7px;">
           <label style="font-size:12px;color:${item.screened ? '#34d399' : '#fbbf24'};"><input type="checkbox" data-ab-toggle="screened" data-id="${item.id}" ${item.screened ? 'checked' : ''}> Screened</label>
-          <label style="font-size:12px;color:#fbbf24;"><input type="checkbox" data-ab-toggle="global" data-id="${item.id}" ${item.is_global ? 'checked' : ''}> All Students</label>
+          <label style="font-size:12px;color:#fbbf24;"><input type="checkbox" data-ab-toggle="global" data-id="${item.id}" ${item.is_global ? 'checked' : ''}> All current and future children</label>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:7px;align-items:flex-end;"><a href="https://www.youtube.com/watch?v=${encodeURIComponent(item.youtube_id)}" target="_blank" rel="noopener" style="font-size:12px;color:#f59e0b;text-decoration:none;">Preview</a><button class="btn btn-secondary" data-ab-delete="${item.id}" style="font-size:11px;padding:4px 9px;color:#f87171;">Delete</button></div>
     </div>
   `).join('');
+  bindAudiobookTitles(list, items, 'library');
 }
 
 async function handleLibraryChange(event) {
@@ -765,16 +781,18 @@ async function loadAssignmentsAndRender() {
       jsonFetch(`${AUDIOBOOK_API}/youtube-playlist-assignments`)
     ]);
   } catch (error) {
-    assignments = {};
-    channelAssignments = {};
-    youtubePlaylistAssignments = {};
+    assignments = null;
+    document.getElementById('ab-current-title').textContent = 'Could not load the shelves. Open Student Shelves to retry.';
+    for (const id of ['ab-assigned-list', 'ab-available-list', 'ab-assigned-channels', 'ab-available-channels',
+      'ab-assigned-youtube-playlists', 'ab-available-youtube-playlists']) document.getElementById(id).replaceChildren();
+    return;
   }
   renderStudentShelf();
 }
 
-function shelfRow(item, action) {
+function shelfRow(item, action, index) {
   const isGlobal = !!item.is_global;
-  return `<div style="display:flex;align-items:center;gap:10px;padding:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:9px;">
+  return `<div data-title-index="${index}" style="display:flex;align-items:center;gap:10px;padding:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:9px;">
     <img src="${escapeHtml(item.thumbnail_url || `https://img.youtube.com/vi/${item.youtube_id}/default.jpg`)}" alt="" style="width:52px;height:39px;object-fit:cover;border-radius:5px;">
     <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.title)}</div><div style="font-size:11px;color:var(--text-muted);">${isGlobal ? 'All students' : escapeHtml(item.author || '')}</div></div>
     ${isGlobal ? '<span style="font-size:11px;color:#fbbf24;">Global</span>' : `<button class="btn btn-secondary" data-ab-shelf-action="${action}" data-id="${item.id}" style="font-size:11px;padding:4px 8px;">${action === 'remove' ? 'Remove' : 'Add'}</button>`}
@@ -782,6 +800,7 @@ function shelfRow(item, action) {
 }
 
 function renderStudentShelf() {
+  if (!assignments) return;
   const studentId = document.getElementById('ab-play-student').value;
   const student = students.find(candidate => candidate.id === studentId);
   const assignedIds = new Set(assignments[studentId] || []);
@@ -790,11 +809,14 @@ function renderStudentShelf() {
   const available = screened.filter(item => !item.is_global && !assignedIds.has(item.id));
   document.getElementById('ab-current-title').textContent = `${student?.name || 'Student'}'s Shelf (${current.length})`;
   document.getElementById('ab-assigned-list').innerHTML = current.length
-    ? current.map(item => shelfRow(item, 'remove')).join('')
+    ? current.map((item, index) => shelfRow(item, 'remove', index)).join('')
     : '<p style="color:var(--text-muted);font-size:13px;">No audiobooks assigned yet.</p>';
   document.getElementById('ab-available-list').innerHTML = available.length
-    ? available.map(item => shelfRow(item, 'add')).join('')
+    ? available.map((item, index) => shelfRow(item, 'add', index)).join('')
     : '<p style="color:var(--text-muted);font-size:13px;">No additional screened audiobooks available.</p>';
+
+  bindAudiobookTitles(document.getElementById('ab-assigned-list'), current, 'current', studentId);
+  bindAudiobookTitles(document.getElementById('ab-available-list'), available, 'available', studentId);
 
   const assignedChannelIds = new Set(channelAssignments[studentId] || []);
   const currentChannels = channels.filter(channel => channel.is_global || assignedChannelIds.has(channel.id));

@@ -19,6 +19,8 @@ html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
   .replace('</body>', '<script src="/guard-admin/lucide.min.js"></script><script src="/guard-admin/media-defaults.js"></script><script type="module" src="/fixture.js"></script></body>');
 const writes = [];
 const students = [{ id: 'child-1', name: 'Ava' }, { id: 'child-2', name: 'Ben' }];
+const family = [...students, ...['Casey', 'Drew', 'Emery', 'Fran', 'Gabe', 'Hope'].map((name, index) => ({id:'sib-'+index, name}))];
+let picker = null;
 const reply = (res, body, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture');
@@ -35,6 +37,28 @@ const server = http.createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
     const command = JSON.parse(raw); const route = command.path;
     if (command.method !== 'GET') writes.push(command);
+    if (picker) {
+      if (route === '/api/students') return reply(res, {status:200, body:family});
+      const ok = body => reply(res, {status:200, body});
+      const base = '/api/' + picker.kind;
+      if (route === base + '/assign-many') {
+        if (picker.fail) return reply(res, {status:409, body:{error:'Try again.'}});
+        for (const id of command.body.student_ids) (picker.map[id] ||= []).push(command.body[picker.field]);
+        return ok({success:true, studentCount:command.body.student_ids.length, changedCount:command.body.student_ids.length});
+      }
+      if (route === base + '/assignments') { picker.reads++; return ok(picker.map); }
+      if (route === base + '/videos' || route === base + '/items') {
+        const common = {active:1, screened:1, is_global:0, thumbnail_url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#293753"/><path d="M0 54L32 14L60 54Z" fill="#69ad9e"/><circle cx="61" cy="16" r="9" fill="#f3ce80"/></svg>')};
+        return ok([
+          {...common,id:'one',title:'The Hidden Valley',channel:'Nature Lab',author:'R. Pérez'},
+          {...common,id:'two',title:'Blue Sky'},
+          {...common,id:'three',title:'For everyone',is_global:1},
+          {...common,id:'four',title:'Needs review',screened:0},
+          {...common,id:'five',title:'No longer active',active:0}
+        ]);
+      }
+      if (route.startsWith(base)) return ok(route.endsWith('assignments') || route.endsWith('settings') ? {} : []);
+    }
     if (route.startsWith('/api/youtube/search')) return reply(res, { status: 200, body: { results: [{ title: 'Test video', channel: 'Test channel', youtube_url: 'https://www.youtube.com/watch?v=abcdefghijk', thumbnail_url: '' }] } });
     if (route === '/api/students') return reply(res, { status: 200, body: students });
     if (route === '/api/music/settings') return reply(res, { status: 200, body: {} });
@@ -59,7 +83,7 @@ const server = http.createServer(async (req, res) => {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = 'http://127.0.0.1:' + server.address().port;
     session.defaultSession.webRequest.onBeforeRequest((details, done) => done({ cancel: !details.url.startsWith(origin + '/') && !details.url.startsWith('data:') }));
-    win = new BrowserWindow({ show: false, width: Number(process.env.BODEE_WIDTH || 390), height: 844, webPreferences: { contextIsolation: true, nodeIntegration: false } });
+    win = new BrowserWindow({ show: false, width: Number(process.env.BODEE_WIDTH || 390), height: 844, webPreferences: { contextIsolation: true, nodeIntegration: false, backgroundThrottling:false } });
     const evalJs = code => win.webContents.executeJavaScript(code);
     const wait = async code => { for (let i = 0; i < 160; i++) { if (await evalJs(code)) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw Error('Timed out: ' + code); };
     const waitWrite = async predicate => { for (let i = 0; i < 160; i++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw Error('Timed out waiting for media save'); };
@@ -80,6 +104,90 @@ const server = http.createServer(async (req, res) => {
     await wait("getComputedStyle(document.getElementById('mytplay')).display!=='none'");
     const playlistFields = await evalJs("(() => { const fields=[...document.querySelectorAll('.music-ypl-fields .form-group')].map(field=>field.getBoundingClientRect()); const main=document.querySelector('.main-content').getBoundingClientRect(); return { sameLeft:Math.abs(fields[0].left-fields[1].left)<1, stacked:fields[1].top>fields[0].bottom, within:fields.every(field=>field.right<=main.right+1) }; })()");
     assert.deepEqual(playlistFields, { sameLeft: true, stacked: true, within: true });
+    const click = selector => evalJs(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const shown = selector => wait(`document.querySelector(${JSON.stringify(selector)})?.getClientRects().length`);
+    const search = (id, term) => evalJs(`(()=>{const input=document.getElementById('${id}-search');input.value='${term}';input.dispatchEvent(new Event('input'));})()`);
+    const capture = async label => {
+      if (!process.env.BODEE_CAPTURE) return;
+      const folder=path.join(site,'.tmp','mobile-media-ui');
+      await evalJs('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+      await new Promise(resolve=>setTimeout(resolve,250));
+      fs.writeFileSync(path.join(folder,label+'.png'), (await win.webContents.capturePage()).toPNG());
+    };
+    for (const video of [true,false]) {
+      const kind = video ? 'video' : 'audiobooks', field = video ? 'video_id' : 'audiobook_id';
+      const lib = video ? 'video-track-list' : 'ab-library-list';
+      const prefix = video ? 'vplay' : 'ab';
+      const available = prefix+'-available-list', assigned = prefix+'-assigned-list';
+      const term = video ? 'nature' : 'perez';
+      const before = writes.length;
+      picker = {kind, field, reads:0, fail:false, map:{'child-2':['one']}};
+      await evalJs(`window.fixtureNavigate('${video ? 'videos':'audiobooks'}')`);
+      await shown('#'+lib+' .media-choose');
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-choose').length`),2,'global and unapproved titles stay out');
+      await search(lib, term);
+      assert.equal(await evalJs(`document.querySelectorAll('#${lib} .media-title-row:not([hidden])').length`),1);
+      assert.equal(picker.reads,0);
+      await evalJs(`document.getElementById('${lib}').scrollIntoView({block:'center',behavior:'instant'})`);
+      await capture(kind+'-library');
+      await click('#'+lib+' .media-choose');
+      await shown('#media-children[open]');
+      assert.equal(await evalJs("document.querySelector('#media-children-save').disabled"),true,'no default target from library');
+      assert.equal(await evalJs("document.querySelectorAll('#media-children input:checked:disabled').length"),1);
+      await click('#media-select-all');
+      assert.equal(await evalJs('document.getElementById("media-children-save").textContent'),'Add for 7 children');
+      await click('#media-children-cancel');
+      await wait('!document.getElementById("media-children")');
+      assert.equal(writes.length,before);
+      await click('#'+lib+' .media-choose');
+      await shown('#media-children[open]');
+      await click('#media-children input[value="sib-1"]');
+      await click('#media-children-save');
+      await wait('!document.getElementById("media-children")');
+      assert.deepEqual(writes.at(-1).body,{[field]:'one',student_ids:['sib-1']});
+      assert.equal(picker.reads,1);
+      await click(video?'[data-vstab="vplay"]':'[data-abtab="ab-playlists"]');
+      await shown('#'+available+' .media-choose');
+      const reads = picker.reads;
+      await search(available,'missing');
+      assert.equal(await evalJs(`document.getElementById('${available}-search').nextElementSibling.textContent`),'No matches');
+      await search(available,'valley '+term);
+      await evalJs(`document.getElementById('${available}').scrollIntoView({block:'center',behavior:'instant'})`);
+      await capture(kind+'-list');
+      await click('#'+available+' .media-choose');
+      await shown('#media-children[open]');
+      await click('#media-children input[value="sib-0"]');
+      assert.equal(await evalJs('document.getElementById("media-children-save").textContent'),'Add for 2 children');
+      for (const width of [320,390,1280]) {
+        win.setContentSize(width, 740);
+        await wait(`innerWidth===${width}`);
+        assert.ok(await evalJs('(()=>{const d=document.getElementById("media-children");return d.scrollWidth<=d.clientWidth+1 && d.querySelector("footer").getBoundingClientRect().bottom<=innerHeight+1})()'));
+        if (width===390) await capture(kind+'-picker');
+      }
+      picker.fail=true;
+      await evalJs('document.getElementById("media-children-save").click();document.getElementById("media-children-save").click()');
+      await wait('document.querySelector("#media-children [role=status]").textContent.includes("Try again")');
+      assert.equal(writes.length,before+2);
+      picker.fail=false;
+      await click('#media-children-save');
+      await wait('!document.getElementById("media-children")');
+      assert.equal(writes.at(-1).path,'/api/'+kind+'/assign-many');
+      assert.deepEqual(writes.at(-1).body,{[field]:'one', student_ids:['child-1','sib-0']});
+      assert.equal(await evalJs(`document.getElementById('${available}-search').value`),'valley '+term);
+      await click('#'+assigned+' .media-choose');
+      await shown('#media-children[open]');
+      await click('#media-select-all');
+      assert.equal(await evalJs('document.getElementById("media-children-save").textContent'),'Add for 4 children');
+      await click('#media-children-save');
+      await wait('!document.getElementById("media-children")');
+      assert.equal(writes.length,before+4);
+      assert.equal(picker.reads,reads,'no reads for filtering, opening from shelves or saving');
+      assert.ok(family.every(child=>picker.map[child.id]?.join(',')==='one'));
+      picker=null;
+      win.setContentSize(390,844);
+      await wait('innerWidth===390');
+      console.log(kind+' library and individual child picker passed');
+    }
     await evalJs("window.fixtureNavigate('mobile-add')");
     assert.deepEqual(await evalJs('[...document.querySelectorAll(".mobile-schoolwork-copy strong")].map(el=>el.textContent)'),
       ['Spelling', 'Vocabulary', 'Poems', 'Worksheets', 'Learning videos']);
