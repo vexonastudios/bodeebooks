@@ -2,7 +2,7 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles, createSourcePicker, labelSourceAccess } from './media-children.js?v=20261213-source-children';
+import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-create-children';
 
 const AUDIOBOOK_API = `${API}/audiobooks`;
 const AUDIOBOOK_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.audiobook.dailyMinutes;
@@ -156,8 +156,8 @@ function renderShell() {
           <div class="form-group" style="margin:0;"><label>Display Name</label><input id="ab-ypl-name" class="admin-input" placeholder="e.g. Classic Adventures"></div>
           <div class="form-group" style="margin:0;"><label>YouTube Playlist URL</label><input id="ab-ypl-url" class="admin-input" placeholder="https://youtube.com/playlist?list=PL..."></div>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:#fbbf24;"><input type="checkbox" id="ab-ypl-global" checked> Visible to every student</label>
         <button class="btn btn-secondary" type="button" data-youtube-search-target="audiobook-playlist" data-youtube-search-type="playlist" style="margin-top:14px;">Search YouTube Playlists</button>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:#fbbf24;"><input type="checkbox" id="ab-ypl-global" checked> Visible to every student</label>
         <button class="btn btn-primary" id="ab-ypl-add" style="margin-top:14px;"><i data-lucide="plus" style="width:16px;height:16px;margin-right:5px;vertical-align:-3px;"></i> Add Playlist</button>
       </div>
       <div class="settings-section">
@@ -242,7 +242,7 @@ export function setupAudiobookTab() {
   if (initialized) return;
   initialized = true;
   renderShell();
-  labelSourceAccess('ab-channel-global', 'ab-ypl-global');
+  bookSources.setupForms('ab-channel-global', 'ab-ypl-global');
 
   document.querySelectorAll('.audiobook-stab').forEach(button => {
     button.addEventListener('click', async () => {
@@ -519,26 +519,22 @@ async function addAudiobookChannel() {
   const nameInput = document.getElementById('ab-channel-name');
   const idInput = document.getElementById('ab-channel-id');
   const name = nameInput.value.trim();
-  let channelId = extractYouTubeChannelId(idInput.value);
-  if (!channelId && idInput.value.trim()) channelId = await resolveAudiobookChannel();
-  if (!name || !channelId) return toast('Enter a channel name and valid YouTube channel.', true);
   const button = document.getElementById('ab-channel-add');
+  if (button.disabled) return;
   button.disabled = true;
   try {
-    const result = await jsonFetch(`${AUDIOBOOK_API}/channels`, {
-      method: 'POST',
-      body: JSON.stringify({
-        name,
-        channel_id: channelId,
-        is_global: document.getElementById('ab-channel-global').checked
-      })
+    const result = await bookSources.create('ab-channel-global', async access => {
+      const channelId = extractYouTubeChannelId(idInput.value) || (idInput.value.trim() && await resolveAudiobookChannel());
+      if (!name || !channelId) throw Error('Enter a channel name and valid YouTube channel.');
+      return jsonFetch(`${AUDIOBOOK_API}/channels`, {
+        method: 'POST', body: JSON.stringify({ name, channel_id: channelId, ...access })
+      });
     });
     nameInput.value = '';
     idInput.value = '';
-    document.getElementById('ab-channel-global').checked = true;
     await loadChannels();
     const skipped = Number(result.skipped_unavailable || 0);
-    toast(`Audiobook channel added with ${result.video_count} playable recent items.${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
+    toast(result.already_exists ? 'Channel access saved.' : `Audiobook channel added with ${result.video_count} playable recent items.${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
   } catch (error) { toast(error.message || 'Could not add audiobook channel.', true); }
   finally { button.disabled = false; }
 }
@@ -588,15 +584,15 @@ async function addAudiobookYoutubePlaylist() {
   button.disabled = true;
   button.textContent = 'Loading playlist...';
   try {
-    const result = await jsonFetch(`${AUDIOBOOK_API}/youtube-playlists`, {
-      method: 'POST',
-      body: JSON.stringify({ name, url, is_global: document.getElementById('ab-ypl-global').checked })
-    });
+    const result = await bookSources.create('ab-ypl-global', access =>
+      jsonFetch(`${AUDIOBOOK_API}/youtube-playlists`, {
+        method: 'POST', body: JSON.stringify({ name, url, ...access })
+      }));
     nameInput.value = '';
     urlInput.value = '';
     await loadYoutubePlaylists();
     const skipped = Number(result.skipped_unavailable || 0);
-    toast(`Added ${result.item_count ?? result.video_count ?? 0} playable audiobooks from "${name}".${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
+    toast(result.already_exists ? 'Playlist access saved.' : `Added ${result.item_count ?? result.video_count ?? 0} playable audiobooks from "${name}".${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
   } catch (error) { toast(error.message || 'Could not add that playlist.', true); }
   finally {
     button.disabled = false;
@@ -763,6 +759,7 @@ async function loadStudents() {
     const data = await jsonFetch(`${API}/students`);
     students = Array.isArray(data) ? data : [];
   } catch (error) { students = []; }
+  bookSources.refreshForms();
 }
 
 function populateStudentSelects() {

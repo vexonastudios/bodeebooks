@@ -6,6 +6,16 @@ export function mediaSearchText(text) {
 
 const styles = document.createElement('style');
 styles.textContent = `
+    .media-recipients { margin:14px 0 0; padding:12px; min-width:0; border:1px solid var(--border,#42435d); border-radius:12px; background:#a78bfa08; color:var(--text-primary,#f1f5f9); }
+    .media-recipients legend { font-size:14px; font-weight:650; padding:0 5px; }
+    .media-recipients label { display:flex; align-items:center; gap:9px; min-height:42px; margin:0; font-size:14px; font-weight:550; cursor:pointer; }
+    .media-recipients input[type=checkbox] { flex:none; width:18px; height:18px; min-height:0; accent-color:#5ed6b7; margin:0; padding:0; }
+    .media-recipients .media-children-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,118px),1fr)); gap:6px; max-height:220px; overflow:auto; }
+    .media-recipients .media-children-list label { padding:6px 10px; border-radius:8px; border:1px solid var(--border,#42435d); background:#ffffff06; }
+    .media-recipients .media-children-list label:has(:checked) { background:#42d3ac16; border-color:#369779; color:#adf7dd; }
+    .media-recipients label span { overflow-wrap:anywhere; }
+    .media-recipients [hidden] { display:none !important; }
+    .media-recipients [role=status] { color:#c1bfd9; font-size:13px; line-height:1.5; margin:8px 0 0; }
     #media-children { width:min(440px,94vw); max-height:94vh; max-height:94dvh; margin:auto; border:1px solid #504970; border-radius:18px; background:#14142a; color:#f1f5f9; box-shadow:0 20px 80px #0009; overflow:auto; }
     #media-children[open] { display:flex; flex-direction:column; }
     #media-children::backdrop { background:#050510bb; }
@@ -73,6 +83,31 @@ styles.textContent = `
 `;
 document.head.append(styles);
 
+function childChoices(list, students, { assignments = {}, itemId, currentId } = {}) {
+  const choices = [];
+  for (const child of students) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = child.id;
+    const assigned = (assignments[child.id] || []).includes(itemId);
+    input.disabled = assigned;
+    input.checked = assigned || child.id === currentId;
+    const name = document.createElement('span');
+    name.textContent = child.name;
+    label.append(input, name);
+    if (assigned) {
+      const badge = document.createElement('small');
+      badge.textContent = 'Already added';
+      label.append(badge);
+    } else {
+      choices.push(input);
+    }
+    list.append(label);
+  }
+  return choices;
+}
+
 export function chooseMediaChildren({ kind, heading, title, limits, note, itemId, students, assignments, currentId, opener, search, submit, onSaved }) {
   if (!students.length || document.getElementById('media-children')) return;
   const dialog = document.createElement('dialog');
@@ -98,27 +133,7 @@ export function chooseMediaChildren({ kind, heading, title, limits, note, itemId
   const save = dialog.querySelector('#media-children-save');
   const cancel = dialog.querySelector('#media-children-cancel');
   const status = dialog.querySelector('[role=status]');
-  const choices = [];
-  for (const child of students) {
-    const label = document.createElement('label');
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.value = child.id;
-    const assigned = (assignments[child.id] || []).includes(itemId);
-    input.disabled = assigned;
-    input.checked = assigned || child.id === currentId;
-    const name = document.createElement('span');
-    name.textContent = child.name;
-    label.append(input, name);
-    if (assigned) {
-      const badge = document.createElement('small');
-      badge.textContent = 'Already added';
-      label.append(badge);
-    } else {
-      choices.push(input);
-    }
-    list.append(label);
-  }
+  const choices = childChoices(list, students, { assignments, itemId, currentId });
   let saving = false;
   function updateSelection() {
     const count = choices.filter(box => box.checked).length;
@@ -217,28 +232,76 @@ export function bindMediaTitles(list, items, { kind, view, currentId, students, 
   });
 }
 
-export function labelSourceAccess(...ids) {
-  for (const id of ids) {
-    const input = document.getElementById(id);
-    const label = input?.labels?.[0];
-    if (!label || label.dataset.sourceAccess) continue;
-    label.dataset.sourceAccess = 'true';
-    const text = document.createElement('span');
-    text.textContent = 'All current and future children';
-    if (label.contains(input)) label.replaceChildren(input, text);
-    else label.replaceChildren(text);
-    const hint = document.createElement('small');
-    hint.style.cssText = 'display:block;color:#c1bfd9;font-size:12px;margin-top:4px';
-    hint.textContent = 'Leave unchecked to choose children after saving.';
-    if (label.contains(input)) label.after(hint);
-    else text.append(hint);
+// The same checkboxes as the saved-source dialog, embedded in the Add form.
+// Selecting today's roster never opts a parent into sharing with future children.
+function sourceForm(input) {
+  const original = input.labels[0];
+  const container = original.contains(input) ? original : input.parentElement;
+  const field = document.createElement('fieldset');
+  field.className = 'media-recipients';
+  field.innerHTML = `
+    <legend>Who gets this ${input.id.includes('channel') ? 'channel' : 'playlist'}?</legend>
+    <label class="media-children-all"><input type="checkbox"> Select all children</label>
+    <div class="media-children-list"></div>
+    <label hidden>Include future children</label>
+    <p role="status"></p>`;
+  const all = field.querySelector('input');
+  const list = field.querySelector('.media-children-list');
+  const future = field.querySelector('label[hidden]');
+  const status = field.querySelector('[role=status]');
+  container.replaceWith(field);
+  input.removeAttribute('style');
+  input.defaultChecked = input.checked = false;
+  future.prepend(input);
+  let choices = [];
+  const selected = () => choices.filter(box => box.checked).map(box => box.value);
+  function update() {
+    const count = selected().length;
+    all.checked = count > 0 && count === choices.length;
+    all.indeterminate = count > 0 && !all.checked;
+    all.parentElement.hidden = !choices.length;
+    future.hidden = !all.checked;
+    if (future.hidden) input.checked = false;
+    status.textContent = !count ? 'Library only. Choose children to give them access.' :
+      input.checked ? 'All current and future children' : `${count} ${count === 1 ? 'child' : 'children'} selected`;
   }
+  all.addEventListener('change', () => {
+    for (const box of choices) box.checked = all.checked;
+  });
+  field.addEventListener('change', update);
+  return {
+    refresh(students) {
+      const previous = new Set(selected());
+      list.replaceChildren();
+      choices = childChoices(list, students);
+      for (const box of choices) box.checked = previous.has(box.value);
+      update();
+    },
+    async save(send) {
+      const ids = selected();
+      const access = { is_global:input.checked };
+      if (!access.is_global && ids.length) access.student_ids = ids;
+      field.disabled = true;
+      try {
+        const result = await send(access);
+        if (!result.success || (access.student_ids && result.studentCount !== ids.length)) {
+          throw Error('Could not confirm access. Check the library before trying again.');
+        }
+        for (const box of choices) box.checked = false;
+        update();
+        return result;
+      } finally {
+        field.disabled = false;
+      }
+    }
+  };
 }
 
 // Reuse the maps on the personal shelves. A source library without those maps
 // fetches each kind once, only when the parent asks to see its recipients.
 export function createSourcePicker(students, request) {
   const maps = new Map();
+  const forms = new Map();
   async function getAssignments(kind) {
     if (!maps.has(kind)) {
       const pending = request(kind === 'channel' ? 'channel-assignments' : 'youtube-playlist-assignments');
@@ -252,6 +315,21 @@ export function createSourcePicker(students, request) {
   }
   return {
     reset() { maps.clear(); },
+    setupForms(...ids) {
+      for (const id of ids) {
+        const input = document.getElementById(id);
+        if (input && !forms.has(id)) forms.set(id, sourceForm(input));
+      }
+      this.refreshForms();
+    },
+    refreshForms() {
+      for (const form of forms.values()) form.refresh(students());
+    },
+    async create(id, send) {
+      const result = await forms.get(id).save(send);
+      maps.clear();
+      return result;
+    },
     remember(kind, assignments) { maps.set(kind, assignments); },
     bind(list, items, type, { currentId, current = false, onSaved } = {}) {
       const library = currentId === undefined;

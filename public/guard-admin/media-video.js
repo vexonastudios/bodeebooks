@@ -2,7 +2,7 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles, createSourcePicker, labelSourceAccess } from './media-children.js?v=20261213-source-children';
+import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-create-children';
 
 const VIDEO_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.video.dailyMinutes;
 
@@ -199,6 +199,7 @@ async function loadStudents() {
     const data = await res.json();
     _students = res.ok && Array.isArray(data) ? data : [];
   } catch(e) { _students = []; }
+  videoSources.refreshForms();
 }
 
 // ─────────────────────────────────────────────
@@ -477,7 +478,7 @@ window._videoDelete = async (id, title) => {
 //  CHANNELS
 // ─────────────────────────────────────────────
 function setupVideoChannels() {
-  labelSourceAccess('channel-global-input', 'youtube-playlist-global-input');
+  videoSources.setupForms('channel-global-input', 'youtube-playlist-global-input');
   document.getElementById('channel-add-btn')?.addEventListener('click', addChannel);
   document.getElementById('youtube-playlist-add-btn')?.addEventListener('click', addYouTubePlaylist);
   document.getElementById('youtube-playlist-url-input')?.addEventListener('keydown', event => {
@@ -553,7 +554,6 @@ async function continueChannelImport(id) {
 async function addChannel() {
   const name      = document.getElementById('channel-name-input')?.value.trim();
   const channelId = document.getElementById('channel-id-input')?.value.trim();
-  const isGlobal  = document.getElementById('channel-global-input')?.checked !== false;
   const excludeShorts = document.getElementById('channel-exclude-shorts-input')?.checked !== false;
 
   if (!name || !channelId) {
@@ -562,20 +562,16 @@ async function addChannel() {
   }
 
   const btn = document.getElementById('channel-add-btn');
+  if (btn?.disabled) return;
   if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
 
   try {
-    const response = await fetch(`${API}/video/channels`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ name, channel_id: channelId, is_global: isGlobal, exclude_shorts: excludeShorts })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Failed to add channel');
+    const result = await videoSources.create('channel-global-input', access =>
+      videoJson('channels', { name, channel_id: channelId, exclude_shorts: excludeShorts, ...access }));
     document.getElementById('channel-name-input').value = '';
     document.getElementById('channel-id-input').value = '';
     loadVideoChannels();
-    if (window.showToast) window.showToast(result.sync_status === 'ready' ? 'Channel added and ready.' : 'Channel added. Keep this dashboard open to finish importing; you can resume later.');
+    if (window.showToast) window.showToast(result.already_exists ? 'Channel access saved.' : result.sync_status === 'ready' ? 'Channel added and ready.' : 'Channel added. Keep this dashboard open to finish importing; you can resume later.');
   } catch(e) {
     if (window.showToast) window.showToast(e.message || 'Failed to add channel.', true);
   } finally {
@@ -720,27 +716,22 @@ async function loadYouTubePlaylists() {
 async function addYouTubePlaylist() {
   const url = document.getElementById('youtube-playlist-url-input')?.value.trim();
   const name = document.getElementById('youtube-playlist-name-input')?.value.trim();
-  const isGlobal = document.getElementById('youtube-playlist-global-input')?.checked !== false;
   if (!url) {
     if (window.showToast) window.showToast('Paste a YouTube playlist URL first.', true);
     return;
   }
 
   const button = document.getElementById('youtube-playlist-add-btn');
+  if (button?.disabled) return;
   if (button) { button.disabled = true; button.textContent = 'Loading playlist…'; }
   try {
-    const response = await fetch(`${API}/video/youtube-playlists`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ url, name, is_global: isGlobal })
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Could not add playlist');
+    const result = await videoSources.create('youtube-playlist-global-input', access =>
+      videoJson('youtube-playlists', { url, name, ...access }));
     document.getElementById('youtube-playlist-url-input').value = '';
     document.getElementById('youtube-playlist-name-input').value = '';
     await loadYouTubePlaylists();
     const skipped = Number(result.skipped_unavailable || 0);
-    if (window.showToast) window.showToast(`Playlist added with ${result.video_count} playable videos.${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
+    if (window.showToast) window.showToast(result.already_exists ? 'Playlist access saved.' : `Playlist added with ${result.video_count} playable videos.${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
   } catch (error) {
     if (window.showToast) window.showToast(error.message || 'Failed to add playlist.', true);
   } finally {

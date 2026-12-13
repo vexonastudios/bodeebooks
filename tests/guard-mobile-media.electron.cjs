@@ -50,6 +50,10 @@ const server = http.createServer(async (req, res) => {
     for (const source of sources.values()) {
       const {id,kind,field,map}=source;
       const ok=body=>reply(res,{status:200,body});
+      if (route===source.collection && command.method==='POST') {
+        if (source.fail) return reply(res,{status:422,body:{error:'Check this source.'}});
+        return ok({id:'new-'+id,success:true,studentCount:command.body.student_ids?.length,video_count:2,sync_status:'ready'});
+      }
       if (route===source.collection && command.method==='GET') {
         const common={active:1,sync_status:'ready',catalog_video_count:16,[field]:'synthetic-'+kind,
           thumbnail_url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#293753"/><path d="M0 54L32 14L60 54Z" fill="#69ad9e"/><circle cx="61" cy="16" r="9" fill="#f3ce80"/></svg>')};
@@ -140,7 +144,67 @@ const server = http.createServer(async (req, res) => {
       await new Promise(resolve=>setTimeout(resolve,250));
       fs.writeFileSync(path.join(folder,label+'.png'), (await win.webContents.capturePage()).toPNG());
     };
+    const checkAddForm = async id => {
+      const source=sources.get(id);
+      const [global,name,url,add]={
+        'music-playlist':['music-ypl-global','music-ypl-name','music-ypl-url','music-ypl-add'],
+        'video-channel':['channel-global-input','channel-name-input','channel-id-input','channel-add-btn'],
+        'video-playlist':['youtube-playlist-global-input','youtube-playlist-name-input','youtube-playlist-url-input','youtube-playlist-add-btn'],
+        'audiobooks-channel':['ab-channel-global','ab-channel-name','ab-channel-id','ab-channel-add'],
+        'audiobooks-playlist':['ab-ypl-global','ab-ypl-name','ab-ypl-url','ab-ypl-add']
+      }[id];
+      const field='fieldset.media-recipients:has(#'+global+')';
+      const boxes=field+' .media-children-list input';
+      const all=field+' .media-children-all input';
+      const get=selector=>'document.querySelector('+JSON.stringify(selector)+')';
+      const count=()=>evalJs('document.querySelectorAll('+JSON.stringify(boxes+':checked')+').length');
+      const address=source.kind==='channel'?'UC1234567890123456789012':'https://youtube.com/playlist?list=PL12345678901';
+      const fill=()=>evalJs(get('#'+name)+'.value="Family picks";'+get('#'+url)+'.value="'+address+'"');
+      await shown(boxes);
+      assert.equal(await count(),0);
+      assert.equal(await evalJs(get('#'+global)+'.checked'),false);
+      await fill();
+      await click(boxes+'[value="child-1"]');
+      await click(boxes+'[value="sib-1"]');
+      await evalJs(get(field)+'.scrollIntoView({block:"center",behavior:"instant"})');
+      await capture(id+'-create');
+      for(const width of [320,1280,390]){
+        win.setContentSize(width,844);
+        await wait('innerWidth==='+width);
+        assert.ok(await evalJs('(()=>{const f='+get(field)+';return f.scrollWidth<=f.clientWidth+1 && f.getBoundingClientRect().right<=innerWidth+1})()'),id+' fits '+width);
+      }
+      const send=async(fail, expected)=>{
+        const before=writes.length;
+        source.fail=fail;
+        await evalJs('(()=>{const b='+get('#'+add)+';b.click();b.click()})()');
+        await wait('!'+get('#'+add)+'.disabled');
+        assert.equal(writes.length,before+1,id+' one save');
+        const command=writes.at(-1);
+        assert.equal(command.path,source.collection);
+        assert.equal(command.body.is_global,expected===true);
+        assert.deepEqual(command.body.student_ids,Array.isArray(expected)?expected:undefined);
+        assert.equal(await evalJs(get('#'+url)+'.value'),fail?address:'');
+        assert.equal(await count(),fail?2:0);
+      };
+      await send(true,['child-1','sib-1']);
+      await send(false,['child-1','sib-1']);
+      await fill();
+      await click(all);
+      await send(false,family.map(child=>child.id));
+      await fill();
+      await click(all);
+      await click('#'+global);
+      await click(boxes);
+      assert.equal(await evalJs(get('#'+global)+'.checked'),false);
+      await click(all);
+      await click('#'+global);
+      await send(false,true);
+      await fill();
+      await send(false,false);
+      console.log(id+' create with selected children, all, future and library only passed');
+    };
     const checkSource = async (id, lib, personal, current, openList) => {
+      await checkAddForm(id);
       const source=sources.get(id), before=writes.length;
       const term=source.kind==='channel'?'Nature':'Piano';
       const choose=list=>'#'+list+' .media-choose[title*="'+term+'"]';

@@ -77,7 +77,7 @@ async function initMusicAdmin() {
 }
 async function initializeMusicAdmin() {
   if (!_musicInited) {
-    musicRecipients = await import('./media-children.js?v=20261213-source-children');
+    musicRecipients = await import('./media-children.js?v=20261213-create-children');
     _musicInited = true;
     wireLibraryButtons();
     wireMusicYoutubePlaylistButtons();
@@ -104,6 +104,7 @@ async function loadStudents() {
     const students = await mget('/api/students');
     if (!Array.isArray(students)) throw Error('Could not load your children.');
     _allStudents = students;
+    musicSources.refreshForms();
     return students;
   } catch (error) { throw new Error('Could not load your children. Please try again.'); }
 }
@@ -273,9 +274,9 @@ window.deleteMusicTrack = async function(id, btn) {
 
 // ── Approved YouTube Playlists ───────────────────────
 function wireMusicYoutubePlaylistButtons() {
-  musicRecipients.labelSourceAccess('music-ypl-global');
   musicSources = musicRecipients.createSourcePicker(() => _allStudents, (path, body) =>
     body ? mpost('/api/music/' + path, body) : mget('/api/music/' + path));
+  musicSources.setupForms('music-ypl-global');
   const studentSelect = document.getElementById('music-ypl-student');
   studentSelect.innerHTML = _allStudents.map(student =>
     `<option value="${musicEscape(student.id)}">${musicEscape(student.name)}</option>`
@@ -290,20 +291,20 @@ function wireMusicYoutubePlaylistButtons() {
     button.disabled = true;
     button.textContent = 'Loading playlist…';
     try {
-      const result = await musicPlaylistFetch('/api/music/youtube-playlists', {
-        method: 'POST',
-        body: JSON.stringify({
-          name,
-          url,
-          is_global: document.getElementById('music-ypl-global').checked
-        })
-      });
+      const result = await musicSources.create('music-ypl-global', access =>
+        musicPlaylistFetch('/api/music/youtube-playlists', {
+          method: 'POST', body: JSON.stringify({ name, url, ...access })
+        }));
       document.getElementById('music-ypl-name').value = '';
       document.getElementById('music-ypl-url').value = '';
       await refreshMusicYoutubePlaylists();
       const skipped = Number(result.skipped_unavailable || 0);
-      window.showToast?.(`Added ${result.item_count ?? result.video_count ?? 0} playable songs from "${name}".${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
-    } catch (error) { alert(error.message || 'Could not add that playlist.'); }
+      window.showToast?.(result.already_exists ? 'Playlist access saved.' : `Added ${result.item_count ?? result.video_count ?? 0} playable songs from "${name}".${skipped ? ` Skipped ${skipped} unavailable.` : ''}`);
+    } catch (error) {
+      const message = error.message || 'Could not add that playlist.';
+      if (window.showToast) window.showToast(message, true);
+      else alert(message);
+    }
     finally {
       button.disabled = false;
       button.innerHTML = '<i data-lucide="plus" style="width:16px;height:16px;margin-right:5px;vertical-align:-3px;"></i> Add Playlist';
