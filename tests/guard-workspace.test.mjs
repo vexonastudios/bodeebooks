@@ -10,6 +10,20 @@ class CloudApiError extends Error { constructor(message, status) { super(message
 const origin = 'https://www.bodeebooks.com';
 const deviceId = '10000000-0000-4000-8000-000000000001';
 
+test('documents send editable text only through the signed-in same-origin file upload', async () => {
+  const calls = [];
+  const api = async (path, init) => { calls.push({path,body:JSON.parse(init.body)}); return {saved:true}; };
+  const document = {id:crypto.randomUUID(),studentId:deviceId,purpose:'paper',title:'My story',text:'I can keep writing.'};
+  const input = {...document,action:'upload-file',householdId:'ignored',storagePath:'ignored',source:'child'};
+  const route = load('upload/route.ts', {api});
+  assert.equal((await route.POST(request(input))).status,200);
+  assert.deepEqual(calls,[{path:'/files/upload',body:document}]);
+  assert.equal((await route.POST(request(input,{requestOrigin:'https://foreign.example'}))).status,403);
+  assert.equal((await load('upload/route.ts',{api,authenticated:false}).POST(request(input))).status,401);
+  assert.equal((await load('bridge/route.ts',{api}).POST(request(input))).status,400);
+  assert.equal(calls.length,1);
+});
+
 test('chores forwards the selected date and scope without caller-controlled refunds', async () => {
   const calls = [];
   const route = load('bridge/route.ts', { api: async (path, init) => {
@@ -46,14 +60,14 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261213-review/);
+  assert.match(html, /cloud-workspace\.js\?v=20261214-send/);
   const connect = result.headers.get('content-security-policy').split(';').find(part => part.trim().startsWith('connect-src')).trim().split(/\s+/);
   assert.ok(connect.includes('https://bodeeguard-cloud-assets.james-7f8.workers.dev'));
   assert.ok(!connect.includes('*') && !connect.includes('https:'));
-  const module = fs.readFileSync('public/guard-admin/cloud-workspace.js', 'utf8');
-  assert.match(module, /import \{ setupWhiteNoise \} from '\.\/cloud-white-noise\.js\?v=20261109-white-noise1'/);
-  assert.match(module, /const whiteNoise = setupWhiteNoise\(\{ endpoint \}\)/);
-  assert.match(module, /whiteNoise\.setActive\(id === 'white-noise'\)/);
+  const workspaceSource = fs.readFileSync('public/guard-admin/cloud-workspace.js', 'utf8');
+  assert.match(workspaceSource, /import \{ setupWhiteNoise \} from '\.\/cloud-white-noise\.js\?v=20261109-white-noise1'/);
+  assert.match(workspaceSource, /const whiteNoise = setupWhiteNoise\(\{ endpoint \}\)/);
+  assert.match(workspaceSource, /whiteNoise\.setActive\(id === 'white-noise'\)/);
   for (const name of ['cloud-white-noise.js', 'cloud-white-noise.css']) assert.ok(fs.statSync(`public/guard-admin/${name}`).size > 100);
 });
 test('Quizlet review uses authenticated fixed routes and never accepts child text or household authority from the parent bridge',async()=>{
@@ -437,7 +451,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261213-review/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261214-send/, 'current controls replace an already-versioned generated bundle');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
 });

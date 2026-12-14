@@ -11,7 +11,7 @@ export function setupCloudFiles({ endpoint, gradePaper }) {
   }
   function render() {
     const filter = el('cloud-paper-state')?.value || 'pending';
-    const visible = files.filter(file => (!studentFilter || file.studentId === studentFilter) && (filter === 'attachments' ? file.purpose === 'message' : file.purpose === 'paper' && (filter === 'all' || (filter === 'graded' ? file.gradeId : !file.gradeId))));
+    const visible = files.filter(file => file.mime !== 'application/vnd.bodeeguard.writing+json' && (!studentFilter || file.studentId === studentFilter) && (filter === 'attachments' ? file.purpose === 'message' : file.purpose === 'paper' && (filter === 'all' || (filter === 'graded' ? file.gradeId : !file.gradeId))));
     el('cloud-files-list').replaceChildren(...visible.map(file => {
       const row = tools.element('article'); row.className = 'cloud-file-row';
       const icon = tools.element('span'); icon.className = 'gradebook-paper-icon'; icon.append(gradebookIcon(file.purpose === 'message' ? 'message-square' : file.mime === 'application/pdf' ? 'file-text' : 'file-image'));

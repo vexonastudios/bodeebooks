@@ -24,3 +24,29 @@
 .cloud-document-attention{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;margin:0 0 20px;border:1px solid #55ddd480;border-radius:16px;background:#10262f;color:#edfffc}.cloud-document-attention[hidden]{display:none}.cloud-document-attention>div{display:grid;gap:5px;min-width:0}.cloud-document-attention strong{font-size:17px;line-height:1.3}.cloud-document-attention span{font-size:13px;line-height:1.4;color:#c1ddd9}.cloud-document-attention .btn{display:inline-flex;gap:8px;align-items:center;flex-shrink:0;white-space:normal}.cloud-document-attention svg{width:18px;height:18px;flex-shrink:0}.cloud-document-count[hidden]{display:none}@media(max-width:600px){.cloud-document-attention{align-items:stretch;flex-direction:column;padding:14px;gap:10px}.cloud-document-attention .btn{min-height:44px;justify-content:center}}
 
 .cloud-document-card>.cloud-document-actions{justify-content:flex-end;max-width:100%}#tab-documents .cloud-document-card .btn{min-height:44px}.cloud-document-review-error{color:#ffb6bb!important;font-size:13px}.cloud-document-review-status{padding:10px 14px;border:1px solid #259b6c66;border-radius:10px;background:#14544233;color:#b6f7de}.cloud-document-review-status[hidden]{display:none}
+
+.cloud-document-send{display:grid;gap:16px;padding:22px;margin:18px 0;border:1px solid var(--border-color,#40425a);border-radius:18px;background:var(--bg-card,#15152a);color:var(--text-primary,#eef2ff)}
+.cloud-document-send[hidden],.cloud-document-send-text[hidden],.cloud-document-send-field[hidden]{display:none}
+.cloud-document-send-field,.cloud-document-send-text{display:grid;gap:8px}
+.cloud-document-send h3{margin:0}.cloud-document-send textarea{resize:vertical;min-height:180px}
+.cloud-document-send .admin-input{width:100%;box-sizing:border-box}
+.cloud-document-send .cloud-document-actions{flex-wrap:wrap}
+@media(max-width:600px){#tab-documents .tab-header{flex-wrap:wrap}.cloud-document-send{padding:16px}}
+
+.cloud-document-text-preview{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;overflow:auto}
+.cloud-document-send{max-width:780px;scroll-margin-block:16px;grid-template-columns:minmax(0,1fr)}
+.cloud-document-send-field,.cloud-document-send .admin-input,.cloud-document-send-text{min-width:0;max-width:100%}
+.cloud-document-send .admin-input{font-size:16px}
+.cloud-document-send textarea{line-height:1.5;min-height:140px;height:clamp(140px,24vh,280px)}
+.cloud-document-modes{display:flex;flex-wrap:wrap;gap:8px}
+.cloud-document-modes .btn[aria-pressed=true]{border-color:#a595ff;color:#e5dcff;background:#35295b}
+.cloud-document-send p{margin:0}
+.cloud-document-send [role=status]:empty{display:none}
+.cloud-document-send [role=status]{color:#fff;overflow-wrap:anywhere}
+.cloud-document-paper-send{margin:0 0 14px}
+#tab-documents .btn[hidden],#tab-grades .cloud-document-paper-send[hidden]{display:none}
+@media(max-width:600px){
+  #tab-documents .tab-header .cloud-document-actions,.cloud-document-modes{width:100%;display:flex;flex-wrap:wrap;gap:8px}
+  #tab-documents .tab-header .btn,.cloud-document-modes .btn,.cloud-document-send .btn{flex:1 1 auto;justify-content:center;min-height:44px}
+  .cloud-document-send{padding:14px;gap:12px}
+}
