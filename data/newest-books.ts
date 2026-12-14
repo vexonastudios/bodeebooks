@@ -1,11 +1,11 @@
 import booksData from "./books.json";
 
 const newestSlugs = [
-  "ted-scott-first-stop-honolulu",
-  "lazy-robert",
-  "falsely-accused-out-of-the-depths",
-  "alone-in-london",
-  "toby-tyler",
+  "the-boy-knight",
+  "a-dangerous-friend",
+  "the-hidden-treasure",
+  "hayslope-grange",
+  "the-siege-of-fort-duncan",
 ];
 
 export const newestBooks = newestSlugs
