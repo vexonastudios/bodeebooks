@@ -39,6 +39,22 @@ test("requires the invited primary Gmail and completed Clerk verification", () =
   assert.equal(invitedParent({primaryEmailAddress:null},makeInvite(email),key), false);
 });
 
+test("an independent guest slot preserves prior invites and requires a verified primary Gmail", () => {
+  const key = "a".repeat(64), salt = "b".repeat(64);
+  const invite = (k, email) => createHmac("sha256", k).update("invite:" + email).digest("hex");
+  const list = invite(key, "original@gmail.com");
+  const slot = salt + ":" + invite(salt, "guest@gmail.com");
+  const allowed = (emailAddress, status = "verified", slots = { PAINTBALL_PREVIEW_GUEST_01: slot }) =>
+    invitedParent({ primaryEmailAddress: { emailAddress, verification: { status } } }, list, key, slots);
+  assert.equal(allowed("original@gmail.com"), true);
+  assert.equal(allowed(" Guest@Gmail.com "), true);
+  assert.equal(allowed("guest@gmail.com", "unverified"), false);
+  assert.equal(allowed("guest+other@gmail.com"), false);
+  assert.equal(allowed("guest@gmail.com", "verified", {}), false);
+  assert.equal(allowed("guest@gmail.com", "verified", { NEXT_PUBLIC_GUEST_01: slot }), false);
+  assert.equal(allowed("guest@gmail.com", "verified", { PAINTBALL_PREVIEW_GUEST_01: "guest@gmail.com" }), false);
+});
+
 test("handoff has only scope, expiry, random nonce and signature", () => {
   assert.throws(() => paintballPass("short"));
   const key = "x".repeat(32);

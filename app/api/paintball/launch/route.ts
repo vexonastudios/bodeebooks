@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     return new Response(null, { status: 403, headers });
   const parent = await currentUser();
   if (!parent) return new Response(null, { status: 401, headers });
-  if (!invitedParent(parent, invited, key)) return new Response(null, { status: 403, headers });
+  if (!invitedParent(parent, invited, key, process.env)) return new Response(null, { status: 403, headers });
   if (new URL(request.url).searchParams.get("mode") === "lan") {
     return Response.json({ pass: paintballPass(key, "lan"), action: origin + "/family-paintball/lan/find" }, { headers });
   }
