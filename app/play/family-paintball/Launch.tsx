@@ -3,6 +3,7 @@
 import { SignIn, useAuth, UserButton } from "@clerk/nextjs";
 import { useState } from "react";
 import styles from "./preview.module.css";
+import HomeGames from "./HomeGames";
 
 const preview = "/play/family-paintball/";
 
@@ -53,9 +54,10 @@ export default function Launch() {
   </>;
   return <>
     <div className={styles.actions}>
-      <button type="button" disabled={busy} onClick={start}>{busy ? "Opening…" : "Play in browser →"}</button>
+      <button type="button" disabled={busy} onClick={start}>{busy ? "Opening…" : "Play solo →"}</button>
       <UserButton />
     </div>
     <p role="status" className={styles.message}>{message}</p>
+    <HomeGames />
   </>;
 }

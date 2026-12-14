@@ -2,6 +2,17 @@ import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { gameOrigin, invitedParent, paintballPass } from "../shared/paintball-access.ts";
+import { lobbyURL } from "../app/play/family-paintball/nearby.ts";
+
+test("LAN passes and URLs are confined to the home game", () => {
+  assert.match(paintballPass("a".repeat(32),"lan"), /^lan\./);
+  const id = "0".repeat(32);
+  assert.equal(lobbyURL("192.168.1.15",id),"http://192.168.1.15:8780/");
+  for (const address of ["10.1.1.1:9999", "172.32.1.2", "127.0.0.1", "10.0.0.1/../", "example.com", "10.1.1.999", "010.0.0.5"]) {
+    assert.equal(lobbyURL(address,id),null);
+  }
+  assert.equal(lobbyURL("10.0.0.1", "bad"),null);
+});
 
 test("only explicit preview hosts can receive the handoff", () => {
   const host = "https://family-paintball-preview.qa-account.workers.dev";

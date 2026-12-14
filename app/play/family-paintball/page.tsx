@@ -21,7 +21,7 @@ export default function PaintballPage() {
         <p className={styles.badge}>Private browser preview</p>
         {enabled ? <Launch /> : <p>The browser preview is closed right now.</p>}
         <p className={styles.note}>Play solo in Kestrel Island or practice against bots. The first load is about 87 MB. Progress stays in this browser.</p>
-        <p className={styles.note}>Joining a family LAN match? Open the QR code from <strong>Browser Play</strong> in the Windows lobby instead.</p>
+        <p className={styles.note}>To host, use <strong>Browser Play</strong> in a Windows LAN lobby (0.9.91 or newer). Join on the same home network. The QR code works offline.</p>
       </div>
     </section>
   );
