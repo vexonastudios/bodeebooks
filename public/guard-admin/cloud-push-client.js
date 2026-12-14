@@ -46,7 +46,7 @@
           if (!current()) return;
           if (event.data === 'pong') { lastPong = now(); return; }
           if (typeof event.data !== 'string' || event.data.length > 512) return;
-          try { const hint = JSON.parse(event.data); if (['messages', 'screenshots', 'media', 'coloring'].includes(hint.kind) && /^[a-f0-9-]{36}$/i.test(hint.studentId)) onSignal(hint); } catch (_) { /* Ignore malformed hints. */ }
+          try { const hint = JSON.parse(event.data); if (['messages', 'screenshots', 'media', 'coloring', 'settings'].includes(hint.kind) && /^[a-f0-9-]{36}$/i.test(hint.studentId)) onSignal(hint); } catch (_) { /* Ignore malformed hints. */ }
         };
         ws.onerror = ws.onclose = () => { if (current()) retry(); };
       } catch (_) { if (!stopped && ticketGeneration === generation) retry(); }

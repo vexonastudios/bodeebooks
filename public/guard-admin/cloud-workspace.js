@@ -4,7 +4,7 @@ import { setupQuizletReview } from './cloud-quizlet-review.js?v=20261103-overvie
 import { setupCloudBible } from './cloud-bible-family.js';
 import { setupWhiteNoise } from './cloud-white-noise.js?v=20261109-white-noise1';
 import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-preview1';
-import './cloud-push-client.js?v=20261213-review';
+import './cloud-push-client.js?v=20261214-apps2';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { setupRecoveryBackups } from './cloud-retention.js';
@@ -15,7 +15,7 @@ import { createConnectionRefresh } from './cloud-connection-refresh.js?v=2026111
 import { setupDailyPlan } from './cloud-daily-plan.js';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
-import { setupApprovedApps } from './cloud-approved-apps.js?v=20261214-apps1';
+import { setupApprovedApps } from './cloud-approved-apps.js?v=20261214-apps2';
 import { setupCloudChores } from './cloud-chores.js?v=20261212-refunds';
 import { studentAvatar, editStudentProfile, profileIcon, confirmStudentDeletion } from './cloud-student-profile.js?v=20261007-avatar1';
 import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
@@ -554,7 +554,10 @@ const livePush=window.CloudPush.createCloudPushClient({
   onConnection:connected=>{byId('live-indicator').dataset.messagesConnected=String(connected);messaging.setLive(connected);},
   onReady:()=>{approvedApps.scanSignal();void documents.refreshPending(true);window.dispatchEvent(new Event('cloud-student-report-refresh'));window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);void songRequests.refreshPending();void coloringStudio.refreshPending();},
   onSignal:hint=>{if(hint.kind==='refresh'){window.dispatchEvent(new Event('cloud-student-report-refresh'));void refresh();}
-    if(hint.kind==='settings'){void chores.refresh(true);approvedApps.scanSignal(hint.studentId);}
+    if(hint.kind==='settings'){
+      if(currentTab==='chores')void chores.refresh(true);
+      approvedApps.scanSignal(hint.studentId);
+    }
     if(hint.kind==='messages'){void documents.refreshPending(true);messaging.notify(hint.studentId);window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);}
     if(hint.kind==='screenshots')screenshots.refresh();
     if(hint.kind==='media')void songRequests.refreshPending(true);

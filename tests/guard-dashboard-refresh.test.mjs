@@ -126,14 +126,15 @@ test('parent push socket closes when hidden; there are no pings or ticket reques
   });
   f.dashboard.start(); push.start(); await flush(); sockets[0].onopen();
   const studentId = '12345678-abcd-4000-8000-000000000001';
-  for (const hint of [{kind:'media',studentId}, {kind:'coloring',studentId}, {kind:'coloring',studentId:null}, {kind:'media',studentId:'bad'}, {kind:'unknown',studentId}])
+  for (const hint of [{kind:'media',studentId}, {kind:'coloring',studentId}, {kind:'settings',studentId}, {kind:'settings',studentId:null}, {kind:'settings',studentId:'bad'}, {kind:'coloring',studentId:null}, {kind:'media',studentId:'bad'}, {kind:'unknown',studentId}])
     sockets[0].onmessage({data:JSON.stringify(hint)});
-  assert.deepEqual(hints, ['media','coloring']);
+  assert.deepEqual(hints, ['media','coloring','settings']);
   await f.advance(30000); assert.deepEqual(sockets[0].sent, ['ping']);
   await f.visibility(true); push.stop();
   assert.equal(sockets[0].closed, true);
   sockets[0].onmessage({data:JSON.stringify({kind:'media',studentId})});
-  assert.deepEqual(hints, ['media','coloring'], 'a closed dashboard ignores late media hints');
+  sockets[0].onmessage({data:JSON.stringify({kind:'settings',studentId})});
+  assert.deepEqual(hints, ['media','coloring','settings'], 'a closed dashboard ignores late hints');
   await f.advance(12 * 3600000);
   assert.equal(tickets, 1); assert.deepEqual(sockets[0].sent, ['ping']);
   await f.visibility(false); push.start(); await flush();

@@ -58,16 +58,12 @@ export function setupApprovedApps({endpoint, students = () => []}) {
   }
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/guard-admin/cloud-approved-apps.css?v=20261214-apps1';
+  style.href = '/guard-admin/cloud-approved-apps.css?v=20261214-apps2';
   document.head.append(style);
   const header = node('div', '', 'tab-header');
-  const refresh = button('Refresh list', 'refresh-cw');
-  const scan = button('Scan computer', 'scan-line');
-  scan.classList.add('cloud-apps-scan');
-  scan.disabled = true;
-  const actions = node('div', '', 'cloud-apps-actions');
-  actions.append(scan, refresh);
-  header.append(node('h1', 'App Launcher'), actions);
+  const refresh = button('Refresh', 'refresh-cw');
+  refresh.classList.add('cloud-apps-refresh');
+  header.append(node('h1', 'App Launcher'), refresh);
   const scanStatus = node('div', '', 'cloud-apps-scan-status');
   scanStatus.setAttribute('role','status');
   scanStatus.hidden = true;
@@ -86,8 +82,9 @@ export function setupApprovedApps({endpoint, students = () => []}) {
   let portraitKey = '';
   function updateIdentity() {
     const computer = data.computers.find(item => item.id === select.value);
-    identity.hidden = !computer;
-    if (!computer) return;
+    identity.hidden = !data.computers.length;
+    portrait.hidden = !computer;
+    if (!computer) { hint.textContent = ''; return; }
     const student = students().find(person => person.id === computer.student_id) || {id: computer.student_id, name: computer.student_name};
     const key = [student.id, student.name, student.photo_version].join('|');
     if (key !== portraitKey) {
@@ -109,8 +106,8 @@ export function setupApprovedApps({endpoint, students = () => []}) {
   const prompt = node('summary', 'Missing an app?');
   const steps = node('ol');
   for (const line of [
-    'Select the child’s computer and choose Scan computer. Keep BodeeGuard open and unlocked on that PC.',
-    'You can also open Apps → Find installed apps on the PC, then choose Refresh list here.',
+    'Choose a computer to check for apps automatically. Keep BodeeGuard open, online and unlocked on that PC.',
+    'You can also open Apps → Find installed apps on the PC, then choose Refresh here.',
     'Still missing? On the PC, use “Parent: choose an EXE” to select the installed program. Then refresh the list here.',
     'Approve the app here, then choose Refresh approvals on the child’s PC.'
   ]) steps.append(node('li', line));
@@ -121,20 +118,32 @@ export function setupApprovedApps({endpoint, students = () => []}) {
   const list = node('div', '', 'cloud-apps-list');
   root.replaceChildren(header, toolbar, scanStatus, help, warning, status, list);
 
-  let data = { computers: [], apps: [] }, loaded = false, busy = false, toolsOpen = false;
+  let data = { computers: [], apps: [] }, busy = false, toolsOpen = false;
   let active = false, checkAfterSave = false, expiryTimer, lastExpiryCheck;
+  let autoTimer, autoAfterSave = false, reloadOnOpen = false, scanError = '', listLoadedAt = 0;
   const selected = () => data.computers.find(item => item.id === select.value);
+  const waiting = computer => computer?.scan?.status === 'pending';
+  const canScan = computer => computer?.scanSupported && !computer.locked && !waiting(computer);
+  function recentlyRequested(computer) {
+    // The service coalesces pending scans and rate-limits new ones for 15 seconds.
+    const result = computer.scan;
+    const age = Date.now() - Date.parse(result?.status === 'complete' ? result.finishedAt : result?.requestedAt);
+    return age >= 0 && age < 15000;
+  }
   function showScan() {
     clearTimeout(expiryTimer);
     const computer = selected(), result = computer?.scan;
-    const pending = result?.status === 'pending';
     let text = '', tone = '';
-    if (computer && !computer.scanSupported) {
-      text = 'Scan computer needs BodeeGuard 1.2.365 or later. Until then, use Apps → Find installed apps on the PC, then Refresh list here.';
+    if (scanError) {
+      text = scanError;
+      tone = 'failed';
+    } else if (computer && !computer.scanSupported) {
+      const version = computer.app_version ? ' Last reported version ' + computer.app_version + '.' : '';
+      text = 'Showing saved apps.' + version + ' Automatic checks need BodeeGuard 1.2.365 or later. On the PC, choose Apps → Find installed apps, then Refresh here.';
     } else if (computer?.locked) {
-      text = 'Unlock this computer before scanning for apps.';
-    } else if (pending) {
-      text = 'Scan requested. Keep BodeeGuard open on ' + computer.computer_name + '. This list will update when the scan finishes.';
+      text = 'Showing saved apps. Unlock this computer, then choose Refresh.';
+    } else if (waiting(computer)) {
+      text = 'Waiting for ' + computer.computer_name + ' to send its apps. You can search the saved list meanwhile.';
       tone = 'pending';
       // One final read if the completion push was missed. No periodic polling.
       if (active && result.id !== lastExpiryCheck) {
@@ -145,18 +154,17 @@ export function setupApprovedApps({endpoint, students = () => []}) {
         }, Math.min(300000, Math.max(0, remaining)) + 1500);
       }
     } else if (result?.status === 'failed' || result?.status === 'expired') {
-      text = 'Scan didn’t finish. Check that BodeeGuard is online and unlocked, then try again. The saved list is unchanged.';
+      text = 'Couldn’t update the saved list. Keep BodeeGuard online and unlocked, then choose Refresh.';
       tone = 'failed';
     } else if (result?.status === 'complete') {
-      text = 'Scan complete · ' + result.count + (result.count === 1 ? ' app' : ' apps') + ' · ' +
+      text = 'Last scan · ' + result.count + (result.count === 1 ? ' app' : ' apps') + ' · ' +
         new Date(result.finishedAt).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
       tone = 'complete';
     }
     scanStatus.textContent = text;
     scanStatus.dataset.tone = tone;
     scanStatus.hidden = !text;
-    scan.disabled = busy || !computer?.scanSupported || computer.locked || pending;
-    scan.querySelector('span').textContent = pending ? 'Scan requested' : 'Scan computer';
+    refresh.querySelector('span').textContent = waiting(computer) ? 'Check status' : 'Refresh';
   }
   function scanSignal(studentId) {
     const computer = selected();
@@ -164,18 +172,33 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     if (busy) { checkAfterSave = true; return; }
     if (computer?.scan?.status === 'pending') void load();
   }
-  scan.onclick = async () => {
+  // Only entering the tab or choosing a PC initiates an automatic scan.
+  // Search, approvals, push replies and inventory reads never start another.
+  function scheduleScan(revisit = false) {
+    clearTimeout(autoTimer);
     const computer = selected();
-    if (busy || scan.disabled || !computer) return;
+    if (!active || !computer) return;
+    autoTimer = setTimeout(() => {
+      if (!active || selected() !== computer) return;
+      if (busy) { autoAfterSave = true; return; }
+      // A different PC may have replied, updated or unlocked while off screen.
+      if (!canScan(computer)) {
+        if (revisit && (waiting(computer) || Date.now() - listLoadedAt > 15000)) void load(!waiting(computer));
+        return;
+      }
+      if (!recentlyRequested(computer)) void requestScan(computer);
+    }, 500);
+  }
+  async function requestScan(computer) {
+    scanError = '';
     setBusy(true);
     try {
       const result = await call({operation:'scan', deviceId:computer.id, studentId:computer.student_id});
       computer.scan = result.scan;
-      render();
     } catch (error) {
-      status.textContent = error.message;
+      scanError = 'Couldn’t check for new apps. ' + error.message;
     } finally { setBusy(false); }
-  };
+  }
   async function call(input) {
     const response = await fetch(endpoint, {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -189,11 +212,14 @@ export function setupApprovedApps({endpoint, students = () => []}) {
 
   function setBusy(value) {
     busy = value;
-    refresh.disabled = select.disabled = search.disabled = value;
+    refresh.disabled = select.disabled = value;
     for (const action of list.querySelectorAll('button')) action.disabled = value;
     list.setAttribute('aria-busy', String(value));
     showScan();
-    if (!value && checkAfterSave) { checkAfterSave = false; scanSignal(); }
+    if (value) return;
+    if (reloadOnOpen) { reloadOnOpen = false; void load(true); }
+    else if (autoAfterSave) { autoAfterSave = false; scheduleScan(); }
+    if (checkAfterSave) { checkAfterSave = false; scanSignal(); }
   }
 
   async function toggle(app, computer) {
@@ -240,6 +266,7 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     }
     if (approved || ready) {
       const action = button(approved ? 'Remove approval' : 'Approve for this computer', approved ? 'circle-minus' : 'plus');
+      action.disabled = busy;
       action.setAttribute('aria-label', action.textContent + ' · ' + app.name);
       action.onclick = () => void toggle(app, computer);
       card.append(action);
@@ -251,16 +278,13 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     list.replaceChildren();
     updateIdentity();
     const computer = data.computers.find(item => item.id === select.value);
+    search.disabled = !computer;
     if (!computer) {
-      status.textContent = 'Connect a child’s Windows computer first.';
+      status.textContent = data.computers.length ? 'Choose a computer to check for apps automatically.' : 'Connect a child’s Windows computer first.';
       return;
     }
     const apps = data.apps.filter(app => app.device_id === computer.id && app.student_id === computer.student_id);
-    const lastUpdate = Math.max(0, ...apps.map(app => Date.parse(app.updated_at) || 0));
-    hint.textContent = lastUpdate
-      ? 'List updated ' + new Date(lastUpdate).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})
-      : 'Approvals apply only to this child and computer.';
-    hint.title = lastUpdate ? 'Most recent scan or approval change for this child and computer' : '';
+    hint.textContent = 'Approvals apply only to this child and computer.';
     const query = searchText(search.value);
     const groups = {approved: [], available: [], unsigned: [], tools: []};
     for (const app of apps) {
@@ -272,10 +296,7 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     }
     const total = Object.values(groups).reduce((n, rows) => n + rows.length, 0);
     if (!total) {
-      status.textContent = (apps.length ? 'No matches in the saved list. ' : 'No apps reported yet. ') +
-        (computer.scan?.status === 'pending' ? 'Waiting for the scan.' : computer.scanSupported
-          ? 'Choose Scan computer to check for new apps on ' + computer.computer_name + '.'
-          : 'On ' + computer.computer_name + ', open Apps → Find installed apps, then choose Refresh list here.');
+      status.textContent = apps.length ? 'No matches in the saved list.' : 'No apps reported yet.';
       if (query) {
         const clear = button('Clear search', 'x');
         clear.onclick = () => { search.value = ''; render(); search.focus(); };
@@ -314,22 +335,28 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     window.lucide?.createIcons({root: list});
   }
 
-  async function load() {
+  async function load(autoScan = false) {
     if (busy) return;
     setBusy(true);
     status.textContent = 'Loading apps…';
     try {
       const previous = data.computers.find(item => item.id === select.value);
       data = await call({operation: 'list'});
-      loaded = true;
+      listLoadedAt = Date.now();
+      scanError = '';
       select.replaceChildren(...data.computers.map(item => new Option(item.student_name + ' · ' + item.computer_name, item.id)));
+      // Never send a request to the first sibling just because they sort first.
+      if (data.computers.length > 1) select.prepend(new Option('Choose a computer', ''));
       if (previous && data.computers.some(item => item.id === previous.id && item.student_id === previous.student_id)) {
         select.value = previous.id;
       } else {
+        select.value = data.computers.length === 1 ? data.computers[0].id : '';
         search.value = '';
         toolsOpen = false;
+        if (previous) autoScan = false;
       }
       render();
+      if (autoScan && canScan(selected())) scheduleScan();
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -337,13 +364,21 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     }
   }
   status.tabIndex = -1;
-  select.onchange = () => { search.value = ''; toolsOpen = false; render(); showScan(); };
+  select.onchange = () => {
+    search.value = ''; toolsOpen = false; scanError = '';
+    render(); showScan(); scheduleScan(true);
+  };
   search.oninput = render;
-  refresh.onclick = () => void load();
+  refresh.onclick = () => { clearTimeout(autoTimer); void load(!waiting(selected())); };
   window.lucide?.createIcons({root});
   return {updateIdentity, scanSignal, setActive(value) {
+    if (active === value) return;
     active = value;
-    if (!active) clearTimeout(expiryTimer);
-    else if (!loaded || selected()?.scan?.status === 'pending') void load();
+    if (!active) {
+      clearTimeout(expiryTimer);
+      clearTimeout(autoTimer);
+      autoAfterSave = reloadOnOpen = checkAfterSave = false;
+    } else if (busy) reloadOnOpen = true;
+    else void load(true);
   }};
 }
