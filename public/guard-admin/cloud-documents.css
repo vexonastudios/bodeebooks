@@ -43,6 +43,16 @@
 .cloud-document-send p{margin:0}
 .cloud-document-send [role=status]:empty{display:none}
 .cloud-document-send [role=status]{color:#fff;overflow-wrap:anywhere}
+.cloud-document-send-status.is-sent{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;
+  border:1px solid #329e7b;background:#0c332b;line-height:1.45;scroll-margin-block:96px;
+}
+.cloud-document-sent-check{
+  display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:50%;
+  background:#63e6ad;color:#083325;font:bold 21px/1 system-ui,sans-serif;
+}
+.cloud-document-send-status.is-sent strong{display:block;color:#87f5c5;font-size:17px}
+.cloud-document-send-status.is-sent div{min-width:0;color:#d8f8ec;font-size:14px}
 .cloud-document-paper-send{margin:0 0 14px}
 #tab-documents .btn[hidden],#tab-grades .cloud-document-paper-send[hidden]{display:none}
 @media(max-width:600px){

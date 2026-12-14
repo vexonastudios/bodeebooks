@@ -29,7 +29,7 @@ import { setupCloudMobile } from './cloud-mobile.js?v=20261125-support-reply';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudRecords } from './cloud-records.js';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
-import { setupCloudDocuments } from './cloud-documents.js?v=20261214-send';
+import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
 import { setupCloudGames } from './cloud-games-ui.js?v=20261030-game-unlock1';
 import { setupCloudLearningVideos } from './cloud-learning-videos-ui.js';
 import { setupCloudAssistant } from './cloud-assistant.js?v=20261125-parent-questions';

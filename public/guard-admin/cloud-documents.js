@@ -1,5 +1,5 @@
 import { wordParagraphs } from './cloud-word-import.js';
-import { previewDocument, closeDocumentPreview } from './cloud-document-preview.js?v=20261214-send';
+import { previewDocument, closeDocumentPreview } from './cloud-document-preview.js?v=20261214-sent1';
 
 export const documentNode = (tag, className = '', text = '') => {
   const node = document.createElement(tag); node.className = className; node.textContent = text; return node;
@@ -66,7 +66,25 @@ export function setupCloudDocuments({ request, gradePaper, getStudents, navigate
   body.placeholder = 'Paste the writing here or start a new draft…';
   textFields.append(field('Document title', title), field('Document text', body));
   const help = documentNode('p', 'cloud-note');
-  const sendStatus = documentNode('p', 'cloud-note'); sendStatus.setAttribute('role','status');
+  const sendStatus = documentNode('div', 'cloud-document-send-status');
+  sendStatus.setAttribute('role','status');
+  sendStatus.setAttribute('aria-atomic','true');
+  function clearSendStatus() {
+    sendStatus.classList.remove('is-sent');
+    sendStatus.replaceChildren();
+  }
+  sendPanel.addEventListener('input', clearSendStatus);
+  function showSent(name, fileName, editable) {
+    const check = documentNode('span', 'cloud-document-sent-check', '✓');
+    check.setAttribute('aria-hidden','true');
+    const copy = documentNode('div');
+    const location = editable ? 'Writing → Documents from parent' : 'My Papers → Check papers';
+    copy.append(documentNode('strong', '', 'Sent to ' + name),
+      documentNode('span', '', 'Open “' + fileName + '” in ' + location + '.'));
+    sendStatus.classList.add('is-sent');
+    sendStatus.replaceChildren(check, copy);
+    if (active && !sendPanel.hidden) sendStatus.scrollIntoView({block:'nearest'});
+  }
   const submit = documentButton('Send document', 'send', () => {} ,'btn btn-primary'); submit.type = 'submit';
   const cancel = documentButton('Cancel', 'x', () => {
     if (sending || (delivery && !confirm('The document may already have arrived. Stop retrying and check your sent documents?'))) return;
@@ -108,7 +126,7 @@ export function setupCloudDocuments({ request, gradePaper, getStudents, navigate
     upload.setAttribute('aria-pressed', String(fromFile));
     textFields.hidden = fromFile; fileField.hidden = !fromFile;
     picker.required = fromFile; title.required = body.required = !fromFile;
-    sendStatus.textContent = '';
+    clearSendStatus();
     help.textContent = fromFile
       ? 'Word (.docx) and .txt files open as editable text in Writing. PDFs and photos up to 2 MB open in My Papers for viewing.'
       : 'Your child will see the title when they open Writing. Their edits save on their computer.';
@@ -116,6 +134,7 @@ export function setupCloudDocuments({ request, gradePaper, getStudents, navigate
   setMode(false);
   sendPanel.addEventListener('submit', async event => {
     event.preventDefault(); if (sending) return;
+    clearSendStatus();
     sending = true; sendingControls();
     try {
       if (!delivery) {
@@ -142,17 +161,17 @@ export function setupCloudDocuments({ request, gradePaper, getStudents, navigate
       if (!receipt.saved || receipt.file?.id !== delivery.id || receipt.file.studentId !== delivery.studentId || receipt.file.source !== 'parent' ||
           receipt.file.purpose !== 'paper' || !receipt.file.ready || (delivery.text !== undefined && receipt.file.mime !== 'application/vnd.bodeeguard.writing+json'))
         throw Error('Delivery could not be confirmed.');
-      const name = getStudents().find(child => child.id === delivery.studentId)?.name || 'Your child';
+      const name = getStudents().find(child => child.id === delivery.studentId)?.name || 'your child';
       const editable = delivery.text !== undefined;
       delivery = null;
       if (fileField.hidden) title.value = body.value = '';
       else picker.value = '';
       state.value = 'sent'; children.value = recipient.value; search.value = '';
-      sendStatus.textContent = 'Sent to ' + name + '. ' + (editable ? 'Open Writing and choose the title. If Writing is already open, click Documents from parent, then choose the title.' : 'On their Windows computer, open My Papers → Check papers.');
       // Reuse the confirmed metadata without fetching the list again.
       reviewRevision++;
       files = [receipt.file, ...files.filter(item => item.id !== receipt.file.id)];
       render();
+      showSent(name, receipt.file.name, editable);
     } catch (error) { sendStatus.textContent = error.message + (delivery ? ' Keep this page open and retry the same document.' : ''); }
     finally { sending = false; sendingControls(); }
   });
