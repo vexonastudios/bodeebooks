@@ -1,2 +1,87 @@
-#tab-apps>label{display:grid;gap:8px;max-width:580px;font-size:13px;font-weight:600;margin:18px 0}#tab-apps .cloud-apps-notice{max-width:950px;color:#d6c58f;background:#a8791912;border:1px solid #a8791940;border-radius:12px;padding:13px 16px;font-size:12px;line-height:1.6}.cloud-apps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}.cloud-apps-grid .cloud-app-card{margin:0;display:flex;flex-direction:column;min-width:0}.cloud-app-card h2{font-size:19px}.cloud-app-card p{overflow-wrap:anywhere}.cloud-app-card .btn{margin-top:auto;min-height:46px;white-space:normal;justify-content:center}.cloud-app-card.approved{border-color:#34d39966}.cloud-app-card.approved .btn{color:#6ee7b7}.cloud-app-card svg{width:18px;height:18px;flex-shrink:0}#tab-apps .cloud-apps-setup p{line-height:1.6}#tab-apps [role=status]{margin:16px 0}@media(max-width:600px){.cloud-apps-grid{grid-template-columns:minmax(0,1fr)}#tab-apps .cloud-apps-setup{padding:16px}#tab-apps .cloud-apps-notice{font-size:12px}}
-#tab-apps .tab-header .btn,.cloud-app-card .btn{display:inline-flex;align-items:center;gap:8px}#tab-apps .tab-header svg{width:18px;height:18px;flex-shrink:0}
+#tab-apps .tab-header { flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+#tab-apps .btn, #tab-apps .cloud-app-badge { display: inline-flex; align-items: center; gap: 7px; }
+#tab-apps svg { width: 17px; height: 17px; flex-shrink: 0; }
+#tab-apps :is(button, summary, input, select):focus-visible { outline: 2px solid #80dfca; outline-offset: 3px; }
+#tab-apps .cloud-apps-toolbar {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px; max-width: 990px;
+}
+#tab-apps .cloud-apps-toolbar label { display: grid; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; }
+#tab-apps .cloud-apps-toolbar :is(select, input) {
+  width: 100%; min-width: 0; max-width: 100%; min-height: 44px; padding: 10px 14px;
+  border: 1px solid var(--border-hover); border-radius: var(--radius-sm);
+  background: var(--bg-input); color: var(--text-primary); font-weight: 400; line-height: 1.4;
+  font-family: inherit; font-size: 15px;
+}
+#tab-apps .cloud-apps-search-box { display: flex; align-items: center; position: relative; min-width: 0; }
+#tab-apps .cloud-apps-search-box svg { position: absolute; left: 14px; color: #bbb5df; pointer-events: none; }
+#tab-apps .cloud-apps-toolbar .cloud-apps-search-box input { padding-left: 40px; }
+#tab-apps .cloud-apps-search::placeholder { color: #a2a2bd; }
+#tab-apps .cloud-apps-list > button { margin-top: 12px; }
+#tab-apps summary { cursor: pointer; }
+#tab-apps .cloud-apps-help { margin: 12px 0 14px; font-size: 14px; line-height: 1.6; }
+#tab-apps .cloud-apps-help summary { width: fit-content; color: #83dcc2; font-weight: 550; }
+#tab-apps .cloud-apps-help ol { max-width: 86ch; padding: 8px 0 4px 23px; color: #c3c3dd; }
+#tab-apps .cloud-apps-notice {
+  max-width: 990px; color: #e2cf97; background: #a8791912; border: 1px solid #a8791940;
+  border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; line-height: 1.55;
+}
+#tab-apps .cloud-apps-status { margin: 16px 0 0; color: #b9b9d1; overflow-wrap: anywhere; }
+#tab-apps .cloud-apps-group { margin: 22px 0 26px; }
+#tab-apps .cloud-apps-group > :is(h2, summary) { font-size: 18px; font-weight: 650; line-height: 1.5; }
+#tab-apps .cloud-apps-count {
+  display: inline-block; margin-left: 9px; padding: 1px 8px; border-radius: 10px;
+  background: var(--bg-card-hover); color: #c2c2dc; font-size: 13px; vertical-align: middle;
+}
+#tab-apps .cloud-apps-group > .cloud-note { max-width: 94ch; color: #b4b4cd; margin: 5px 0; }
+#tab-apps details.cloud-apps-group {
+  padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid var(--border);
+}
+#tab-apps details.cloud-apps-group > summary { font-size: 15px; color: #c2c2dc; }
+#tab-apps .cloud-apps-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 258px), 1fr));
+  gap: 14px; margin-top: 12px;
+}
+#tab-apps .cloud-app-card {
+  display: flex; flex-direction: column; align-items: flex-start; min-width: 0;
+  padding: 16px; margin: 0; overflow-wrap: anywhere;
+}
+#tab-apps .cloud-app-card.approved { background: #14956612; border-color: #39d6a363; }
+#tab-apps .cloud-app-badge {
+  font-weight: 650; font-size: 12px; color: #bdd1ff; line-height: 1.45; margin-bottom: 10px;
+}
+#tab-apps .approved .cloud-app-badge { color: #78ecc1; }
+#tab-apps .unsigned .cloud-app-badge { color: #f2cf8c; }
+#tab-apps .cloud-app-card h2 { font-size: 17px; line-height: 1.35; margin: 0; }
+#tab-apps .cloud-app-card p { color: #adadc9; margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
+#tab-apps .cloud-app-card .cloud-app-publisher { display: flex; align-items: center; gap: 6px; margin: 6px 0 16px; }
+#tab-apps .cloud-app-card .cloud-app-publisher svg { width: 15px; height: 15px; color: #82cdb8; }
+#tab-apps .cloud-app-card .btn {
+  width: 100%; min-height: 42px; margin-top: auto; white-space: normal;
+  justify-content: center; padding: 9px 10px; font-size: 13px;
+}
+#tab-apps .approved .btn { background: transparent; color: #d2d2e7; }
+#tab-apps .approved .btn:hover { background: #ff6d7d14; color: #ffbec5; }
+@media (max-width: 620px) {
+  #tab-apps .cloud-apps-toolbar { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #tab-apps .tab-header h1 { font-size: 21px; }
+  #tab-apps .tab-header .btn { font-size: 13px; padding: 10px 12px; }
+  #tab-apps .cloud-apps-group > h2 { font-size: 17px; }
+  #tab-apps details.cloud-apps-group { padding: 12px; }
+}
+#tab-apps details.cloud-apps-group:not([open]) > :not(summary) { display: none; }
+#tab-apps .cloud-apps-toolbar { align-items: start; }
+#tab-apps .cloud-apps-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+#tab-apps .cloud-apps-identity[hidden] { display: none; }
+#tab-apps .cloud-apps-portrait { flex-shrink: 0; }
+#tab-apps .cloud-apps-portrait .cloud-student-avatar {
+  width: 54px; height: 54px; border-radius: 50%; background: #263050; color: #d9e3ff;
+  border: 2px solid #94a8ef; position: relative; overflow: hidden; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 18px;
+}
+#tab-apps .cloud-apps-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#tab-apps .cloud-apps-picker { min-width: 0; flex: 1; }
+#tab-apps .cloud-apps-picked { display: block; color: #c4cbe2; font-size: 13px; font-weight: 450; margin: 6px 0; line-height: 1.4; overflow-wrap: anywhere; }
+#tab-apps .cloud-apps-reason { margin: 6px 0 0; color: #e1c697; font-size: 14px; line-height: 1.5; }
+#tab-apps .cloud-app-card.available .btn { background: #2f6966; color: white; }
+#tab-apps .cloud-app-card.available .btn:hover { background: #337b6a; }

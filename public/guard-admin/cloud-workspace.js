@@ -15,7 +15,7 @@ import { createConnectionRefresh } from './cloud-connection-refresh.js?v=2026111
 import { setupDailyPlan } from './cloud-daily-plan.js';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
-import { setupApprovedApps } from './cloud-approved-apps.js';
+import { setupApprovedApps } from './cloud-approved-apps.js?v=20261214-apps1';
 import { setupCloudChores } from './cloud-chores.js?v=20261212-refunds';
 import { studentAvatar, editStudentProfile, profileIcon, confirmStudentDeletion } from './cloud-student-profile.js?v=20261007-avatar1';
 import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
@@ -142,6 +142,7 @@ function showSnapshot() {
   monitoring.render();
   weeklyActivity.update();
   renderComputers();
+  approvedApps.updateIdentity();
   parentExitControls.render();
   quizletReview.update(currentTab);
   abekaAssessments.update(currentTab);
@@ -447,7 +448,7 @@ const monitoring = setupMonitoring({
   showError: feedback,
   mobile: () => mobile
 });
-const approvedApps = setupApprovedApps({ endpoint });
+const approvedApps = setupApprovedApps({ endpoint, students: () => snapshot?.students || [] });
 const chores = setupCloudChores({endpoint,navigate:selectTab});
 const calendar = setupCloudCalendar({ getSnapshot: () => snapshot, editException: addDayException, editBreak: addSchoolBreak, setControls,
   saveSchedule: (captured, schedule) => mutate('save-subjects', editSchedule(captured, schedule)) });
