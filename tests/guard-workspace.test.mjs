@@ -112,6 +112,9 @@ test('App Launcher bridge restores per-computer approvals with parent authentica
   const calls = [], route = load('bridge/route.ts', { api: async (path, init) => { calls.push({ path, body: JSON.parse(init.body) }); return { computers: [], apps: [] }; } });
   assert.equal((await route.POST(request({ action: 'approved-apps', operation: 'list', householdId: 'forged' }))).status, 200);
   assert.deepEqual(calls[0], { path: '/apps', body: { action: 'list' } });
+  const scan = { action: 'approved-apps', operation: 'scan', deviceId: 'synthetic-device', studentId: deviceId, householdId: 'forged', executable: 'forged.exe' };
+  assert.equal((await route.POST(request(scan))).status, 200);
+  assert.deepEqual(calls.pop(), { path: '/apps', body: { action: 'scan', deviceId: scan.deviceId, studentId: scan.studentId } });
   const input = { action: 'approved-apps', operation: 'approve', id: deviceId, deviceId: 'synthetic-device', studentId: deviceId, sha256: 'a'.repeat(64), revision: 3, approved: true, householdId: 'forged', executable: 'forged.exe', signature_valid: true };
   assert.equal((await route.POST(request(input))).status, 200);
   assert.deepEqual(calls[1], { path: '/apps', body: { action: 'approve', id: input.id, deviceId: input.deviceId, studentId: input.studentId, sha256: input.sha256, revision: 3, approved: true } });

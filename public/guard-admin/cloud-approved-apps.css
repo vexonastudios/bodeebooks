@@ -1,4 +1,16 @@
 #tab-apps .tab-header { flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+#tab-apps .cloud-apps-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#tab-apps .cloud-apps-actions button { justify-content: center; min-height: 44px; }
+#tab-apps .cloud-apps-scan { background: #246f60; border-color: #399980; color: #fff; }
+#tab-apps .cloud-apps-scan:enabled:hover { background: #287b6a; }
+#tab-apps .cloud-apps-scan:disabled { opacity: .65; cursor: default; }
+#tab-apps .cloud-apps-scan-status { margin-top: 12px; font-size: 14px; line-height: 1.5; color: #cbc6ea; overflow-wrap: anywhere; }
+#tab-apps .cloud-apps-scan-status[data-tone="complete"] { color: #80dfca; }
+#tab-apps .cloud-apps-scan-status[data-tone="failed"] { color: #ffb9ab; }
+@media (max-width: 600px) {
+  #tab-apps .cloud-apps-actions { width: 100%; }
+  #tab-apps .cloud-apps-actions button { flex: 1 1 120px; white-space: normal; }
+}
 #tab-apps .btn, #tab-apps .cloud-app-badge { display: inline-flex; align-items: center; gap: 7px; }
 #tab-apps svg { width: 17px; height: 17px; flex-shrink: 0; }
 #tab-apps :is(button, summary, input, select):focus-visible { outline: 2px solid #80dfca; outline-offset: 3px; }

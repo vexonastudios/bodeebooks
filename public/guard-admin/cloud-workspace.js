@@ -552,9 +552,9 @@ const livePush=window.CloudPush.createCloudPushClient({
     return response.json();
   },
   onConnection:connected=>{byId('live-indicator').dataset.messagesConnected=String(connected);messaging.setLive(connected);},
-  onReady:()=>{void documents.refreshPending(true);window.dispatchEvent(new Event('cloud-student-report-refresh'));window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);void songRequests.refreshPending();void coloringStudio.refreshPending();},
+  onReady:()=>{approvedApps.scanSignal();void documents.refreshPending(true);window.dispatchEvent(new Event('cloud-student-report-refresh'));window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);void songRequests.refreshPending();void coloringStudio.refreshPending();},
   onSignal:hint=>{if(hint.kind==='refresh'){window.dispatchEvent(new Event('cloud-student-report-refresh'));void refresh();}
-    if(hint.kind==='settings')void chores.refresh(true);
+    if(hint.kind==='settings'){void chores.refresh(true);approvedApps.scanSignal(hint.studentId);}
     if(hint.kind==='messages'){void documents.refreshPending(true);messaging.notify(hint.studentId);window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);}
     if(hint.kind==='screenshots')screenshots.refresh();
     if(hint.kind==='media')void songRequests.refreshPending(true);
