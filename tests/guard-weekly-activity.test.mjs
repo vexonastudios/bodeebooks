@@ -1,3 +1,4 @@
+import * as notificationCookie from '../app/guard/dashboard/notification-cookie.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +7,7 @@ import Module from 'node:module';
 import ts from 'typescript';
 function bridge(authenticated=true){
  const calls=[],filename=path.resolve('app/guard/dashboard/bridge/route.ts'),loadedModule=new Module(filename);
- loadedModule.require=name=>{
+ loadedModule.require=name=>{ if(name==='../notification-cookie') return notificationCookie;
   if(name==='@clerk/nextjs/server')return {auth:async()=>({isAuthenticated:authenticated})};
   if(name==='../cloud-api')return {CloudApiError:class extends Error{},cloudApi:async(...args)=>{calls.push(args);return {rows:[]};}};
   throw Error('Unexpected import '+name);

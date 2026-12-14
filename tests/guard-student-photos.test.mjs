@@ -1,3 +1,4 @@
+import * as notificationCookie from '../app/guard/dashboard/notification-cookie.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +7,7 @@ import path from 'node:path';
 import ts from 'typescript';
 function load(file, mocks) {
   const filename=path.resolve(file), localRequire=createRequire(filename), mod=new Module(filename);
-  mod.filename=filename;mod.require=name=>mocks[name]||localRequire(name);
+  mod.filename=filename;mod.require=name=>name==='../notification-cookie'?notificationCookie:mocks[name]||localRequire(name);
   mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,filename);
   return mod.exports;
 }

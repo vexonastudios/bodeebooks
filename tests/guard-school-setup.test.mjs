@@ -1,3 +1,4 @@
+import * as notificationCookie from '../app/guard/dashboard/notification-cookie.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +10,7 @@ test('multiple school-site edits keep parent authentication, same-origin checks 
   const filename=path.resolve('app/guard/dashboard/bridge/route.ts'),localRequire=createRequire(filename),mod=new Module(filename),calls=[];
   let authenticated=false;
   mod.filename=filename;
-  mod.require=name=>name==='@clerk/nextjs/server'?{auth:async()=>({isAuthenticated:authenticated})}:name==='../cloud-api'?{
+  mod.require=name=>name==='../notification-cookie'?notificationCookie:name==='@clerk/nextjs/server'?{auth:async()=>({isAuthenticated:authenticated})}:name==='../cloud-api'?{
     CloudApiError:class extends Error{},cloudApi:async(...args)=>{calls.push(args);return{saved:true};}
   }:localRequire(name);
   mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,filename);
@@ -28,7 +29,7 @@ test('multiple school-site edits keep parent authentication, same-origin checks 
 test('school directory bridge authenticates and forwards only the school query',async()=>{
   const filename=path.resolve('app/guard/dashboard/bridge/route.ts'),localRequire=createRequire(filename),mod=new Module(filename),calls=[];
   let authenticated=false;mod.filename=filename;
-  mod.require=name=>name==='@clerk/nextjs/server'?{auth:async()=>({isAuthenticated:authenticated})}:name==='../cloud-api'?{CloudApiError:class extends Error{},cloudApi:async(...args)=>{calls.push(args);return{results:[]};}}:localRequire(name);
+  mod.require=name=>name==='../notification-cookie'?notificationCookie:name==='@clerk/nextjs/server'?{auth:async()=>({isAuthenticated:authenticated})}:name==='../cloud-api'?{CloudApiError:class extends Error{},cloudApi:async(...args)=>{calls.push(args);return{results:[]};}}:localRequire(name);
   mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,filename);
   const input={action:'find-school-sites',query:'Math school',householdId:'foreign',studentId:'private',children:['Not for lookup'],url:'http://localhost'};
   const request=(body=input,origin='https://guard.example')=>new Request('https://guard.example/guard/dashboard/bridge/',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});

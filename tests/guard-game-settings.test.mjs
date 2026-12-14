@@ -1,3 +1,4 @@
+import * as notificationCookie from '../app/guard/dashboard/notification-cookie.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ test('game saves preserve conflict checks through the authenticated parent bridg
  const file=path.resolve('app/guard/dashboard/bridge/route.ts'),realRequire=createRequire(file),mod=new Module(file),calls=[];let authenticated=false;mod.filename=file;
  class CloudApiError extends Error {constructor(message,status){super(message);this.status=status;}}
  let conflict=false;
- mod.require=name=>name==='@clerk/nextjs/server'?{auth:async()=>({isAuthenticated:authenticated})}:name==='../cloud-api'?{CloudApiError,cloudApi:async(...args)=>{calls.push(args);if(conflict)throw new CloudApiError('Review the latest settings.',409);return{saved:true,revision:2};}}:realRequire(name);
+ mod.require=name=>name==='../notification-cookie'?notificationCookie:name==='@clerk/nextjs/server'?{auth:async()=>({isAuthenticated:authenticated})}:name==='../cloud-api'?{CloudApiError,cloudApi:async(...args)=>{calls.push(args);if(conflict)throw new CloudApiError('Review the latest settings.',409);return{saved:true,revision:2};}}:realRequire(name);
  mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);
  const settings={enabled:true,dailyMinutes:60,requireSchool:false,start:'13:00',end:'18:00',days:[4,5,6],unlockDate:null};
  const input={action:'game-settings',studentId:'11111111-1111-4111-8111-111111111111',revision:1,settings,expectedSettings:{...settings,dailyMinutes:30},householdId:'foreign'};
