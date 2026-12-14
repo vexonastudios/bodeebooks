@@ -11,7 +11,7 @@ export default function PublicSiteAnalytics() {
   const pathname = usePathname();
   const onBooks = useSyncExternalStore(subscribe,
     () => ["www.bodeebooks.com", "bodeebooks.com"].includes(window.location.hostname), () => false);
-  if (!onBooks || /^\/guard(?:\/|$)/.test(pathname || "")) return null;
+  if (!onBooks || /^\/(?:guard|play\/family-paintball)(?:\/|$)/.test(pathname || "")) return null;
   return <>
     <Script src="https://www.googletagmanager.com/gtag/js?id=G-JLFF3WR5NW" strategy="afterInteractive" />
     <Script id="google-analytics" strategy="afterInteractive">{`

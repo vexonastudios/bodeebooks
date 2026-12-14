@@ -1,0 +1,21 @@
+.field {
+  color: #f7fbff;
+  background: linear-gradient(90deg, #041021 0%, #07172bf5 32%, #07172b14 85%),
+    url("/paintball-menu_key_art.png") center right / cover no-repeat #07172b;
+  min-height: 85svh;
+  padding: clamp(36px, 5vw, 80px) clamp(16px, 8vw, 128px);
+}
+.content { max-width: 430px; font-size: 17px; line-height: 1.5; }
+.content h1 { margin: 0; }
+.content h1 img { width: min(100%, 350px); height: auto; }
+.badge { margin: 26px 0 12px; color: #7df8e0; letter-spacing: .14em; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+.intro { margin: 0 0 20px; }
+.actions { display: flex; align-items: center; gap: 22px; margin-top: 20px; }
+.actions > button { border: none; border-radius: 10px; background: #7df8e0; color: #07172b; padding: 16px 24px; font-size: 18px; font-weight: 800; cursor: pointer; }
+.actions > button:hover { background: #fff1d3; }
+.message { color: #ffd477; }
+.note { font-size: 15px; color: #d3e3ee; margin-top: 17px; }
+@media(max-width: 760px) {
+  .field { background-image: linear-gradient(#07172bd9,#07172bf7), url("/paintball-menu_key_art.png"); }
+  .content { margin: auto; }
+}

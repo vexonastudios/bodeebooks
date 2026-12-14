@@ -1,0 +1,28 @@
+import Image from "next/image";
+import { gameOrigin } from "@/shared/paintball-access";
+import Launch from "./Launch";
+import styles from "./preview.module.css";
+
+export const metadata = {
+  title: { absolute: "Family Paintball | Private preview" },
+  description: "Private browser play for invited parents.",
+  robots: { index: false, follow: false },
+  alternates: { canonical: "https://www.bodeebooks.com/play/family-paintball/" },
+};
+
+export default function PaintballPage() {
+  const enabled = Boolean(gameOrigin(process.env.PAINTBALL_GAME_ORIGIN))
+    && Boolean(process.env.PAINTBALL_PREVIEW_INVITES?.trim())
+    && (process.env.PAINTBALL_LAUNCH_KEY?.length ?? 0) >= 32;
+  return (
+    <section className={styles.field}>
+      <div className={styles.content}>
+        <h1><Image width={1720} height={410} src="/paintball-field_club_wordmark.png" alt="Family Paintball" priority /></h1>
+        <p className={styles.badge}>Private browser preview</p>
+        {enabled ? <Launch /> : <p>The browser preview is closed right now.</p>}
+        <p className={styles.note}>Play solo in Kestrel Island or practice against bots. The first load is about 87 MB. Progress stays in this browser.</p>
+        <p className={styles.note}>Joining a family LAN match? Open the QR code from <strong>Browser Play</strong> in the Windows lobby instead.</p>
+      </div>
+    </section>
+  );
+}
