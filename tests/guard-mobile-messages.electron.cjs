@@ -165,6 +165,7 @@ async function run() {
   assert.equal(await visible('.chore-summary'),true,'desktop keeps its chore summary');
   assert.equal(await visible('#cloud-abeka-parent-shortcut'),false,'Overview has no standing Abeka shortcut');
   await js('document.querySelector("[data-tab=reports]").click()');
+  await js('document.querySelector("[data-report=assessment]").click()');
   assert.equal(await visible('#tab-reports #cloud-abeka-parent-shortcut'),true,'desktop keeps Abeka access in Reports');
   await js('document.querySelector("[data-tab=overview]").click()');
   assert.equal(await visible('.monitor-card .chore-child-summary'),true,'desktop card details remain visible');
@@ -433,7 +434,7 @@ async function run() {
   assert.equal(await visible('#tab-overview .cloud-document-attention'),true,'unreviewed documents load without opening Documents or receiving a new message');
   await js('document.querySelector("#tab-overview .cloud-document-attention button").click()');
   await wait('document.querySelector("#tab-documents").classList.contains("active")');
-  assert.equal(await js('document.querySelectorAll("#tab-documents select")[1].value'),'pending');
+  assert.equal(await js('document.querySelector("#tab-documents select[aria-label=\\\"Review status\\\"]").value'),'pending');
   await js('document.querySelector(".cloud-document-card button").click()');await wait('!!document.querySelector(".cloud-document-dialog canvas")');
   await js('[...document.querySelectorAll(".cloud-document-dialog button")].find(b=>b.textContent==="Mark complete").click()');
   await wait('document.querySelector(".cloud-document-count").hidden');

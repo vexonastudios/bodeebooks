@@ -27,16 +27,17 @@ import { setupCloudMessages } from './cloud-messages.js?v=20261028-document-aler
 import { setupSongRequests } from './cloud-song-requests.js?v=20261101-collections1';
 import { setupCloudMobile } from './cloud-mobile.js?v=20261125-support-reply';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
-import { setupCloudRecords } from './cloud-records.js';
+import { setupCloudReports } from './cloud-reports.js';
+import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
 import { setupCloudGames } from './cloud-games-ui.js?v=20261030-game-unlock1';
 import { setupCloudLearningVideos } from './cloud-learning-videos-ui.js';
 import { setupCloudAssistant } from './cloud-assistant.js?v=20261125-parent-questions';
-import { setupCloudDailyQuestions } from './cloud-daily-questions.js';
-import { setupCloudPractice } from './cloud-practice.js';
-import { setupCloudGeography } from './cloud-geography.js';
-import { setupCloudSpanish } from './cloud-spanish.js';
+import { setupCloudDailyQuestions } from './cloud-daily-questions.js?v=20261214-reports1';
+import { setupCloudPractice } from './cloud-practice.js?v=20261214-reports1';
+import { setupCloudGeography } from './cloud-geography.js?v=20261214-reports1';
+import { setupCloudSpanish } from './cloud-spanish.js?v=20261214-reports1';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-review';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
 import { setupMonitoring } from './cloud-monitoring.js?v=20261125-report-locks';
@@ -46,7 +47,7 @@ import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';
 import { setupCloudPoems } from './cloud-poems.js?v=20261110-written1';
 import { setupCloudQuizzes } from './cloud-quizzes.js';
 import { setupCloudWorksheets } from './cloud-worksheets.js';
-import { setupCloudReading } from './cloud-reading.js';
+import { setupCloudReading } from './cloud-reading.js?v=20261214-reports1';
 import { setupCloudTyping } from './cloud-typing.js?v=20260911-controls1';
 import { setupCloudEconomy } from './cloud-economy.js?v=20261007-opening1';
 import { setupCloudLegacyArchive } from './cloud-legacy-archive.js';
@@ -88,9 +89,8 @@ function button(text, callback, className = 'btn btn-secondary') {
 function feedback(text, error = false) {
   parentActionFeedback().page(text,error);
 }
-function selectTab(id) {
+function selectTab(id, report) {
   quizletReview.update(id);
-  abekaAssessments.update(id);
   chores.setActive(id === 'chores');
   weeklyActivity.setActive(id === 'overview');
   approvedApps.setActive(id === 'apps');
@@ -108,8 +108,8 @@ function selectTab(id) {
   document.querySelectorAll('.tab-content').forEach(tab => tab.classList.toggle('active', tab.id === `tab-${id}`));
   activateSidebarGroupForItem(item);
   messaging.setActive(id === 'messages');
-  records.setActive(id);
-  reading.setActive(id === 'reports'); dailyQuestions.setActive(id === 'reports'); practice.setActive(id === 'reports'); geography.setActive(id === 'reports'); spanish.setActive(id === 'reports'); spelling.setActive(id === 'spelling');
+  reports.setActive(id, report);
+  spelling.setActive(id === 'spelling');
   coloringStudio.setActive(id === 'coloring-studio');
   whiteNoise.setActive(id === 'white-noise');
   screenshots.setActive(id === 'screenshots');
@@ -145,15 +145,13 @@ function showSnapshot() {
   approvedApps.updateIdentity();
   parentExitControls.render();
   quizletReview.update(currentTab);
-  abekaAssessments.update(currentTab);
   renderStudents();
   renderSubjects();
   dailyPlan.update();
   mainSchool.render();
   parentStart.update();
-  records.update();
+  reports.update();
   schoolReview.update();
-  reading.update(); dailyQuestions.update(); practice.update(); geography.update(); spanish.update();
   economy.update(); typing.update(snapshot.students);
   files.update(snapshot.students);
   documents.update();
@@ -165,7 +163,7 @@ function showSnapshot() {
   setControls();
 }
 const parentExitControls=setupParentExitControls({getSnapshot:()=>snapshot,mutate,node,button});
-const abekaAssessments=setupAbekaAssessments({getSnapshot:()=>snapshot,endpoint,node,button,navigate:selectTab,refreshOverview:refresh});
+const abekaAssessments=setupAbekaAssessments({getSnapshot:()=>snapshot,endpoint,node,button,navigate:()=>selectTab('reports','assessment'),refreshOverview:refresh});
 const quizletReview=setupQuizletReview({getSnapshot:()=>snapshot,endpoint,node,button});
 async function refresh() {
   if (inFlight || document.hidden) return inFlight;
@@ -474,6 +472,8 @@ const whiteNoise = setupWhiteNoise({ endpoint });
 const quizzes = setupCloudQuizzes();
 const worksheets = setupCloudWorksheets();
 const reading = setupCloudReading({ endpoint, getSnapshot: () => snapshot });
+const reports = setupCloudReports({ records, getSnapshot: () => snapshot, connectionNow: () => monitoring.connectionNow(), node, button,
+  learning: { reading, daily: dailyQuestions, practice, geography, spanish }, abekaAssessments });
 const typing = setupCloudTyping({ endpoint, mutate, editor, node, button });
 const economy = setupCloudEconomy({ endpoint, mutate, editor, field, node, button });
 const legacy = setupCloudLegacyArchive({ root: byId('cloud-legacy-import'), onApplied: refresh });
@@ -534,6 +534,7 @@ const connectionRefresh = createConnectionRefresh({
     if (!response.ok) throw new Error('Connection check unavailable');
     const status = await response.json(); signal.throwIfAborted();
     snapshot = applyConnectionStatus(snapshot, status);
+    reports.updateComputers();
     monitoring.render();
     renderComputers();
     screenshots.update(snapshot); setControls();

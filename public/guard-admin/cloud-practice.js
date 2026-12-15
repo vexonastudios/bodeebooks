@@ -1,12 +1,19 @@
+import { answerSummary } from './cloud-reports.js';
+
 export function setupCloudPractice({endpoint,getSnapshot}){
   const root=document.getElementById('cloud-practice-reports'),node=(tag,text='')=>{const element=document.createElement(tag);element.textContent=text;return element;};
   const selector=node('select'),module=node('select'),refresh=node('button','Refresh practice results'),status=node('p'),history=node('div');
   selector.className=module.className='admin-select';selector.setAttribute('aria-label','Practice student');module.setAttribute('aria-label','Practice module');refresh.className='btn btn-secondary';status.setAttribute('role','status');
   for(const[value,label]of [['','Both modules'],['logic','Logic Lab'],['words','Confused Words']]){const option=node('option',label);option.value=value;module.append(option);}
-  root.append(node('h2','Logic Lab & Confused Words'),selector,module,refresh,status,history);
+  const toolbar = node('div'); toolbar.className = 'cloud-report-toolbar'; toolbar.append(selector,module,refresh);
+  root.append(node('h2','Logic Lab & Confused Words'),toolbar,status,history);
   let active=false,busy=false,generation=0,offset=0;
   async function load(){
-    if(!active||busy)return;busy=true;refresh.disabled=true;const epoch=generation;
+    if (!active) return;
+    history.replaceChildren();
+    status.textContent = 'Loading practice results…';
+    if (busy) return;
+    busy = true;refresh.disabled=true;const epoch=generation;
     try{
       const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list-practice',studentId:selector.value||null,module:module.value||null,offset})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||'Practice results could not connect.');if(!active||epoch!==generation)return;
@@ -18,14 +25,14 @@ export function setupCloudPractice({endpoint,getSnapshot}){
           history.append(detail);continue;
         }
         const selection=answer.kind==='words'?answer.selection:Array.isArray(answer.selection)?answer.selection.map(id=>question.parts.find(part=>String(part.id)===id)?.text||id).join(' → '):question.options[answer.selection]?.text;
-        detail.append(node('summary',`${answer.name} · ${answer.practice_date} · ${answer.kind==='logic'?'Logic Lab':'Confused Words'} · ${answer.correct?'Correct':'Practice'} · ${answer.coins} coins`),node('p',question.scenario||question.sentence),node('p',question.question||question.prompt||''),node('p',`Selected: ${selection}`),node('p',`Saved ${new Date(answer.created_at).toLocaleString()}`));
+        detail.append(answerSummary(answer, answer.kind === 'logic' ? 'Logic Lab' : 'Confused Words'),node('p',question.scenario||question.sentence),node('p',question.question||question.prompt||''),node('p',`Selected: ${selection}`),node('p',`Saved ${new Date(answer.created_at).toLocaleString()}`));
         if(answer.kind==='words')detail.append(node('p',`Correct word: ${question.answer}`),node('p',question.tip?.rule||''));
         else if(question.type==='build-chain')detail.append(node('p',`Correct order: ${question.correctOrder.map(id=>question.parts.find(part=>String(part.id)===String(id))?.text||id).join(' → ')}`));
         else for(const option of question.options.filter(option=>option.isCorrect))detail.append(node('p',`Correct answer: ${option.text}`),node('p',option.feedback||''));
         history.append(detail);
       }
       for(const[label,page]of [['Newer practice results',offset-50],['Older practice results',offset+50]]){if(page<0||page>offset&&data.answers.length<=50)continue;const button=node('button',label);button.className='btn btn-secondary';button.onclick=()=>{offset=page;generation++;void load();};history.append(button);}
-      status.textContent=`${data.answers.length?'Practice results are connected.':'No practice results recorded.'} ${data.includesLanHistory?'Original Admin history is connected for imported children. Recorded historical coins were not awarded again.':'Earlier practice history still awaits transfer.'}`;
+      status.textContent = data.answers.length ? 'Select an entry to see the answers.' : 'No practice results recorded.';
     }catch(error){if(active&&epoch===generation){history.replaceChildren();status.textContent=error.message;}}
     finally{busy=false;refresh.disabled=false;if(active&&epoch!==generation)void load();}
   }

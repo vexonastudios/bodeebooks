@@ -34,15 +34,17 @@ export function setupCloudReading({ endpoint, getSnapshot }) {
     } catch (error) { if (current(studentId, epoch) && historyEpoch === historyGeneration) { history.replaceChildren(); status.textContent = error.message; } }
   }
   async function load() {
-    if (!active || !selector.value || busy) return;
+    if (!active) return;
+    status.textContent = selector.value ? 'Loading reading logs…' : 'Add a child to see reading logs.';
+    if (!selector.value || busy) return;
     const studentId = selector.value, epoch = generation;
     busy = true; refresh.disabled = true; historyGeneration++; books.replaceChildren(); history.replaceChildren(); wallet.textContent = '';
     try {
       const value = await request('list-reading', { studentId });
       if (!current(studentId, epoch)) return;
-      status.textContent = 'Cloud reading records. Earlier LAN history has not been imported.';
+      status.textContent = 'Select a book to review reading sessions.';
       wallet.textContent = value.wallet.initialized ? `${value.wallet.balance} coins available · ${value.wallet.totalEarned} earned in total` : `${value.wallet.cloudEarned} coins earned in cloud Reading. Earlier wallet balance awaits reconciliation.`;
-      if (!value.books.length) books.append(node('p', 'No cloud books recorded for this child.'));
+      if (!value.books.length) books.append(node('p', 'No books recorded for this child.'));
       for (const book of value.books) {
         const row = node('div'); row.className = 'cloud-panel';
         row.append(node('h3', `${book.emoji} ${book.title}`), node('p', `${book.author || 'Author not recorded'} · ${book.pages_read}${book.total_pages ? ` / ${book.total_pages}` : ''} pages · ${book.status}`));

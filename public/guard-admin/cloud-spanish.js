@@ -14,6 +14,7 @@ export function setupCloudSpanish({ endpoint, getSnapshot }) {
   }
   async function load() {
     const epoch = ++generation;
+    content.replaceChildren();
     if (!active || !selector.value) { content.replaceChildren(); status.textContent = 'Choose a child to see Spanish progress.'; return; }
     refresh.disabled = true; status.textContent = 'Loading saved Spanish progress…';
     try {
@@ -26,10 +27,10 @@ export function setupCloudSpanish({ endpoint, getSnapshot }) {
       const header = node('tr'); for (const label of ['Lesson', 'Status', 'Best accuracy']) header.append(node('th', label)); table.append(header);
       for (const lesson of data.lessons) { const row = node('tr'); row.append(node('td', lesson.title), node('td', lesson.completed_today ? 'Completed today' : lesson.completed ? 'Completed' : lesson.locked ? 'Upcoming' : 'Ready'), node('td', lesson.completed ? Math.round(lesson.best_accuracy * 100) + '%' : '—')); table.append(row); }
       content.append(table);
-      status.textContent = 'Showing saved Spanish progress.';
+      status.textContent = '';
     } catch (error) { if (active && epoch === generation) { content.replaceChildren(); status.textContent = error.message; } }
     finally { if (epoch === generation) refresh.disabled = false; }
   }
   selector.onchange = load; refresh.onclick = load;
-  return { update, setActive(value) { active = value; generation++; if (value) { update(); void load(); } } };
+  return { update, setActive(value) { active = value; generation++; refresh.disabled = false; if (value) { update(); void load(); } } };
 }

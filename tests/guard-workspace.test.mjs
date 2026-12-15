@@ -60,8 +60,15 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261214-apps2/);
+  assert.match(html, /cloud-workspace\.js\?v=20261214-reports1/);
   const workspace = fs.readFileSync('public/guard-admin/cloud-workspace.js','utf8');
+  assert.match(html, /cloud-reports\.css\?v=20261214-reports1/);
+  assert.match(workspace, /cloud-records\.js\?v=20261214-reports1/);
+  for (const id of ['cloud-report-picker','cloud-report-toggle','cloud-reports-filters','cloud-report-export',
+    'cloud-time-reports','cloud-computer-reports','cloud-assessment-reports','cloud-reading-reports',
+    'cloud-daily-reports','cloud-practice-reports','cloud-geography-reports','cloud-spanish-reports']) {
+    assert.equal(html.split('id="' + id + '"').length, 2, 'one Reports control or panel for ' + id);
+  }
   assert.match(workspace, /cloud-approved-apps\.js\?v=20261214-apps2/);
   assert.match(workspace, /cloud-push-client\.js\?v=20261214-apps2/);
   assert.match(workspace, /approvedApps\.scanSignal\(hint\.studentId\)/);
@@ -459,7 +466,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261214-apps2/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261214-reports1/, 'current controls replace an already-versioned generated bundle');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
 });

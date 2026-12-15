@@ -1,13 +1,39 @@
-import { schoolReportCsv, localDate, reportDefaults } from './cloud-records-model.js';
+import { schoolReportCsv, localDate } from './cloud-records-model.js';
+import { renderSchoolTime } from './cloud-reports.js';
 import { createGradeEditor, gradebookIcon, gradebookIcons, gradebookButton } from './cloud-grade-editor.js';
 import { addGradeScan } from './cloud-grade-scan.js';
 
 export function setupCloudRecords({ endpoint, getSnapshot, mutate, editor, field, selectField, node, button, setControls, onStudentChange = () => {}, onGradeSaved = () => {} }) {
   const byId = id => document.getElementById(id);
+  const range = byId('cloud-report-range'), filters = byId('cloud-reports-filters');
+  const toggle = byId('cloud-report-toggle');
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+  });
+  function showSelection() {
+    byId('cloud-report-selection').textContent = [filters.elements.studentId, filters.elements.subjectId]
+      .filter(select => select.value).map(select => select.selectedOptions[0].textContent).join(' · ');
+  }
+  function chooseDates() {
+    if (range.value === 'custom') return;
+    const end = localDate(getSnapshot().rules.schedule.timeZone);
+    filters.elements.start.value = new Date(Date.parse(end) - (Number(range.value) - 1) * 86400000).toISOString().slice(0, 10);
+    filters.elements.end.value = end;
+  }
   let active = '', report = null, gradePage = null, generation = 0, controller = null, initialized = false;
   const formData = kind => Object.fromEntries(new FormData(byId(`cloud-${kind}-filters`)));
   function status(kind, message) { byId(`cloud-${kind}-status`).textContent = message; }
   async function load(kind, before = null) {
+    if (kind === 'reports') {
+      if (!initialized) return;
+      chooseDates();
+      showSelection();
+      const { start, end } = formData(kind);
+      if (!start || !end || start > end || Date.parse(end) - Date.parse(start) >= 366 * 86400000) {
+        status(kind, 'Choose up to 366 days. The end date must be on or after the start date.');
+        return;
+      }
+    }
     if (kind === 'grades') {
       const filters = formData(kind);
       if (Boolean(filters.start) !== Boolean(filters.end)) { status(kind, 'Choose both a From and Through date, or clear the dates to see all grades.'); return; }
@@ -18,14 +44,14 @@ export function setupCloudRecords({ endpoint, getSnapshot, mutate, editor, field
     byId(`cloud-${kind}-results`).replaceChildren();
     if (kind === 'reports') { report = null; byId('cloud-report-export').disabled = true; }
     else { gradePage = null; byId('cloud-grades-older').disabled = true; }
-    status(kind, 'Loading saved cloud records…');
+    status(kind, kind === 'reports' ? 'Loading school time…' : 'Loading saved cloud records…');
     try {
       const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: kind === 'grades' ? 'list-grades' : 'school-report', ...formData(kind), before }) });
       const data = await response.json();
       if (turn !== generation) return;
       if (!response.ok) throw new Error(data.error || 'School records could not load.');
-      if (kind === 'reports') { report = data; renderReport(); }
+      if (kind === 'reports') { report = data; renderSchoolTime(report, node, table); }
       else { gradePage = data; renderGrades(); }
     } catch (error) {
       if (turn === generation) status(kind, `${error.name === 'AbortError' ? 'The request timed out.' : error.message} Your saved records have not been removed. Try Refresh.`);
@@ -37,12 +63,6 @@ export function setupCloudRecords({ endpoint, getSnapshot, mutate, editor, field
     head.append(tr); result.append(head, body); wrap.append(result);
     for (const cells of rows) { const row = node('tr'); for (const value of cells) { const cell = node('td'); if (value instanceof Node) cell.append(value); else cell.textContent = String(value); row.append(cell); } body.append(row); }
     return wrap;
-  }
-  function renderReport() {
-    const total = report.rows.reduce((sum, row) => sum + row.seconds, 0);
-    status('reports', `${report.start} through ${report.end} · ${report.timeZone} · ${(total / 60).toFixed(1)} minutes received${report.truncated ? ' (partial result — over 1,000 rows; narrow the filters before exporting)' : ''}. Offline work appears after the child reconnects. ${report.rows.some(row => row.includes_lan_history) ? 'Includes imported original time, counted once per subject and day. ' : ''}Lesson completion is reviewed separately.`);
-    byId('cloud-report-export').disabled = report.truncated;
-    byId('cloud-reports-results').replaceChildren(report.rows.length ? table(['Date', 'Student', 'Subject', 'Received time'], report.rows.map(row => [row.date, row.student_name, row.subject_name, `${Math.floor(row.seconds / 60)}m ${row.seconds % 60}s`])) : node('p', 'cloud-panel', 'No received school time matches these filters.'));
   }
   function renderGrades() {
     const students = getSnapshot()?.students || [];
@@ -115,8 +135,7 @@ export function setupCloudRecords({ endpoint, getSnapshot, mutate, editor, field
     const subjects = byId('cloud-reports-filters').elements.subjectId;
     if (subjects !== document.activeElement) fillSelect(subjects, [{ value: '', label: 'All subjects' }, ...snapshot.rules.subjects.map(subject => ({ value: subject.id, label: subject.title }))]);
     if (!initialized) {
-      const defaults = reportDefaults(snapshot.rules.schedule.timeZone);
-      for (const [name, value] of Object.entries(defaults)) byId('cloud-reports-filters').elements[name].value = value;
+      chooseDates();
       initialized = true;
       if (['grades', 'reports'].includes(active)) load(active);
     }
@@ -127,9 +146,18 @@ export function setupCloudRecords({ endpoint, getSnapshot, mutate, editor, field
       ++generation; controller?.abort();
       if (kind === 'reports') { report = null; byId('cloud-report-export').disabled = true; }
       else { gradePage = null; byId('cloud-grades-older').disabled = true; }
-      byId(`cloud-${kind}-results`).replaceChildren(); status(kind, 'Filters changed. Select Refresh to load matching records.');
+      byId(`cloud-${kind}-results`).replaceChildren();
+      status(kind, kind === 'reports' && range.value === 'custom' ? 'Choose up to 366 days, then select Apply.' : 'Filters changed. Select Refresh to load matching records.');
     });
   }
+  filters.addEventListener('change', event => {
+    showSelection();
+    const custom = range.value === 'custom';
+    filters.querySelector('.report-dates').hidden = !custom;
+    filters.querySelector('button span').textContent = custom ? 'Apply' : 'Refresh';
+    if (event.target === range && custom) filters.elements.start.focus();
+    if (!custom && event.target.tagName === 'SELECT') load('reports');
+  });
   byId('cloud-add-grade').addEventListener('click', () => editGrade());
   byId('cloud-grades-filters').elements.studentId.addEventListener('change', () => { onStudentChange(formData('grades').studentId); load('grades'); });
   byId('cloud-grades-clear')?.addEventListener('click', () => { for (const name of ['start','end']) byId('cloud-grades-filters').elements[name].value = ''; load('grades'); });
