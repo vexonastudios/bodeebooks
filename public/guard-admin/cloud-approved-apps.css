@@ -62,7 +62,7 @@
 #tab-apps .review .btn { background: #f5b75414; border-color: #f5b75466; color: #ffda9e; }
 #tab-apps .cloud-app-card:is(.game, .review) h2 { margin-bottom: 16px; }
 #tab-apps .cloud-app-review {
-  width: min(440px, calc(100vw - 32px)); max-height: 90dvh; overflow: auto; box-sizing: border-box;
+  width: min(510px, calc(100vw - 32px)); max-height: 90dvh; overflow: auto; box-sizing: border-box;
   padding: 22px; color: #f2f2ff; background: #171728; border: 1px solid #494660; border-radius: 18px;
   margin: auto; overflow-wrap: anywhere; line-height: 1.5;
 }
@@ -106,3 +106,25 @@
 #tab-apps .cloud-apps-reason { margin: 6px 0 0; color: #e1c697; font-size: 14px; line-height: 1.5; }
 #tab-apps .cloud-app-card.available .btn { background: #2f6966; color: white; }
 #tab-apps .cloud-app-card.available .btn:hover { background: #337b6a; }
+
+#tab-apps .cloud-app-trust { background: #e9a63a12; border: 1px solid #d19e5252; color: #ffdda1; margin: 14px 0; padding: 12px; font-size: 14px; border-radius: 12px; }
+#tab-apps .cloud-app-trust b { display: block; margin-bottom: 4px; }
+#tab-apps .cloud-app-days { border: 0; padding: 0; margin: 16px 0 8px; min-width: 0; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+#tab-apps .cloud-app-days legend { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+#tab-apps .cloud-app-days label { position: relative; display: block; cursor: pointer; margin: 0; }
+#tab-apps .cloud-app-days input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#tab-apps .cloud-app-days span { font-size: 13px; display: grid; place-items: center; min-height: 42px; border-radius: 9px; border: 1px solid #555574; color: #babacf; }
+#tab-apps .cloud-app-days :checked + span { background: #363160; border-color: #b2a3fa; color: white; font-weight: 700; }
+#tab-apps .cloud-app-days :focus-visible + span { outline: 2px solid #64dcc9; outline-offset: 1px; }
+#tab-apps .cloud-app-option { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; cursor: pointer; font-size: 15px; }
+#tab-apps .cloud-app-option input { width: 20px; height: 20px; accent-color: #b6a6ff; margin: 0; }
+#tab-apps .cloud-app-hours:not([hidden]) { display: flex; gap: 10px; }
+#tab-apps .cloud-app-hours label { flex: 1; min-width: 0; color: #cacae5; font-size: 14px; }
+#tab-apps .cloud-app-hours input { display: block; margin: 4px 0; width: 100%; min-width: 0; min-height: 44px; padding: 6px; box-sizing: border-box; color-scheme: dark; background: #101020; border: 1px solid #555574; border-radius: 9px; color: white; font-size: 16px; }
+#tab-apps .cloud-app-review .cloud-app-when, #tab-apps .cloud-app-card .cloud-app-when { margin: 8px 0 14px; color: #91e7cf; font-weight: 600; font-size: 14px; line-height: 1.45; }
+#tab-apps .approved .btn:not(.cloud-app-remove) { color: #cbfff2; background: #258f772b; border-color: #439c88; }
+#tab-apps .approved .btn + .btn { margin-top: 8px; }
+@media (max-width: 420px) {
+  #tab-apps .cloud-app-review { padding: 14px; width: calc(100vw - 20px); }
+  #tab-apps .cloud-app-days span { font-size: 12px; }
+}

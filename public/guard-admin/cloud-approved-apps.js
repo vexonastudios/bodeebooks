@@ -35,8 +35,27 @@ function publisherName(publisher) {
 // A shortcut can be "BodeeBuilder.exe" even if the parent types "Bodee Builder".
 const searchText = value => value.normalize('NFKD').toLowerCase().replace(/[\p{M}\s._-]/gu, '');
 
-const reviewable = app => app.signature_valid === false && app.review_build === 'antigravity-ide-2.10.0-x64'
+const referenceIde = app => app.signature_valid === false && app.review_build === 'antigravity-ide-2.10.0-x64'
   && app.executable === 'Antigravity IDE.exe';
+
+const reviewable = app => referenceIde(app) || (app.signature_valid === false && app.parent_reviewable === true);
+const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const timeFormat = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'});
+function displayTime(value) {
+  const [hour,minute] = value.split(':').map(Number);
+  return timeFormat.format(Date.UTC(2000,0,1,hour,minute));
+}
+function scheduleText(schedule, computer) {
+  const {days:allowed, start, end, afterSchool} = schedule || {};
+  const when = !allowed || allowed.length === 7 ? 'Every day' : allowed.map(d => days[d]).join(', ');
+  return [when, start ? displayTime(start) + '–' + displayTime(end) : !afterSchool && 'All day', afterSchool && 'After required schoolwork on school days',
+    schedule && computer.time_zone].filter(Boolean).join(' · ');
+}
+function needsUpdate(computer,app,schedule) {
+  const version = (computer.app_version || '').split('.').map(Number);
+  const capable = version[0]>1 || (version[0]===1 && (version[1]>2 || (version[1]===2 && version[2]>=368)));
+  return !capable && (schedule || app.parent_reviewable && !referenceIde(app));
+}
 
 export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
   const root = document.getElementById('tab-apps');
@@ -61,7 +80,7 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
   }
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/guard-admin/cloud-approved-apps.css?v=20261214-apps3';
+  style.href = '/guard-admin/cloud-approved-apps.css?v=20261215-access1';
   document.head.append(style);
   const header = node('div', '', 'tab-header');
   const refresh = button('Refresh', 'refresh-cw');
@@ -226,28 +245,91 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
   }
 
   function review(app, computer) {
-    if (busy || !active || app.approved || !reviewable(app)) return;
+    if (busy || !active || (!app.signature_valid && !reviewable(app))) return;
+    if (data.accessVersion !== 1) {
+      status.textContent = 'Refresh the dashboard to load access settings before approving.';
+      status.scrollIntoView({block:'nearest'});
+      return;
+    }
     const dialog = node('dialog', '', 'cloud-app-review');
     dialog.setAttribute('aria-labelledby', 'cloud-app-review-title');
-    const title = node('h2', 'Approve Antigravity IDE 2.10.0?');
+    const title = node('h2', referenceIde(app) ? 'Antigravity IDE 2.10.0' : app.name);
     title.id = 'cloud-app-review-title';
-    const cancel = button('Cancel', 'x');
-    const confirm = button('Approve this version', 'check');
+    dialog.append(title, node('strong', computer.student_name + ' · ' + computer.computer_name));
+    if (!app.signature_valid) {
+      const warning = node('div', '', 'cloud-app-trust');
+      warning.append(node('b', 'Unverified publisher · ' + app.executable),
+        node('div', 'This app can run code, read files and go online outside school filters. Approve only if you trust it. Updates need review.'));
+      dialog.append(warning);
+    }
+    const saved = app.access_schedule;
+    const picker = node('fieldset', '', 'cloud-app-days');
+    picker.append(node('legend', 'Allowed days'));
+    const checks = days.map((day,i) => {
+      const label = node('label'), check = node('input');
+      check.type = 'checkbox';
+      check.checked = !saved || saved.days.includes(i);
+      label.append(check, node('span',day));
+      picker.append(label);
+      return check;
+    });
+    function option(label,checked) {
+      const row = node('label','','cloud-app-option'), check = node('input');
+      check.type = 'checkbox';
+      check.checked = !!checked;
+      row.append(check,node('span',label));
+      dialog.append(row);
+      return check;
+    }
+    dialog.append(picker);
+    const restricted = option('Set start and end times',saved?.start);
+    const hours = node('div','','cloud-app-hours');
+    function clock(label,value) {
+      const row = node('label',label), field = node('input');
+      field.type='time';
+      field.value=value;
+      row.append(field);
+      hours.append(row);
+      return field;
+    }
+    const start = clock('From',saved?.start || '15:00'), end = clock('Until',saved?.end || '18:00');
+    dialog.append(hours);
+    const school = option('Finish required schoolwork first',saved?.afterSchool);
+    const summary = node('div','','cloud-app-when');
+    summary.setAttribute('role','status');
+    const cancel = button('Cancel','x'), confirm = button(app.approved ? 'Save access' : 'Approve this version','check');
     cancel.autofocus = true;
     confirm.className = 'btn btn-primary';
-    const actions = node('div', '', 'cloud-app-review-actions');
-    actions.append(cancel, confirm);
-    dialog.append(title, node('strong', computer.student_name + ' · ' + computer.computer_name),
-      node('p', 'Windows couldn’t verify the publisher. This editor can run code, access files and use the internet outside school web filters.'),
-      node('p', 'Only approve it if you trust this installation. Approval applies to this copy only. Updates need a new review.'), actions);
+    const actions = node('div','','cloud-app-review-actions');
+    actions.append(cancel,confirm);
+    dialog.append(summary,node('p','On the PC, choose Apps → Open. If Apps is already open, choose Refresh approvals first. Parent locks still apply.'),actions);
+    let schedule;
+    function update() {
+      hours.hidden = !restricted.checked;
+      const allowed = checks.flatMap((check,i) => check.checked ? [i] : []);
+      const error = !allowed.length ? 'Choose at least one day.' :
+        restricted.checked && (!start.value || !end.value || start.value >= end.value) ? 'Choose an end time later on the same day.' : '';
+      confirm.disabled = !!error;
+      schedule = allowed.length === 7 && !restricted.checked && !school.checked ? null :
+        {days:allowed,start:restricted.checked ? start.value : null,end:restricted.checked ? end.value : null,afterSchool:school.checked};
+      summary.textContent = error || scheduleText(schedule,computer) +
+        (needsUpdate(computer,app,schedule) ? ' · Needs BodeeGuard 1.2.368 or later on this PC.' : '');
+    }
+    dialog.oninput = update;
+    update();
     cancel.onclick = () => dialog.close();
     confirm.onclick = () => {
+      update();
+      if (confirm.disabled) return;
       dialog.close();
-      if (!active || busy || selected() !== computer || !data.apps.includes(app)) {
+      const pc = selected();
+      const latest = data.apps.find(row => row.device_id === computer.id && row.student_id === computer.student_id && row.id === app.id);
+      if (!active || busy || pc?.id !== computer.id || pc.student_id !== computer.student_id ||
+          !latest || latest.revision !== app.revision || latest.sha256 !== app.sha256 || pc.time_zone !== computer.time_zone) {
         status.textContent = 'The app list changed. Review the latest scan before approving.';
         return;
       }
-      void toggle(app, computer, app.review_build);
+      void saveAccess(latest,pc,true,schedule);
     };
     dialog.addEventListener('close', () => dialog.remove(), {once:true});
     root.append(dialog);
@@ -255,21 +337,27 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
     dialog.showModal();
   }
 
-  async function toggle(app, computer, reviewBuild = '') {
-    if (busy || !active || selected() !== computer || (!app.approved && !app.signature_valid
-        && !(reviewable(app) && reviewBuild === app.review_build))) return;
+  async function saveAccess(app, computer, approve, schedule) {
+    if (busy || !active || selected() !== computer || (approve && !app.signature_valid && !reviewable(app))) return;
+    const reviewBuild = referenceIde(app) ? app.review_build : app.parent_reviewable ? 'parent-exe-v1' : '';
     setBusy(true);
     try {
       const result = await call({
         operation: 'approve', id: app.id, deviceId: computer.id, studentId: computer.student_id,
-        sha256: app.sha256, revision: app.revision, approved: !app.approved,
-        ...(reviewBuild && !app.approved ? {reviewBuild} : {})
+        sha256: app.sha256, revision: app.revision, approved: approve,
+        ...(approve ? {accessSchedule:schedule} : {}),
+        ...(reviewBuild && approve ? {reviewBuild} : {})
       });
       app.approved = result.approved;
+      if (approve) app.access_schedule = result.access_schedule;
       app.revision = result.revision;
       if (result.updated_at) app.updated_at = result.updated_at;
       render();
-      status.textContent = (app.approved ? 'Approved ' : 'Removed approval for ') + app.name + ' on ' + computer.computer_name + '. Refresh approvals on that computer.';
+      status.textContent = app.approved
+        ? app.name + ' approved for ' + computer.student_name + ' · ' + scheduleText(app.access_schedule,computer) +
+          (needsUpdate(computer,app,app.access_schedule) ? '. Update BodeeGuard on this computer first.' : '') +
+          ' On ' + computer.computer_name + ', choose Apps → Open. If Apps is already open, refresh approvals first.'
+        : 'Removed approval for ' + app.name + ' on ' + computer.computer_name + '.';
       status.focus({preventScroll: true});
       status.scrollIntoView({block: 'nearest'});
     } catch (error) {
@@ -290,10 +378,10 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
     if (kind !== 'available') {
       const badge = node('span', '', 'cloud-app-badge');
       badge.append(icon(approved ? 'circle-check' : game ? 'gamepad-2' : 'circle-alert'),
-        document.createTextNode(approved ? 'Approved' : game ? 'Game time applies' : needsReview ? 'Unsigned app' : 'Signature required'));
+        document.createTextNode(approved ? 'Approved' : game ? 'Game time applies' : needsReview ? 'Unverified publisher' : 'Restricted tool'));
       card.append(badge);
     }
-    card.append(node('h2', needsReview ? 'Antigravity IDE 2.10.0' : app.name));
+    card.append(node('h2', referenceIde(app) ? 'Antigravity IDE 2.10.0' : app.name));
     if (game) {
       const action = button('Manage in Family Games', 'arrow-right');
       action.disabled = busy;
@@ -310,16 +398,24 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
       publisher.append(icon('shield-check'), document.createTextNode(publisherName(app.publisher) || 'Verified Windows signature'));
       card.append(publisher);
     }
-    if (approved && needsReview) card.append(node('p', 'Unsigned · This version only', 'cloud-app-publisher'));
-    if (!approved && !needsReview && !ready && /^Antigravity IDE\.exe$/i.test(app.executable)) {
-      card.append(node('p', 'No matching build found. Update BodeeGuard and scan again. Review supports the standard Antigravity IDE 2.10.0 (x64) installation.'));
+    if (approved) {
+      if (needsReview) card.append(node('p','Unverified publisher · This version only','cloud-app-publisher'));
+      card.append(node('p',scheduleText(app.access_schedule,computer),'cloud-app-when'));
+      if (needsUpdate(computer,app,app.access_schedule)) card.append(node('p','Update this PC to BodeeGuard 1.2.368 or later.'));
+      if ((ready || needsReview) && !app.family_game && data.accessVersion === 1) {
+        const edit = button('Edit access','calendar-clock');
+        edit.setAttribute('aria-label','Edit access · ' + app.name);
+        edit.onclick = () => review(app,computer);
+        card.append(edit);
+      }
     }
     if (approved || ready || needsReview) {
       const action = button(approved ? 'Remove approval' : needsReview ? 'Review & approve' : 'Approve for this computer',
         approved ? 'circle-minus' : needsReview ? 'shield-alert' : 'plus');
       action.disabled = busy;
       action.setAttribute('aria-label', action.textContent + ' · ' + app.name);
-      action.onclick = () => needsReview && !approved ? review(app, computer) : void toggle(app, computer);
+      action.classList.toggle('cloud-app-remove', approved);
+      action.onclick = () => approved ? void saveAccess(app,computer,false) : review(app,computer);
       card.append(action);
     }
     return card;
@@ -335,15 +431,14 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
       return;
     }
     const apps = data.apps.filter(app => app.device_id === computer.id && app.student_id === computer.student_id);
-    hint.textContent = 'Approvals apply only to this child and computer.';
+    hint.textContent = 'Choose days and hours for each app. On this PC, look under Apps.';
     const query = searchText(search.value);
     const groups = {approved: [], available: [], review: [], games: [], unsigned: [], tools: []};
     for (const app of apps) {
       if (query && ![app.name, app.executable, app.signature_valid && publisherName(app.publisher)]
         .some(value => value && searchText(value).includes(query))) continue;
       // Already approved tools must remain visible so parents can revoke them.
-      const group = app.approved ? 'approved' : app.family_game ? 'games' : reviewable(app) ? 'review'
-        : isTool(app) ? 'tools' : app.signature_valid ? 'available' : 'unsigned';
+      const group = app.approved ? 'approved' : app.family_game ? 'games' : isTool(app) ? 'tools' : reviewable(app) ? 'review' : app.signature_valid ? 'available' : 'unsigned';
       groups[group].push(app);
     }
     const total = Object.values(groups).reduce((n, rows) => n + rows.length, 0);
@@ -382,7 +477,7 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
       } else if (key === 'review') {
         section.append(node('p', 'Approve this version for ' + computer.student_name + ' only if you trust the installation.', 'cloud-apps-reason'));
       } else if ((tools || key === 'unsigned') && rows.some(row => !row.signature_valid)) {
-        section.append(node('p', 'Windows couldn’t verify the publisher. Install a signed copy and scan again, or check the app’s requirements below.', 'cloud-apps-reason'));
+        section.append(node('p', 'Some Windows utilities and installers can’t be approved here.', 'cloud-apps-reason'));
       }
       const grid = node('div', '', 'cloud-apps-grid');
       for (const app of rows.sort((a,b) => a.name.localeCompare(b.name))) grid.append(appCard(app, computer));

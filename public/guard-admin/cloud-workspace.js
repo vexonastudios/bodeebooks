@@ -15,7 +15,7 @@ import { createConnectionRefresh } from './cloud-connection-refresh.js?v=2026111
 import { setupDailyPlan } from './cloud-daily-plan.js';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
-import { setupApprovedApps } from './cloud-approved-apps.js?v=20261214-apps3';
+import { setupApprovedApps } from './cloud-approved-apps.js?v=20261215-access1';
 import { setupCloudChores } from './cloud-chores.js?v=20261212-refunds';
 import { studentAvatar, editStudentProfile, profileIcon, confirmStudentDeletion } from './cloud-student-profile.js?v=20261007-avatar1';
 import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
