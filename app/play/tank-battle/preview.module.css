@@ -12,7 +12,7 @@
   position: absolute;
   z-index: -1;
   right: 0;
-  top: 50%;
+  top: min(50%, max(350px, 44svh));
   transform: translateY(-50%);
   /* Leave room for the login and keep the two vehicles in frame. */
   width: min(100%, calc(142% - 722px), 244svh);
@@ -23,7 +23,7 @@
   mask-image: linear-gradient(transparent, black 16%, black 82%, transparent);
 }
 .content { max-width: 430px; font-size: 17px; line-height: 1.5; }
-.content h1 { margin: 0; font-size: clamp(40px,7vw,64px); font-weight: 900; letter-spacing: -.04em; }
+.content > h1 { margin: 0; font-size: clamp(40px,7vw,64px); font-weight: 900; letter-spacing: -.04em; }
 .badge { margin: 26px 0 12px; color: #7df8e0; letter-spacing: .14em; font-size: 13px; font-weight: 800; text-transform: uppercase; }
 .intro { margin: 0 0 20px; }
 .actions { display: flex; align-items: center; gap: 22px; margin-top: 20px; }
@@ -49,5 +49,5 @@
     mask-image: linear-gradient(black 60%, transparent 99%);
   }
   .content { margin: auto; }
-  .content h1 { text-shadow: 0 2px 16px #041021; }
+  .content > h1 { text-shadow: 0 2px 16px #041021; }
 }
