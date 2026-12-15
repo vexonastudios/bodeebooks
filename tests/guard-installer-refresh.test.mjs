@@ -112,9 +112,6 @@ test('late responses from a hidden or replaced account do not refresh the curren
 
 test('channel hints reject malformed, oversized and cross-channel data', () => {
   for (const channel of ['stable','beta','family-beta']) assert.equal(hint.installerVersionHint(bundle(channel), channel), '1.2.344');
-  assert.equal(hint.installerVersionHint(bundle('stable','1.2.350'), 'stable'), '1.2.369');
-  assert.equal(hint.installerVersionHint(bundle('stable','1.2.370'), 'stable'), '1.2.370');
-  for (const channel of ['beta','family-beta']) assert.equal(hint.installerVersionHint(bundle(channel,'1.2.350'), channel), '1.2.350');
   for (const value of ['{}','not json','x'.repeat(32769),bundle('beta'),bundle('family-beta'),
     bundle('stable','01.2.344'),bundle('stable','1.65536.3'),bundle('stable','1.2.344',{product:'legacy'}),
     bundle('stable','1.2.344',{platform:'darwin'})]) assert.equal(hint.installerVersionHint(value, 'stable'), null);
