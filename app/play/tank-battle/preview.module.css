@@ -1,9 +1,26 @@
 .field {
   color: #f7fbff;
-  background: linear-gradient(90deg, #041021 0%, #07172bf5 32%, #07172b14 85%),
-    url("/guard-admin/family-games/v1/tank-battle.webp") center right / cover no-repeat #07172b;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #061426;
   min-height: 85svh;
   padding: clamp(36px, 5vw, 80px) clamp(16px, 8vw, 128px);
+}
+.field::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  /* Leave room for the login and keep the two vehicles in frame. */
+  width: min(100%, calc(142% - 722px), 244svh);
+  aspect-ratio: 1672 / 941;
+  background:
+    linear-gradient(90deg, #061426, #061426ed 21%, #06142670 32%, transparent 50%),
+    url("/guard-admin/family-games/v1/tank-battle-prokhorovka.webp") center / cover;
+  mask-image: linear-gradient(transparent, black 16%, black 82%, transparent);
 }
 .content { max-width: 430px; font-size: 17px; line-height: 1.5; }
 .content h1 { margin: 0; font-size: clamp(40px,7vw,64px); font-weight: 900; letter-spacing: -.04em; }
@@ -21,7 +38,16 @@
 .home a { display:block; padding:14px; margin-top:14px; font-weight:800; color:#102331; background:#ffd477; border-radius:9px; text-align:center; overflow-wrap:anywhere; }
 .home a:hover { background:#ffecbe; }
 .note { font-size: 15px; color: #d3e3ee; margin-top: 17px; }
-@media(max-width: 760px) {
-  .field { background-image: linear-gradient(#07172bd9,#07172bf7), url("/guard-admin/family-games/v1/tank-battle.webp"); }
+@media (max-width: 930px) {
+  .field { padding-top: clamp(150px, 44vw, 410px); }
+  .field::before {
+    width: 100%;
+    top: 0;
+    transform: none;
+    background-size: 100% 100%, 114% auto;
+    background-position: center, 94% 48%;
+    mask-image: linear-gradient(black 60%, transparent 99%);
+  }
   .content { margin: auto; }
+  .content h1 { text-shadow: 0 2px 16px #041021; }
 }
