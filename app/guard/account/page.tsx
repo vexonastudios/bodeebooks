@@ -4,7 +4,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import ChildSetup from "./ChildSetup";
 import InstallerShareLink from "./InstallerShareLink";
-import InstallerReleaseRefresh from "./InstallerReleaseRefresh";
+import InstallerReleaseRefresh, { AccountInstallerTime } from "./InstallerReleaseRefresh";
 import InstallerDownload from "../InstallerDownload";
 import WindowsInstallerNotice from "../WindowsInstallerNotice";
 import PlanControls, {type AiAllowance} from "./PlanControls";
@@ -347,7 +347,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
   return (
     <div className={`${styles.portalPage} ${accountStyles.page}`}>
       <div className={accountStyles.shell}>
-        <InstallerReleaseRefresh channel={isComplimentary && account.releaseChannel === "beta" ? "family-beta" : account.releaseChannel} version={release?.version || null} />
+        <InstallerReleaseRefresh channel={isComplimentary && account.releaseChannel === "beta" ? "family-beta" : account.releaseChannel} version={release?.version || null}>
         {!needsFamilySetup && <Link className={accountStyles.backLink} href="/guard/dashboard/"><ArrowLeft size={17} /> Back to dashboard</Link>}
         <header className={accountStyles.header}>
           <span className={accountStyles.headerIcon}><ShieldCheck size={24} /></span>
@@ -409,7 +409,13 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
         {!showTrialOffer && !needsFamilySetup && <dl className={accountStyles.snapshot} aria-label="Family account summary">
           <div><dt><CreditCard size={15} /> Plan</dt><dd>{planSummary}</dd></div>
           <div><dt><Laptop size={15} /> Computers</dt><dd>{childDevices.length} <span>/ {computerLimit}</span></dd></div>
-          <div><dt><Download size={15} /> Child app</dt><dd>{installerAvailable && release ? <a className={accountStyles.versionDownload} href="/guard/download/windows" target="_blank" rel="noopener noreferrer" aria-label={`Download latest child app for Windows, version ${release.version}`}>{release.version}<Download size={15} aria-hidden="true" /></a> : release ? release.version : "Coming soon"}</dd></div>
+          <div>
+            <dt><Download size={15} /> Child app</dt>
+            <dd>
+              {installerAvailable && release ? <a className={accountStyles.versionDownload} href="/guard/download/windows" target="_blank" rel="noopener noreferrer" aria-label={`Download latest child app for Windows, version ${release.version}`}>{release.version}<Download size={15} aria-hidden="true" /></a> : release ? release.version : "Coming soon"}
+              {release && <AccountInstallerTime />}
+            </dd>
+          </div>
         </dl>}
         <div className={accountStyles.sections}>
           {billingFirst && billingSection}
@@ -454,6 +460,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
               {installerAvailable ? (
                 <>
                   <InstallerDownload href="/guard/download/windows" label="Download child app for Windows" version={release?.version} />
+                  <div className={accountStyles.downloadVersion}>Version {release?.version}<AccountInstallerTime /></div>
                   {!isComplimentary && <WindowsInstallerNotice />}
                 </>
               ) : (
@@ -537,6 +544,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
           </form>
         </div></details>}
         </div>
+        </InstallerReleaseRefresh>
         <footer className={accountStyles.identity}>
           <div><UserRound size={19} /><span><small>Signed in as</small><strong>{user?.primaryEmailAddress?.emailAddress || name}</strong></span></div>
           <GuardSignOut className={accountStyles.signOut} compact />

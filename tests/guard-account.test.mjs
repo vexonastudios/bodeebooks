@@ -40,7 +40,9 @@ async function render(account, options = {}) {
       child._compile(ts.transpileModule(fs.readFileSync(childPath,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,childPath);
       return child.exports;
     }
-    if (name === './InstallerReleaseRefresh') return { __esModule: true, default: props => { options.onReleaseWatch?.(props); return null; } };
+    if (name === './InstallerReleaseRefresh') return { __esModule: true,
+      default: ({ children, ...props }) => { options.onReleaseWatch?.(props); return children; },
+      AccountInstallerTime: () => React.createElement('time',null,'Published locally') };
     if (name === '../actions') return new Proxy({}, { get: () => async () => {} });
     if (name.endsWith('/guard-cloud-release')) return cloudReleaseModule;
     if (name.endsWith('/guard-customer-candidate')) return {canDownloadCandidate:()=>false};
@@ -305,6 +307,8 @@ test('families can resume the guide, install from its connect step and manage an
   assert.match(established,/Open dashboard/);
   assert.match(established,/Add a computer/);
   assert.match(established,/School PC/);
+  assert.match(established,/Child app<\/dt><dd>.*?Download latest child app.*?<\/a><time>Published locally<\/time><\/dd>/);
+  assert.match(established,/Download child app for Windows.*?Version [0-9.]+<time>Published locally<\/time>/);
 });
 
 test('account freshness follows the authorized channel and the rendered release version', async () => {

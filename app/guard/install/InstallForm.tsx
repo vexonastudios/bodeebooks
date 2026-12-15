@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { CircleCheck, KeyRound, LoaderCircle } from "lucide-react";
 import styles from "../portal.module.css";
 import InstallerDownload from "../InstallerDownload";
+import { RedeemedInstallerTime } from "../InstallerTime";
+import type { InstallerChannel } from "../../../shared/guard-installer-release-hint";
 import WindowsInstallerNotice from "../WindowsInstallerNotice";
-type DownloadLink = {url:string;version:string;expiresAt:string|null};
+type DownloadLink = {url:string;version:string;channel?:InstallerChannel;expiresAt:string|null};
 export default function InstallForm() {
   const [code,setCode] = useState("");
   const [link,setLink] = useState<DownloadLink|null>(null);
@@ -42,7 +44,9 @@ export default function InstallForm() {
     {link && <div className={styles.installReady} ref={readyRef}>
       <strong className={styles.installReadyHeading} role="status"><CircleCheck size={22} aria-hidden="true" />Your Windows download is ready.</strong>
       <p>Next, choose <strong>Download BodeeGuard</strong> below to save the installer.</p>
-      <p>Version {link.version} · Windows 64-bit</p>
+      <p>Version {link.version} · Windows 64-bit
+        {link.channel && <RedeemedInstallerTime key={link.channel + link.version} channel={link.channel} version={link.version} />}
+      </p>
       <InstallerDownload key={link.url} href={link.url} label="Download BodeeGuard" version={link.version} expiresAt={link.expiresAt} />
       <WindowsInstallerNotice />
       <p>Open the downloaded installer, then follow its setup steps. {link.expiresAt && "Start the download within 5 minutes."}</p>

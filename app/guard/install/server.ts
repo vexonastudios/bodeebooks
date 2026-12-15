@@ -10,14 +10,14 @@ export function installerLink(descriptor: {kind?: string; channel?: string; vers
     // Only the authenticated API's download grant can select this branch.
     const pilot = internalPilotRelease({billingMode:"complimentary",entitlementStatus:"active",releaseChannel:"beta"}, process.env.BODEEGUARD_INTERNAL_PILOT_INSTALLER_VERSION);
     const url = pilot && internalPilotDownloadUrl(pilot.version);
-    if (url) return {url,version:pilot.version,expiresAt:new Date(Number(new URL(url).searchParams.get("expires"))*1000).toISOString()};
+    if (url) return {url,channel:"family-beta",version:pilot.version,expiresAt:new Date(Number(new URL(url).searchParams.get("expires"))*1000).toISOString()};
   } else if (descriptor?.kind === "catalog") {
     const {channel = "",version = ""} = descriptor;
     const url = `https://github.com/vexonastudios/bodeeguard-${channel}-releases/releases/download/cloud-child-v${version}/BodeeGuard-Cloud-Child-Setup-${version}.exe`;
     const release = cloudAccountRelease({releaseChannel:channel,release:{version,downloadUrl:url}});
     if (release) {
       const r2 = releasedCustomerR2Url(channel, version);
-      return r2 ? {url:r2,version,expiresAt:new Date(Number(new URL(r2).searchParams.get("expires"))*1000).toISOString()} : {url,version,expiresAt:null};
+      return r2 ? {url:r2,channel,version,expiresAt:new Date(Number(new URL(r2).searchParams.get("expires"))*1000).toISOString()} : {url,channel,version,expiresAt:null};
     }
   }
   throw Error("download_unavailable");

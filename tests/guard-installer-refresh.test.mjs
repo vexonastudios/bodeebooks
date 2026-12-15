@@ -24,14 +24,14 @@ function bundle(channel = 'stable', version = '1.2.344', overrides = {}) {
     product: 'com.vexonastudios.bodeeguard.cloudchild', platform: 'win32', arch: 'x64', ...overrides
   })).toString('base64') });
 }
-function fixture({ hidden = false, version = '1.2.343', channel = 'stable', request } = {}) {
+function fixture({ hidden = false, version = '1.2.343', channel = 'stable', request, onPublished } = {}) {
   const win = new EventTarget(), doc = new EventTarget(); doc.hidden = hidden;
   let now = 0, sequence = 0, refreshed = 0, current = version;
   const timers = new Map(), calls = [];
   win.setTimeout = (fn, delay) => { const id = ++sequence; timers.set(id, { fn, at: now + delay }); return id; };
   win.clearTimeout = id => timers.delete(id);
   const start = () => watchInstallerRelease({ window: win, document: doc, channel, version: current, now: () => now,
-    onChange: () => refreshed++, fetchImpl: async (url, init) => {
+    onPublished, onChange: () => refreshed++, fetchImpl: async (url, init) => {
       calls.push({ url, init });
       if (request) return request(url, init);
       return Response.json({ channel, version: '1.2.344' });
@@ -111,10 +111,35 @@ test('late responses from a hidden or replaced account do not refresh the curren
 });
 
 test('channel hints reject malformed, oversized and cross-channel data', () => {
-  for (const channel of ['stable','beta','family-beta']) assert.equal(hint.installerVersionHint(bundle(channel), channel), '1.2.344');
+  for (const channel of ['stable','beta','family-beta']) assert.equal(hint.installerReleaseHint(bundle(channel), channel).version, '1.2.344');
   for (const value of ['{}','not json','x'.repeat(32769),bundle('beta'),bundle('family-beta'),
     bundle('stable','01.2.344'),bundle('stable','1.65536.3'),bundle('stable','1.2.344',{product:'legacy'}),
-    bundle('stable','1.2.344',{platform:'darwin'})]) assert.equal(hint.installerVersionHint(value, 'stable'), null);
+    bundle('stable','1.2.344',{platform:'darwin'})]) assert.equal(hint.installerReleaseHint(value, 'stable'), null);
+});
+
+test('only the exact visible channel and version receive a date, on the existing release check', async () => {
+  const dates = [], publishedAt = '2025-12-15T23:01:17.000Z';
+  const current = {channel:'stable',version:'1.2.344',publishedAt};
+  const f = fixture({onPublished: date => dates.push(date), request: () => Response.json(current)});
+  await flush();
+  assert.equal(f.refreshed,1); assert.deepEqual(dates,[]);
+  await f.rerender(current.version);
+  assert.deepEqual(dates,[publishedAt]); assert.equal(f.calls.length,2);
+  current.channel = 'family-beta'; await f.advance(60000);
+  assert.deepEqual(dates,[publishedAt]);
+  current.channel = 'stable'; current.publishedAt = 'invalid'; await f.advance(120000);
+  assert.deepEqual(dates,[publishedAt,undefined]); assert.equal(f.refreshed,1);
+  f.stop();
+});
+
+test('only plausible publication times are shown, and an unavailable date cannot hide a version', () => {
+  const get = (publishedAt,modified) => hint.installerReleaseHint(bundle('stable','1.2.344',{publishedAt}),'stable',modified);
+  const signed = '2025-12-15T22:53:16.631Z';
+  for (const bad of [null,0,{},'not a date','2025-02-31T15:20:31Z','2999-12-15T00:00:00Z']) {
+    assert.equal(get(bad).publishedAt,undefined); assert.equal(get(bad).version,'1.2.344');
+  }
+  for (const header of [null,'yesterday','Sun, 14 Dec 2025 22:53:15 GMT','Sun, 01 Jan 2999 00:00:00 GMT'])
+    assert.equal(get(signed,header).publishedAt,signed);
 });
 
 function route() {
@@ -124,6 +149,16 @@ function route() {
   });
 }
 const req = channel => new Request('https://guard.bodeebooks.com/guard/download/release/?channel=' + channel);
+
+test('Stable reports the time the public channel went live, even when signed earlier', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(bundle('stable','1.2.344',{publishedAt:'2025-12-15T22:53:16.631Z'}),
+    {headers:{'Last-Modified':'Mon, 15 Dec 2025 23:01:17 GMT'}});
+  try {
+    assert.deepEqual(await (await route().GET(req('stable'))).json(),
+      {channel:'stable',version:'1.2.344',publishedAt:'2025-12-15T23:01:17.000Z'});
+  } finally {globalThis.fetch = original;}
+});
 
 test('public hints coalesce requests, expire promptly and never read account or billing', async () => {
   const original = globalThis.fetch, originalNow = Date.now;
@@ -166,6 +201,9 @@ test('Family Beta uses only its matching published metadata and never substitute
     process.env.BODEEGUARD_INTERNAL_PILOT_INSTALLER_VERSION = '1.2.345';
     process.env.BODEEGUARD_INTERNAL_PILOT_UPDATE_MANIFEST = Buffer.from(bundle('family-beta','1.2.345')).toString('base64');
     assert.deepEqual(await (await route().GET(req('family-beta'))).json(),{channel:'family-beta',version:'1.2.345'});
+    const publishedAt = '2025-12-15T17:24:41.741Z';
+    process.env.BODEEGUARD_INTERNAL_PILOT_UPDATE_MANIFEST = Buffer.from(bundle('family-beta','1.2.345',{publishedAt})).toString('base64');
+    assert.deepEqual(await (await route().GET(req('family-beta'))).json(),{channel:'family-beta',version:'1.2.345',publishedAt});
     process.env.BODEEGUARD_INTERNAL_PILOT_UPDATE_MANIFEST = Buffer.from(bundle('stable','1.2.345')).toString('base64');
     assert.equal((await route().GET(req('family-beta'))).status,503);
   } finally {

@@ -46,7 +46,7 @@ test('a child redeems without signing in and only receives the current approved 
  const {response,data,calls}=await request({action:'redeem',authenticated:false,body:{code:'mkr7',url:'https://evil.example',version:'0.0.0'}});
  assert.equal(response.status,200);assert.equal(data.version,'1.2.240');assert.equal(new URL(data.url).pathname,'/v1/installers/internal/BodeeGuard-Cloud-Test-1.2.240.exe');
  assert.deepEqual(JSON.parse(calls[0].options.body),{code:'mkr7'});assert.equal(calls[0].options.headers.Authorization,undefined);
- assert.deepEqual(Object.keys(data).sort(),['expiresAt','url','version']);assert.ok(Date.parse(data.expiresAt)>Date.now()+290000);
+ assert.deepEqual(Object.keys(data).sort(),['channel','expiresAt','url','version']);assert.equal(data.channel,'family-beta');assert.ok(Date.parse(data.expiresAt)>Date.now()+290000);
 });
 test('a new Stable setup code gives the child PC the same 1.2.369 as the account',async()=>{
  const descriptor={kind:'catalog',channel:'stable',version:'1.2.369'};
@@ -56,6 +56,7 @@ test('a new Stable setup code gives the child PC the same 1.2.369 as the account
  assert.equal(phone.data.url,undefined);
  const pc=await request({action:'redeem',body:{code:result.code},result:{descriptor},authenticated:false});
  assert.equal(pc.data.version,descriptor.version);
+ assert.equal(pc.data.channel,'stable');
  const url=new URL(pc.data.url);
  assert.equal(url.pathname,'/v1/installers/candidates/834c0512ab5b45de3a54c12df0a37d06/BodeeGuard-Cloud-Child-Setup-1.2.369.exe');
  assert.ok(url.searchParams.has('signature') && Date.parse(pc.data.expiresAt)>Date.now());
@@ -100,13 +101,14 @@ test('the real entry form accepts four characters, preserves older pasted codes 
  component.require=name=>name==='react'?{...React,useState(initial){const i=cursor++;if(!(i in slots))slots[i]=initial;return[slots[i],value=>{slots[i]=value;}];},useRef(initial){const i=cursor++;return slots[i]??(slots[i]={current:initial});},useEffect(effect,deps){const i=cursor++;if(!slots[i]||deps.some((value,index)=>!Object.is(value,slots[i][index]))){slots[i]=deps;effects.push(effect);}}}
    :name==='__browser'?{matchMedia:()=>({matches:true})}
    :name==='../InstallerDownload'?{__esModule:true,default:()=>null}
+   :name==='../InstallerTime'?{RedeemedInstallerTime:({channel,version})=>React.createElement('time',null,channel+' '+version)}
    :name==='../WindowsInstallerNotice'?{__esModule:true,default:()=>React.createElement('aside',null,'Windows installer notice')}
    :name.endsWith('.module.css')?{__esModule:true,default:{}}:native(name);
  component._compile('const window=require("__browser");'+ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,filename);
  const render=()=>{cursor=0;tree=component.exports.default();const ready=tree.props.children.find(child=>child?.props?.ref);if(ready)ready.props.ref.current={querySelector:()=>button};while(effects.length)effects.shift()();return renderToStaticMarkup(tree);};
  const input=()=>tree.props.children.find(child=>child?.type==='input');
  const savedFetch=globalThis.fetch,calls=[];
- globalThis.fetch=async(url,options)=>{calls.push({url,options});return Response.json({url:'https://download.example.test/installer.exe',version:'1.2.339',expiresAt:null});};
+ globalThis.fetch=async(url,options)=>{calls.push({url,options});return Response.json({url:'https://download.example.test/installer.exe',version:'1.2.339',channel:'stable',expiresAt:null});};
  try{
   for(const pairing of ['abcd-efgh','abcdefgh']){
    render();input().props.onChange({target:{value:pairing}});render();
@@ -122,6 +124,7 @@ test('the real entry form accepts four characters, preserves older pasted codes 
    const call=calls.at(-1);assert.equal(call.url,'/guard/install/redeem/');assert.equal(call.options.credentials,'omit');
    assert.deepEqual(JSON.parse(call.options.body),{code:code.toUpperCase()});
    assert.match(render(),/Your Windows download is ready/);
+   assert.match(render(),/<time>stable 1\.2\.339<\/time>/);
    assert.match(render(),/Windows installer notice/);
    assert.deepEqual(focusCalls.at(-1),{preventScroll:true});
    assert.deepEqual(scrollCalls.at(-1),{block:'center',behavior:'instant'});

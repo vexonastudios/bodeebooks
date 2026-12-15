@@ -1,13 +1,28 @@
-import type { InstallerChannel } from "../../../shared/guard-installer-release-hint";
+import type { InstallerChannel, InstallerReleaseHint } from "../../../shared/guard-installer-release-hint";
+
+export async function readInstallerRelease(channel: InstallerChannel, signal: AbortSignal, fetchImpl = fetch): Promise<InstallerReleaseHint> {
+  const response = await fetchImpl("/guard/download/release/?channel=" + channel, {
+    cache: "no-store", credentials: "omit", redirect: "error", signal
+  });
+  if (!response.ok) throw Error("Release check unavailable");
+  const result = await response.json();
+  if (result.channel !== channel || typeof result.version !== "string"
+    || !/^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})$/.test(result.version)) throw Error("Invalid release check");
+  const time = result.publishedAt;
+  const publishedAt = typeof time === "string" && Number.isFinite(Date.parse(time)) && new Date(time).toISOString() === time
+    ? time : undefined;
+  return { version: result.version, publishedAt };
+}
 
 type Options = {
   channel: InstallerChannel; version: string | null; onChange: () => void;
+  onPublished?: (publishedAt: string | undefined) => void;
   window: Pick<Window, "addEventListener" | "removeEventListener" | "setTimeout" | "clearTimeout">;
   document: Pick<Document, "hidden" | "addEventListener" | "removeEventListener">;
   fetchImpl?: typeof fetch; now?: () => number;
 };
 
-export function watchInstallerRelease({ channel, version, onChange, window: win, document: doc,
+export function watchInstallerRelease({ channel, version, onChange, onPublished, window: win, document: doc,
   fetchImpl = fetch, now = Date.now }: Options) {
   let stopped = false, away = false, failures = 0, lastAttempt = -Infinity;
   let timer: number | undefined, flight: AbortController | null = null;
@@ -24,18 +39,13 @@ export function watchInstallerRelease({ channel, version, onChange, window: win,
     const controller = new AbortController(); flight = controller;
     const deadline = win.setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetchImpl("/guard/download/release/?channel=" + channel, {
-        cache: "no-store", credentials: "omit", redirect: "error", signal: controller.signal
-      });
-      if (!response.ok) throw Error("Release check unavailable");
-      const result = await response.json();
-      if (result.channel !== channel || typeof result.version !== "string"
-        || !/^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})$/.test(result.version)) throw Error("Invalid release check");
+      const result = await readInstallerRelease(channel, controller.signal, fetchImpl);
       if (controller.signal.aborted || flight !== controller || !visible()) return;
       failures = 0;
       // Refresh the authorized server component only when its version differs.
       // A slow catalog can converge on the next check without a reload loop.
       if (result.version !== version) onChange();
+      else onPublished?.(result.publishedAt);
     } catch { if (!controller.signal.aborted || flight === controller) failures++; }
     finally {
       win.clearTimeout(deadline);

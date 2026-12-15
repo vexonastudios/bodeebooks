@@ -210,6 +210,7 @@
 .installPage { min-height:100dvh; padding:clamp(24px,6vh,64px) 0; }
 
 .installerDownload { width:100%; }
+.installerTime { display:block; margin-top:5px; color:#496758; font-size:.8rem; font-weight:500; line-height:1.45; text-wrap:pretty; }
 .installerDownload > a { gap:8px; min-height:44px; cursor:pointer; }
 .installerDownload > a[aria-disabled="true"] { opacity:.7; cursor:default; }
 .installerDownload > a:focus-visible { outline:3px solid #159cb4; outline-offset:3px; }
