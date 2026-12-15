@@ -1,0 +1,27 @@
+.field {
+  color: #f7fbff;
+  background: linear-gradient(90deg, #041021 0%, #07172bf5 32%, #07172b14 85%),
+    url("/guard-admin/family-games/v1/tank-battle.webp") center right / cover no-repeat #07172b;
+  min-height: 85svh;
+  padding: clamp(36px, 5vw, 80px) clamp(16px, 8vw, 128px);
+}
+.content { max-width: 430px; font-size: 17px; line-height: 1.5; }
+.content h1 { margin: 0; font-size: clamp(40px,7vw,64px); font-weight: 900; letter-spacing: -.04em; }
+.badge { margin: 26px 0 12px; color: #7df8e0; letter-spacing: .14em; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+.intro { margin: 0 0 20px; }
+.actions { display: flex; align-items: center; gap: 22px; margin-top: 20px; }
+.actions > button { border: none; border-radius: 10px; background: #7df8e0; color: #07172b; padding: 16px 24px; font-size: 18px; font-weight: 800; cursor: pointer; }
+.actions > button:hover { background: #fff1d3; }
+.message { color: #ffd477; }
+.home { margin-top:20px; padding:20px; border:1px solid #497081; background:#08182afa; border-radius:14px; }
+.home header { display:flex; align-items:center; justify-content:space-between; }
+.home header button { padding:6px; color:#7df8e0; background:none; border:none; cursor:pointer; font-size:15px; }
+.home p, .home label { display:block; font-size:15px; color:#d3e3ee; margin-top:10px; }
+.home input { width:100%; padding:10px; margin-top:6px; font-size:16px; background:#f4fbff; color:#102331; border:0; border-radius:7px; }
+.home a { display:block; padding:14px; margin-top:14px; font-weight:800; color:#102331; background:#ffd477; border-radius:9px; text-align:center; overflow-wrap:anywhere; }
+.home a:hover { background:#ffecbe; }
+.note { font-size: 15px; color: #d3e3ee; margin-top: 17px; }
+@media(max-width: 760px) {
+  .field { background-image: linear-gradient(#07172bd9,#07172bf7), url("/guard-admin/family-games/v1/tank-battle.webp"); }
+  .content { margin: auto; }
+}
