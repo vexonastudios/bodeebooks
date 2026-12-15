@@ -57,7 +57,22 @@
   font-weight: 650; font-size: 12px; color: #bdd1ff; line-height: 1.45; margin-bottom: 10px;
 }
 #tab-apps .approved .cloud-app-badge { color: #78ecc1; }
-#tab-apps .unsigned .cloud-app-badge { color: #f2cf8c; }
+#tab-apps .unsigned .cloud-app-badge, #tab-apps .review .cloud-app-badge { color: #f2cf8c; }
+#tab-apps .review { border-color: #f5b75466; }
+#tab-apps .review .btn { background: #f5b75414; border-color: #f5b75466; color: #ffda9e; }
+#tab-apps .cloud-app-card:is(.game, .review) h2 { margin-bottom: 16px; }
+#tab-apps .cloud-app-review {
+  width: min(440px, calc(100vw - 32px)); max-height: 90dvh; overflow: auto; box-sizing: border-box;
+  padding: 22px; color: #f2f2ff; background: #171728; border: 1px solid #494660; border-radius: 18px;
+  margin: auto; overflow-wrap: anywhere; line-height: 1.5;
+}
+#tab-apps .cloud-app-review::backdrop { background: #050511c9; }
+#tab-apps .cloud-app-review h2 { font-size: 20px; line-height: 1.3; margin: 0 0 8px; }
+#tab-apps .cloud-app-review strong { color: #fbd29a; }
+#tab-apps .cloud-app-review p { margin: 14px 0; color: #d3d3e6; font-size: 15px; }
+#tab-apps .cloud-app-review-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+#tab-apps .cloud-app-review-actions .btn { flex: 1 0 auto; min-height: 46px; justify-content: center; }
+@media (max-width: 460px) { #tab-apps .cloud-app-review-actions .btn { width: 100%; } }
 #tab-apps .cloud-app-card h2 { font-size: 17px; line-height: 1.35; margin: 0; }
 #tab-apps .cloud-app-card p { color: #adadc9; margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
 #tab-apps .cloud-app-card .cloud-app-publisher { display: flex; align-items: center; gap: 6px; margin: 6px 0 16px; }

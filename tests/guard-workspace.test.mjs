@@ -60,7 +60,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261214-reports1/);
+  assert.match(html, /cloud-workspace\.js\?v=20261214-apps3/);
   const workspace = fs.readFileSync('public/guard-admin/cloud-workspace.js','utf8');
   assert.match(html, /cloud-reports\.css\?v=20261214-reports1/);
   assert.match(workspace, /cloud-records\.js\?v=20261214-reports1/);
@@ -69,10 +69,10 @@ test('served parent workspace includes White Noise, its maintained assets and bo
     'cloud-daily-reports','cloud-practice-reports','cloud-geography-reports','cloud-spanish-reports']) {
     assert.equal(html.split('id="' + id + '"').length, 2, 'one Reports control or panel for ' + id);
   }
-  assert.match(workspace, /cloud-approved-apps\.js\?v=20261214-apps2/);
+  assert.match(workspace, /cloud-approved-apps\.js\?v=20261214-apps3/);
   assert.match(workspace, /cloud-push-client\.js\?v=20261214-apps2/);
   assert.match(workspace, /approvedApps\.scanSignal\(hint\.studentId\)/);
-  assert.match(fs.readFileSync('public/guard-admin/cloud-approved-apps.js','utf8'), /cloud-approved-apps\.css\?v=20261214-apps2/);
+  assert.match(fs.readFileSync('public/guard-admin/cloud-approved-apps.js','utf8'), /cloud-approved-apps\.css\?v=20261214-apps3/);
   const connect = result.headers.get('content-security-policy').split(';').find(part => part.trim().startsWith('connect-src')).trim().split(/\s+/);
   assert.ok(connect.includes('https://bodeeguard-cloud-assets.james-7f8.workers.dev'));
   assert.ok(!connect.includes('*') && !connect.includes('https:'));
@@ -128,6 +128,13 @@ test('App Launcher bridge restores per-computer approvals with parent authentica
   const input = { action: 'approved-apps', operation: 'approve', id: deviceId, deviceId: 'synthetic-device', studentId: deviceId, sha256: 'a'.repeat(64), revision: 3, approved: true, householdId: 'forged', executable: 'forged.exe', signature_valid: true };
   assert.equal((await route.POST(request(input))).status, 200);
   assert.deepEqual(calls[1], { path: '/apps', body: { action: 'approve', id: input.id, deviceId: input.deviceId, studentId: input.studentId, sha256: input.sha256, revision: 3, approved: true } });
+  const reviewBuild = 'antigravity-ide-2.10.0-x64';
+  for (const [patch, expected] of [[{reviewBuild},reviewBuild],[{reviewBuild,approved:false},undefined],[{reviewBuild:'other'},undefined]]) {
+    assert.equal((await route.POST(request({...input,...patch}))).status, 200);
+    const {body} = calls.pop();
+    assert.equal(body.reviewBuild, expected);
+    assert.equal(body.signature_valid, undefined);
+  }
   assert.equal((await load('bridge/route.ts', { authenticated: false }).POST(request(input))).status, 401);
   assert.equal((await route.POST(request(input, { requestOrigin: 'https://foreign.example' }))).status, 403);
 });
@@ -466,7 +473,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261214-reports1/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261214-apps3/, 'current controls replace an already-versioned generated bundle');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
 });

@@ -15,7 +15,7 @@ import { createConnectionRefresh } from './cloud-connection-refresh.js?v=2026111
 import { setupDailyPlan } from './cloud-daily-plan.js';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
-import { setupApprovedApps } from './cloud-approved-apps.js?v=20261214-apps2';
+import { setupApprovedApps } from './cloud-approved-apps.js?v=20261214-apps3';
 import { setupCloudChores } from './cloud-chores.js?v=20261212-refunds';
 import { studentAvatar, editStudentProfile, profileIcon, confirmStudentDeletion } from './cloud-student-profile.js?v=20261007-avatar1';
 import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
@@ -31,7 +31,7 @@ import { setupCloudReports } from './cloud-reports.js';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
-import { setupCloudGames } from './cloud-games-ui.js?v=20261030-game-unlock1';
+import { setupCloudGames } from './cloud-games-ui.js?v=20261214-apps3';
 import { setupCloudLearningVideos } from './cloud-learning-videos-ui.js';
 import { setupCloudAssistant } from './cloud-assistant.js?v=20261125-parent-questions';
 import { setupCloudDailyQuestions } from './cloud-daily-questions.js?v=20261214-reports1';
@@ -89,7 +89,7 @@ function button(text, callback, className = 'btn btn-secondary') {
 function feedback(text, error = false) {
   parentActionFeedback().page(text,error);
 }
-function selectTab(id, report) {
+function selectTab(id, report, gameTarget) {
   quizletReview.update(id);
   chores.setActive(id === 'chores');
   weeklyActivity.setActive(id === 'overview');
@@ -123,7 +123,7 @@ function selectTab(id, report) {
   recoveryBackups.setActive(id === 'settings');
   files.setActive(id === 'grades');
   documents.setActive(id === 'documents');
-  games.setActive(id === 'family-games');
+  games.setActive(id === 'family-games', gameTarget);
   learningVideos.setActive(id === 'learning-videos');
   byId(`tab-${id}`).querySelector('h1')?.setAttribute('tabindex', '-1');
   byId(`tab-${id}`).querySelector('h1')?.focus();
@@ -446,7 +446,9 @@ const monitoring = setupMonitoring({
   showError: feedback,
   mobile: () => mobile
 });
-const approvedApps = setupApprovedApps({ endpoint, students: () => snapshot?.students || [] });
+const approvedApps = setupApprovedApps({ endpoint, students: () => snapshot?.students || [],
+  manageGame: (studentId, key) => selectTab('family-games', undefined, {studentId, key})
+});
 const chores = setupCloudChores({endpoint,navigate:selectTab});
 const calendar = setupCloudCalendar({ getSnapshot: () => snapshot, editException: addDayException, editBreak: addSchoolBreak, setControls,
   saveSchedule: (captured, schedule) => mutate('save-subjects', editSchedule(captured, schedule)) });

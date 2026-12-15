@@ -35,7 +35,10 @@ function publisherName(publisher) {
 // A shortcut can be "BodeeBuilder.exe" even if the parent types "Bodee Builder".
 const searchText = value => value.normalize('NFKD').toLowerCase().replace(/[\p{M}\s._-]/gu, '');
 
-export function setupApprovedApps({endpoint, students = () => []}) {
+const reviewable = app => app.signature_valid === false && app.review_build === 'antigravity-ide-2.10.0-x64'
+  && app.executable === 'Antigravity IDE.exe';
+
+export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
   const root = document.getElementById('tab-apps');
   if (!root) return { setActive() {}, updateIdentity() {}, scanSignal() {} };
   function node(tag, text = '', cls = '') {
@@ -58,7 +61,7 @@ export function setupApprovedApps({endpoint, students = () => []}) {
   }
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/guard-admin/cloud-approved-apps.css?v=20261214-apps2';
+  style.href = '/guard-admin/cloud-approved-apps.css?v=20261214-apps3';
   document.head.append(style);
   const header = node('div', '', 'tab-header');
   const refresh = button('Refresh', 'refresh-cw');
@@ -222,13 +225,45 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     if (checkAfterSave) { checkAfterSave = false; scanSignal(); }
   }
 
-  async function toggle(app, computer) {
-    if (busy || (!app.approved && !app.signature_valid)) return;
+  function review(app, computer) {
+    if (busy || !active || app.approved || !reviewable(app)) return;
+    const dialog = node('dialog', '', 'cloud-app-review');
+    dialog.setAttribute('aria-labelledby', 'cloud-app-review-title');
+    const title = node('h2', 'Approve Antigravity IDE 2.10.0?');
+    title.id = 'cloud-app-review-title';
+    const cancel = button('Cancel', 'x');
+    const confirm = button('Approve this version', 'check');
+    cancel.autofocus = true;
+    confirm.className = 'btn btn-primary';
+    const actions = node('div', '', 'cloud-app-review-actions');
+    actions.append(cancel, confirm);
+    dialog.append(title, node('strong', computer.student_name + ' · ' + computer.computer_name),
+      node('p', 'Windows couldn’t verify the publisher. This editor can run code, access files and use the internet outside school web filters.'),
+      node('p', 'Only approve it if you trust this installation. Approval applies to this copy only. Updates need a new review.'), actions);
+    cancel.onclick = () => dialog.close();
+    confirm.onclick = () => {
+      dialog.close();
+      if (!active || busy || selected() !== computer || !data.apps.includes(app)) {
+        status.textContent = 'The app list changed. Review the latest scan before approving.';
+        return;
+      }
+      void toggle(app, computer, app.review_build);
+    };
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    root.append(dialog);
+    window.lucide?.createIcons({root:dialog});
+    dialog.showModal();
+  }
+
+  async function toggle(app, computer, reviewBuild = '') {
+    if (busy || !active || selected() !== computer || (!app.approved && !app.signature_valid
+        && !(reviewable(app) && reviewBuild === app.review_build))) return;
     setBusy(true);
     try {
       const result = await call({
         operation: 'approve', id: app.id, deviceId: computer.id, studentId: computer.student_id,
-        sha256: app.sha256, revision: app.revision, approved: !app.approved
+        sha256: app.sha256, revision: app.revision, approved: !app.approved,
+        ...(reviewBuild && !app.approved ? {reviewBuild} : {})
       });
       app.approved = result.approved;
       app.revision = result.revision;
@@ -248,14 +283,25 @@ export function setupApprovedApps({endpoint, students = () => []}) {
   function appCard(app, computer) {
     const approved = app.approved;
     const ready = app.signature_valid === true;
-    const card = node('article', '', 'cloud-panel cloud-app-card ' + (approved ? 'approved' : ready ? 'available' : 'unsigned'));
-    if (approved || !ready) {
+    const needsReview = reviewable(app);
+    const game = !approved && app.family_game;
+    const kind = approved ? 'approved' : game ? 'game' : needsReview ? 'review' : ready ? 'available' : 'unsigned';
+    const card = node('article', '', 'cloud-panel cloud-app-card ' + kind);
+    if (kind !== 'available') {
       const badge = node('span', '', 'cloud-app-badge');
-      badge.append(icon(approved ? 'circle-check' : 'circle-alert'),
-        document.createTextNode(approved ? 'Approved' : 'Signature required'));
+      badge.append(icon(approved ? 'circle-check' : game ? 'gamepad-2' : 'circle-alert'),
+        document.createTextNode(approved ? 'Approved' : game ? 'Game time applies' : needsReview ? 'Unsigned app' : 'Signature required'));
       card.append(badge);
     }
-    card.append(node('h2', app.name));
+    card.append(node('h2', needsReview ? 'Antigravity IDE 2.10.0' : app.name));
+    if (game) {
+      const action = button('Manage in Family Games', 'arrow-right');
+      action.disabled = busy;
+      action.setAttribute('aria-label', action.textContent + ' · ' + app.name);
+      action.onclick = () => { if (active && !busy && selected() === computer) manageGame(computer.student_id, game); };
+      card.append(action);
+      return card;
+    }
     if (app.executable.replace(/\.exe$/i, '').toLowerCase() !== app.name.toLowerCase()) {
       card.append(node('p', app.executable, 'cloud-app-file'));
     }
@@ -264,11 +310,16 @@ export function setupApprovedApps({endpoint, students = () => []}) {
       publisher.append(icon('shield-check'), document.createTextNode(publisherName(app.publisher) || 'Verified Windows signature'));
       card.append(publisher);
     }
-    if (approved || ready) {
-      const action = button(approved ? 'Remove approval' : 'Approve for this computer', approved ? 'circle-minus' : 'plus');
+    if (approved && needsReview) card.append(node('p', 'Unsigned · This version only', 'cloud-app-publisher'));
+    if (!approved && !needsReview && !ready && /^Antigravity IDE\.exe$/i.test(app.executable)) {
+      card.append(node('p', 'No matching build found. Update BodeeGuard and scan again. Review supports the standard Antigravity IDE 2.10.0 (x64) installation.'));
+    }
+    if (approved || ready || needsReview) {
+      const action = button(approved ? 'Remove approval' : needsReview ? 'Review & approve' : 'Approve for this computer',
+        approved ? 'circle-minus' : needsReview ? 'shield-alert' : 'plus');
       action.disabled = busy;
       action.setAttribute('aria-label', action.textContent + ' · ' + app.name);
-      action.onclick = () => void toggle(app, computer);
+      action.onclick = () => needsReview && !approved ? review(app, computer) : void toggle(app, computer);
       card.append(action);
     }
     return card;
@@ -286,12 +337,13 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     const apps = data.apps.filter(app => app.device_id === computer.id && app.student_id === computer.student_id);
     hint.textContent = 'Approvals apply only to this child and computer.';
     const query = searchText(search.value);
-    const groups = {approved: [], available: [], unsigned: [], tools: []};
+    const groups = {approved: [], available: [], review: [], games: [], unsigned: [], tools: []};
     for (const app of apps) {
       if (query && ![app.name, app.executable, app.signature_valid && publisherName(app.publisher)]
         .some(value => value && searchText(value).includes(query))) continue;
       // Already approved tools must remain visible so parents can revoke them.
-      const group = app.approved ? 'approved' : isTool(app) ? 'tools' : app.signature_valid ? 'available' : 'unsigned';
+      const group = app.approved ? 'approved' : app.family_game ? 'games' : reviewable(app) ? 'review'
+        : isTool(app) ? 'tools' : app.signature_valid ? 'available' : 'unsigned';
       groups[group].push(app);
     }
     const total = Object.values(groups).reduce((n, rows) => n + rows.length, 0);
@@ -308,6 +360,7 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     status.textContent = query ? total + (total === 1 ? ' match' : ' matches') + ' for ' + computer.student_name
       : (groups.approved.length ? groups.approved.length + ' approved' : 'No apps approved yet') + ' · ' + total + (total === 1 ? ' app' : ' apps') + ' on file';
     for (const [key, title] of Object.entries({
+      review: 'Parent review', games: 'Family Games',
       approved: 'Approved on this computer', available: 'Ready to approve',
       unsigned: 'Unavailable for approval', tools: 'System tools and uninstallers'
     })) {
@@ -324,8 +377,12 @@ export function setupApprovedApps({endpoint, students = () => []}) {
         section.ontoggle = () => { if (section.isConnected && !query) toolsOpen = section.open; };
         section.append(node('p', 'These shortcuts came from the Windows Start Menu. Most families can leave them alone.', 'cloud-note'));
       }
-      if (rows.some(row => !row.signature_valid)) {
-        section.append(node('p', 'Windows couldn’t verify the publisher. Install a signed copy on the child’s PC, then run Find installed apps again.', 'cloud-apps-reason'));
+      if (key === 'games') {
+        section.append(node('p', 'Choose which games ' + computer.student_name + ' can play. School rules and game time limits still apply.', 'cloud-note'));
+      } else if (key === 'review') {
+        section.append(node('p', 'Approve this version for ' + computer.student_name + ' only if you trust the installation.', 'cloud-apps-reason'));
+      } else if ((tools || key === 'unsigned') && rows.some(row => !row.signature_valid)) {
+        section.append(node('p', 'Windows couldn’t verify the publisher. Install a signed copy and scan again, or check the app’s requirements below.', 'cloud-apps-reason'));
       }
       const grid = node('div', '', 'cloud-apps-grid');
       for (const app of rows.sort((a,b) => a.name.localeCompare(b.name))) grid.append(appCard(app, computer));
@@ -375,6 +432,7 @@ export function setupApprovedApps({endpoint, students = () => []}) {
     if (active === value) return;
     active = value;
     if (!active) {
+      root.querySelector('.cloud-app-review[open]')?.close();
       clearTimeout(expiryTimer);
       clearTimeout(autoTimer);
       autoAfterSave = reloadOnOpen = checkAfterSave = false;

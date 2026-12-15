@@ -231,7 +231,8 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     if (!fresh || pending || busy || loading) return;
     return send({ id: crypto.randomUUID(), action, matchId: match?.id || crypto.randomUUID(), ...(match ? { revision: match.revision } : {}), ...extra });
   }
-  function openSettings(children) {
+  let requestedGame = null;
+  function openSettings(children, gameKey) {
     const targets = structuredClone(Array.isArray(children) ? children : [children]);
     if (!targets.length) return;
     const group = Array.isArray(children), child = targets[0], date = room.date;
@@ -259,7 +260,28 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     field('Enable family games', 'enabled', 'checkbox', child.settings.enabled);
     const gameChoices=node('fieldset','','cloud-game-choices');gameChoices.append(node('legend','Games this child may play'),node('p','Uncheck a game to hide and block it. Changes apply to this child; games stay subject to the time and school rules below.','cloud-note'));
     const availableGames=[['tabletop-chess','Chess','Strategy board game'],['tabletop-connect-four','Connect Four','Four-in-a-row board game'],['tabletop-checkers','Checkers','Classic board game'],['tabletop-fleet-battle','Fleet Battle','Battleship-style board game'],...FAMILY_GAME_PREVIEWS.map(game=>[game.id,game.name,game.description])];
-    for(const [key,name,description] of availableGames){const item=node('div','','cloud-game-choice'),label=node('label','','cloud-game-check'),copy=node('span'),check=document.createElement('input');check.type='checkbox';check.name='game';check.value=key;check.checked=!(child.settings.blockedGames||[]).includes(key);copy.append(node('strong',name),node('small',description,'cloud-note'));label.append(check,copy);item.append(label);if(FAMILY_GAME_PREVIEWS.some(game=>game.id===key)){const show=button('Preview',()=>preview(key,show),false,'eye');show.setAttribute('aria-label','Preview '+name);item.append(show);}gameChoices.append(item);} body.append(gameChoices);
+    // A parent coming from App Launcher should see this game beside the
+    // master switch, even on a short phone screen. Use the same saved value.
+    let requested = null;
+    for (const [key,name,description] of availableGames) {
+      const item = node('div','','cloud-game-choice'), label = node('label','','cloud-game-check');
+      const copy = node('span'), check = document.createElement('input');
+      check.type = 'checkbox'; check.name = 'game'; check.value = key;
+      check.checked = !(child.settings.blockedGames || []).includes(key);
+      copy.append(node('strong', key === gameKey ? 'Allow ' + name : name));
+      if (key !== gameKey) copy.append(node('small',description,'cloud-note'));
+      label.append(check,copy); item.append(label);
+      if (FAMILY_GAME_PREVIEWS.some(game => game.id === key)) {
+        const show = button('Preview', () => preview(key,show), false, 'eye');
+        show.setAttribute('aria-label','Preview ' + name); item.append(show);
+      }
+      if (key === gameKey) {
+        requested = check;
+        fields.append(item);
+        gameChoices.querySelector('legend').textContent = 'Other games this child may play';
+      } else gameChoices.append(item);
+    }
+    body.append(gameChoices);
     const minutes = field('Daily minutes (0–240)', 'dailyMinutes', 'number', child.settings.dailyMinutes); minutes.min = '0'; minutes.max = '240'; minutes.required = true;
     field('Finish required schoolwork first', 'requireSchool', 'checkbox', child.settings.requireSchool);
     field('Bypass schoolwork today only', 'unlock', 'checkbox', child.settings.unlockDate === date);
@@ -275,7 +297,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     const saveLabel = group ? 'Save for all ' + targets.length + ' children' : 'Save settings';
     const save = button(saveLabel, () => {}, false, 'save'); save.classList.add('btn-primary'); save.type = 'submit';
     const cancel = button('Cancel', () => dialog.close());
-    const review = button('Review latest settings', async () => { dialog.close(); await refresh(); if (fresh) openSettings(group ? room.children : room.children.find(c => c.id === child.id) || []); }); review.hidden = true;
+    const review = button('Review latest settings', async () => { dialog.close(); await refresh(); if (fresh) openSettings(group ? room.children : room.children.find(c => c.id === child.id) || [], gameKey); }); review.hidden = true;
     const actions = node('div', '', 'cloud-game-actions'); actions.append(cancel,review,save);
     const message = node('p', '', 'cloud-game-settings-feedback'); message.setAttribute('role','status'); message.setAttribute('aria-live','polite');
     const footer = node('footer', '', 'cloud-game-settings-footer'); footer.append(message,actions);
@@ -313,6 +335,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
       }
     });
     dialog.append(form); formArea.append(dialog); icons(); dialog.showModal();
+    requested?.focus({preventScroll:true});
     dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
     dialog.addEventListener('close', () => { dialog.remove(); settingsOpen = !!formArea.querySelector('dialog[open]'); if (!settingsOpen && opener?.isConnected) opener.focus({preventScroll:true}); });
   }
@@ -471,12 +494,24 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     finally {
       loading = false;
       if (ticket === generation) render();
+      if (active && requestedGame && !document.hidden) {
+        if (ticket !== generation) { void refresh(); return; }
+        if (fresh && !refreshAfterUnlock && !settingsOpen) {
+          const {studentId, key} = requestedGame;
+          requestedGame = null;
+          const child = room.children.find(c => c.id === studentId);
+          if (child && FAMILY_GAME_PREVIEWS.some(game => game.id === key)) openSettings(child, key);
+          else note('This child or game is no longer available. Choose a child to review game access.');
+        }
+      }
       if(refreshAfterUnlock&&active&&!document.hidden&&!busy){void refresh();return;}
       if (active && !document.hidden && !external.playing && (!tabletop||parent)) timer = setTimeout(refresh, Math.min(parent?1800000:60000,(parent ? 1800000 : 5000)*2**Math.min(failures,4)));
     }
   }
-  function setActive(value) { active = value; onlineUI.setActive(value); clearTimeout(timer); if (active) refresh(); else { generation++; fresh = false; square = null; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); } }
-  function clear() { unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;messaging = null; timeRequest = null; requestStates.clear(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
+  function setActive(value, target) {
+    requestedGame = parent && value && target ? target : null;
+    active = value; onlineUI.setActive(value); clearTimeout(timer); if (active) refresh(); else { generation++; fresh = false; square = null; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); } }
+  function clear() { requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;messaging = null; timeRequest = null; requestStates.clear(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); fresh = false; if (!document.hidden && active) refresh(); else render(); });
   window.addEventListener('pagehide', () => { active = false; clear(); clearTimeout(timer); });
   return { setActive, clear, refresh, reportError, setMessageState, setExternalState, setLanState:value=>tabletopUI?.setState(value), isEditing: () => settingsOpen };

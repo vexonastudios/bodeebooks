@@ -54,7 +54,8 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
       if (typeof input.studentId !== "string" || !uuid.test(input.studentId)) return response({ error: "Choose a child from your family." }, 400);
       path = "/student-preview"; method = "POST"; body = { studentId: input.studentId }; break;
     case "phone-notifications": path = "/notifications"; method = "POST"; body = { operation: input.operation, subscription: input.subscription, accountUserId: input.accountUserId, deviceId: input.deviceId, viewId: input.viewId, label: input.label, studentId: input.studentId, messageId: input.messageId, messagePreview: input.messagePreview, enabled: input.enabled }; break;
-    case "approved-apps": path = "/apps"; method = "POST"; body = { action: input.operation, id: input.id, deviceId: input.deviceId, studentId: input.studentId, sha256: input.sha256, revision: input.revision, approved: input.approved }; break;
+    case "approved-apps": path = "/apps"; method = "POST"; body = { action: input.operation, id: input.id, deviceId: input.deviceId, studentId: input.studentId, sha256: input.sha256, revision: input.revision, approved: input.approved,
+      ...(input.operation === "approve" && input.approved === true && input.reviewBuild === "antigravity-ide-2.10.0-x64" ? { reviewBuild: input.reviewBuild } : {}) }; break;
     case "push-ticket": path = "/push-ticket"; method = "POST"; body = {}; break;
     case "media": path="/media"; method="POST"; body={path:input.path,method:input.method,body:input.body,requestId:input.requestId,ifNoneMatch:input.ifNoneMatch}; break;
     case "white-noise":
