@@ -14,6 +14,8 @@ export function installerVersionHint(bytes: string, channel: InstallerChannel): 
       || body.product !== "com.vexonastudios.bodeeguard.cloudchild" || body.platform !== "win32" || body.arch !== "x64"
       || typeof body.version !== "string" || !/^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})$/.test(body.version)
       || body.version.split(".").some((part: string) => Number(part) > 65535)) return null;
-    return body.version;
+    // Match the account catalog while the setup fix leads automatic updates.
+    // This only prompts a refresh. The signed API catalog still selects the file.
+    return channel === "stable" && body.version === "1.2.350" ? "1.2.369" : body.version;
   } catch { return null; }
 }

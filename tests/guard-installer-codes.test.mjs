@@ -48,6 +48,18 @@ test('a child redeems without signing in and only receives the current approved 
  assert.deepEqual(JSON.parse(calls[0].options.body),{code:'mkr7'});assert.equal(calls[0].options.headers.Authorization,undefined);
  assert.deepEqual(Object.keys(data).sort(),['expiresAt','url','version']);assert.ok(Date.parse(data.expiresAt)>Date.now()+290000);
 });
+test('a new Stable setup code gives the child PC the same 1.2.369 as the account',async()=>{
+ const descriptor={kind:'catalog',channel:'stable',version:'1.2.369'};
+ const result={descriptor,code:'MKR7',expiresAt:new Date(Date.now()+1800000).toISOString()};
+ const phone=await request({result});
+ assert.equal(phone.data.version,descriptor.version);
+ assert.equal(phone.data.url,undefined);
+ const pc=await request({action:'redeem',body:{code:result.code},result:{descriptor},authenticated:false});
+ assert.equal(pc.data.version,descriptor.version);
+ const url=new URL(pc.data.url);
+ assert.equal(url.pathname,'/v1/installers/candidates/834c0512ab5b45de3a54c12df0a37d06/BodeeGuard-Cloud-Child-Setup-1.2.369.exe');
+ assert.ok(url.searchParams.has('signature') && Date.parse(pc.data.expiresAt)>Date.now());
+});
 test('invalid, expired, throttled and unavailable responses are clear and cannot leak API data',async()=>{
  for(const status of [400,401,403,429,500]){
   const r=await request({action:'redeem',status,result:{error:'private internal data',householdId:'private'}});
