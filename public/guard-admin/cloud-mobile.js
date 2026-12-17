@@ -201,11 +201,16 @@ export function setupCloudMobile({ navigate, refresh }) {
     const back = button('', () => navigate('mobile-add'), 'text-button cloud-mobile-only');
     back.append(icon('arrow-left'), document.createTextNode('Add media')); byId('tab-white-noise').prepend(back);
   }
-  const install = button('', () => window.parent.postMessage({ type: 'bodeeguard-install' }, window.location.origin), 'cloud-parent-mobile-install');
+  // Keep postMessage out of tail position. On a real tap WebKit can otherwise
+  // report the parent as the sender, so the dashboard rejects the request.
+  function requestInstall() {
+    window.parent.postMessage({ type: 'bodeeguard-install' }, window.location.origin);
+  }
+  const install = button('', requestInstall, 'cloud-parent-mobile-install');
   styleMoreRow(install, 'install', 'smartphone', 'Add to Home Screen');
   install.hidden = true;
   menus['mobile-more'].prepend(install);
-  const desktopInstall = button('', () => window.parent.postMessage({ type: 'bodeeguard-install' }, window.location.origin), 'nav-item cloud-parent-install');
+  const desktopInstall = button('', requestInstall, 'nav-item cloud-parent-install');
   desktopInstall.hidden = true;
   const appIcon = make('i', 'nav-icon'); appIcon.dataset.lucide = 'app-window'; appIcon.setAttribute('aria-hidden', 'true');
   desktopInstall.append(appIcon, document.createTextNode('Install parent app'));

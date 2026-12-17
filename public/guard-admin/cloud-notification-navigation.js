@@ -33,7 +33,10 @@ export function setupNotificationNavigation({ messaging, navigate, getStudents, 
     const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-secondary';
     button.ariaLabel = 'Message notifications'; button.title = 'Message notifications';
     button.innerHTML = '<i data-lucide="bell" aria-hidden="true"></i> Message notifications';
-    button.addEventListener('click', () => window.parent.postMessage({ type: 'bodeeguard-phone-notifications' }, location.origin));
+    // A tail call here can lose the sending frame on WebKit taps.
+    button.addEventListener('click', () => {
+      window.parent.postMessage({ type: 'bodeeguard-phone-notifications' }, location.origin);
+    });
     const actions = document.querySelector(`#tab-${tab} .settings-header-actions`);
     if (actions) actions.append(button); else heading.after(button);
   }

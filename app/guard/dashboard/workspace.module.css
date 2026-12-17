@@ -17,6 +17,14 @@
 .installSteps summary { cursor: pointer; color: #c4b5fd; line-height: 1.5; }
 .installSteps p { overflow-wrap: anywhere; }
 .installNote { font-size: 13px; }
+.safariCard { max-width: 420px; font: 16px/1.45 system-ui, sans-serif; padding: 20px; }
+.safariCard h2 { margin: 0 0 8px; line-height: 1.25; outline: none; }
+.safariCard p { margin: 0; line-height: 1.45; }
+.safariCard ol { list-style: decimal; margin: 16px 0; padding-inline-start: 22px; color: #d4dced; }
+.safariCard li + li { margin-top: 12px; }
+.safariCard li::marker { font-weight: 700; color: #c4b5fd; }
+.safariCard strong { color: #fff; }
+.safariCard button { width: 100%; margin: 16px 0 0; font: 600 16px system-ui; }
 .updateBanner { box-sizing: border-box; position: fixed; z-index: 150; bottom: calc(80px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px); padding: 16px 18px; border: 1px solid #5eead4; border-radius: 16px; background: #112a30; color: #f8fafc; box-shadow: 0 8px 28px #0006; font: 14px/1.45 system-ui, sans-serif; }
 .updateBanner > svg { flex-shrink: 0; color: #5eead4; }
 .updateBanner strong, .updateBanner span { display: block; }

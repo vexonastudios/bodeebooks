@@ -47,6 +47,10 @@ test('installed parent app tells its dashboard frame to hide install controls an
 test('browser tab can offer installation, and display-mode changes update the frame', () => {
   const app = mount(false);
   try {
+    const install = { type: 'bodeeguard-install' };
+    app.handlers.get('message')({ origin: 'https://guard.bodeebooks.com', source: window, data: install });
+    app.handlers.get('message')({ origin: 'https://foreign.example', source: app.frame, data: install });
+    assert.equal(app.stateUpdates.some(update => update.index === 0 && update.value === true), false);
     app.handlers.get('message')({ origin: 'https://foreign.example', source: app.frame, data: { type: 'bodeeguard-pwa-state-request' } });
     assert.equal(app.replies.length, 0);
     app.handlers.get('message')({ origin: 'https://guard.bodeebooks.com', source: app.frame, data: { type: 'bodeeguard-pwa-state-request' } });

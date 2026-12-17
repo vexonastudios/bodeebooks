@@ -25,7 +25,7 @@ import { setupSidebarGroups, activateSidebarGroupForItem } from './navigation-gr
 import { connectionState, applyConnectionStatus, deliveryState, editSchedule } from './cloud-workspace-model.js?v=20261007-abeka-day1';
 import { setupCloudMessages } from './cloud-messages.js?v=20261028-document-alert1';
 import { setupSongRequests } from './cloud-song-requests.js?v=20261101-collections1';
-import { setupCloudMobile } from './cloud-mobile.js?v=20261125-support-reply';
+import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudReports } from './cloud-reports.js';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
@@ -52,7 +52,7 @@ import { setupCloudTyping } from './cloud-typing.js?v=20260911-controls1';
 import { setupCloudEconomy } from './cloud-economy.js?v=20261007-opening1';
 import { setupCloudLegacyArchive } from './cloud-legacy-archive.js';
 
-import { setupNotificationNavigation } from './cloud-notification-navigation.js?v=20261213-review';
+import { setupNotificationNavigation } from './cloud-notification-navigation.js?v=20261217-safari1';
 const endpoint = '/guard/dashboard/bridge/';
 let currentTab = 'overview', messageReturnTab = 'overview';
 const messaging = setupCloudMessages({ endpoint, onBack: () => selectTab(messageReturnTab), getSnapshot: () => snapshot, saveControl: (action,data) => mutate(action,data,{notify:false}) });
