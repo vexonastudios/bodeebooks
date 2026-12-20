@@ -1,5 +1,5 @@
 import {initMusicAdmin} from './media-music.js?v=20261213-source-names';
-import {setupVideoTab,loadVideoTab} from './media-video.js?v=20261213-source-names';
+import {setupVideoTab,loadVideoTab} from './media-video.js?v=20261219-video-list';
 import {setupAudiobookTab,loadAudiobookTab} from './media-audiobooks.js?v=20261213-source-names';
 import {setupLearningVideosTab,loadLearningVideosTab} from './media-learning-videos.js';
 import {setupFamilyWatchTab,loadFamilyWatchTab} from './media-family-watch.js?v=20260910-visible1';

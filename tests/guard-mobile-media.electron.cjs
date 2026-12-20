@@ -47,6 +47,11 @@ const server = http.createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
     const command = JSON.parse(raw); const route = command.path;
     if (command.method !== 'GET') writes.push(command);
+    if (process.env.BODEE_VIDEO_LIST) {
+      if (route === '/api/video/videos' && command.method === 'GET') return reply(res, {status:200,body:[{id:'old',youtube_id:'abcdefghijk',title:'Existing'}]});
+      if (route === '/api/video/videos' && command.method === 'POST') return reply(res, {status:201,body:{success:true,id:command.body.youtube_id}});
+      if (route === '/api/video/assign-many') return reply(res, {status:200,body:{success:true,studentCount:command.body.student_ids.length}});
+    }
     for (const source of sources.values()) {
       const {id,kind,field,map}=source;
       const ok=body=>reply(res,{status:200,body});
@@ -125,6 +130,33 @@ const server = http.createServer(async (req, res) => {
     const waitWrite = async predicate => { for (let i = 0; i < 160; i++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw Error('Timed out waiting for media save'); };
     await win.loadURL(origin);
     await wait('document.querySelectorAll(".mobile-media-choice").length===4');
+    if (process.env.BODEE_VIDEO_LIST) {
+      await evalJs("window.fixtureNavigate('mobile-add');document.querySelector('[data-media-kind=videos] .mobile-media-open').click()");
+      await wait('document.querySelector("#tab-videos.mobile-media-add.active textarea#video-yt-url")');
+      const links = ['https://youtu.be/12345678901','abcdefghijk','https://youtube.com/shorts/12345678901','bad','https://www.youtube.com/watch?v=12345678902'];
+      await evalJs('document.querySelector("#video-yt-url").value='+JSON.stringify(links.join('\n'))+';document.querySelector("#video-lookup-btn").click()');
+      await wait('document.querySelectorAll("#video-batch article").length===2');
+      assert.match(await evalJs('document.querySelector("#video-batch h4").textContent'), /2 new.*1 already.*1 repeated.*1 invalid/);
+      assert.equal(writes.length,0);
+      assert.equal(await evalJs('document.querySelector("#video-batch .btn-primary").disabled'),true);
+      await evalJs('document.querySelectorAll("#video-batch article div input:first-child").forEach((el,i)=>{el.value="Test "+i;el.dispatchEvent(new Event("input"))});document.querySelector("#video-batch > div:not(.video-list) label input").click()');
+      await wait('document.querySelectorAll("#video-batch fieldset:not([hidden]) .media-children-list input").length===8');
+      await evalJs('document.querySelector("#video-batch fieldset label input").click()');
+      for (const width of [390,1280]) {
+        win.setContentSize(width, 844);
+        await new Promise(resolve=>setTimeout(resolve,200));
+        if(width>600) await evalJs("window.fixtureNavigate('videos')");
+        await wait('document.querySelector("#video-batch").offsetWidth>0');
+        assert.equal(await evalJs('document.querySelector("#video-batch").scrollWidth <= document.querySelector("#video-batch").clientWidth+1'),true);
+      }
+      await evalJs('document.querySelector("#video-batch .btn-primary").click()');
+      await wait('document.querySelector("#video-batch [role=status]").textContent.includes("2 added and shared")');
+      assert.deepEqual(writes.map(item=>item.path),['/api/video/videos','/api/video/assign-many','/api/video/videos','/api/video/assign-many']);
+      for(const item of writes.filter(item=>item.path.endsWith('assign-many'))) assert.deepEqual(item.body.student_ids,family.map(x=>x.id));
+      assert.equal(await evalJs('document.querySelector("#video-yt-url").value'),'bad');
+      console.log('Video list passed on mobile and desktop with eight synthetic children.');
+      return;
+    }
     await evalJs("window.fixtureNavigate('music');document.getElementById('mreq-badge').textContent='5';document.getElementById('mreq-badge').style.display='inline-block'");
     const musicTabs = await evalJs("(() => { const tabs=[...document.querySelectorAll('#tab-music .music-subnav .music-stab')]; const rows=tabs.map(tab=>Math.round(tab.getBoundingClientRect().top)); const nav=document.querySelector('#tab-music .music-subnav'); return { count:tabs.length, rows, height:nav.getBoundingClientRect().height, scrollWidth:document.getElementById('tab-music').scrollWidth, clientWidth:document.querySelector('.main-content').clientWidth }; })()");
     assert.equal(musicTabs.count, 6);
@@ -176,7 +208,8 @@ const server = http.createServer(async (req, res) => {
       await capture(id+'-create');
       for(const width of [320,1280,390]){
         win.setContentSize(width,844);
-        await wait('innerWidth==='+width);
+        // The resize event can precede the matchMedia layout change in a hidden window.
+        await wait('innerWidth==='+width+' && document.body.classList.contains("cloud-mobile")==='+(width <= 900));
         assert.ok(await evalJs('(()=>{const f='+get(field)+';return f.scrollWidth<=f.clientWidth+1 && f.getBoundingClientRect().right<=innerWidth+1})()'),id+' fits '+width);
       }
       const send=async(fail, expected)=>{

@@ -1,3 +1,5 @@
+import { setupVideoImport } from './media-video-import.js?v=20261219-video-list';
+import { parseLearningVideoLinks } from './media-learning-videos.js';
 import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
@@ -16,19 +18,6 @@ function escapeHtml(value) {
   const element = document.createElement('div');
   element.textContent = String(value ?? '');
   return element.innerHTML;
-}
-
-function extractYouTubeId(input) {
-  input = input.trim();
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/,
-    /^([A-Za-z0-9_-]{11})$/
-  ];
-  for (const p of patterns) {
-    const m = input.match(p);
-    if (m) return m[1];
-  }
-  return null;
 }
 
 function extractChannelId(input) {
@@ -290,31 +279,25 @@ function setupVideoLibrary() {
     });
   }
 
-  const lookupBtn = document.getElementById('video-lookup-btn');
-  const urlInput  = document.getElementById('video-yt-url');
-  if (lookupBtn && urlInput) {
-    lookupBtn.addEventListener('click', () => lookupVideo(urlInput.value));
-    urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') lookupVideo(urlInput.value); });
+  if (document.getElementById('video-yt-url')) {
+    setupVideoImport({ parse: parseLearningVideoLinks, lookup: lookupVideo, request: videoJson,
+      refresh: loadVideoLibrary, students: async () => {
+        // The mobile Add shortcut skips the library tab's initial data loads.
+        if (!_students.length) await loadStudents();
+        return _students;
+      } });
   }
 
   document.getElementById('video-cancel-btn')?.addEventListener('click', () => {
     const preview = document.getElementById('video-preview');
     if (preview) preview.style.display = 'none';
-    if (urlInput) urlInput.value = '';
+    document.getElementById('video-yt-url').value = '';
   });
 
   document.getElementById('video-add-btn')?.addEventListener('click', addVideoToLibrary);
 }
 
-async function lookupVideo(rawInput) {
-  const ytId = extractYouTubeId(rawInput);
-  if (!ytId) {
-    if (window.showToast) window.showToast('❌ Could not find a YouTube video ID in that URL.', true);
-    return;
-  }
-  const btn = document.getElementById('video-lookup-btn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
-
+async function lookupVideo(ytId) {
   const thumb = `https://img.youtube.com/vi/${ytId}/mqdefault.jpg`;
   document.getElementById('video-preview-thumb').src = thumb;
   document.getElementById('video-title-input').value = '';
@@ -324,7 +307,7 @@ async function lookupVideo(rawInput) {
   if (document.getElementById('video-global-input')) document.getElementById('video-global-input').checked = document.getElementById('tab-videos')?.classList.contains('mobile-media-add') || false;
 
   try {
-    const oembed = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${ytId}`);
+    const oembed = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${ytId}`, { signal: AbortSignal.timeout(8000) });
     if (oembed.ok) {
       const data = await oembed.json();
       if (!data.error) {
@@ -335,7 +318,6 @@ async function lookupVideo(rawInput) {
   } catch(e) { logger.warn('video', 'YouTube oEmbed lookup failed', e); }
 
   document.getElementById('video-preview').style.display = 'block';
-  if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus" style="width:16px;height:16px;margin-right:6px;vertical-align:-3px;"></i> Add URL / ID'; if (window.lucide) lucide.createIcons({ el: btn }); }
 }
 
 async function addVideoToLibrary() {
