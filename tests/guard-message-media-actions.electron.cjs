@@ -18,7 +18,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/') {
     let html = JSON.parse(fs.readFileSync(path.join(site, 'app/guard/dashboard/generated/workspace.json'), 'utf8')).html;
     html = html.replace('</head>', '<link rel="stylesheet" href="/guard-admin/parent-mobile.css" media="(max-width:900px)"><link rel="stylesheet" href="/guard-admin/cloud-mobile.css"></head>');
-    html = html.replace(/<script type="module" src="\/guard-admin\/cloud-workspace.js"><\/script>/,
+    html = html.replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/,
       `<script type="module">import {setupCloudMessages} from '/guard-admin/cloud-messages.js'; import {createControlQueue,applyControlResult} from '/guard-admin/cloud-control-queue.js';
       document.querySelectorAll('[id^="tab-"]').forEach(el=>el.classList.remove('active'));document.querySelector('#tab-messages').classList.add('active');
       const mobile=()=>document.body.classList.toggle('cloud-mobile',innerWidth<=900);mobile();addEventListener('resize',mobile);

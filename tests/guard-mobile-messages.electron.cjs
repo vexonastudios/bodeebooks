@@ -32,6 +32,11 @@ let failSend = true, failSharedSend = true;
 const calls = [], papers=[];
 const paperData='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 const server = http.createServer(async (req, res) => {
+  if (req.url === '/parent') {
+    res.setHeader('Content-Type','text/html');
+    res.end('<iframe style="position:fixed;inset:0;width:100%;height:100%;border:0" sandbox="allow-same-origin allow-scripts allow-forms allow-modals allow-downloads allow-top-navigation-by-user-activation" src="/"></iframe>');
+    return;
+  }
   if (req.url === '/') {
     const workspace = JSON.parse(fs.readFileSync(path.join(site, 'app/guard/dashboard/generated/workspace.json'), 'utf8'));
     res.setHeader('Content-Type', 'text/html');
@@ -284,6 +289,7 @@ async function run() {
   await js('document.querySelector(".cloud-group-list-item").click()');
   await wait('document.querySelector("#tab-messages").dataset.messageLoad==="ready"');
   assert.equal(await visible('#messages-reply-box'),false,'archived conversations are read-only');
+  assert.equal(await visible('.cloud-chat-bottom-back'),true,'archived groups keep the lower Back button');
   await js('document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-archived-groups").click()');
   assert.equal(await js('document.querySelectorAll(".cloud-group-list-item").length'),19);
   assert.equal(await visible('.cloud-chat-closed-badge'),false);
@@ -297,6 +303,11 @@ async function run() {
   assert.equal(await js('document.querySelector("#messages-tab-groups").getAttribute("aria-selected")'),'true');
   await new Promise(r=>setTimeout(r,150));
   assert.equal(await js('document.activeElement.classList.contains("cloud-group-list-item")'),true,'group back restores the matching list and focus');
+  await js('document.querySelector(".cloud-family-conversation-link").click()');
+  await wait('document.querySelector("#tab-messages").dataset.messageView==="thread" && document.querySelector("#tab-messages").dataset.messageLoad==="ready"');
+  await js('document.querySelector(".cloud-chat-bottom-back").click()');
+  await wait('document.querySelector("#tab-messages").dataset.messageView==="list" && !history.state?.bodeeThread');
+  assert.equal(await js('document.activeElement.classList.contains("cloud-family-conversation-link")'),true,'lower Back restores Family in Groups');
   await js('{const input=document.querySelector(".cloud-chat-search");input.value="Sam";input.dispatchEvent(new Event("input"));}');
   assert.equal(await js('document.querySelectorAll(".cloud-group-list-item").length'),messageGroups.filter(group=>!group.closedAt&&group.members.some(member=>member.name==='Sam')).length,'search includes group members');
   await js('document.querySelector("#messages-tab-children").click()');
@@ -349,10 +360,26 @@ async function run() {
 
   for(const [label,width,height]of [['chat',390,844],['small',320,568],['keyboard',390,420],['landscape',844,390]]){
     win.setContentSize(width,height);await new Promise(r=>setTimeout(r,150));
+    assert.ok(await js(`(()=>{const b=document.querySelector('.cloud-chat-bottom-back').getBoundingClientRect();
+      const a=document.querySelector('.cloud-chat-attachment-field').getBoundingClientRect();
+      return b.width>=44 && b.height>=44 && b.left>=0 && b.right<=a.left && b.bottom<=innerHeight+1})()`),label);
     const state=await layout();assert.equal(state.people,'none');assert.equal(state.nav,'none');assert.equal(state.overflow,false);assert.ok(state.composer.bottom<=state.height+1,JSON.stringify(state));assert.ok(state.composer.top>state.header.bottom);assert.ok(state.input.width>70);await capture(label);
   }
   win.setContentSize(390,844);await new Promise(r=>setTimeout(r,100));
-  await js(`{const t=document.querySelector('#messages-reply-input');t.value='Draft for Alex';t.dispatchEvent(new Event('input'));document.querySelector('.cloud-chat-back').click();document.querySelector('.cloud-chat-person[data-student-id="11111111-1111-4111-8111-000000000002"]').click();}`);
+  await wait('history.state?.bodeeThread');
+  await js(`{const t=document.querySelector('#messages-reply-input');t.value='Draft for Alex';t.dispatchEvent(new Event('input'));}`);
+  const depth = win.webContents.navigationHistory.getActiveIndex();
+  assert.ok(depth>0);
+  win.webContents.navigationHistory.goBack();
+  await wait('document.querySelector("#tab-messages").dataset.messageView==="list" && !history.state?.bodeeThread');
+  assert.equal(await js('document.activeElement.classList.contains("cloud-chat-person")'),true);
+  await js('document.querySelector(".cloud-chat-person").click()');
+  await wait('history.state?.bodeeThread');
+  assert.equal(await js('document.querySelector("#messages-reply-input").value'),'Draft for Alex');
+  assert.equal(win.webContents.navigationHistory.getActiveIndex(),depth,'reopening does not stack history entries');
+  await js('document.querySelector(".cloud-chat-bottom-back").click()');
+  await wait('document.querySelector("#tab-messages").dataset.messageView==="list" && !history.state?.bodeeThread');
+  await js(`document.querySelector('.cloud-chat-person[data-student-id="11111111-1111-4111-8111-000000000002"]').click()`);
   await wait('document.querySelector("#messages-thread-header").textContent==="Jamie"');
   assert.equal(await js('document.querySelector("#messages-reply-input").value'),'');
   await js('document.querySelector(".cloud-chat-back").click();document.querySelector(".cloud-chat-person").click()');
@@ -381,6 +408,8 @@ async function run() {
   // Notification navigation puts the desktop reply box in focus without a click.
   await js('window.postMessage({type:"bodeeguard-open-messages",studentId:"11111111-1111-4111-8111-000000000001"},location.origin)');
   await wait('document.activeElement.id==="messages-reply-input"');
+  assert.equal(await visible('.cloud-chat-bottom-back'),false);
+  assert.equal(await js('!!history.state?.bodeeThread'),false);
   await js('document.querySelector("#messages-reply-input").value="First line";window.postMessage({type:"bodeeguard-open-messages",studentId:"11111111-1111-4111-8111-000000000001"},location.origin)');
   await new Promise(resolve=>setTimeout(resolve,100));
   assert.equal(await js('document.querySelector("#messages-reply-input").value'),'First line','notification reopen keeps the existing draft');
@@ -444,6 +473,27 @@ async function run() {
   assert.equal(await js('document.querySelector(".cloud-document-count").hidden'),true,'review acknowledgement survives a fresh dashboard load');
   const requestCount=calls.filter(call=>call.action==='list-files').length;await new Promise(r=>setTimeout(r,1200));
   assert.equal(calls.filter(call=>call.action==='list-files').length,requestCount,'no document idle polling');
+  // The installed parent dashboard embeds the workspace. Exercise the outer
+  // browser's Back action, starting from inside the frame.
+  win.setContentSize(390,844);
+  await win.loadURL(origin+'/parent');
+  await wait('frames[0]?.document.querySelectorAll(".monitor-card").length===9');
+  await js('frames[0].document.querySelector("[data-mobile-tab=messages]").click()');
+  await wait('frames[0].document.querySelector(".cloud-chat-person")?.offsetWidth>0');
+  const initialIndex=win.webContents.navigationHistory.getActiveIndex();
+  await js('frames[0].document.querySelector(".cloud-chat-person").click()');
+  await wait('frames[0].history.state?.bodeeThread');
+  assert.equal(win.webContents.navigationHistory.getActiveIndex(),initialIndex+1);
+  win.webContents.navigationHistory.goBack();
+  await wait('frames[0].document.querySelector("#tab-messages.active")?.dataset.messageView==="list"');
+  assert.equal(win.webContents.getURL(),origin+'/parent');
+  assert.equal(win.webContents.navigationHistory.getActiveIndex(),initialIndex);
+  await js('frames[0].document.querySelector(".cloud-chat-person").click()');
+  await wait('frames[0].history.state?.bodeeThread');
+  await js('frames[0].document.querySelector(".cloud-chat-bottom-back").click()');
+  await wait('!frames[0].history.state?.bodeeThread && frames[0].document.querySelector("#tab-messages.active")?.dataset.messageView==="list"');
+  assert.equal(win.webContents.navigationHistory.getActiveIndex(),initialIndex,'bottom arrow removes its own navigation step');
+  console.log('Browser Back stayed inside the parent dashboard and returned to the conversation list.');
   console.log('Document notifications passed: live submit hint, ready child-only count, phone/desktop reminder, direct message action, exact private preview, literal titles, reachable Print, explicit review and persisted resolution.');
   console.log('Mobile messages passed: visible chat leases, incoming live reply, list/connection-loss release, reconnect, desktop/phone Enter sends, Shift+Enter multiline, IME/repeat/empty guards, latest student first/read-stable order, previous-section back, nine-child list/search, full-screen chat, four sizes, drafts, exact-ID send retry, older messages, attachment removal, navigation and desktop split view.');win.destroy();
 }

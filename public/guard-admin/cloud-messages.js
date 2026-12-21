@@ -210,7 +210,53 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
     search.placeholder = scope === 'children' ? 'Search your children' : 'Search groups'; search.setAttribute('aria-label', search.placeholder);
     renderStudents();
   }
-  back.addEventListener('click', () => { pauseMedia(); clearTimeout(timer); showConversation(false); void loadGroups(); renderStudents(); (selected === ALL_KIDS ? messageAll : selected === FAMILY ? familyButton : groupId(selected) ? groupList.querySelector('[aria-pressed="true"]') : el('messages-student-list').querySelector('[aria-pressed="true"]'))?.focus(); });
+  const lowerBack = back.cloneNode(true);
+  lowerBack.classList.add('cloud-chat-bottom-back');
+  lowerBack.title = 'Back to conversations';
+  const composer = el('messages-reply-box');
+  composer.prepend(lowerBack);
+  function returnToList() {
+    pauseMedia();
+    clearTimeout(timer);
+    showConversation(false);
+    void loadGroups();
+    renderStudents();
+    const row = selected === ALL_KIDS ? messageAll : selected === FAMILY ? familyButton :
+      (groupId(selected) ? groupList : el('messages-student-list')).querySelector('[aria-pressed="true"]');
+    row?.focus();
+  }
+  back.addEventListener('click', returnToList);
+  lowerBack.addEventListener('click', returnToList);
+
+  // The dashboard frame participates in browser history. Give the whole
+  // conversation view one entry, without putting child IDs or drafts in it.
+  let popping = false;
+  const inThread = () => active && mobile.matches && section.dataset.messageView === 'thread';
+  function syncThreadHistory() {
+    if (popping) return;
+    try {
+      if (inThread()) {
+        if (!window.history.state?.bodeeThread) window.history.pushState({ bodeeThread: true }, '');
+      } else if (window.history.state?.bodeeThread) {
+        popping = true;
+        window.history.back();
+      }
+    } catch {
+      // Restricted embeds still have both on-screen buttons.
+      popping = false;
+    }
+  }
+  window.addEventListener('popstate', event => {
+    if (popping) {
+      popping = false;
+      // An on-screen Back followed immediately by another conversation.
+      if (inThread()) syncThreadHistory();
+    } else if (!event.state?.bodeeThread && inThread()) {
+      returnToList();
+    } else if (event.state?.bodeeThread && active && mobile.matches && selected) {
+      choose(selected);
+    }
+  });
   el('messages-reply-input').placeholder = 'Message…';
   el('messages-attachment').setAttribute('aria-label', 'Attach an image, PDF or audio file');
   el('messages-attachment-clear').innerHTML = '<i data-lucide="x" aria-hidden="true"></i><span>Clear attachment</span>';
@@ -219,7 +265,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
   const summary = document.createElement('summary'); summary.textContent = 'About messages';
   const helpNote = document.querySelector('.cloud-messages-panel > .cloud-note');
   settingsDialog.append(help); help.append(summary, helpNote);
-  function showConversation(value) { section.dataset.messageView = value ? 'thread' : 'list'; document.body.classList.toggle('cloud-conversation-open', active && value); sizeInput(); publishConversationView(); }
+  function showConversation(value) { section.dataset.messageView = value ? 'thread' : 'list'; document.body.classList.toggle('cloud-conversation-open', active && value); syncThreadHistory(); sizeInput(); publishConversationView(); }
   function publishConversationView() {
     const studentId = conversationVisible() && selected !== ALL_KIDS && selected !== FAMILY && !groupId(selected) && live && !error && section.dataset.messageLoad === 'ready' ? selected : null;
     window.parent.postMessage({type:'bodeeguard-conversation-view',studentId},location.origin);
@@ -245,7 +291,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
     if (event.repeat || event.currentTarget.disabled || send.disabled) return;
     el('messages-reply-box').requestSubmit(send);
   });
-  mobile.addEventListener('change', () => { publishConversationView(); sizeInput(); if (conversationVisible()) void refresh(); else { clearTimeout(timer); pauseMedia(); } });
+  mobile.addEventListener('change', () => { syncThreadHistory(); publishConversationView(); sizeInput(); if (conversationVisible()) void refresh(); else { clearTimeout(timer); pauseMedia(); } });
   let previewFile = null, previewUrl = null, recordingChild = null;
   const voicePanel = document.createElement('div'); voicePanel.className = 'cloud-chat-voice';
   voicePanel.innerHTML = '<div class="cloud-chat-voice-actions"><button id="messages-record" class="btn btn-secondary" type="button" disabled><i data-lucide="mic"></i><span>Record voice</span></button><span id="messages-record-status" role="status"></span></div><div id="messages-voice-preview" class="cloud-chat-voice-preview" hidden><audio id="messages-voice-audio" controls preload="metadata" aria-label="Preview your voice message"></audio><span id="messages-voice-duration"></span><button id="messages-voice-discard" class="btn btn-secondary" type="button"><i data-lucide="trash-2"></i>Discard</button></div>';
@@ -322,7 +368,10 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
   }
   function controls() {
     const closed = Boolean(groupId(selected) && (page?.group || groups.find(group => group.id === groupId(selected)))?.closedAt);
-    el('messages-reply-box').hidden = closed;
+    composer.hidden = closed;
+    // Archived groups have no reply form, but still need a way back.
+    if (closed && lowerBack.parentNode === composer) composer.before(lowerBack);
+    else if (!closed && lowerBack.parentNode !== composer) composer.prepend(lowerBack);
     el('messages-reply-input').disabled = !selected || closed || sending || pending.has(selected);
     el('messages-reply-btn').disabled = !selected || closed || sending || recordingBusy() || (selected === ALL_KIDS && !chosenKids.size);
     el('messages-attachment').disabled = !selected || sending || recordingBusy() || pending.has(selected) || Boolean(attachments.get(selected)) || Boolean(voices.get(selected));
