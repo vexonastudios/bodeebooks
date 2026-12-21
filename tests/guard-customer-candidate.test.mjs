@@ -64,6 +64,11 @@ test('candidate URL is short-lived and signs only the fixed R2 path',()=>{
   assert.equal(latest.pathname,'/v1/installers/candidates/0a70221a7058acad2ac256b43d685f33/BodeeGuard-Cloud-Child-Setup-1.2.370.exe');
   assert.equal(latest.searchParams.get('signature'),createHmac('sha256','synthetic-secret').update(['bodeeguard-installer-download-v1','GET',latest.pathname,latest.searchParams.get('expires')].join('\n')).digest('hex'));
   assert.equal(releasedCustomerR2Url('beta','1.2.370'),null);
+  const recoveryRelease = new URL(releasedCustomerR2Url('stable','1.2.372'));
+  assert.equal(recoveryRelease.pathname,'/v1/installers/candidates/fde381f2021c2bbf7b47c27ec9890c00/BodeeGuard-Cloud-Child-Setup-1.2.372.exe');
+  assert.equal(recoveryRelease.searchParams.get('signature'),createHmac('sha256','synthetic-secret').update(['bodeeguard-installer-download-v1','GET',recoveryRelease.pathname,recoveryRelease.searchParams.get('expires')].join('\n')).digest('hex'));
+  assert.equal(releasedCustomerR2Url('beta','1.2.372'),null);
+  assert.equal(releasedCustomerR2Url('stable','1.2.373'),null);
   assert.equal(releasedCustomerR2Url('stable','1.2.371'),null);
   assert.equal(releasedCustomerR2Url('beta','1.2.344'),null);
   assert.equal(releasedCustomerR2Url('beta','1.2.343'),null);

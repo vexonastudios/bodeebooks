@@ -9,6 +9,7 @@ const release346Path = "/v1/installers/candidates/15708d54979ac5a30f0be9e598b45d
 const release350Path = "/v1/installers/candidates/3321426d850aac76c9128191a706d042/BodeeGuard-Cloud-Child-Setup-1.2.350.exe";
 const release369Path = "/v1/installers/candidates/834c0512ab5b45de3a54c12df0a37d06/BodeeGuard-Cloud-Child-Setup-1.2.369.exe";
 const release370Path = "/v1/installers/candidates/0a70221a7058acad2ac256b43d685f33/BodeeGuard-Cloud-Child-Setup-1.2.370.exe";
+const release372Path = "/v1/installers/candidates/fde381f2021c2bbf7b47c27ec9890c00/BodeeGuard-Cloud-Child-Setup-1.2.372.exe";
 const release348Path = "/v1/installers/candidates/20e7f93dddf9c51b28ee6f78adf3b402/BodeeGuard-Cloud-Child-Setup-1.2.348.exe";
 const release345Path = "/v1/installers/candidates/7cd7022bc96f0a616a05af80c8e7cd68/BodeeGuard-Cloud-Child-Setup-1.2.345.exe";
 const release344Path = "/v1/installers/candidates/f9d13fc1cbc1e3455e7988152bed7007/BodeeGuard-Cloud-Child-Setup-1.2.344.exe";
@@ -44,6 +45,7 @@ export function releasedCustomerR2Url(channel: string, version: string) {
   if (version === "1.2.350") return signedCustomerUrl(release350Path);
   if (version === "1.2.369") return signedCustomerUrl(release369Path);
   if (version === "1.2.370") return signedCustomerUrl(release370Path);
+  if (version === "1.2.372") return signedCustomerUrl(release372Path);
   if (version === "1.2.348") return signedCustomerUrl(release348Path);
   return version === "1.2.345" ? signedCustomerUrl(release345Path) : null;
 }
