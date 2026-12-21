@@ -23,8 +23,9 @@ import { setupActivityLibrary } from './cloud-activity-library.js?v=20261030-sit
 import { setupCloudSchoolReview } from './cloud-school-review.js?v=20261007-abeka-day1';
 import { setupSidebarGroups, activateSidebarGroupForItem } from './navigation-groups.js';
 import { connectionState, applyConnectionStatus, deliveryState, editSchedule } from './cloud-workspace-model.js?v=20261007-abeka-day1';
-import { setupCloudMessages } from './cloud-messages.js?v=20261221-chat-back';
+import { setupCloudMessages } from './cloud-messages.js?v=20261221-mobile-back';
 import { setupSongRequests } from './cloud-song-requests.js?v=20261101-collections1';
+import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
 import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudReports } from './cloud-reports.js?v=20261220-updates1';
@@ -56,7 +57,7 @@ import { setupCloudLegacyArchive } from './cloud-legacy-archive.js';
 import { setupNotificationNavigation } from './cloud-notification-navigation.js?v=20261217-safari1';
 const endpoint = '/guard/dashboard/bridge/';
 let currentTab = 'overview', messageReturnTab = 'overview';
-const messaging = setupCloudMessages({ endpoint, onBack: () => selectTab(messageReturnTab), getSnapshot: () => snapshot, saveControl: (action,data) => mutate(action,data,{notify:false}) });
+const messaging = setupCloudMessages({ endpoint, onBack: () => selectTab(mobileBack?.previousTab() || messageReturnTab), getSnapshot: () => snapshot, saveControl: (action,data) => mutate(action,data,{notify:false}) });
 const byId = id => document.getElementById(id);
 let snapshot = null;
 let inFlight = null;
@@ -66,7 +67,7 @@ let usable = false;
 let mutating = false;
 let editorSave = null;
 let recoveryGeneration = 0;
-let mobile = null;
+let mobile = null, mobileBack = null;
 const computerRows = new Map();
 const updateProgress = setupUpdateProgress({
   getSnapshot: () => snapshot, connectionState, now: () => monitoring.connectionNow(),
@@ -104,6 +105,7 @@ function selectTab(id, report, gameTarget) {
   const item = document.querySelector(`.nav-item[data-tab="${id}"]`);
   if (!item || !byId(`tab-${id}`)) return;
   if (id === 'messages' && currentTab !== 'messages') messageReturnTab = currentTab;
+  mobileBack?.leaving();
   currentTab = id;
   connectionRefresh.setView(id);
   document.querySelectorAll('.nav-item').forEach(nav => {
@@ -133,6 +135,7 @@ function selectTab(id, report, gameTarget) {
   byId(`tab-${id}`).querySelector('h1')?.setAttribute('tabindex', '-1');
   byId(`tab-${id}`).querySelector('h1')?.focus();
   mobile?.setActive(id);
+  mobileBack?.visit(id);
   if (id === 'calendar') calendar.render(true);
 }
 function setControls() {
@@ -598,6 +601,7 @@ setupCloudAssistant({ endpoint, navigate: selectTab, onChange: feature => {
 setupStudentPreview({getSnapshot:()=>snapshot,endpoint});
 mobile = setupCloudMobile({ navigate: selectTab, refresh: refreshDashboard });
 mobile.setActive('overview');
+mobileBack = setupMobileBack({ navigate: selectTab, messaging });
 const notificationNavigation = setupNotificationNavigation({ messaging, coloringStudio, navigate: selectTab, getStudents: () => snapshot?.students || [] });
 window.lucide?.createIcons();
 setControls();

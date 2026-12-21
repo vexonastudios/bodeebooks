@@ -60,7 +60,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261221-chat-back/);
+  assert.match(html, /cloud-workspace\.js\?v=20261221-mobile-back/);
   assert.match(html, /cloud-messages\.css\?v=20261221-chat-back/);
   const workspace = fs.readFileSync('public/guard-admin/cloud-workspace.js','utf8');
   assert.match(workspace, /cloud-mobile\.js\?v=20261217-safari1/);
@@ -490,7 +490,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261221-chat-back/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261221-mobile-back/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=20261220-updates1/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);

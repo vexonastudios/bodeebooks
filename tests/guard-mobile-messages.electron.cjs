@@ -58,6 +58,9 @@ const server = http.createServer(async (req, res) => {
     let raw = ''; for await (const chunk of req) raw += chunk;
     const input = JSON.parse(raw); calls.push(input);
     let output = {};
+    if (input.action === 'game-room') output = { children: [], matches: [] };
+    if (input.action === 'approved-apps') output = { computers: [] };
+    if (input.action === 'list-spelling') output = { students: fixture.students, defaults: {}, lists: [], date: '2026-12-21' };
     if (input.action === 'chores') output = { enabled: choresEnabled, revision: 1, date: new Date().toISOString().slice(0,10), timeZone: 'America/Chicago', students: fixture.students, items: [], history: [], computers: [] };
     if(input.action==='push-ticket')output={url:'wss://bodeeguard-cloud-assets.james-7f8.workers.dev/v1/push/connect?fixture=synthetic'};
     if (input.action === 'set-school-pause') { fixture.devices[0].locked = input.locked; fixture.devices[0].revision++; }
@@ -494,6 +497,98 @@ async function run() {
   await wait('!frames[0].history.state?.bodeeThread && frames[0].document.querySelector("#tab-messages.active")?.dataset.messageView==="list"');
   assert.equal(win.webContents.navigationHistory.getActiveIndex(),initialIndex,'bottom arrow removes its own navigation step');
   console.log('Browser Back stayed inside the parent dashboard and returned to the conversation list.');
+  // Test browser-level history through the same sandbox as the parent PWA.
+  await js('frames[0].rejections=[];frames[0].addEventListener("unhandledrejection",e=>frames[0].rejections.push(e.reason.stack))');
+  const navigation = win.webContents.navigationHistory;
+  const frameClick = selector => js(`frames[0].document.querySelector(${JSON.stringify(selector)}).click()`);
+  const atPage = async (tab, depth) => {
+    await wait(`frames[0].document.querySelector("#tab-${tab}.active") && (frames[0].history.state?.bodeeDepth ?? 0)===${depth}`);
+    assert.equal(navigation.getActiveIndex(),initialIndex-1+depth,tab+' browser depth');
+    assert.equal(win.webContents.getURL(),origin+'/parent');
+  };
+  const goBack = async (tab, depth) => { navigation.goBack(); await atPage(tab,depth); };
+  await goBack('overview',0);
+  await frameClick('.mobile-card-toggle');
+  await atPage('overview',1);
+  await frameClick('.monitor-quick-unlock');
+  await atPage('overview',2);
+  await goBack('overview',1);
+  assert.equal(await js('frames[0].document.querySelector(".mobile-card-toggle").getAttribute("aria-expanded")'),'true');
+  await frameClick('[data-mobile-tab=mobile-more]');
+  await atPage('mobile-more',2);
+  await frameClick('[data-mobile-tab=overview]');
+  await atPage('overview',1);
+  await goBack('overview',0);
+  assert.equal(await js('frames[0].document.querySelector(".mobile-card-toggle").getAttribute("aria-expanded")'),'false');
+  await frameClick('[data-mobile-tab=grades]');
+  await atPage('grades',1);
+  await frameClick('[data-mobile-tab=grades]');
+  await atPage('grades',1);
+  await frameClick('[data-mobile-tab=mobile-more]');
+  await atPage('mobile-more',2);
+  await frameClick('[data-more-item=settings]');
+  await atPage('settings',3);
+  await frameClick('#parent-assistant-launcher');
+  await atPage('settings',4);
+  await goBack('settings',3);
+  assert.equal(await js('frames[0].document.querySelector("#parent-assistant-drawer").inert'),true);
+  await goBack('mobile-more',2);
+  await goBack('grades',1);
+  navigation.goForward();
+  await atPage('mobile-more',2);
+  await goBack('grades',1);
+  await goBack('overview',0);
+  await frameClick('.monitor-quick-unlock');
+  await atPage('overview',1);
+  // A confirmation with a save in progress can veto cancellation.
+  await js('frames[0].document.querySelector("#cloud-quick-unlock-dialog").addEventListener("cancel",event=>{event.preventDefault(); frames[0].vetoed=true;},{once:true})');
+  navigation.goBack();
+  await wait('frames[0].vetoed');
+  await atPage('overview',1);
+  assert.equal(await js('frames[0].document.querySelector("#cloud-quick-unlock-dialog").open'),true);
+  await goBack('overview',0);
+  assert.equal(await js('frames[0].document.querySelector("#cloud-quick-unlock-dialog").open'),false);
+  await frameClick('#overview-actions .cloud-daily-plan-shortcut');
+  await atPage('daily-plan',1);
+  await goBack('overview',0);
+  await frameClick('[data-mobile-tab=mobile-add]');
+  await atPage('mobile-add',1);
+  for (const item of await js('[...frames[0].document.querySelectorAll("[data-schoolwork-kind], [data-media-kind]")].map(el=>el.dataset.schoolworkKind||el.dataset.mediaKind)')) {
+    await frameClick('[data-schoolwork-kind="'+item+'"] .mobile-schoolwork-open,[data-media-kind="'+item+'"] .mobile-media-open');
+    await atPage(item,2);
+    if (item==='spelling') {
+      await wait('frames[0].document.querySelector("#spelling-admin-status").textContent.includes("9 children")');
+      await frameClick('#spelling-add-list');
+      await atPage('spelling',3);
+      await goBack('spelling',2);
+      assert.equal(await js('frames[0].document.querySelector("#spelling-list-modal").classList.contains("active")'),false);
+    }
+    await goBack('mobile-add',1);
+  }
+  await frameClick('[data-media-kind=music] .mobile-media-open');
+  await frameClick('#tab-music .mobile-media-toolbar button');
+  await atPage('mobile-add',1);
+  await js('for(const tab of ["overview","mobile-more","grades"]) frames[0].document.querySelector("[data-mobile-tab="+tab+"]").click()');
+  await atPage('grades',2);
+  await goBack('mobile-more',1);
+  await goBack('overview',0);
+  await frameClick('[data-mobile-tab=mobile-more]');
+  const sections = await js('[...frames[0].document.querySelectorAll("#tab-mobile-more .more-list button[data-more-item]:not([hidden])")].map(el=>el.dataset.moreItem)');
+  assert.ok(sections.length>15);
+  await js('frames[0].document.querySelector(".main-content").scrollTop = 225');
+  await frameClick('[data-more-item=reports]');
+  await atPage('reports',2);
+  await goBack('mobile-more',1);
+  assert.equal(await js('frames[0].document.querySelector(".main-content").scrollTop'),225,'Back restores scroll position in More');
+  for (const section of sections) {
+    if (section==='overview') continue;
+    await frameClick('[data-more-item="'+section+'"]');
+    await atPage(section,2);
+    await goBack('mobile-more',1);
+  }
+  await goBack('overview',0);
+  assert.deepEqual(await js('frames[0].rejections'),[]);
+  console.log('Mobile Back passed for '+sections.length+' More entries, Papers, Add media, schoolwork, Quick Unlock, Daily plan and the assistant.');
   console.log('Document notifications passed: live submit hint, ready child-only count, phone/desktop reminder, direct message action, exact private preview, literal titles, reachable Print, explicit review and persisted resolution.');
   console.log('Mobile messages passed: visible chat leases, incoming live reply, list/connection-loss release, reconnect, desktop/phone Enter sends, Shift+Enter multiline, IME/repeat/empty guards, latest student first/read-stable order, previous-section back, nine-child list/search, full-screen chat, four sizes, drafts, exact-ID send retry, older messages, attachment removal, navigation and desktop split view.');win.destroy();
 }
