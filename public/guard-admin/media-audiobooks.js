@@ -2,12 +2,13 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-source-names';
+import { bindMediaTitles, createSourcePicker, wireTitleRecipients } from './media-children.js?v=20261221-audio-children';
 
 const AUDIOBOOK_API = `${API}/audiobooks`;
 const AUDIOBOOK_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.audiobook.dailyMinutes;
 
 let initialized = false;
+let bookRecipients;
 let studentSettingsReady = '';
 let studentSettingsEpoch = 0;
 let studentSettingsSaving = false;
@@ -265,8 +266,7 @@ export function setupAudiobookTab() {
   document.getElementById('ab-youtube-url').addEventListener('keydown', event => {
     if (event.key === 'Enter') lookupAudiobook();
   });
-  document.getElementById('ab-cancel').addEventListener('click', resetPreview);
-  document.getElementById('ab-add').addEventListener('click', addAudiobook);
+  bookRecipients = setupBookRecipients();
   document.getElementById('ab-library-list').addEventListener('change', handleLibraryChange);
   document.getElementById('ab-library-list').addEventListener('click', handleLibraryClick);
   document.getElementById('ab-channel-resolve').addEventListener('click', resolveAudiobookChannel);
@@ -303,7 +303,7 @@ export function setupAudiobookTab() {
 export async function loadAudiobookTab() {
   if (!initialized) setupAudiobookTab();
   bookSources.reset();
-  await Promise.all([loadGlobalSettings(), loadStudents(), loadLibrary(), loadChannels(), loadYoutubePlaylists()]);
+  await Promise.all([loadGlobalSettings(), loadBookRecipients(), loadLibrary(), loadChannels(), loadYoutubePlaylists()]);
   populateStudentSelects();
   if (document.querySelector('.audiobook-stab.active-stab')?.dataset.abtab === 'ab-playlists') await loadAssignmentsAndRender();
 }
@@ -362,6 +362,7 @@ async function lookupAudiobook() {
   const youtubeId = extractYouTubeId(document.getElementById('ab-youtube-url').value);
   if (!youtubeId) return toast('Paste a valid YouTube URL or 11-character video ID.', true);
   const button = document.getElementById('ab-lookup');
+  if (!bookRecipients.start()) return;
   button.disabled = true;
   button.textContent = 'Looking up...';
   document.getElementById('ab-youtube-id').value = youtubeId;
@@ -376,45 +377,39 @@ async function lookupAudiobook() {
       document.getElementById('ab-author').value = metadata.author_name || '';
     }
   } catch (error) { logger.warn('audiobooks', 'Metadata lookup failed', error); }
-  document.getElementById('ab-screened').checked = false;
-  document.getElementById('ab-global').checked = document.getElementById('tab-audiobooks')?.classList.contains('mobile-media-add') || false;
-  document.getElementById('ab-preview').style.display = 'block';
+  if (document.getElementById('ab-youtube-id').value === youtubeId) bookRecipients.show();
   button.disabled = false;
   button.innerHTML = '<i data-lucide="search" style="width:16px;height:16px;margin-right:6px;vertical-align:-3px;"></i> Look Up';
   window.lucide?.createIcons({ el: button });
 }
 
-function resetPreview() {
-  document.getElementById('ab-preview').style.display = 'none';
-  document.getElementById('ab-youtube-url').value = '';
-}
-
-async function addAudiobook() {
-  const title = document.getElementById('ab-title').value.trim();
-  const author = document.getElementById('ab-author').value.trim();
-  const youtubeId = document.getElementById('ab-youtube-id').value;
-  if (!title || !youtubeId) return toast('Audiobook title is required.', true);
-  if (document.getElementById('ab-global').checked && !document.getElementById('ab-screened').checked)
-    return toast('Preview and approve the audiobook before adding it for every child.', true);
-  const button = document.getElementById('ab-add');
-  button.disabled = true;
-  try {
-    await jsonFetch(`${AUDIOBOOK_API}/items`, {
-      method: 'POST',
-      body: JSON.stringify({
-        title,
-        author,
-        youtube_id: youtubeId,
-        thumbnail_url: `https://img.youtube.com/vi/${youtubeId}/mqdefault.jpg`,
-        screened: document.getElementById('ab-screened').checked,
-        is_global: document.getElementById('ab-global').checked
-      })
-    });
-    resetPreview();
-    await loadLibrary();
-    toast(document.getElementById('ab-global').checked ? 'Audiobook added for every child.' : 'Audiobook added to the library.');
-  } catch (error) { toast(error.message || 'Failed to add audiobook.', true); }
-  finally { button.disabled = false; }
+function setupBookRecipients() {
+  return wireTitleRecipients({
+    kind:'audiobook', roster:() => students,
+    ids:{input:'ab-youtube-url', lookup:'ab-lookup', preview:'ab-preview', title:'ab-title',
+      creator:'ab-author', code:'ab-youtube-id', approved:'ab-screened', global:'ab-global',
+      add:'ab-add', cancel:'ab-cancel'},
+    async create(data, author, is_global, ids) {
+      const library = await jsonFetch(AUDIOBOOK_API + '/items');
+      if (!Array.isArray(library)) throw Error('Could not check the audiobook library.');
+      const existing = library.find(item => item.youtube_id === data.youtube_id);
+      if (existing) {
+        if (existing.is_global) throw Error('This audiobook already has family-wide access. Check the library.');
+        if (!existing.screened || !existing.active) throw Error('Review the existing audiobook in the library before restoring access.');
+        if (!is_global) {
+          if (!ids.length) throw Error('Already in your library. Choose children to share it.');
+          return {success:true, id:existing.id};
+        }
+      }
+      return jsonFetch(AUDIOBOOK_API + '/items', {
+        method:'POST', body:JSON.stringify({...data, author, is_global})
+      });
+    },
+    assign:(audiobook_id, student_ids) => jsonFetch(AUDIOBOOK_API + '/assign-many', {
+      method:'POST', body:JSON.stringify({audiobook_id, student_ids})
+    }),
+    refresh:loadLibrary
+  });
 }
 
 async function loadLibrary() {
@@ -754,12 +749,13 @@ async function handleChannelListClick(event) {
   }
 }
 
-async function loadStudents() {
+export async function loadBookRecipients() {
   try {
     const data = await jsonFetch(`${API}/students`);
     students = Array.isArray(data) ? data : [];
   } catch (error) { students = []; }
   bookSources.refreshForms();
+  bookRecipients.refresh();
 }
 
 function populateStudentSelects() {

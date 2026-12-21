@@ -1,6 +1,6 @@
 import { mediaFetch as fetch } from './cloud-media-transport.js';
 /* global AbortSignal, URL, Option */
-let musicRecipients, musicSources;
+let musicRecipients, musicSources, songRecipients;
 let _musicInited = false;
 let _musicReady = null;
 let _playlistWired = false;
@@ -77,11 +77,37 @@ async function initMusicAdmin() {
 }
 async function initializeMusicAdmin() {
   if (!_musicInited) {
-    musicRecipients = await import('./media-children.js?v=20261213-source-names');
+    musicRecipients = await import('./media-children.js?v=20261221-audio-children');
     _musicInited = true;
     wireLibraryButtons();
     wireMusicYoutubePlaylistButtons();
     wireMusicBulkImport();
+    songRecipients = musicRecipients.wireTitleRecipients({
+      kind:'song', roster:() => _allStudents,
+      ids:{input:'music-yt-url', lookup:'music-lookup-btn', preview:'music-preview', title:'music-title-input',
+        creator:'music-artist-input', code:'music-video-id', approved:'music-screened-input',
+        global:'music-all-students-input', add:'music-add-btn', cancel:'music-cancel-btn'},
+      create(data, artist, global, ids) {
+        const existing = _allTracks.find(track => track.youtube_id === data.youtube_id);
+        if (existing) {
+          if (!existing.screened || !existing.active) throw Error('Review the existing song in the library before restoring access.');
+          if (!ids.length) throw Error('Already in your library. Choose children to share it.');
+          return {success:true, id:existing.id};
+        }
+        return mpost('/api/music/tracks', {...data, artist});
+      },
+      async assign(track_id, student_ids) {
+        const grant = await mpost('/api/music/assign-many', {track_id, student_ids});
+        if (grant.success && grant.studentCount === student_ids.length) {
+          for (const id of student_ids) {
+            const tracks = _assignments[id] ??= [];
+            if (!tracks.includes(track_id)) tracks.push(track_id);
+          }
+        }
+        return grant;
+      },
+      refresh:loadMusicTracks
+    });
     clarifyMusicLibraryViews();
   }
 
@@ -105,6 +131,7 @@ async function loadStudents() {
     if (!Array.isArray(students)) throw Error('Could not load your children.');
     _allStudents = students;
     musicSources.refreshForms();
+    songRecipients.refresh();
     return students;
   } catch (error) { throw new Error('Could not load your children. Please try again.'); }
 }
@@ -136,7 +163,9 @@ function wireLibraryButtons() {
     const raw = document.getElementById('music-yt-url').value;
     let parsed;
     try { parsed = parseMusicLinks(raw); } catch (error) { return window.showToast?.(error.message, true); }
-    if (parsed.ids.length !== 1 || parsed.duplicates || parsed.invalid.length) return prepareMusicBatch('library', parsed);
+    const batch = parsed.ids.length !== 1 || !!parsed.duplicates || !!parsed.invalid.length;
+    if (!songRecipients.start(batch)) return;
+    if (batch) return prepareMusicBatch('library', parsed);
     _musicBatch = null; renderMusicBatch();
     const vid = parsed.ids[0];
     const btn = document.getElementById('music-lookup-btn');
@@ -155,57 +184,10 @@ function wireLibraryButtons() {
       alert('Could not auto-fetch title — please type it in.');
     }
     document.getElementById('music-preview-thumb').src  = `https://img.youtube.com/vi/${vid}/mqdefault.jpg`;
-    document.getElementById('music-preview').style.display = 'block';
-    document.getElementById('music-screened-input').checked = false;
-    document.getElementById('music-all-students-input').checked = document.getElementById('tab-music').classList.contains('mobile-media-add');
+    if (raw === document.getElementById('music-yt-url').value) songRecipients.show();
     btn.disabled = false; btn.textContent = 'Review links';
   });
 
-  document.getElementById('music-cancel-btn').addEventListener('click', () => {
-    document.getElementById('music-preview').style.display = 'none';
-    document.getElementById('music-yt-url').value = '';
-  });
-
-  document.getElementById('music-add-btn').addEventListener('click', async () => {
-    const vid    = document.getElementById('music-video-id').value;
-    const title  = document.getElementById('music-title-input').value.trim();
-    const artist = document.getElementById('music-artist-input').value.trim();
-    const screened = document.getElementById('music-screened-input').checked;
-    const allStudents = document.getElementById('music-all-students-input').checked;
-    if (!title) { alert('Please enter a song title.'); return; }
-    if (allStudents && !screened) { alert('Preview and approve the song before adding it to every child.'); return; }
-    const btn = document.getElementById('music-add-btn');
-    btn.disabled = true; btn.textContent = 'Adding…';
-    try {
-      if (allStudents && !_allStudents.length) await loadStudents();
-      if (allStudents && !_allStudents.length) throw new Error('Could not load your children. Please try again.');
-      const r = await mpost('/api/music/tracks', {
-        title, artist, youtube_id: vid,
-        thumbnail_url: `https://img.youtube.com/vi/${vid}/mqdefault.jpg`
-      });
-      if (screened && r.id) {
-        await mpost(`/api/music/tracks/${r.id}`, { screened: true }, 'PATCH');
-      }
-      let failed = 0;
-      if (allStudents && r.id) {
-        const assignments = await Promise.allSettled(_allStudents.map(student =>
-          mpost('/api/music/assign', { student_id: student.id, track_id: r.id })));
-        assignments.forEach((result, index) => {
-          if (result.status === 'fulfilled') {
-            const studentId = _allStudents[index].id;
-            if (!_assignments[studentId]) _assignments[studentId] = [];
-            if (!_assignments[studentId].includes(r.id)) _assignments[studentId].push(r.id);
-          } else failed++;
-        });
-      }
-      document.getElementById('music-preview').style.display = 'none';
-      document.getElementById('music-yt-url').value = '';
-      await loadMusicTracks();
-      if (failed) window.showToast?.(`Song saved, but ${failed} of ${_allStudents.length} child playlists did not update. Open Music → Playlists to finish.`, true);
-      else window.showToast?.(allStudents ? `"${title}" added to every child’s playlist.` : `"${title}" added to the library.`);
-    } catch(e) { alert(e.message || 'Failed to add song.'); }
-    btn.disabled = false; btn.textContent = '➕ Add to Library';
-  });
 }
 
 async function loadMusicSettings() {

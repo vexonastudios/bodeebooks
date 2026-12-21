@@ -22,6 +22,7 @@ const students = [{ id: 'child-1', name: 'Ava' }, { id: 'child-2', name: 'Ben' }
 const family = [...students, ...['Casey', 'Drew', 'Emery', 'Fran', 'Gabe', 'Hope'].map((name, index) => ({id:'sib-'+index, name}))];
 let picker = null;
 let failVideoGrant = false;
+let failAudioGrant = false;
 const savedVideos = [];
 const sources = new Map();
 for (const library of ['music','video','audiobooks']) {
@@ -105,7 +106,12 @@ const server = http.createServer(async (req, res) => {
     if (route.startsWith('/api/youtube/search')) return reply(res, { status: 200, body: { results: [{ title: 'Test video', channel: 'Test channel', youtube_url: 'https://www.youtube.com/watch?v=abcdefghijk', thumbnail_url: '' }] } });
     if (route === '/api/students') return reply(res, { status: 200, body: family });
     if (route === '/api/music/settings') return reply(res, { status: 200, body: {} });
-    if (route === '/api/music/tracks' && command.method === 'POST') return reply(res, { status: 200, body: { id: 'song-1' } });
+    if (route === '/api/music/tracks' && command.method === 'POST') return reply(res, { status: 200, body: { success:true, id: 'song-1' } });
+    if (route === '/api/audiobooks/items') return reply(res,{status:200,body:command.method==='POST'?{success:true,id:'book-1'}:[]});
+    if (route === '/api/music/assign-many' || route === '/api/audiobooks/assign-many') {
+      if (failAudioGrant) return reply(res,{status:409,body:{error:'Retry.'}});
+      return reply(res,{status:200,body:{success:true,studentCount:command.body.student_ids.length}});
+    }
     if (route === '/api/music/tracks') return reply(res, { status: 200, body: [] });
     if (route.startsWith('/api/music/lookup')) return reply(res, { status: 200, body: { title: 'Test song', author_name: 'Test artist' } });
     if (route === '/api/music/assignments') return reply(res, { status: 200, body: {} });
@@ -145,6 +151,84 @@ const server = http.createServer(async (req, res) => {
     const waitWrite = async predicate => { for (let i = 0; i < 160; i++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw Error('Timed out waiting for media save'); };
     await win.loadURL(origin);
     await wait('document.querySelectorAll(".mobile-media-choice").length===4');
+    if (process.env.BODEE_AUDIO_PICKER) {
+      const press = selector => evalJs('document.querySelector('+JSON.stringify(selector)+').click()');
+      for (const kind of ['music','audiobooks']) {
+        const song=kind==='music', prefix=song?'music':'ab';
+        const input=song?'music-yt-url':'ab-youtube-url', review=song?'music-lookup-btn':'ab-lookup';
+        const approve=song?'music-screened-input':'ab-screened', save=song?'music-add-btn':'ab-add';
+        const field='#'+prefix+'-preview-recipients', child=field+' input[value=child-1]';
+        const all=field+' .media-children-all input';
+        const done=async text=>wait(`document.querySelector("#${prefix}-preview + .media-add-feedback").textContent.includes("${text}")`);
+        const paste=async id=>{
+          await evalJs(`document.getElementById("${input}").value="${id}";document.getElementById("${input}").dispatchEvent(new Event("input"))`);
+          await press('#'+review);
+          await wait(`document.getElementById("${prefix}-preview").style.display==="block"`);
+          if (!song) await evalJs("document.getElementById('ab-title').value='Nature Tales';document.getElementById('ab-title').dispatchEvent(new Event('input'))");
+        };
+        win.setContentSize(390,844);
+        await wait('document.body.classList.contains("cloud-mobile")');
+        await evalJs("window.fixtureNavigate('mobile-add')");
+        await press('[data-media-kind='+kind+'] .mobile-media-open');
+        await wait(`document.querySelectorAll("${field} .media-children-list input").length===8`);
+        const before = writes.length;
+        await press(child);
+        await paste('abcdefghijk');
+        await press(field+' input[value=sib-1]');
+        assert.ok(await evalJs(`document.getElementById("${save}").disabled`));
+        await press('#'+approve);
+        assert.equal(await evalJs(`document.getElementById("${save}").textContent`),'Add for 2 children');
+        assert.ok(await evalJs(`document.querySelector("${field}").scrollWidth<=document.querySelector("${field}").clientWidth+1`));
+        if (process.env.BODEE_CAPTURE) {
+          const folder=path.join(site,'.tmp','mobile-media-ui');
+          fs.mkdirSync(folder,{recursive:true});
+          await evalJs(`document.querySelector("#${save}").scrollIntoView({block:'center'})`);
+          win.webContents.invalidate();
+          await evalJs('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+          await new Promise(resolve=>setTimeout(resolve,350));
+          fs.writeFileSync(path.join(folder,kind+'-picker-phone.png'),(await win.webContents.capturePage()).toPNG());
+        }
+        failAudioGrant=true;
+        await press('#'+save);
+        await done('Sharing failed');
+        assert.equal(writes.length,before+2);
+        assert.equal(writes.at(-2).body.screened,true);
+        assert.deepEqual(writes.at(-1).body.student_ids,['child-1','sib-1']);
+        assert.ok(await evalJs(`document.querySelector("${field}").disabled`));
+        failAudioGrant=false;
+        await press('#'+save);
+        await done('Added for Ava, Drew');
+        assert.equal(writes.length,before+3);
+        assert.deepEqual(writes.at(-1).body,writes.at(-2).body);
+        win.setContentSize(1280,900);
+        await wait('!document.body.classList.contains("cloud-mobile")');
+        await press('#tab-'+kind+' .mobile-media-manage');
+        await paste('12345678901');
+        await press(all);
+        if (!song) assert.equal(await evalJs("document.querySelector('#ab-global').checked"),false);
+        await press('#'+approve);
+        await press('#'+save);
+        await done('Added for Ava, Ben');
+        assert.deepEqual(writes.at(-1).body.student_ids,family.map(c=>c.id));
+        await paste('12345678902');
+        await press('#'+save);
+        await done('Saved to your library');
+        assert.equal(writes.length,before+6);
+        assert.equal(writes.at(-1).body.screened,false);
+        if (!song) {
+          await paste('12345678903');
+          await press(all);
+          await press('#ab-global');
+          await press('#'+approve);
+          await press('#'+save);
+          await done('current and future');
+          assert.equal(writes.length,before+7);
+          assert.equal(writes.at(-1).body.is_global,true);
+        }
+        console.log(kind+' mobile, desktop, approval, recipients, retry, library-only and select-all checks passed');
+      }
+      return;
+    }
     if (process.env.BODEE_SINGLE_VIDEO) {
       const click = selector => evalJs('document.querySelector('+JSON.stringify(selector)+').click()');
       const picker = '#video-recipients';
@@ -569,20 +653,22 @@ const server = http.createServer(async (req, res) => {
         await new Promise(resolve => setTimeout(resolve, 100));
         fs.writeFileSync(path.join(folder, 'add-music.png'), await win.webContents.capturePage().then(image => image.toPNG()));
       }
-      assert.equal(await evalJs(`document.getElementById('${audience}').checked`), kind !== 'videos');
+      assert.equal(await evalJs(`document.getElementById('${audience}').checked`), false);
       if (kind === 'videos') {
         await evalJs(`document.getElementById('video-title-input').value='Test video';document.querySelector('#video-recipients input[value="child-2"]').click();document.getElementById('video-screened-input').click();document.getElementById('video-add-btn').click()`);
         await waitWrite(() => writes.some(item => item.path === '/api/video/assign-many' && item.body?.video_id === 'video-1'));
         assert.deepEqual(writes.at(-1).body, {video_id:'video-1',student_ids:['child-2']});
         assert.equal(writes.at(-2).body.is_global, false);
         assert.equal(writes.at(-2).body.screened, true);
-      } else if (kind === 'music') {
-        await evalJs(`document.getElementById('music-screened-input').checked=true;document.getElementById('music-add-btn').click()`);
-        await waitWrite(() => writes.filter(item => item.path === '/api/music/assign').length === family.length);
-        assert.deepEqual(writes.filter(item => item.path === '/api/music/assign').map(item => item.body.student_id).sort(), family.map(student => student.id).sort());
       } else {
-        await evalJs(`document.getElementById('ab-title').value='Test book';document.getElementById('ab-screened').checked=true;document.getElementById('ab-add').click()`);
-        await waitWrite(() => writes.some(item => item.path === '/api/audiobooks/items' && item.body?.is_global === true && item.body?.screened === true));
+        const music=kind==='music';
+        await wait(`document.querySelectorAll('#${preview}-recipients .media-children-list input').length===8`);
+        if(!music) await evalJs("document.querySelector('#ab-title').value='Test book'");
+        await click('#'+preview+'-recipients input[value=child-2]');
+        await click(music?'#music-screened-input':'#ab-screened');
+        await click(music?'#music-add-btn':'#ab-add');
+        await wait(`document.querySelector('#${preview} + .media-add-feedback').textContent.includes('Added for Ben')`);
+        assert.deepEqual(writes.at(-1).body,{[music?'track_id':'audiobook_id']:music?'song-1':'book-1',student_ids:['child-2']});
       }
       await evalJs(`document.querySelector('#tab-${kind} .mobile-media-toolbar button').click()`);
     }

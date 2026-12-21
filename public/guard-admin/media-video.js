@@ -4,7 +4,7 @@ import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles, createMediaRecipients, createSourcePicker } from './media-children.js?v=20261221-video-children';
+import { bindMediaTitles, createMediaRecipients, createSourcePicker } from './media-children.js?v=20261221-audio-children';
 
 const VIDEO_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.video.dailyMinutes;
 

@@ -1,6 +1,6 @@
-import {initMusicAdmin} from './media-music.js?v=20261213-source-names';
-import {setupVideoTab,loadVideoTab,loadVideoRecipients} from './media-video.js?v=20261221-video-children';
-import {setupAudiobookTab,loadAudiobookTab} from './media-audiobooks.js?v=20261213-source-names';
+import {initMusicAdmin} from './media-music.js?v=20261221-audio-children';
+import {setupVideoTab,loadVideoTab,loadVideoRecipients} from './media-video.js?v=20261221-audio-children';
+import {setupAudiobookTab,loadAudiobookTab,loadBookRecipients} from './media-audiobooks.js?v=20261221-audio-children';
 import {setupLearningVideosTab,loadLearningVideosTab} from './media-learning-videos.js';
 import {setupFamilyWatchTab,loadFamilyWatchTab} from './media-family-watch.js?v=20260910-visible1';
 import {setupYouTubeSearch} from './media-youtube-search.js?v=20261006-mobile-media1';
@@ -33,6 +33,7 @@ let active='';
 function refresh(){if(document.hidden)return;const panel=document.querySelector('.tab-content.active'),next=panel?.id,adding=panel?.classList.contains('mobile-media-add')&&document.body.classList.contains('cloud-mobile'),view=next+':'+adding;if(view===active)return;active=view;
   if(adding&&['tab-videos','tab-audiobooks'].includes(next)){
     if(next==='tab-videos') void loadVideoRecipients();
+    else void loadBookRecipients();
     window.refreshIcons();return;
   }
   const loaded=next==='tab-music'?initMusicAdmin():({'tab-videos':loadVideoTab,'tab-audiobooks':loadAudiobookTab,'tab-learning-videos':loadLearningVideosTab,'tab-family-watch':loadFamilyWatchTab}[next])?.();

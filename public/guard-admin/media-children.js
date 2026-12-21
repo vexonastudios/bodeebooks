@@ -15,6 +15,19 @@ styles.textContent = `
     .media-recipients .media-children-list label:has(:checked) { background:#42d3ac16; border-color:#369779; color:#adf7dd; }
     .media-recipients label span { overflow-wrap:anywhere; }
     .media-recipients [hidden] { display:none !important; }
+    .media-recipients[hidden] {display:none!important}
+    .media-add-feedback:not(:empty) {margin:12px 0;padding:12px 14px;border:1px solid #58d6af66;border-radius:10px;background:#42d3ac12;color:#a1f5da;overflow-wrap:anywhere}
+    .media-add-feedback[role=alert] {color:#f8d091;border-color:#f2ba6266;background:#f2ba6212}
+    .media-add-consent {display:flex!important;align-items:center;gap:8px;min-height:44px;margin:6px 0;color:var(--text-primary,#eee)!important}
+    .media-add-consent label {margin:0!important;color:inherit!important}
+    .media-add-consent input {width:19px!important;height:19px!important;flex:none;accent-color:#5ed6b7}
+    .media-add-actions {flex-wrap:wrap}
+    .media-add-actions button {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+    #ab-preview-recipients .media-children-list,#music-preview-recipients .media-children-list {max-height:none}
+    @media(max-width:600px){
+      #ab-preview-recipients .media-children-list,#music-preview-recipients .media-children-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+      .media-add-actions .btn-primary {flex:1}
+    }
     .media-recipients [role=status] { color:#c1bfd9; font-size:13px; line-height:1.5; margin:8px 0 0; }
     #media-children { width:min(440px,94vw); max-height:94vh; max-height:94dvh; margin:auto; border:1px solid #504970; border-radius:18px; background:#14142a; color:#f1f5f9; box-shadow:0 20px 80px #0009; overflow:auto; }
     #media-children[open] { display:flex; flex-direction:column; }
@@ -271,9 +284,9 @@ export function createMediaRecipients(input, kind = input.id.includes('channel')
     all.checked = count > 0 && count === choices.length;
     all.indeterminate = count > 0 && !all.checked;
     all.parentElement.hidden = !choices.length;
-    future.hidden = !all.checked;
+    future.hidden = kind === 'song' || !all.checked;
     if (future.hidden) input.checked = false;
-    status.textContent = !choices.length && kind === 'video' ? 'No children loaded. You can still save to your library.' :
+    status.textContent = !choices.length && ['song','audiobook','video'].includes(kind) ? 'No children loaded. You can still save to your library.' :
       !count ? 'Library only. Choose children to give them access.' :
       input.checked ? 'All current and future children' : `${count} ${count === 1 ? 'child' : 'children'} selected`;
   }
@@ -309,6 +322,124 @@ export function createMediaRecipients(input, kind = input.id.includes('channel')
       } finally {
         field.disabled = false;
       }
+    }
+  };
+}
+
+// Single library titles share one recipient picker and a retryable two-step save.
+// A song is always assigned to current children. Only books support global access.
+export function wireTitleRecipients({ kind, ids, roster, create, assign, refresh }) {
+  const controls = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, document.getElementById(id)]));
+  const { input, lookup, preview, title, creator, code, approved, global, add, cancel } = controls;
+  const recipients = createMediaRecipients(global, kind);
+  const field = recipients.field;
+  field.id = preview.id + '-recipients';
+  const result = document.createElement('div');
+  result.className = 'media-add-feedback';
+  result.setAttribute('role', 'status');
+  preview.after(result);
+  const consent = approved.closest('label') || approved.parentElement;
+  consent.classList.add('media-add-consent');
+  const actions = add.parentElement;
+  actions.classList.add('media-add-actions');
+  actions.before(consent);
+  const search = input.closest('.settings-section')?.querySelector('[data-youtube-search-target]');
+  const locked = [input, lookup, title, creator, approved, field, search].filter(Boolean);
+  let pending = null;
+  let saving = false;
+
+  function update() {
+    if (pending || saving) return;
+    const selected = recipients.selected();
+    const name = selected.length === 1 && roster().find(child => child.id === selected[0])?.name;
+    add.textContent = global.checked ? 'Add for everyone' : selected.length
+      ? 'Add for ' + (name || selected.length + ' children') : 'Save to library';
+    add.disabled = !title.value.trim() || (selected.length > 0 && !approved.checked);
+  }
+  function reset(clear = true) {
+    pending = null;
+    if (clear) recipients.clear();
+    preview.style.display = 'none';
+    preview.before(field);
+    field.hidden = kind === 'song' && input.value.trim().includes('\n');
+    approved.checked = false;
+    code.value = '';
+    cancel.textContent = 'Cancel';
+    result.textContent = '';
+    result.setAttribute('role', 'status');
+  }
+  reset();
+  field.addEventListener('change', update);
+  title.addEventListener('input', update);
+  approved.addEventListener('change', update);
+  input.addEventListener('input', () => reset(Boolean(code.value)));
+  cancel.addEventListener('click', () => {
+    input.value = '';
+    for (const control of locked) control.disabled = false;
+    reset();
+    input.focus();
+  });
+  add.addEventListener('click', async () => {
+    if (saving || add.disabled || !code.value || !title.value.trim()) return;
+    const selected = recipients.selected();
+    if (!pending && (selected.length || global.checked) && !approved.checked) return;
+    const names = roster().filter(child => selected.includes(child.id)).map(child => child.name);
+    const attempt = pending || { selected, names, global:global.checked };
+    saving = true;
+    for (const control of locked) control.disabled = true;
+    cancel.disabled = add.disabled = true;
+    add.textContent = 'Saving…';
+    result.textContent = '';
+    try {
+      if (!attempt.id) {
+        const saved = await create({
+          title:title.value.trim(), youtube_id:code.value, screened:approved.checked,
+          thumbnail_url:'https://img.youtube.com/vi/' + code.value + '/mqdefault.jpg'
+        }, creator.value.trim(), attempt.global, attempt.selected);
+        if (!saved?.id || !saved.success) throw Error('Could not confirm the save. Check the library.');
+        attempt.id = saved.id;
+      }
+      if (!attempt.global && attempt.selected.length) {
+        pending = attempt;
+        const grant = await assign(attempt.id, attempt.selected);
+        if (!grant?.success || grant.studentCount !== attempt.selected.length) throw Error('Could not confirm access.');
+      }
+      input.value = '';
+      reset();
+      const audience = attempt.global ? 'all current and future children' : attempt.names.join(', ');
+      result.textContent = audience ? '✓ Added for ' + audience + '.' : '✓ Saved to your library.';
+    } catch (error) {
+      result.setAttribute('role', 'alert');
+      result.textContent = (pending ? 'Saved to the library. Sharing failed. ' : '') + error.message;
+      if (pending) {
+        add.textContent = 'Retry sharing';
+        cancel.textContent = 'Done';
+      }
+    } finally {
+      saving = false;
+      add.disabled = cancel.disabled = false;
+      if (!pending) for (const control of locked) control.disabled = false;
+      update();
+    }
+    if (attempt.id) await refresh();
+  });
+  return {
+    refresh() {
+      if (pending || saving) return;
+      recipients.refresh(roster());
+      update();
+    },
+    start(batch = false) {
+      if (saving || pending || lookup.disabled) return false;
+      reset(Boolean(code.value) || batch);
+      field.hidden = batch;
+      return true;
+    },
+    show() {
+      consent.before(field);
+      field.hidden = false;
+      preview.style.display = 'block';
+      update();
     }
   };
 }
