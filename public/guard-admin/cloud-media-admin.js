@@ -1,5 +1,5 @@
-import {initMusicAdmin} from './media-music.js?v=20261221-audio-children';
-import {setupVideoTab,loadVideoTab,loadVideoRecipients} from './media-video.js?v=20261221-audio-children';
+import {initMusicAdmin} from './media-music.js?v=20261221-batch-children';
+import {setupVideoTab,loadVideoTab,loadVideoRecipients} from './media-video.js?v=20261221-batch-children';
 import {setupAudiobookTab,loadAudiobookTab,loadBookRecipients} from './media-audiobooks.js?v=20261221-audio-children';
 import {setupLearningVideosTab,loadLearningVideosTab} from './media-learning-videos.js';
 import {setupFamilyWatchTab,loadFamilyWatchTab} from './media-family-watch.js?v=20260910-visible1';

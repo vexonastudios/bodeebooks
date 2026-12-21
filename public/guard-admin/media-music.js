@@ -924,8 +924,8 @@ function wireMusicBulkImport() {
     .music-batch {margin-top:18px;padding:18px;border:1px solid #615287;border-radius:12px;background:var(--bg-card,#171726);min-width:0}
     .music-batch[hidden] {display:none}
     .music-batch h4 {margin:0 0 8px}.music-batch p {line-height:1.5}
-    .music-batch label {display:flex;gap:7px;flex-direction:column;min-width:0}
-    .music-batch select,.music-batch input {width:100%;min-width:0;box-sizing:border-box;padding:10px;color:var(--text,#fff);background:var(--bg-input,#111123);border:1px solid #615287;border-radius:8px;font:inherit}
+    .music-batch-list label {display:flex;gap:7px;flex-direction:column;min-width:0}
+    .music-batch-list input {width:100%;min-width:0;box-sizing:border-box;padding:10px;color:var(--text,#fff);background:var(--bg-input,#111123);border:1px solid #615287;border-radius:8px;font:inherit}
     .music-batch-list {list-style:none;margin:14px 0;padding:0;display:grid;gap:10px;max-height:440px;overflow:auto}
     .music-batch-list li {padding:12px;border:1px solid #514568;border-radius:10px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
     .music-batch-list .music-batch-status {grid-column:1/-1;overflow-wrap:anywhere;font-size:13px}
@@ -1013,14 +1013,35 @@ function renderMusicBatch() {
     const pending = batch.entries.length - done;
     panel.innerHTML = '<h4>' + (batch.finished ? 'Music import results' : 'Review your songs') + '</h4>' +
       '<p role="status" aria-live="polite">' + (batch.finished ? done + ' songs ready · ' + pending + ' remaining' : batch.entries.length + ' songs to review') + ' · ' + batch.duplicates + ' duplicate links skipped</p>' +
-      (mode === 'library' ? '<label>Add approved songs to<select id="music-batch-audience"' + (batch.targets || batch.saving ? ' disabled' : '') + '><option value="library">Library only</option><option value="all">Every child’s playlist</option>' + _allStudents.map(student => '<option value="' + musicEscape(student.id) + '">' + musicEscape(student.name) + '’s playlist</option>').join('') + '</select></label>' : '<p><strong>For ' + musicEscape(batch.audienceName) + '’s playlist</strong></p>') +
+      (mode === 'library' ? '<div id="music-batch-picker"></div>' : '<p><strong>For ' + musicEscape(batch.audienceName) + '’s playlist</strong></p>') +
       '<p>Preview the songs and check their titles. Approving marks them as screened. Existing songs are reused; only the selected playlists change.</p>' +
       '<ol class="music-batch-list">' + batch.entries.map((item, index) => '<li><label>Song title<input data-music-title="' + index + '" maxlength="180" value="' + musicEscape(item.title) + '"' + (batch.saving || item.state === 'added' ? ' disabled' : '') + '></label><label>Artist<input data-music-artist="' + index + '" maxlength="180" value="' + musicEscape(item.artist) + '"' + (batch.saving || item.state === 'added' ? ' disabled' : '') + '></label><div class="music-batch-status"><a href="https://www.youtube.com/watch?v=' + item.youtube_id + '" target="_blank" rel="noopener">Preview song</a> · ' + musicEscape(item.error || (item.state === 'added' ? 'Ready in your selected destination' : item.state === 'saving' ? 'Saving…' : item.metadataHidden ? 'Title unavailable — enter a title before approval' : item.existing ? 'Already in the library' : 'Ready for review')) + '</div></li>').join('') + '</ol>' +
       (batch.invalid.length ? '<div class="music-batch-invalid">These entries need correction:<ul>' + batch.invalid.map(value => '<li>' + musicEscape(value) + '</li>').join('') + '</ul>They will stay in the paste box.</div>' : '') +
       '<div class="music-batch-actions"><button class="btn btn-secondary" id="music-batch-close" type="button">' + (batch.saving ? 'Stop after this song' : batch.finished ? 'Done' : 'Cancel') + '</button>' +
       (pending ? '<button class="btn btn-primary" id="music-batch-save" type="button"' + (batch.saving ? ' disabled' : '') + '>' + (batch.saving ? 'Saving…' : batch.finished ? 'Retry remaining songs' : 'Approve & add ' + pending + ' songs') + '</button>' : '') + '</div>';
-    const audience = panel.querySelector('#music-batch-audience');
-    if (audience) { audience.value = batch.audience; audience.addEventListener('change', () => { batch.audience = audience.value; }); }
+    if (mode === 'library') {
+      if (!batch.picker) {
+        const placeholder = document.createElement('label');
+        const toggle = document.createElement('input');
+        toggle.type = 'checkbox';
+        placeholder.append(toggle);
+        panel.querySelector('#music-batch-picker').append(placeholder);
+        batch.picker = musicRecipients.createMediaRecipients(toggle, 'song');
+        batch.picker.field.id = 'music-batch-audience';
+        batch.picker.field.querySelector('legend').textContent = 'Who gets these songs?';
+        batch.picker.refresh(_allStudents);
+        batch.picker.field.addEventListener('change', updateButton);
+      }
+      batch.picker.field.disabled = !!batch.targets || batch.saving;
+      panel.querySelector('#music-batch-picker').replaceWith(batch.picker.field);
+      function updateButton() {
+        if (batch.targets || batch.saving) return;
+        const count = batch.picker.selected().length;
+        panel.querySelector('#music-batch-save').textContent = 'Approve ' + batch.entries.length + ' songs' +
+          (count ? ' for ' + count + (count === 1 ? ' child' : ' children') : ' for library only');
+      }
+      updateButton();
+    }
     for (const field of ['title', 'artist']) panel.querySelectorAll('[data-music-' + field + ']').forEach(input => input.addEventListener('input', () => { batch.entries[Number(input.dataset[field === 'title' ? 'musicTitle' : 'musicArtist'])][field] = input.value; }));
     panel.querySelector('#music-batch-close').addEventListener('click', event => {
       if (batch.saving) { batch.stop = true; event.target.disabled = true; event.target.textContent = 'Finishing current song…'; }
@@ -1035,8 +1056,10 @@ async function saveMusicBatch() {
   if (!batch || _musicBatchBusy) return;
   if (batch.entries.some(item => item.state !== 'added' && !item.title.trim())) return window.showToast?.('Enter a title for each song before approving.', true);
   if (!batch.targets) {
-    batch.targets = batch.audience === 'library' ? [] : batch.audience === 'all' ? _allStudents.map(student => student.id) : [batch.audience];
-    if (batch.audience !== 'library' && (!batch.targets.length || batch.targets.some(id => !_allStudents.some(student => student.id === id)))) { batch.targets = null; return window.showToast?.('Choose an available child first.', true); }
+    batch.targets = batch.picker ? batch.picker.selected() : [batch.audience];
+  }
+  if (batch.targets.some(id => !_allStudents.some(student => student.id === id))) {
+    return window.showToast?.('The child list changed. Review the links again.', true);
   }
   setMusicBatchBusy(true); batch.saving = true; batch.stop = false;
   try {
@@ -1056,10 +1079,11 @@ async function saveMusicBatch() {
           await mpost('/api/music/tracks/' + encodeURIComponent(item.trackId), { title: item.title.trim(), artist: item.artist.trim() }, 'PATCH');
           old.title = item.title.trim(); old.artist = item.artist.trim();
         }
-        for (const studentId of batch.targets) {
-          if ((_assignments[studentId] || []).includes(item.trackId)) continue;
-          await mpost('/api/music/assign', { student_id: studentId, track_id: item.trackId });
-          rememberMusicAssignment(studentId, item.trackId);
+        const missing = batch.targets.filter(id => !(_assignments[id] || []).includes(item.trackId));
+        if (missing.length) {
+          const grant = await mpost('/api/music/assign-many', { track_id:item.trackId, student_ids:missing });
+          if (!grant?.success || grant.studentCount !== missing.length) throw Error('Could not confirm access. Retry this song.');
+          for (const id of missing) rememberMusicAssignment(id, item.trackId);
         }
         item.state = 'added';
       } catch (error) {

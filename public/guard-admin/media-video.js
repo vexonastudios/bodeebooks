@@ -1,4 +1,4 @@
-import { setupVideoImport } from './media-video-import.js?v=20261221-video-children';
+import { setupVideoImport } from './media-video-import.js?v=20261221-batch-children';
 import { parseLearningVideoLinks } from './media-learning-videos.js';
 import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';

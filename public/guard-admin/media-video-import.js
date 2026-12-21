@@ -2,7 +2,7 @@
 // Reuse the Learning Videos link parser only. Never send this list to its API.
 export async function reviewVideos(parsed, library, metadata) {
   if (!Array.isArray(library)) throw Error('Could not check your video library. Try again.');
-  const existing = new Set(library.map(video => video.youtube_id));
+  const existing = new Map(library.map(video => [video.youtube_id, video]));
   const ids = parsed.ids.filter(id => !existing.has(id));
   const entries = ids.map(youtube_id => ({ youtube_id, title: '', channel: '', selected: true }));
   let next = 0;
@@ -16,7 +16,15 @@ export async function reviewVideos(parsed, library, metadata) {
       } catch { /* Parents can enter a title if public metadata is missing. */ }
     }
   }));
-  return { entries, existing: parsed.ids.length - ids.length };
+  const reviewed = new Map(entries.map(item => [item.youtube_id, item]));
+  for (const youtube_id of parsed.ids) {
+    const video = existing.get(youtube_id);
+    if (video?.id && video.active && video.screened && !video.is_global && video.title?.trim()) {
+      reviewed.set(youtube_id, { youtube_id, title:video.title, channel:video.channel || '',
+        selected:true, savedId:video.id, inLibrary:true });
+    }
+  }
+  return { entries:parsed.ids.map(id => reviewed.get(id)).filter(Boolean), existing:parsed.ids.length - ids.length };
 }
 
 // Serialize writes to the family library. A failed assignment can be retried
@@ -234,9 +242,11 @@ export function setupVideoImport({ parse, lookup, request, refresh, students, re
   });
 
   function showReview({ entries, existing }, { invalid, duplicates }, family) {
-    const summary = [entries.length + ' new', existing && existing + ' already in library',
+    const reusable = entries.filter(item => item.inLibrary).length;
+    const summary = [entries.length - reusable + ' new', existing && existing + ' already in library',
       duplicates && duplicates + ' repeated', invalid.length && invalid.length + ' invalid'].filter(Boolean);
     panel.append(node('h4', summary.join(' · ')));
+    if (existing > reusable) panel.append(node('p', 'Skipped videos already shared with everyone or unavailable for sharing. Check your library for details.'));
     if (invalid.length) {
       const detail = node('details');
       detail.append(node('summary', 'Skipped links'), node('p', invalid.join(' · ')));
@@ -255,7 +265,7 @@ export function setupVideoImport({ parse, lookup, request, refresh, students, re
     const options = node('div');
     const approved = check(options, 'I’ve previewed and approve the selected videos.');
     const field = node('fieldset', '', 'media-recipients');
-    field.append(node('legend', 'Share with'));
+    field.append(node('legend', 'Who gets these videos?'));
     const all = check(field, 'Select all children');
     const children = node('div', '', 'media-children-list');
     const recipients = family.map(student => {
@@ -267,17 +277,18 @@ export function setupVideoImport({ parse, lookup, request, refresh, students, re
     options.append(field);
     panel.append(list, options, status, actions);
     const selected = () => entries.filter(item => item.selected && !item.done);
-    const targets = () => approved.checked ? recipients.filter(box => box.checked).map(box => box.value) : [];
+    const targets = () => recipients.filter(box => box.checked).map(box => box.value);
     let audience;
     function update() {
       const items = selected();
       const count = targets().length;
-      field.hidden = !approved.checked || !recipients.length;
+      field.hidden = !recipients.length;
       all.checked = !!count && count === recipients.length;
       all.indeterminate = count > 0 && !all.checked;
       const missing = items.some(item => !item.title.trim());
-      submit.disabled = !items.length || missing;
+      submit.disabled = !items.length || missing || (count > 0 && !approved.checked);
       status.textContent = missing ? 'Enter a missing title or uncheck that video.' :
+        count && !approved.checked ? 'Approve the selected videos to share them.' :
         count ? 'Share with ' + count + (count === 1 ? ' child.' : ' children.') : 'Library only. No child access will be added.';
       submit.textContent = (count ? 'Add & share ' : 'Add ') + items.length + (items.length === 1 ? ' video' : ' videos');
     }
@@ -302,13 +313,14 @@ export function setupVideoImport({ parse, lookup, request, refresh, students, re
         edit.placeholder = key === 'title' ? 'Title for ' + item.youtube_id : 'Channel (optional)';
         edit.setAttribute('aria-label', edit.placeholder + ' · ' + item.youtube_id);
         edit.value = item[key];
+        edit.readOnly = !!item.inLibrary;
         edit.addEventListener('input', () => { item[key] = edit.value; update(); });
         fields.append(edit);
       }
+      if (item.inLibrary) fields.append(node('small', 'Already approved · Share without adding a copy'));
       include.addEventListener('change', () => {
         item.selected = include.checked;
         approved.checked = false;
-        for (const box of recipients) box.checked = false;
         update();
       });
       const note = node('small');

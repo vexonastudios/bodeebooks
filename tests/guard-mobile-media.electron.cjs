@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
     const command = JSON.parse(raw); const route = command.path;
     if (command.method !== 'GET') writes.push(command);
     if (process.env.BODEE_VIDEO_LIST) {
-      if (route === '/api/video/videos' && command.method === 'GET') return reply(res, {status:200,body:[{id:'old',youtube_id:'abcdefghijk',title:'Existing'}]});
+      if (route === '/api/video/videos' && command.method === 'GET') return reply(res, {status:200,body:[{id:'old',youtube_id:'abcdefghijk',title:'Existing',active:1,screened:1}]});
       if (route === '/api/video/videos' && command.method === 'POST') return reply(res, {status:201,body:{success:true,id:command.body.youtube_id}});
       if (route === '/api/video/assign-many') return reply(res, {status:200,body:{success:true,studentCount:command.body.student_ids.length}});
     }
@@ -351,13 +351,15 @@ const server = http.createServer(async (req, res) => {
       await wait('document.querySelector("#tab-videos.mobile-media-add.active textarea#video-yt-url")');
       const links = ['https://youtu.be/12345678901','abcdefghijk','https://youtube.com/shorts/12345678901','bad','https://www.youtube.com/watch?v=12345678902'];
       await evalJs('document.querySelector("#video-yt-url").value='+JSON.stringify(links.join('\n'))+';document.querySelector("#video-lookup-btn").click()');
-      await wait('document.querySelectorAll("#video-batch article").length===2');
+      await wait('document.querySelectorAll("#video-batch article").length===3');
       assert.match(await evalJs('document.querySelector("#video-batch h4").textContent'), /2 new.*1 already.*1 repeated.*1 invalid/);
       assert.equal(writes.length,0);
       assert.equal(await evalJs('document.querySelector("#video-batch .btn-primary").disabled'),true);
-      await evalJs('document.querySelectorAll("#video-batch article div input:first-child").forEach((el,i)=>{el.value="Test "+i;el.dispatchEvent(new Event("input"))});document.querySelector("#video-batch > div:not(.video-list) label input").click()');
+      await evalJs('document.querySelectorAll("#video-batch article div input:first-child").forEach((el,i)=>{el.value="Test "+i;el.dispatchEvent(new Event("input"))})');
       await wait('document.querySelectorAll("#video-batch fieldset:not([hidden]) .media-children-list input").length===8');
       await evalJs('document.querySelector("#video-batch fieldset label input").click()');
+      assert.equal(await evalJs('document.querySelector("#video-batch .btn-primary").disabled'),true);
+      await evalJs('document.querySelector("#video-batch > div:not(.video-list) label input").click()');
       for (const width of [390,1280]) {
         win.setContentSize(width, 844);
         await new Promise(resolve=>setTimeout(resolve,200));
@@ -366,8 +368,9 @@ const server = http.createServer(async (req, res) => {
         assert.equal(await evalJs('document.querySelector("#video-batch").scrollWidth <= document.querySelector("#video-batch").clientWidth+1'),true);
       }
       await evalJs('document.querySelector("#video-batch .btn-primary").click()');
-      await wait('document.querySelector("#video-batch [role=status]").textContent.includes("2 added and shared")');
-      assert.deepEqual(writes.map(item=>item.path),['/api/video/videos','/api/video/assign-many','/api/video/videos','/api/video/assign-many']);
+      await wait('document.querySelector("#video-batch [role=status]").textContent.includes("3 added and shared")');
+      assert.deepEqual(writes.map(item=>item.path),['/api/video/videos','/api/video/assign-many','/api/video/assign-many','/api/video/videos','/api/video/assign-many']);
+      assert.equal(writes[2].body.video_id,'old');
       for(const item of writes.filter(item=>item.path.endsWith('assign-many'))) assert.deepEqual(item.body.student_ids,family.map(x=>x.id));
       assert.equal(await evalJs('document.querySelector("#video-yt-url").value'),'bad');
       console.log('Video list passed on mobile and desktop with eight synthetic children.');
