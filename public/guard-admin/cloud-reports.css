@@ -174,3 +174,56 @@ details[open] > .report-answer::after { transform: rotate(225deg); }
   #tab-reports .report-heading .btn { padding: 8px; }
   #tab-reports .report-picker { font-size: 14px; gap: 8px; }
 }
+
+/* Windows child updates, shared by Overview and Reports > Computers. */
+.pc-updates {
+  margin: 0 0 16px;
+  border: 1px solid rgba(164, 168, 208, .22);
+  border-radius: 16px;
+  background: #141628;
+  color: #f1f1ff;
+  overflow-wrap: anywhere;
+}
+.pc-updates-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: inherit;
+}
+.pc-updates-heading::-webkit-details-marker { display: none; }
+.pc-updates-heading:hover { background: rgba(161, 160, 255, .05); }
+.pc-updates-heading:focus-visible { outline: 2px solid #92def9; }
+.pc-updates-heading svg { width: 19px; height: 19px; color: #b6abff; flex: none; }
+.pc-updates-heading::after {
+  content: ""; width: 7px; height: 7px; flex: none; margin: 0 3px 4px 4px;
+  border: solid #b8b8d6; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.pc-updates[open] .pc-updates-heading::after { transform: rotate(225deg); margin-bottom: -4px; }
+.pc-updates-count { margin-left: auto; text-align: right; color: #c1c4df; font-size: 14px; font-weight: 600; }
+.pc-updates-list { padding: 0 18px; }
+.pc-update-row {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px;
+  border-top: 1px solid rgba(164, 168, 208, .16); padding: 14px 0; align-items: center;
+}
+.pc-identity, .pc-update-state {
+  display: grid; gap: 4px; color: #c2c6e2; font-size: 14px; line-height: 1.45;
+  min-width: 0; overflow-wrap: anywhere;
+}
+.pc-identity strong { color: #f1f1ff; font-size: 16px; }
+.pc-update-time { font-size: 13px; color: #b0b5d2; }
+.report-device .pc-update-state { grid-column: 1 / -1; }
+.pc-update-state[data-tone="attention"] .pc-update-label, .pc-updates[data-tone="attention"] .pc-updates-count { color: #ff9fa8; }
+.pc-update-state[data-tone="waiting"] .pc-update-label, .pc-updates[data-tone="waiting"] .pc-updates-count { color: #ffcf85; }
+.pc-update-state[data-tone="active"] .pc-update-label, .pc-updates[data-tone="active"] .pc-updates-count { color: #8edfff; }
+.pc-update-state[data-tone="ok"] .pc-update-label, .pc-updates[data-tone="ok"] .pc-updates-count { color: #70e1bd; }
+.pc-download { width: min(100%, 360px); height: 8px; accent-color: #67d7ff; }
+@media (max-width: 620px) {
+  .pc-updates-heading { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 9px; padding: 13px 14px; }
+  .pc-updates-heading::after { grid-area: 1 / 3; }
+  .pc-updates-count { grid-column: 2 / 4; margin: 0; text-align: left; }
+  .pc-updates-list { padding: 0 14px; }
+  .pc-update-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}

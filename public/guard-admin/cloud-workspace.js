@@ -4,7 +4,7 @@ import { setupQuizletReview } from './cloud-quizlet-review.js?v=20261103-overvie
 import { setupCloudBible } from './cloud-bible-family.js';
 import { setupWhiteNoise } from './cloud-white-noise.js?v=20261109-white-noise1';
 import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-preview1';
-import './cloud-push-client.js?v=20261214-apps2';
+import './cloud-push-client.js?v=20261220-updates1';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { setupRecoveryBackups } from './cloud-retention.js';
@@ -27,7 +27,8 @@ import { setupCloudMessages } from './cloud-messages.js?v=20261028-document-aler
 import { setupSongRequests } from './cloud-song-requests.js?v=20261101-collections1';
 import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
-import { setupCloudReports } from './cloud-reports.js';
+import { setupCloudReports } from './cloud-reports.js?v=20261220-updates1';
+import { setupUpdateProgress } from './cloud-update-progress.js?v=20261220-updates1';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
@@ -67,6 +68,10 @@ let editorSave = null;
 let recoveryGeneration = 0;
 let mobile = null;
 const computerRows = new Map();
+const updateProgress = setupUpdateProgress({
+  getSnapshot: () => snapshot, connectionState, now: () => monitoring.connectionNow(),
+  refreshReports: () => reports.updateComputers()
+});
 const sessionNotice = createParentSessionNotice(refresh);
 const parentSession = createParentSessionRecovery({ onState: sessionNotice, onPause: () => {
   usable = false; feedback(''); setControls();
@@ -137,6 +142,7 @@ function setControls() {
 }
 function showSnapshot() {
   if (!snapshot) return;
+  updateProgress.sync();
   queueMicrotask(()=>void chores.refresh());
   // Refresh action labels immediately; monitoring restores any open action menu.
   monitoring.render();
@@ -273,7 +279,7 @@ function renderComputers() {
       item = { row, title, status, recoveryStatus, assignment, pause, device }; computerRows.set(device.id, item);
     }
     item.device = device; item.title.textContent = device.computer_name;
-    item.status.textContent = `${connected} · ${device.app_version || 'Version unavailable'} · ${deliveryState(device)}`;
+    item.status.textContent = `${connected} · ${updateProgress.model(device)?.running || device.app_version || 'Version unavailable'} · ${deliveryState(device)}`;
     item.recoveryStatus.textContent = device.recovery_configured ? 'Recovery code configured' : 'Recovery code required before study';
     item.pause.textContent = device.locked ? 'Resume cloud school' : 'Pause cloud school';
     item.assignment.update(device, snapshot.students);
@@ -475,6 +481,7 @@ const quizzes = setupCloudQuizzes();
 const worksheets = setupCloudWorksheets();
 const reading = setupCloudReading({ endpoint, getSnapshot: () => snapshot });
 const reports = setupCloudReports({ records, getSnapshot: () => snapshot, connectionNow: () => monitoring.connectionNow(), node, button,
+  updateProgress,
   learning: { reading, daily: dailyQuestions, practice, geography, spanish }, abekaAssessments });
 const typing = setupCloudTyping({ endpoint, mutate, editor, node, button });
 const economy = setupCloudEconomy({ endpoint, mutate, editor, field, node, button });
@@ -536,6 +543,7 @@ const connectionRefresh = createConnectionRefresh({
     if (!response.ok) throw new Error('Connection check unavailable');
     const status = await response.json(); signal.throwIfAborted();
     snapshot = applyConnectionStatus(snapshot, status);
+    updateProgress.render();
     reports.updateComputers();
     monitoring.render();
     renderComputers();
@@ -554,7 +562,11 @@ const livePush=window.CloudPush.createCloudPushClient({
     if(!response.ok)throw Error('Live delivery is reconnecting');
     return response.json();
   },
-  onConnection:connected=>{byId('live-indicator').dataset.messagesConnected=String(connected);messaging.setLive(connected);},
+  onUpdate: updateProgress.receive,
+  onConnection: connected => {
+    if (!connected) updateProgress.disconnected();
+    byId('live-indicator').dataset.messagesConnected=String(connected); messaging.setLive(connected);
+  },
   onReady:()=>{approvedApps.scanSignal();void documents.refreshPending(true);window.dispatchEvent(new Event('cloud-student-report-refresh'));window.parent.postMessage({type:'bodeeguard-message-hint'},location.origin);void songRequests.refreshPending();void coloringStudio.refreshPending();},
   onSignal:hint=>{if(hint.kind==='refresh'){window.dispatchEvent(new Event('cloud-student-report-refresh'));void refresh();}
     if(hint.kind==='settings'){

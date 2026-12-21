@@ -4,7 +4,7 @@
 })(globalThis, function () {
   'use strict';
   // Idle sockets carry only ping/pong. No recurring message/database requests.
-  function createCloudPushClient({ getIdentity, getTicket, onSignal, onReady = () => {}, onConnection = () => {},
+  function createCloudPushClient({ getIdentity, getTicket, onSignal, onUpdate, onReady = () => {}, onConnection = () => {},
     WebSocketImpl = globalThis.WebSocket, setTimer = setTimeout, clearTimer = clearTimeout, now = Date.now }) {
     let key = '', generation = 0, socket = null, timer = null, ping = null, stopped = false, connecting = false, connected = false, failures = 0, nextAttempt = 0;
     function clearConnection() {
@@ -46,7 +46,11 @@
           if (!current()) return;
           if (event.data === 'pong') { lastPong = now(); return; }
           if (typeof event.data !== 'string' || event.data.length > 512) return;
-          try { const hint = JSON.parse(event.data); if (['messages', 'screenshots', 'media', 'coloring', 'settings'].includes(hint.kind) && /^[a-f0-9-]{36}$/i.test(hint.studentId)) onSignal(hint); } catch (_) { /* Ignore malformed hints. */ }
+          try {
+            const hint = JSON.parse(event.data);
+            if (hint.kind === 'pc-update') { onUpdate?.(hint); return; }
+            if (['messages', 'screenshots', 'media', 'coloring', 'settings'].includes(hint.kind) && /^[a-f0-9-]{36}$/i.test(hint.studentId)) onSignal(hint);
+          } catch (_) { /* Ignore malformed hints. */ }
         };
         ws.onerror = ws.onclose = () => { if (current()) retry(); };
       } catch (_) { if (!stopped && ticketGeneration === generation) retry(); }

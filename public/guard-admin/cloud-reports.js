@@ -18,7 +18,7 @@ function icon(name) {
   return mark;
 }
 
-export function setupCloudReports({ records, learning, getSnapshot, connectionNow, node, button, abekaAssessments }) {
+export function setupCloudReports({ records, learning, getSnapshot, connectionNow, node, button, abekaAssessments, updateProgress }) {
   const menu = document.querySelector('#tab-reports .report-menu');
   const picker = document.getElementById('cloud-report-picker');
   const devices = document.getElementById('cloud-report-devices');
@@ -63,10 +63,11 @@ export function setupCloudReports({ records, learning, getSnapshot, connectionNo
       title.append(node('h3', '', names.get(device.student_id) || 'Unassigned'), node('span', '', device.computer_name || 'Computer'));
       const badge = node('span', 'report-connection', state);
       badge.dataset.connected = String(state === 'Connected');
+      const update = updateProgress?.model(device);
       const info = node('dl');
       for (const [label, text] of [
         ['Last check-in', Number.isFinite(last) ? date.format(last) : 'No check-in yet'],
-        ['App version', device.app_version || 'Unknown'],
+        ['App version', update?.target ? update.running + ' → ' + update.target : update?.running || device.app_version || 'Unknown'],
         ['School controls', !device.student_id ? 'No child assigned' : deliveryState(device) === 'School available' ? 'No pause set' : deliveryState(device)]
       ]) {
         const item = node('div');
@@ -74,6 +75,7 @@ export function setupCloudReports({ records, learning, getSnapshot, connectionNo
         info.append(item);
       }
       card.append(title, badge, info);
+      if (update) card.append(updateProgress.feedback(update));
       list.append(card);
     }
     if (!list.childNodes.length) list.append(node('p', 'report-note', 'No computers have been paired yet.'));
