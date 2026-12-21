@@ -22,7 +22,7 @@ export async function reviewVideos(parsed, library, metadata) {
 // Serialize writes to the family library. A failed assignment can be retried
 // using the saved row ID, without creating or approving the video again.
 export async function saveVideos(entries, audience, request, progress) {
-  if (audience.ids.length && !audience.screened) throw Error('Preview and approve the selected videos before sharing.');
+  if ((audience.ids.length || audience.global) && !audience.screened) throw Error('Preview and approve the selected videos before sharing.');
   for (const item of entries) {
     if (!item.selected || item.done) continue;
     item.error = '';
@@ -31,12 +31,12 @@ export async function saveVideos(entries, audience, request, progress) {
       if (!item.savedId) {
         const result = await request('videos', {
           youtube_id: item.youtube_id, title: item.title.trim(), channel: item.channel.trim(),
-          screened: audience.screened, is_global: false
+          screened: audience.screened, is_global: !!audience.global
         });
         if (!result?.success || !result.id) throw Error('Could not confirm the save. Check the library.');
         item.savedId = result.id;
       }
-      if (audience.ids.length) {
+      if (!audience.global && audience.ids.length) {
         const grant = await request('assign-many', { video_id: item.savedId, student_ids: audience.ids });
         if (!grant?.success || grant.studentCount !== audience.ids.length) throw Error('Could not confirm access.');
       }
@@ -65,25 +65,44 @@ function check(parent, text, checked = false) {
   return box;
 }
 
-export function setupVideoImport({ parse, lookup, request, refresh, students }) {
+export function setupVideoImport({ parse, lookup, request, refresh, students, recipients }) {
   const old = document.getElementById('video-yt-url');
   const button = document.getElementById('video-lookup-btn');
   if (!old || !button || old.dataset.multiple) return;
   const input = node('textarea', '', old.className);
   input.id = old.id;
   input.dataset.multiple = 'true';
-  input.rows = 3;
+  input.rows = 1;
   input.spellcheck = false;
   input.value = old.value;
-  input.placeholder = 'Paste YouTube links or video IDs, one per line';
+  input.placeholder = 'Paste a YouTube link or video ID';
   input.setAttribute('aria-label', 'YouTube video links or IDs');
   old.replaceWith(input);
   const row = input.parentElement;
   const section = row.closest('.settings-section');
   const hint = section?.querySelector('.settings-hint');
-  if (hint) hint.textContent = 'Paste up to 50 links, then review and choose which videos to add.';
+  if (hint) hint.textContent = 'Paste one link or up to 50, one per line.';
   const heading = section?.querySelector('h3');
-  if (heading?.lastChild?.textContent.includes('Add a Video')) heading.lastChild.textContent = ' Add videos';
+  if (heading?.lastChild?.textContent.includes('Add a Video')) heading.lastChild.textContent = ' Add a video';
+  section?.classList.add('video-add-form');
+  const hours = document.getElementById('video-enabled')?.closest('.settings-section');
+  if (hours && section && hours.parentElement === section.parentElement) {
+    const details = node('details', '', 'video-hours');
+    const summary = node('summary', 'Video hours');
+    const label = node('span');
+    label.id = 'video-hours-summary';
+    summary.append(label);
+    section.after(details);
+    details.append(summary, hours);
+    hours.querySelector('h3')?.remove();
+  }
+  const intro = document.querySelector('#tab-videos .tab-header p');
+  if (intro) intro.textContent = 'Choose which videos each child can watch.';
+  const warning = document.querySelector('#video-count-label + .settings-hint');
+  if (warning) {
+    warning.textContent = 'Only approved videos can be shared. Use Choose children to give access.';
+    warning.style.color = 'var(--text-secondary,#c1bfd9)';
+  }
   const panel = node('section');
   panel.id = 'video-batch';
   panel.setAttribute('aria-label', 'Review video import');
@@ -91,7 +110,35 @@ export function setupVideoImport({ parse, lookup, request, refresh, students }) 
   row.after(panel);
   const style = node('style');
   style.textContent = `
-    #video-yt-url {flex:1 1 100%; min-width:0; width:100%; min-height:84px; resize:vertical; box-sizing:border-box; font:inherit; padding:12px}
+    #video-yt-url {flex:1 1 320px; min-width:0; width:100%; min-height:48px; resize:vertical; box-sizing:border-box; font:inherit; padding:12px}
+    #vlib .video-add-form {max-width:980px;border-bottom:0;padding-bottom:0}
+    #vlib .video-add-form .settings-hint {color:var(--text-secondary,#c1bfd9)}
+    #vlib .video-add-form [hidden] {display:none!important}
+    #vlib .video-add-form .btn {min-height:44px}
+    #vlib .video-hours {margin:0 0 22px;border-block:1px solid var(--border,#42435d)}
+    #vlib .video-hours summary {cursor:pointer;line-height:48px;font-weight:600}
+    #video-hours-summary {margin-left:12px;font-size:14px;color:#b9c4e4;font-weight:500}
+    #vlib .video-add-form .media-recipients {margin:0}
+    #video-recipients .media-children-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));max-height:none}
+    #video-recipients .media-children-list label {min-height:44px;box-sizing:border-box}
+    #video-recipients legend {font-size:15px}
+    #video-track-list .media-title-row .media-choose {color:#a7f3d0;border-color:#46c89d70;background:#43c99d18;min-height:44px}
+    #video-track-list .media-title-row .media-choose:hover {background:#43c99d33}
+    #video-track-list .media-title-row label {min-height:32px}
+    #video-track-list .media-title-row label input {width:17px!important;height:17px!important;accent-color:#5ed6b7}
+    #video-preview .video-details {display:flex;gap:14px;align-items:center}
+    #video-preview .video-details a {display:grid;gap:4px;justify-items:center;color:#c4b5fd;font-weight:600;font-size:13px}
+    #video-preview .video-details img {width:100px;aspect-ratio:16/9;height:auto;object-fit:cover;border-radius:8px;background:#ffffff0f}
+    #video-preview .video-details .video-placeholder {display:grid;place-items:center;width:100px;aspect-ratio:16/9;border-radius:8px;background:#a78bfa20;font-size:22px}
+    #video-preview .video-details div {flex:1;min-width:0;display:grid;gap:8px}
+    #video-preview .video-details input {min-width:0;width:100%;box-sizing:border-box;font-size:16px}
+    #video-preview .video-details p {font-size:14px;color:#c1bfd9;margin:0}
+    .video-confirm {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .video-confirm label {display:flex;align-items:center;gap:9px;margin:0 auto 0 0;min-height:44px;cursor:pointer;font-size:14px}
+    .video-confirm input {width:20px;height:20px;accent-color:#5ed6b7;margin:0;flex:none}
+    .video-result {font-size:14px;line-height:1.5;border:1px solid #58d6af66;color:#a1f5da;background:#42d3ac12;border-radius:10px;padding:12px;overflow-wrap:anywhere}
+    .video-result:empty {display:none}
+    .video-result[role=alert] {color:#f8d091;border-color:#f2ba6266;background:#f2ba6212}
     #video-batch {min-width:0; padding:16px; border:1px solid var(--border,#514568); border-radius:14px; background:#a78bfa08; overflow-wrap:anywhere}
     #video-batch [hidden], #video-batch[hidden] {display:none!important}
     #video-batch h4,#video-batch p {margin:0 0 10px; line-height:1.5}
@@ -111,6 +158,14 @@ export function setupVideoImport({ parse, lookup, request, refresh, students }) 
     #video-batch .media-recipients {margin:8px 0 12px}
     @media(max-width:600px){
       #video-yt-url {font-size:16px}
+      #video-recipients .media-children-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+      #video-recipients .media-children-list label {padding:6px;gap:6px;font-size:13px;min-width:0}
+      .video-confirm label {width:100%}
+      .video-confirm .btn-primary {flex:1}
+      #video-preview .video-details {flex-wrap:wrap;gap:10px}
+      #video-preview .video-details a {display:flex;gap:12px;align-items:center}
+      #video-preview .video-details div {flex-basis:100%}
+      #video-preview .video-details img,#video-preview .video-details .video-placeholder {width:76px}
       #video-batch {padding:10px}
       #video-batch article {grid-template-columns:auto minmax(0,1fr)}
       #video-batch article a {display:flex;align-items:center;gap:10px}
@@ -122,20 +177,23 @@ export function setupVideoImport({ parse, lookup, request, refresh, students }) 
   `;
   document.head.append(style);
   let busy = false;
-  const preview = document.getElementById('video-preview');
+  const single = setupSingleVideo({ panel, input, recipients, request, refresh, lock, students });
   const search = row.querySelector('[data-youtube-search-target]');
-  function lock(value) {
-    busy = value;
-    input.disabled = button.disabled = value;
-    if (search) search.disabled = value;
-    button.textContent = value ? 'Working…' : 'Review links';
+  const multiple = () => input.value.trim().includes('\n');
+  function lock(value, retry = false) {
+    busy = value || retry;
+    input.disabled = button.disabled = busy;
+    if (search) search.disabled = busy;
+    button.textContent = value ? 'Working…' : multiple() ? 'Review links' : 'Review video';
   }
   function reset() {
     panel.replaceChildren();
     panel.hidden = true;
-    preview.style.display = 'none';
+    input.rows = multiple() ? 3 : 1;
+    single.reset(multiple());
+    lock(false);
   }
-  lock(false);
+  reset();
   input.addEventListener('input', reset);
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -151,9 +209,12 @@ export function setupVideoImport({ parse, lookup, request, refresh, students }) 
       const parsed = parse(input.value);
       if (!parsed.ids.length) throw Error('Paste a YouTube video link or video ID, one per line.');
       if (parsed.ids.length === 1 && !parsed.invalid.length && !parsed.duplicates) {
-        await lookup(parsed.ids[0]);
+        const id = parsed.ids[0];
+        const video = await lookup(id);
+        await single.review(id, video);
         return;
       }
+      single.reset(true);
       const library = await request('videos');
       let checked = 0;
       const result = await reviewVideos(parsed, library, async id => {
@@ -291,4 +352,155 @@ export function setupVideoImport({ parse, lookup, request, refresh, students }) 
       }
     });
   }
+}
+
+// Keep the picker in sight before review. A single link and a search result
+// both reach this form. Nothing is written until the parent confirms.
+function setupSingleVideo({ panel, input, recipients, request, refresh, lock, students }) {
+  const byId = id => document.getElementById('video-' + id);
+  const preview = byId('preview');
+  const title = byId('title-input');
+  const channel = byId('channel-input');
+  const global = byId('global-input');
+  const approved = byId('screened-input');
+  const cancel = byId('cancel-btn');
+  const add = byId('add-btn');
+  const field = recipients.field;
+  field.id = 'video-recipients';
+
+  const details = node('div', '', 'video-details');
+  const link = node('a', 'Preview');
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  const thumb = byId('preview-thumb');
+  for (const el of [thumb, title, channel, approved]) el.removeAttribute('style');
+  const placeholder = node('span', '▶', 'video-placeholder');
+  placeholder.setAttribute('aria-hidden', 'true');
+  thumb.addEventListener('error', () => { thumb.hidden = true; placeholder.hidden = false; });
+  thumb.addEventListener('load', () => { thumb.hidden = false; placeholder.hidden = true; });
+  link.prepend(thumb, placeholder);
+  const fields = node('div');
+  title.setAttribute('aria-label', 'Video title');
+  channel.setAttribute('aria-label', 'Channel or creator (optional)');
+  const note = node('p');
+  fields.append(note, title, channel, byId('video-id'));
+  details.append(link, fields);
+  preview.replaceChildren(details);
+  const actions = node('div', '', 'video-confirm');
+  const consent = node('label', 'I’ve previewed and approve this video.');
+  consent.prepend(approved);
+  actions.append(consent, cancel, add);
+  const result = node('div', '', 'video-result');
+  result.setAttribute('role', 'status');
+  preview.after(field, actions, result);
+
+  let entry, audience, saving = false;
+  function update() {
+    if (!entry || saving || audience) return;
+    const ids = recipients.selected();
+    const sharing = ids.length > 0;
+    const target = ids.length === 1 ? entry.family.find(child => child.id === ids[0])?.name : '';
+    if (!entry.existing) note.hidden = !!title.value.trim();
+    add.textContent = global.checked ? 'Add for everyone' : sharing
+      ? 'Add for ' + (target || ids.length + ' children') : entry.savedId ? 'Choose children above' : 'Save to library';
+    add.disabled = !title.value.trim() || (sharing && !approved.checked) || (!!entry.savedId && !sharing);
+  }
+  function reset(batch = false) {
+    if (entry || batch) recipients.clear();
+    entry = audience = null;
+    field.hidden = batch;
+    field.disabled = false;
+    approved.checked = false;
+    approved.disabled = title.disabled = channel.disabled = false;
+    cancel.disabled = false;
+    cancel.textContent = 'Cancel';
+    actions.hidden = true;
+    preview.style.display = 'none';
+    result.textContent = '';
+    result.setAttribute('role', 'status');
+  }
+  async function review(id, data) {
+    const family = await students();
+    const existing = data.existing;
+    const ready = existing?.screened && existing.active;
+    entry = { youtube_id:id, family, existing, selected:true, savedId:ready ? existing.id : null };
+    note.hidden = false;
+    title.value = data.title || '';
+    channel.value = data.channel || '';
+    title.readOnly = channel.readOnly = !!existing;
+    approved.checked = !!ready;
+    consent.hidden = !!ready;
+    note.textContent = ready ? 'Already approved. Choose children to add access.' :
+      existing ? 'Already in your library. Review before sharing.' :
+      'Enter a title to continue.';
+    byId('video-id').value = id;
+    link.href = 'https://www.youtube.com/watch?v=' + id;
+    thumb.hidden = true;
+    placeholder.hidden = false;
+    thumb.src = 'https://img.youtube.com/vi/' + id + '/mqdefault.jpg';
+    preview.style.display = 'block';
+    field.hidden = actions.hidden = false;
+    update();
+  }
+  field.addEventListener('change', update);
+  approved.addEventListener('change', update);
+  title.addEventListener('input', update);
+  cancel.addEventListener('click', () => {
+    if (saving) return;
+    input.value = '';
+    lock(false);
+    reset();
+    input.focus();
+  });
+  add.addEventListener('click', async () => {
+    if (!entry || saving || add.disabled) return;
+    if (!audience) {
+      const ids = recipients.selected();
+      if (!title.value.trim() || (ids.length && !approved.checked)) return;
+      audience = { ids, screened:approved.checked, global:global.checked };
+      // Making an existing title global is an explicit opt-in. The save
+      // endpoint preserves its row ID and existing individual assignments.
+      if (audience.global) entry.savedId = null;
+      entry.title = title.value.trim();
+      entry.channel = channel.value.trim();
+    }
+    saving = true;
+    lock(true);
+    field.disabled = title.disabled = channel.disabled = approved.disabled = cancel.disabled = add.disabled = true;
+    add.textContent = 'Saving…';
+    result.textContent = '';
+    try {
+      await saveVideos([entry], audience, request, () => {});
+      const retry = entry.savedId && !entry.done;
+      if (entry.done) {
+        const names = entry.family.filter(child => audience.ids.includes(child.id)).map(child => child.name);
+        const target = audience.global ? 'all current and future children' : names.join(', ');
+        const message = target ? 'Added for ' + target + '.' : 'Saved to your library.';
+        input.value = '';
+        reset();
+        result.textContent = '✓ ' + message;
+        window.showToast?.(message);
+      } else {
+        result.setAttribute('role', 'alert');
+        result.textContent = entry.error;
+        if (retry) {
+          add.textContent = 'Retry sharing';
+          cancel.textContent = 'Done';
+        } else {
+          audience = null;
+        }
+      }
+      if (retry || !entry) await refresh();
+    } finally {
+      saving = false;
+      add.disabled = cancel.disabled = false;
+      const retry = !!audience;
+      // During a partial retry keep the saved ID, recipients and approval
+      // together so another child or link can never inherit that grant.
+      field.disabled = title.disabled = channel.disabled = approved.disabled = retry;
+      lock(false, retry);
+      update();
+    }
+  });
+  return { reset, review };
 }

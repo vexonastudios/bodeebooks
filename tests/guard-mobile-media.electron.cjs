@@ -21,6 +21,8 @@ const writes = [];
 const students = [{ id: 'child-1', name: 'Ava' }, { id: 'child-2', name: 'Ben' }];
 const family = [...students, ...['Casey', 'Drew', 'Emery', 'Fran', 'Gabe', 'Hope'].map((name, index) => ({id:'sib-'+index, name}))];
 let picker = null;
+let failVideoGrant = false;
+const savedVideos = [];
 const sources = new Map();
 for (const library of ['music','video','audiobooks']) {
   for (const kind of library === 'music' ? ['playlist'] : ['playlist','channel']) {
@@ -107,7 +109,20 @@ const server = http.createServer(async (req, res) => {
     if (route === '/api/music/tracks') return reply(res, { status: 200, body: [] });
     if (route.startsWith('/api/music/lookup')) return reply(res, { status: 200, body: { title: 'Test song', author_name: 'Test artist' } });
     if (route === '/api/music/assignments') return reply(res, { status: 200, body: {} });
-    if (route === '/api/video/videos' && command.method === 'POST') return reply(res, { status: 200, body: { id: 'video-1' } });
+    if (route === '/api/video/videos' && command.method === 'POST') {
+      const id = 'video-' + (savedVideos.length + 1);
+      savedVideos.push({...command.body, id, active:1});
+      return reply(res, { status:201, body:{ success:true, id } });
+    }
+    if (route === '/api/video/videos') return reply(res, {status:200,body:savedVideos});
+    if (process.env.BODEE_SINGLE_VIDEO && route === '/api/video/assignments')
+      return reply(res, {status:200,body:{'child-2':['video-3']}});
+    if (process.env.BODEE_SINGLE_VIDEO && route === '/api/video/settings')
+      return reply(res, {status:200,body:{video_enabled:true,video_start_time:'13:00',video_end_time:'21:00'}});
+    if (route === '/api/video/assign-many') {
+      if (failVideoGrant) return reply(res, {status:409,body:{error:'Please retry.'}});
+      return reply(res, {status:200,body:{success:true,studentCount:command.body.student_ids.length}});
+    }
     return reply(res, { status: 200, body: route.includes('requests') ? [] : {} });
   }
   if (url.pathname === '/api/youtube/search')
@@ -130,6 +145,123 @@ const server = http.createServer(async (req, res) => {
     const waitWrite = async predicate => { for (let i = 0; i < 160; i++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw Error('Timed out waiting for media save'); };
     await win.loadURL(origin);
     await wait('document.querySelectorAll(".mobile-media-choice").length===4');
+    if (process.env.BODEE_SINGLE_VIDEO) {
+      const click = selector => evalJs('document.querySelector('+JSON.stringify(selector)+').click()');
+      const picker = '#video-recipients';
+      const first = picker+' input[value=child-1]';
+      const all = picker+' .media-children-all input';
+      const count = () => evalJs('document.querySelectorAll("#video-recipients .media-children-list input:checked").length');
+      const review = async (id, title='Exploring the night sky') => {
+        await evalJs(`document.querySelector('#video-yt-url').value="https://youtu.be/${id}";document.querySelector('#video-yt-url').dispatchEvent(new Event('input'));`);
+        await click('#video-lookup-btn');
+        await wait('document.querySelector("#video-preview").style.display==="block"');
+        await evalJs(`for(const [key, value] of [['title','${title}'],['channel','Science Club']]) {
+          const field=document.getElementById('video-'+key+'-input');
+          if(!field.readOnly){field.value=value;field.dispatchEvent(new Event('input'))}
+        }`);
+      };
+      const captureReview = async label => {
+        await wait('document.querySelector("#video-recipients").offsetWidth > 0');
+        assert.equal(await evalJs(`['.video-add-form','#video-recipients','#video-preview','.video-confirm'].every(s=>{
+          const el=document.querySelector(s);return el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=window.innerWidth+1;
+        })`),true);
+        if (!process.env.BODEE_CAPTURE) return;
+        const folder=path.join(site,'.tmp','mobile-media-ui');
+        fs.mkdirSync(folder,{recursive:true});
+        // A hidden window can still hold the frame from before the last click.
+        win.webContents.invalidate();
+        await evalJs('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+        await new Promise(resolve=>setTimeout(resolve,350));
+        const bounds = await evalJs(`(() => {
+          const rect=document.querySelector('#tab-videos').getBoundingClientRect();
+          const bottom=document.querySelector('.video-hours').getBoundingClientRect().bottom;
+          return window.innerWidth<600 ? undefined : {x:Math.round(rect.x),y:Math.max(0,Math.round(rect.y)),width:Math.floor(rect.width),height:Math.ceil(bottom-rect.y+8)};
+        })()`);
+        fs.writeFileSync(path.join(folder,label+'.png'),(await win.webContents.capturePage(bounds)).toPNG());
+      };
+      await click('[data-media-kind=videos] .mobile-media-open');
+      await wait('document.querySelectorAll("#video-recipients .media-children-list input").length===8');
+      assert.equal(await count(),0);
+      await click(first);
+      await review('12345678901');
+      assert.equal(await count(),1);
+      assert.equal(await evalJs('document.querySelector("#video-add-btn").disabled'),true);
+      await click('#video-screened-input');
+      assert.equal(await evalJs('document.querySelector("#video-add-btn").textContent'),'Add for Ava');
+      await evalJs('document.querySelector("#video-preview").scrollIntoView({block:"start"})');
+      await captureReview('video-child-phone');
+      assert.equal(writes.length,0);
+      failVideoGrant=true;
+      await click('#video-add-btn');
+      await wait('document.querySelector("#video-add-btn").textContent==="Retry sharing" && !document.querySelector("#video-add-btn").disabled');
+      assert.equal(await evalJs('document.querySelector("#video-recipients").disabled'),true);
+      assert.equal(writes.length,2);
+      assert.equal(writes[0].body.is_global,false);
+      assert.equal(writes[0].body.screened,true);
+      failVideoGrant=false;
+      await click('#video-add-btn');
+      await wait('document.querySelector(".video-result").textContent.includes("Added for Ava") && !document.querySelector("#video-yt-url").disabled');
+      assert.equal(writes.length,3);
+      assert.deepEqual(writes[1].body,{video_id:'video-1',student_ids:['child-1']});
+      assert.deepEqual(writes[1].body,writes[2].body);
+      assert.equal(await count(),0);
+      await review('12345678901');
+      assert.equal(await evalJs('document.querySelector("#video-title-input").readOnly'),true);
+      await click(picker+' input[value=child-2]');
+      await click('#video-add-btn');
+      await wait('document.querySelector(".video-result").textContent.includes("Added for Ben") && !document.querySelector("#video-yt-url").disabled');
+      assert.equal(writes.length,4,'existing video only needs a grant');
+      assert.deepEqual(writes.at(-1).body,{video_id:'video-1',student_ids:['child-2']});
+      win.setContentSize(1280,960);
+      await wait('!document.body.classList.contains("cloud-mobile")');
+      await click('#tab-videos .mobile-media-manage');
+      await wait('!document.querySelector("#tab-videos").classList.contains("mobile-media-add")');
+      await evalJs('document.querySelector(".main-content").scrollTop = 0');
+      await review('12345678902','How to draw a fox');
+      await click(first);
+      await click(picker+' input[value=sib-1]');
+      await click('#video-screened-input');
+      await captureReview('video-children-desktop');
+      await click(all);
+      assert.equal(await count(),8);
+      assert.equal(await evalJs('document.querySelector("#video-global-input").checked'),false);
+      await click('#video-add-btn');
+      await wait('document.querySelector(".video-result").textContent.includes("Added for Ava, Ben") && !document.querySelector("#video-yt-url").disabled');
+      assert.equal(writes[4].body.is_global,false);
+      assert.deepEqual(writes[5].body.student_ids,family.map(child=>child.id));
+      await review('12345678903');
+      await click(all);
+      await click('#video-global-input');
+      await click(first);
+      assert.equal(await evalJs('document.querySelector("#video-global-input").checked'),false);
+      await click('#video-cancel-btn');
+      assert.equal(await count(),0);
+      await review('12345678904');
+      await click('#video-add-btn');
+      await wait('document.querySelector(".video-result").textContent.includes("Saved to your library")');
+      assert.equal(writes.length,7);
+      assert.equal(writes[6].body.screened,false);
+      assert.equal(writes[6].body.is_global,false);
+      await wait('!document.querySelector("#video-yt-url").disabled');
+      await evalJs('document.querySelector("#video-yt-url").value="12345678904";document.querySelector("#video-lookup-btn").click()');
+      await wait('document.querySelector("#video-batch").textContent.includes("earlier sharing settings")');
+      assert.equal(writes.length,7,'prior sharing was not reactivated');
+      await review('12345678905');
+      await click(all);
+      await click('#video-global-input');
+      await click('#video-screened-input');
+      await click('#video-add-btn');
+      await wait('document.querySelector(".video-result").textContent.includes("all current and future children") && !document.querySelector("#video-yt-url").disabled');
+      assert.equal(writes.length,8);
+      assert.equal(writes[7].body.is_global,true);
+      assert.equal(writes[7].body.screened,true);
+      assert.equal(await count(),0);
+      await evalJs('document.querySelector("#video-yt-url").value="12345678905";document.querySelector("#video-lookup-btn").click()');
+      await wait('document.querySelector("#video-batch").textContent.includes("already available")');
+      assert.equal(writes.length,8);
+      console.log('Single video passed on phone and desktop for individual, duplicate, existing grants, all, future, library, cancel and retry.');
+      return;
+    }
     if (process.env.BODEE_VIDEO_LIST) {
       await evalJs("window.fixtureNavigate('mobile-add');document.querySelector('[data-media-kind=videos] .mobile-media-open').click()");
       await wait('document.querySelector("#tab-videos.mobile-media-add.active textarea#video-yt-url")');
@@ -437,10 +569,13 @@ const server = http.createServer(async (req, res) => {
         await new Promise(resolve => setTimeout(resolve, 100));
         fs.writeFileSync(path.join(folder, 'add-music.png'), await win.webContents.capturePage().then(image => image.toPNG()));
       }
-      assert.equal(await evalJs(`document.getElementById('${audience}').checked`), true);
+      assert.equal(await evalJs(`document.getElementById('${audience}').checked`), kind !== 'videos');
       if (kind === 'videos') {
-        await evalJs(`document.getElementById('video-title-input').value='Test video';document.getElementById('video-screened-input').checked=true;document.getElementById('video-add-btn').click()`);
-        await waitWrite(() => writes.some(item => item.path === '/api/video/videos/video-1' && item.body?.is_global === true && item.body?.screened === true));
+        await evalJs(`document.getElementById('video-title-input').value='Test video';document.querySelector('#video-recipients input[value="child-2"]').click();document.getElementById('video-screened-input').click();document.getElementById('video-add-btn').click()`);
+        await waitWrite(() => writes.some(item => item.path === '/api/video/assign-many' && item.body?.video_id === 'video-1'));
+        assert.deepEqual(writes.at(-1).body, {video_id:'video-1',student_ids:['child-2']});
+        assert.equal(writes.at(-2).body.is_global, false);
+        assert.equal(writes.at(-2).body.screened, true);
       } else if (kind === 'music') {
         await evalJs(`document.getElementById('music-screened-input').checked=true;document.getElementById('music-add-btn').click()`);
         await waitWrite(() => writes.filter(item => item.path === '/api/music/assign').length === family.length);
@@ -451,7 +586,7 @@ const server = http.createServer(async (req, res) => {
       }
       await evalJs(`document.querySelector('#tab-${kind} .mobile-media-toolbar button').click()`);
     }
-    console.log('Mobile Add media: all three search, review, and save for every child.');
+    console.log('Mobile Add media passed for all three libraries and the selected recipients.');
   } catch (error) { console.error(error); process.exitCode = 1; }
   finally { win?.destroy(); server.close(); app.exit(process.exitCode || 0); }
 })();

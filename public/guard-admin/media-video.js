@@ -1,10 +1,10 @@
-import { setupVideoImport } from './media-video-import.js?v=20261219-video-list';
+import { setupVideoImport } from './media-video-import.js?v=20261221-video-children';
 import { parseLearningVideoLinks } from './media-learning-videos.js';
 import { mediaFetch as fetch } from './cloud-media-transport.js';
 const API = '/api';
 const logger = console;
 
-import { bindMediaTitles, createSourcePicker } from './media-children.js?v=20261213-source-names';
+import { bindMediaTitles, createMediaRecipients, createSourcePicker } from './media-children.js?v=20261221-video-children';
 
 const VIDEO_DEFAULT_MINUTES = window.BODEE_MEDIA_DEFAULTS.video.dailyMinutes;
 
@@ -177,10 +177,15 @@ async function dismissVideoFlag(id) {
 
 // Shared students list (loaded once)
 let _students = [];
+let studentLoad, videoRecipients, libraryLoad;
 const videoSources = createSourcePicker(() => _students, (path, body) => videoJson(path, body));
 let _channelSyncPollTimer = null;
 let _channelSyncInFlight = false;
 const _channelSyncPaused = new Map();
+
+export function loadVideoRecipients() {
+  return studentLoad ??= loadStudents().finally(() => { studentLoad = null; });
+}
 
 async function loadStudents() {
   try {
@@ -189,6 +194,8 @@ async function loadStudents() {
     _students = res.ok && Array.isArray(data) ? data : [];
   } catch(e) { _students = []; }
   videoSources.refreshForms();
+  videoRecipients?.refresh(_students);
+  return _students;
 }
 
 // ─────────────────────────────────────────────
@@ -215,7 +222,7 @@ export function loadVideoTab() {
   loadVideoFlags();
   loadVideoSettings();
   loadVideoChannels();
-  return Promise.all([loadStudents(), loadVideoLibrary()]).then(([, videos]) => {
+  return Promise.all([loadVideoRecipients(), loadVideoLibrary()]).then(([, videos]) => {
     populateVideoStudentSelects();
     if (document.querySelector('.video-stab.active-stab')?.dataset.vstab === 'vplay') return renderVideoPlaylistTab(videos);
   });
@@ -254,6 +261,7 @@ async function loadVideoSettings() {
     if (startEl) startEl.value = s.video_start_time || '13:00';
     if (endEl)   endEl.value   = s.video_end_time   || '21:00';
     if (enEl)    enEl.checked  = !!s.video_enabled;
+    updateHoursSummary();
   } catch(e) { logger.warn('video', 'Failed to load video settings', e); }
 }
 
@@ -273,6 +281,7 @@ function setupVideoLibrary() {
         const response=await fetch(API+'/video/settings',{method:'PATCH',headers:authHeaders(),body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
         const result=await response.json().catch(()=>({}));
         if(!response.ok||result.error)throw new Error(result.error||'Video hours could not be saved.');
+        updateHoursSummary();
         if(savedEl){savedEl.style.display='inline';setTimeout(()=>savedEl.style.display='none',2500);}
       }catch(error){window.showToast?.(error.message+' Your edits are still here. Choose Save to retry.',true);}
       finally{saveBtn.disabled=false;}
@@ -280,105 +289,66 @@ function setupVideoLibrary() {
   }
 
   if (document.getElementById('video-yt-url')) {
+    videoRecipients = createMediaRecipients(document.getElementById('video-global-input'), 'video');
     setupVideoImport({ parse: parseLearningVideoLinks, lookup: lookupVideo, request: videoJson,
-      refresh: loadVideoLibrary, students: async () => {
-        // The mobile Add shortcut skips the library tab's initial data loads.
-        if (!_students.length) await loadStudents();
-        return _students;
-      } });
+      recipients: videoRecipients, refresh: loadVideoLibrary,
+      students: () => studentLoad || (_students.length ? _students : loadVideoRecipients()) });
   }
+}
 
-  document.getElementById('video-cancel-btn')?.addEventListener('click', () => {
-    const preview = document.getElementById('video-preview');
-    if (preview) preview.style.display = 'none';
-    document.getElementById('video-yt-url').value = '';
-  });
-
-  document.getElementById('video-add-btn')?.addEventListener('click', addVideoToLibrary);
+function updateHoursSummary() {
+  const label = document.getElementById('video-hours-summary');
+  if (!label) return;
+  const time = id => {
+    const value = document.getElementById(id).valueAsDate;
+    return value?.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit', timeZone:'UTC'}) || '';
+  };
+  label.textContent = document.getElementById('video-enabled').checked
+    ? time('video-start-time') + ' – ' + time('video-end-time') : 'Videos off';
 }
 
 async function lookupVideo(ytId) {
-  const thumb = `https://img.youtube.com/vi/${ytId}/mqdefault.jpg`;
-  document.getElementById('video-preview-thumb').src = thumb;
-  document.getElementById('video-title-input').value = '';
-  document.getElementById('video-channel-input').value = '';
-  document.getElementById('video-video-id').value = ytId;
-  document.getElementById('video-screened-input').checked = false;
-  if (document.getElementById('video-global-input')) document.getElementById('video-global-input').checked = document.getElementById('tab-videos')?.classList.contains('mobile-media-add') || false;
-
-  try {
-    const oembed = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${ytId}`, { signal: AbortSignal.timeout(8000) });
-    if (oembed.ok) {
-      const data = await oembed.json();
-      if (!data.error) {
-        document.getElementById('video-title-input').value   = data.title    || '';
-        document.getElementById('video-channel-input').value = data.author_name || '';
+  // The phone shortcut skips the library. Only check it when reviewing a link.
+  const videos = await (libraryLoad || videoJson('videos'));
+  if (!Array.isArray(videos)) throw Error('Could not check your library. Please try again.');
+  const existing = videos.find(video => video.youtube_id === ytId);
+  if (existing) {
+    if (existing.is_global && existing.screened && existing.active) {
+      throw Error('This video is already available to all current and future children.');
+    }
+    // Re-screening a video can restore older grants. Never do that implicitly.
+    if (!existing.screened || !existing.active) {
+      const grants = await videoJson('assignments');
+      if (existing.is_global || Object.values(grants).some(ids => ids.includes(existing.id))) {
+        throw Error('This video has earlier sharing settings. Review them in the library before restoring access.');
       }
     }
-  } catch(e) { logger.warn('video', 'YouTube oEmbed lookup failed', e); }
-
-  document.getElementById('video-preview').style.display = 'block';
-}
-
-async function addVideoToLibrary() {
-  const title    = document.getElementById('video-title-input')?.value.trim();
-  const channel  = document.getElementById('video-channel-input')?.value.trim();
-  const ytId     = document.getElementById('video-video-id')?.value.trim();
-  const screened = document.getElementById('video-screened-input')?.checked;
-  const isGlobal = document.getElementById('video-global-input')?.checked;
-
-  if (!title || !ytId) {
-    if (window.showToast) window.showToast('❌ Title is required.', true);
-    return;
+    return { title:existing.title, channel:existing.channel, existing };
   }
-  if (isGlobal && !screened) {
-    window.showToast?.('Preview and approve the video before adding it for every child.', true);
-    return;
-  }
-
-  const btn = document.getElementById('video-add-btn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
-
   try {
-    const res = await fetch(`${API}/video/videos`, {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({ title, channel, youtube_id: ytId })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to add video');
-
-    if (data.id && (screened || isGlobal)) {
-      const approval = await fetch(`${API}/video/videos/${data.id}`, {
-        method: 'PATCH',
-        headers: authHeaders(),
-        body: JSON.stringify({ screened: screened || false, is_global: isGlobal || false })
-      });
-      if (!approval.ok) throw new Error('Video saved, but approval or child visibility did not save. Review it in the Video library.');
+    const response = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${ytId}`, { signal: AbortSignal.timeout(8000) });
+    if (response.ok) {
+      const data = await response.json();
+      if (!data.error) return { title:data.title, channel:data.author_name };
     }
-
-    document.getElementById('video-preview').style.display = 'none';
-    document.getElementById('video-yt-url').value = '';
-    loadVideoLibrary();
-    if (window.showToast) window.showToast(isGlobal ? 'Video added for every child.' : 'Video added to the library.');
-  } catch(e) {
-    if (window.showToast) window.showToast(e.message || 'Failed to add video.', true);
-  } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus" style="width:16px;height:16px;margin-right:4px;vertical-align:-3px;"></i> Add to Library'; if (window.lucide) lucide.createIcons({ el: btn }); }
-  }
+  } catch { /* A parent can enter a title even without public metadata. */ }
+  return {};
 }
 
 // ─────────────────────────────────────────────
 //  MASTER LIBRARY
 // ─────────────────────────────────────────────
 async function loadVideoLibrary() {
+  const pending = libraryLoad = videoJson('videos');
   try {
-    const res = await fetch(`${API}/video/videos`, { headers: { 'x-kiosk-key': apiKey() } });
-    if (!res.ok) throw new Error('Video library unavailable');
-    const videos = await res.json();
-    renderVideoLibrary(videos);
+    const videos = await pending;
+    if (!Array.isArray(videos)) throw Error('Video library unavailable');
+    if (pending === libraryLoad) renderVideoLibrary(videos);
     return videos;
-  } catch(e) { logger.warn('video', 'Failed to load video library', e); }
+  } catch(e) {
+    if (pending === libraryLoad) libraryLoad = null;
+    logger.warn('video', 'Failed to load video library', e);
+  }
 }
 
 function renderVideoLibrary(videos) {
@@ -407,7 +377,7 @@ function renderVideoLibrary(videos) {
           <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:${v.screened ? '#34d399' : 'var(--text-muted)'};">
             <input type="checkbox" ${v.screened ? 'checked' : ''} onchange="window._videoToggleScreened('${v.id}', this.checked)"
                    style="width:13px;height:13px;cursor:pointer;">
-            ${v.screened ? '✅ Screened' : 'Mark Screened'}
+            ${v.screened ? 'Approved' : 'Approve after preview'}
           </label>
           <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:12px; color:${v.is_global ? '#818cf8' : 'var(--text-muted)'};">
             <input type="checkbox" ${v.is_global ? 'checked' : ''} onchange="window._videoToggleGlobal('${v.id}', this.checked)"

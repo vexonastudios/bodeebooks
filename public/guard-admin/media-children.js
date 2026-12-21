@@ -91,7 +91,8 @@ styles.textContent = `
     }
     @media (max-width:1000px) { .media-title-columns { grid-template-columns:minmax(0,1fr) !important; } }
 `;
-document.head.append(styles);
+styles.id = 'media-children-styles';
+if (!document.getElementById(styles.id)) document.head.append(styles);
 
 function childChoices(list, students, { assignments = {}, itemId, currentId } = {}) {
   const choices = [];
@@ -237,20 +238,20 @@ export function bindMediaTitles(list, items, { kind, view, currentId, students, 
   const search = current ? null : setupTitleSearch(list, video ? 'Search by title or channel' : 'Search by title or author', rows);
   bindChoices(list, rows.filter(({item}) => item.screened && item.active), {
     library, current, search, currentId, students, getAssignments, submit, onSaved, kind,
-    heading: video ? 'Add video to playlists' : 'Add audiobook to shelves',
+    heading: video ? 'Who gets this video?' : 'Add audiobook to shelves',
     limits: video ? 'Video limits' : 'Audiobook limits'
   });
 }
 
 // The same checkboxes as the saved-source dialog, embedded in the Add form.
 // Selecting today's roster never opts a parent into sharing with future children.
-function sourceForm(input) {
+export function createMediaRecipients(input, kind = input.id.includes('channel') ? 'channel' : 'playlist') {
   const original = input.labels[0];
   const container = original.contains(input) ? original : input.parentElement;
   const field = document.createElement('fieldset');
   field.className = 'media-recipients';
   field.innerHTML = `
-    <legend>Who gets this ${input.id.includes('channel') ? 'channel' : 'playlist'}?</legend>
+    <legend>Who gets this ${kind}?</legend>
     <label class="media-children-all"><input type="checkbox"> Select all children</label>
     <div class="media-children-list"></div>
     <label hidden>Include future children</label>
@@ -272,14 +273,20 @@ function sourceForm(input) {
     all.parentElement.hidden = !choices.length;
     future.hidden = !all.checked;
     if (future.hidden) input.checked = false;
-    status.textContent = !count ? 'Library only. Choose children to give them access.' :
+    status.textContent = !choices.length && kind === 'video' ? 'No children loaded. You can still save to your library.' :
+      !count ? 'Library only. Choose children to give them access.' :
       input.checked ? 'All current and future children' : `${count} ${count === 1 ? 'child' : 'children'} selected`;
+  }
+  function clear() {
+    for (const box of choices) box.checked = false;
+    update();
   }
   all.addEventListener('change', () => {
     for (const box of choices) box.checked = all.checked;
   });
   field.addEventListener('change', update);
   return {
+    field, clear, selected,
     refresh(students) {
       const previous = new Set(selected());
       list.replaceChildren();
@@ -297,8 +304,7 @@ function sourceForm(input) {
         if (!result.success || (access.student_ids && result.studentCount !== ids.length)) {
           throw Error('Could not confirm access. Check the library before trying again.');
         }
-        for (const box of choices) box.checked = false;
-        update();
+        clear();
         return result;
       } finally {
         field.disabled = false;
@@ -379,7 +385,7 @@ export function createSourcePicker(students, request) {
     setupForms(...ids) {
       for (const id of ids) {
         const input = document.getElementById(id);
-        if (input && !forms.has(id)) forms.set(id, sourceForm(input));
+        if (input && !forms.has(id)) forms.set(id, createMediaRecipients(input));
       }
       this.refreshForms();
     },
