@@ -5,6 +5,9 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#12342d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="quiz-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>World Geography · Test 3 Full Practice Exam</title>
   <style>
     :root {
@@ -33,6 +36,10 @@
     h1, h2, h3, .score-value { font-family: Georgia, serif; }
     h1 { margin: 0; font-size: clamp(1.45rem, 4.4vw, 2rem); line-height: 1.16; }
     .meta { font-size: .84rem; text-align: right; color: #e4eee6; line-height: 1.5; white-space: nowrap; }
+    .offline-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 14px; padding-top: 16px; }
+    .offline-controls p { flex: 1 1 210px; margin: 0; color: var(--muted); font-size: .89rem; line-height: 1.4; }
+    .offline-controls .button[data-saved="true"] { opacity: 1; color: var(--green); background: var(--wash); border-color: #a6c4b1; }
+    .offline-controls:not([hidden]) + .layout { padding-top: 15px; }
     .layout { display: grid; grid-template-columns: 222px minmax(0, 1fr); gap: 28px; padding-block: 32px 60px; align-items: start; }
     aside { padding: 6px 0; }
     .aside-heading { margin: 0 0 12px; font-weight: 700; color: var(--forest); }
@@ -132,6 +139,10 @@
       <div class="meta">Chapters 1–11<br>173 questions</div>
     </div>
   </header>
+  <div class="shell offline-controls" id="offline-controls" hidden>
+    <button class="button" id="offline-save" type="button" aria-describedby="offline-status">Save for offline use</button>
+    <p id="offline-status" role="status">Save once while connected to use the quiz without Wi-Fi.</p>
+  </div>
   <div class="shell layout">
     <aside id="sidebar" aria-label="Exam navigation">
       <p class="aside-heading">Jump to a section</p>
@@ -308,6 +319,85 @@
       render();
     }
 
+    function setupOfflineSave() {
+      const scope = '/test-3-review/';
+      if (location.pathname !== scope || !window.isSecureContext || !navigator.serviceWorker) return;
+      const controls = document.querySelector('#offline-controls');
+      const button = document.querySelector('#offline-save');
+      const status = document.querySelector('#offline-status');
+      const scopeUrl = new URL(scope, location.origin).href;
+      controls.hidden = false;
+
+      function showSaved() {
+        button.textContent = 'Saved for offline use';
+        button.dataset.saved = 'true';
+        button.disabled = true;
+        status.textContent = 'Ready offline. Reopen the quiz here to answer, grade, and review.';
+      }
+
+      function activeWorker(registration) {
+        if (registration.active?.state === 'activated') return Promise.resolve(registration.active);
+        const worker = registration.installing || registration.waiting || registration.active;
+        if (!worker) return Promise.reject(new Error('Offline worker unavailable'));
+        return new Promise((resolve, reject) => {
+          function finish(error) {
+            clearTimeout(timer);
+            worker.removeEventListener('statechange', check);
+            if (error) reject(error);
+            else resolve(worker);
+          }
+          function check() {
+            if (worker.state === 'activated') finish();
+            else if (worker.state === 'redundant') finish(new Error('Offline worker failed'));
+          }
+          const timer = setTimeout(() => finish(new Error('Offline worker timed out')), 15000);
+          worker.addEventListener('statechange', check);
+          check();
+        });
+      }
+
+      function askWorker(worker, action) {
+        return new Promise((resolve, reject) => {
+          const channel = new MessageChannel();
+          function finish(error, value) {
+            clearTimeout(timer);
+            channel.port1.close();
+            if (error) reject(error);
+            else resolve(value);
+          }
+          const timer = setTimeout(() => finish(new Error('Offline setup timed out')), 30000);
+          channel.port1.onmessage = ({ data }) => {
+            if (data?.ok) finish(null, data.saved);
+            else finish(new Error('Offline copy unavailable'));
+          };
+          try { worker.postMessage({ action }, [channel.port2]); } catch (error) { finish(error); }
+        });
+      }
+
+      navigator.serviceWorker.getRegistration(scopeUrl).then(async registration => {
+        if (registration?.scope === scopeUrl && registration.active?.state === 'activated' &&
+            await askWorker(registration.active, 'quiz-offline-status')) showSaved();
+      }).catch(() => { /* Offer the save button when there is no verified copy. */ });
+
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Saving quiz…';
+        status.textContent = 'Keep this page open while the quiz downloads.';
+        try {
+          const persistence = navigator.storage?.persist?.();
+          persistence?.catch(() => {});
+          const registration = await navigator.serviceWorker.register(scope + 'offline.js', { scope, updateViaCache: 'none' });
+          const worker = await activeWorker(registration);
+          if (!await askWorker(worker, 'quiz-save-offline')) throw new Error('Quiz copy missing');
+          showSaved();
+        } catch {
+          status.textContent = 'Couldn’t save the quiz. Connect to Wi-Fi in Safari and try again.';
+          button.textContent = 'Save for offline use';
+          button.disabled = false;
+        }
+      });
+    }
+
     document.addEventListener('change', event => {
       if (event.target.name === 'answer' && screen === 'question') {
         attempt.answers[attempt.current] = Number(event.target.value);
@@ -362,6 +452,7 @@
     });
 
     render(false);
+    setupOfflineSave();
   </script>
 </body>
 </html>

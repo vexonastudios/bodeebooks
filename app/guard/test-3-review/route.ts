@@ -9,6 +9,7 @@ export async function GET() {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "X-Robots-Tag": "noindex, nofollow",
+      "X-Bodee-Quiz": "test-3-review",
     },
   });
 }
