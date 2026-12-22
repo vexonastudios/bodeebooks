@@ -28,7 +28,7 @@ test('update buttons use the signed-in parent bridge and never select an install
   const calls = [];
   const api = async (path, init) => { calls.push({path,body:JSON.parse(init.body)}); return {delivery:'sent'}; };
   const route = load('bridge/route.ts', {api});
-  for (const kind of ['update-check', 'update-retry', 'update-restart']) {
+  for (const kind of ['update-check', 'update-retry', 'update-restart', 'update-reopen']) {
     const command = {kind,deviceId,studentId:crypto.randomUUID(),requestId:crypto.randomUUID(),revision:Date.now()};
     const input = {action:'computer-command',...command,householdId:'ignored',target:'ignored',url:'ignored'};
     assert.deepEqual(await (await route.POST(request(input))).json(),{delivery:'sent'});
@@ -36,7 +36,7 @@ test('update buttons use the signed-in parent bridge and never select an install
     assert.equal((await route.POST(request(input,{requestOrigin:'https://foreign.example'}))).status,403);
     assert.equal((await load('bridge/route.ts',{api,authenticated:false}).POST(request(input))).status,401);
   }
-  assert.equal(calls.length,3);
+  assert.equal(calls.length,4);
 });
 
 test('chores forwards the selected date and scope without caller-controlled refunds', async () => {
@@ -75,12 +75,12 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261221-update-controls/);
+  assert.match(html, /cloud-workspace\.js\?v=20261221-guardian-recovery/);
   assert.match(html, /cloud-messages\.css\?v=20261221-chat-back/);
   const workspace = fs.readFileSync('public/guard-admin/cloud-workspace.js','utf8');
   assert.match(workspace, /cloud-mobile\.js\?v=20261217-safari1/);
   assert.match(workspace, /cloud-notification-navigation\.js\?v=20261217-safari1/);
-  assert.match(html, /cloud-reports\.css\?v=20261221-update-controls/);
+  assert.match(html, /cloud-reports\.css\?v=20261221-guardian-recovery/);
   assert.match(workspace, /cloud-records\.js\?v=20261214-reports1/);
   for (const id of ['cloud-report-picker','cloud-report-toggle','cloud-reports-filters','cloud-report-export',
     'cloud-time-reports','cloud-computer-reports','cloud-assessment-reports','cloud-reading-reports',
@@ -89,7 +89,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   }
   assert.match(workspace, /cloud-approved-apps\.js\?v=20261215-access1/);
   assert.match(workspace, /cloud-push-client\.js\?v=20261220-updates1/);
-  assert.match(workspace, /cloud-update-progress\.js\?v=20261221-update-controls/);
+  assert.match(workspace, /cloud-update-progress\.js\?v=20261221-guardian-recovery/);
   assert.match(workspace, /approvedApps\.scanSignal\(hint\.studentId\)/);
   assert.match(fs.readFileSync('public/guard-admin/cloud-approved-apps.js','utf8'), /cloud-approved-apps\.css\?v=20261215-access1/);
   const connect = result.headers.get('content-security-policy').split(';').find(part => part.trim().startsWith('connect-src')).trim().split(/\s+/);
@@ -505,8 +505,8 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261221-update-controls/, 'current controls replace an already-versioned generated bundle');
-  assert.match(html, /cloud-reports\.css\?v=20261221-update-controls/, 'desktop and mobile receive the update panel styles');
+  assert.match(html, /cloud-workspace\.js\?v=20261221-guardian-recovery/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-reports\.css\?v=20261221-guardian-recovery/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
 });

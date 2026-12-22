@@ -117,14 +117,18 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
   const icon = element('i', ''); icon.dataset.lucide = 'download'; icon.setAttribute('aria-hidden','true');
   const count = element('span', 'pc-updates-count');
   const list = element('div', 'pc-updates-list');
-  summary.append(icon, element('strong', '', 'Child app updates'), count);
+  summary.append(icon, element('strong', '', 'Child app updates & restarts'), count);
   details.append(summary, list); details.hidden = true;
   grid.before(details);
   const events = new Map(), releases = new Map(), requested = new Map();
   const commands = new Map();
   async function send(device, event, action) {
     if (events.get(device.id) !== event || event.ended || commands.get(device.id)?.pending) return;
-    if (action === 'restart') {
+    if (action === 'reopen') {
+      const child = getSnapshot()?.students.find(s => s.id === device.student_id);
+      if (!window.confirm('Restart BodeeGuard on ' + (device.computer_name || child?.name || 'this computer') +
+          '?\n\nWindows stays on. Guardian will leave the app open if it cannot confirm work is safe. This does not install an update.')) return;
+    } else if (action === 'restart') {
       const child = getSnapshot()?.students.find(s => s.id === device.student_id);
       if (!window.confirm('Restart BodeeGuard on ' + (device.computer_name || child?.name || 'this computer') +
         ' to install ' + event.target + '?\n\nThe app waits for schoolwork and unsaved work, then gives a one-minute warning. Windows stays on.')) return;
@@ -193,18 +197,30 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     const connected = connectionState(device, now()) === 'Connected';
     const action = event?.studentId === device.student_id && updateAction(event, connected, !!status.target);
     const cmd = commands.get(device.id);
-    if (action) {
-      const button = element('button', 'pc-update-action', action[1]);
+    const actions = element('div','pc-update-buttons');
+    function addButton(kind, label) {
+      const button = element('button', 'pc-update-action', label);
       button.type = 'button';
-      button.disabled = !!cmd?.pending || (cmd?.accepted === true && cmd.action === action[0]);
-      button.setAttribute('aria-label', action[1] + ' · ' + (device.computer_name || 'Child computer'));
-      button.addEventListener('click', () => void send(device, event, action[0]));
-      box.append(button);
+      button.disabled = !!cmd?.pending || (cmd?.accepted === true && cmd.action === kind);
+      button.setAttribute('aria-label', label + ' · ' + (device.computer_name || 'Child computer'));
+      button.addEventListener('click', () => void send(device, event, kind));
+      actions.append(button);
+    }
+    const recovery = connected && !event?.ended && event?.studentId === device.student_id && event.recovery;
+    if (recovery && recovery !== 'ready') {
+      const reason = {checking:'Guardian is confirming the freeze.',restarting:'Guardian requested a restart. Waiting for reconnection.',
+        blocked:'Guardian could not confirm a safe restart. Check the child’s computer.'};
+      box.append(element('small','pc-update-note',reason[recovery]));
+    } else if (action) {
+      addButton(action[0],recovery && action[0] === 'restart' ? 'Install when ready' : action[1]);
     } else if (connected && !event?.ended && event?.controls === 'scheduled' && event.reason !== 'restart-countdown') {
       box.append(element('small', 'pc-update-note', 'Restart scheduled. BodeeGuard will give a one-minute warning.'));
     } else if (connected && status.target && !event?.controls && !newer(status.running, '1.2.374') && status.running) {
       box.append(element('small', 'pc-update-note', 'Remote controls need a newer app. Open Updates on this PC to finish updating.'));
     }
+    if (recovery === 'ready' && event.controls === 'available' && event.reason !== 'restart-countdown' &&
+        !['staging','preparing-restart','restarting'].includes(event.state)) addButton('reopen','Restart BodeeGuard');
+    if (actions.childElementCount) box.append(actions);
     if (cmd) {
       const note = element('span', 'pc-update-note', cmd.text);
       note.setAttribute('role', 'status');
@@ -285,7 +301,10 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
       cmd.pending = false;
       cmd.accepted = value.receipt.accepted === true;
       cmd.until = now() + 20000;
-      cmd.text = !value.receipt.accepted ? 'The computer is busy or its update changed. Check the latest status.' :
+      cmd.text = cmd.action === 'reopen' ? (value.receipt.result === 'checking' ? 'Guardian is checking the frozen app.' :
+        cmd.accepted ? 'Restart accepted. Watch for the computer to reconnect.' :
+        'Restart paused. Save work, close open activities and return to the child dashboard. If it is still frozen, check the computer.') :
+        !value.receipt.accepted ? 'The computer is busy or its update changed. Check the latest status.' :
         cmd.action === 'restart' ? 'Computer confirmed the restart request.' :
         cmd.action === 'retry' ? 'Computer accepted the retry. A short cooldown may apply.' : 'Computer accepted the update check.';
     } else events.set(value.deviceId, value);

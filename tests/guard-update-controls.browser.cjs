@@ -48,7 +48,7 @@ for (const [engine,width] of [[chromium,1250],[chromium,360],[webkit,390]]) {
       update(2,'up-to-date',{target:null});
       update(3,'waiting-for-idle');
       update(4,'waiting-for-idle',{controls:undefined});
-      update(5,'up-to-date',{running:'1.2.376',target:null});
+      update(5,'up-to-date',{running:'1.2.376',target:null,recovery:'ready'});
     });
     await page.locator('summary').click();
     await page.getByText('Get update',{exact:true}).first().waitFor();
@@ -82,6 +82,23 @@ for (const [engine,width] of [[chromium,1250],[chromium,360],[webkit,390]]) {
     assert.ok(await row('Robin').locator('button').isEnabled());
     assert.deepEqual(await page.evaluate(()=>window.commands.map(c=>[c.kind,c.studentId,c.deviceId])),[
       ['update-restart','child-0','pc-0'],['update-retry','child-1','pc-1'],['update-check','child-2','pc-2']]);
+    const reopen=row('Jamie').getByRole('button',{name:/Restart BodeeGuard/});
+    page.once('dialog',dialog=>dialog.dismiss());
+    await click(reopen);
+    assert.equal(await page.evaluate(()=>window.commands.length),3);
+    page.once('dialog',dialog=>dialog.accept());
+    await click(reopen);
+    assert.equal(await page.evaluate(()=>window.commands[3].kind),'update-reopen');
+    await page.evaluate(()=>window.update(5,'up-to-date',{receipt:{id:window.commands[3].requestId,accepted:false,result:'blocked'}}));
+    assert.match(await row('Jamie').innerText(),/Restart paused/);
+    assert.ok(await reopen.isEnabled());
+    page.once('dialog',dialog=>dialog.accept());
+    await click(reopen);
+    await page.evaluate(()=>window.update(5,'up-to-date',{receipt:{id:window.commands[4].requestId,accepted:true,result:'restarting'}}));
+    assert.match(await row('Jamie').innerText(),/Restart accepted/);
+    assert.ok(await reopen.isDisabled());
+    await page.evaluate(()=>window.update(5,'up-to-date',{recovery:'checking'}));
+    assert.equal(await reopen.count(),0);
     await page.evaluate(()=>window.progress.disconnected());
     assert.equal(await page.locator('.pc-update-action').count(),0);
     assert.deepEqual(requests,['/guard/download/release/']);
