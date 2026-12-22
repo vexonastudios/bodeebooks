@@ -39,7 +39,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     var quizPath = '/test-3-review';
     var quizUrl = new URL(quizPath + '/', self.location.origin).href;
     var cacheName = 'bodee-test-3-review-offline-v1';
-    var revision = '7';
+    var revision = '8';
     self.addEventListener('install', function (event) { return event.waitUntil(self.skipWaiting()); });
     self.addEventListener('activate', function (event) { return event.waitUntil(self.clients.claim()); });
     function isQuiz(response) {
@@ -54,13 +54,15 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     function isQuizPage(url) {
         return url.origin === self.location.origin && [quizPath, quizPath + '/'].includes(url.pathname);
     }
-    function handleMessage(action) {
+    function handleMessage(action, requestedVersion) {
         return __awaiter(this, void 0, void 0, function () {
             var response, cache, _a, _b;
             return __generator(this, function (_c) {
                 switch (_c.label) {
                     case 0:
                         if (!(action === 'quiz-save-offline')) return [3 /*break*/, 4];
+                        if (requestedVersion && requestedVersion !== revision)
+                            throw new Error('Quiz update changed');
                         return [4 /*yield*/, fetch(quizUrl, { cache: 'no-store', credentials: 'omit', redirect: 'error' })];
                     case 1:
                         response = _c.sent();
@@ -83,14 +85,14 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
         });
     }
     self.addEventListener('message', function (event) {
-        var _a, _b;
+        var _a, _b, _c;
         var port = event.ports[0];
         var action = (_a = event.data) === null || _a === void 0 ? void 0 : _a.action;
         if (!port || !['quiz-save-offline', 'quiz-offline-status'].includes(action))
             return;
         if (!((_b = event.source) === null || _b === void 0 ? void 0 : _b.url) || !isQuizPage(new URL(event.source.url)))
             return;
-        event.waitUntil(handleMessage(action).then(function (saved) { return port.postMessage({ ok: true, saved: saved }); }, function () { return port.postMessage({ ok: false }); }));
+        event.waitUntil(handleMessage(action, (_c = event.data) === null || _c === void 0 ? void 0 : _c.version).then(function (saved) { return port.postMessage({ ok: true, saved: saved }); }, function () { return port.postMessage({ ok: false }); }));
     });
     function openQuiz(request, url) {
         return __awaiter(this, void 0, void 0, function () {
@@ -107,15 +109,15 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
                         _a = _c.sent();
                         return [3 /*break*/, 3];
                     case 3:
-                        destination = url.pathname === quizPath ? quizUrl : request;
+                        destination = url.pathname === quizPath ? new URL(url.search, quizUrl).href : request;
                         if (!isQuiz(saved))
-                            return [2 /*return*/, fetch(destination)];
+                            return [2 /*return*/, fetch(destination, { cache: 'no-store' })];
                         controller = typeof AbortController === 'function' ? new AbortController() : null;
-                        timeout = controller && setTimeout(function () { return controller.abort(); }, 3500);
+                        timeout = controller && setTimeout(function () { return controller.abort(); }, 8000);
                         _c.label = 4;
                     case 4:
                         _c.trys.push([4, 6, 7, 8]);
-                        return [4 /*yield*/, fetch(destination, controller ? { signal: controller.signal } : undefined)];
+                        return [4 /*yield*/, fetch(destination, { cache: 'no-store', signal: controller === null || controller === void 0 ? void 0 : controller.signal })];
                     case 5:
                         response = _c.sent();
                         return [2 /*return*/, isQuiz(response) ? response : saved];
