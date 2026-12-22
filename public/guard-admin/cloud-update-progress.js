@@ -1,5 +1,4 @@
-// Read-only. A progress hint updates only these elements, never the dashboard
-// refresh, message, control or screenshot pipelines.
+// Reports only render locally. Only an explicit parent click can send a command.
 const version = value => typeof value === 'string' && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(value) ? value : '';
 function newer(a, b) {
   if (!version(a) || !version(b)) return false;
@@ -100,7 +99,18 @@ function element(tag, className, text) {
   if (text) el.textContent = text;
   return el;
 }
-export function setupUpdateProgress({ getSnapshot, connectionState, now, refreshReports }) {
+export function updateAction(event, connected, behind) {
+  if (!connected || event?.ended || event?.controls !== 'available') return null;
+  if (event.state === 'waiting-for-idle' && newer(event.target, event.running) &&
+      !['restart-countdown', 'scheduled'].includes(event.reason)) return ['restart', 'Restart when ready'];
+  if (event.state === 'retrying') return ['retry', 'Retry update'];
+  if (['up-to-date','waiting-for-release'].includes(event.state)) {
+    return ['check', behind ? 'Get update' : 'Check for updates'];
+  }
+  return null;
+}
+
+export function setupUpdateProgress({ getSnapshot, connectionState, now, refreshReports, sendCommand }) {
   const grid = document.getElementById('overview-grid');
   const details = element('details', 'pc-updates');
   const summary = element('summary', 'pc-updates-heading');
@@ -111,6 +121,29 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
   details.append(summary, list); details.hidden = true;
   grid.before(details);
   const events = new Map(), releases = new Map(), requested = new Map();
+  const commands = new Map();
+  async function send(device, event, action) {
+    if (events.get(device.id) !== event || event.ended || commands.get(device.id)?.pending) return;
+    if (action === 'restart') {
+      const child = getSnapshot()?.students.find(s => s.id === device.student_id);
+      if (!window.confirm('Restart BodeeGuard on ' + (device.computer_name || child?.name || 'this computer') +
+        ' to install ' + event.target + '?\n\nThe app waits for schoolwork and unsaved work, then gives a one-minute warning. Windows stays on.')) return;
+    }
+    const cmd = { id: crypto.randomUUID(), action, pending: true, text: 'Sending request…', until: now() + 20000 };
+    commands.set(device.id, cmd);
+    changed();
+    try {
+      await sendCommand({kind:'update-' + action, studentId:device.student_id, deviceId:device.id,
+        revision:event.at, requestId:cmd.id});
+      if (cmd.pending) cmd.text = 'Sent. Waiting for the computer to confirm…';
+    } catch (error) {
+      if (cmd.pending) {
+        cmd.pending = false;
+        cmd.text = error.message || 'Could not confirm the request. Check the connection and try again.';
+      }
+    }
+    changed();
+  }
   let queued = false, timer;
   function changed() {
     if (queued) return;
@@ -141,7 +174,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     return describeUpdate(device, event?.studentId === device.student_id ? event : null, releases.get(channel(device)),
       connectionState(device, now()) === 'Connected', now());
   }
-  function feedback(status) {
+  function feedback(status, device) {
     const box = element('div', 'pc-update-state');
     box.dataset.tone = status.tone;
     const title = element('strong', 'pc-update-label',status.label);
@@ -155,6 +188,28 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     if (status.detail) box.append(element('span', 'pc-update-detail', status.detail));
     if (status.at) box.append(element('small', 'pc-update-time', new Date(status.at).toLocaleString(undefined,
       {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})));
+    if (!device || !device.student_id || !sendCommand) return box;
+    const event = events.get(device.id);
+    const connected = connectionState(device, now()) === 'Connected';
+    const action = event?.studentId === device.student_id && updateAction(event, connected, !!status.target);
+    const cmd = commands.get(device.id);
+    if (action) {
+      const button = element('button', 'pc-update-action', action[1]);
+      button.type = 'button';
+      button.disabled = !!cmd?.pending || (cmd?.accepted === true && cmd.action === action[0]);
+      button.setAttribute('aria-label', action[1] + ' · ' + (device.computer_name || 'Child computer'));
+      button.addEventListener('click', () => void send(device, event, action[0]));
+      box.append(button);
+    } else if (connected && !event?.ended && event?.controls === 'scheduled' && event.reason !== 'restart-countdown') {
+      box.append(element('small', 'pc-update-note', 'Restart scheduled. BodeeGuard will give a one-minute warning.'));
+    } else if (connected && status.target && !event?.controls && !newer(status.running, '1.2.374') && status.running) {
+      box.append(element('small', 'pc-update-note', 'Remote controls need a newer app. Open Updates on this PC to finish updating.'));
+    }
+    if (cmd) {
+      const note = element('span', 'pc-update-note', cmd.text);
+      note.setAttribute('role', 'status');
+      box.append(note);
+    }
     return box;
   }
   function render() {
@@ -188,7 +243,16 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
       const connection = connectionState(d, now());
       identity.append(element('span','',[name && d.computer_name, channels[channel(d)], versions,
         connection !== 'Connected' && connection].filter(Boolean).join(' · ')));
-      row.append(identity, feedback(status)); body.append(row);
+      const cmd = commands.get(d.id);
+      if (cmd && cmd.until <= now()) {
+        if (cmd.pending) {
+          cmd.pending = false;
+          cmd.text = 'No confirmation from the computer. Check its status before trying again.';
+          cmd.until = now() + 20000;
+        } else commands.delete(d.id);
+      }
+      if (commands.has(d.id)) next = Math.min(next, cmd.until);
+      row.append(identity, feedback(status, d)); body.append(row);
       const event = events.get(d.id);
       const expires = d.connection ? Date.parse(d.connection.checkedAt) + 75000 : Date.parse(d.last_seen_at) + 90000;
       for (const deadline of [event?.at + 600000, expires, Date.parse(d.updateIssue?.at) + 900000,
@@ -202,7 +266,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     if (!data) return;
     for (const [id, event] of events) {
       const device = data.devices.find(d => d.id === id && d.student_id === event.studentId);
-      if (!device || newer(device.app_version, event.running)) events.delete(id);
+      if (!device || newer(device.app_version, event.running)) { events.delete(id); commands.delete(id); }
     }
     for (const key of new Set(data.devices.filter(eligible).map(channel).filter(Boolean))) void loadRelease(key);
     render();
@@ -215,7 +279,16 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
         value.at < events.get(value.deviceId)?.at) return;
     if (data && !data.devices.some(d => d.id === value.deviceId && d.student_id === value.studentId)) return;
     if (!data && events.size >= 64 && !events.has(value.deviceId)) return;
-    events.set(value.deviceId, value);
+    const cmd = commands.get(value.deviceId);
+    if (value.receipt) {
+      if (!cmd || value.receipt.id !== cmd.id) return;
+      cmd.pending = false;
+      cmd.accepted = value.receipt.accepted === true;
+      cmd.until = now() + 20000;
+      cmd.text = !value.receipt.accepted ? 'The computer is busy or its update changed. Check the latest status.' :
+        cmd.action === 'restart' ? 'Computer confirmed the restart request.' :
+        cmd.action === 'retry' ? 'Computer accepted the retry. A short cooldown may apply.' : 'Computer accepted the update check.';
+    } else events.set(value.deviceId, value);
     if (data) changed();
   }
   function disconnected() {

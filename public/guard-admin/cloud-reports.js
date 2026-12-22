@@ -75,7 +75,7 @@ export function setupCloudReports({ records, learning, getSnapshot, connectionNo
         info.append(item);
       }
       card.append(title, badge, info);
-      if (update) card.append(updateProgress.feedback(update));
+      if (update) card.append(updateProgress.feedback(update, device));
       list.append(card);
     }
     if (!list.childNodes.length) list.append(node('p', 'report-note', 'No computers have been paired yet.'));

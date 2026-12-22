@@ -28,8 +28,8 @@ import { setupSongRequests } from './cloud-song-requests.js?v=20261101-collectio
 import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
 import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
-import { setupCloudReports } from './cloud-reports.js?v=20261220-updates1';
-import { setupUpdateProgress } from './cloud-update-progress.js?v=20261220-updates1';
+import { setupCloudReports } from './cloud-reports.js?v=20261221-update-controls';
+import { setupUpdateProgress } from './cloud-update-progress.js?v=20261221-update-controls';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
@@ -70,6 +70,18 @@ let recoveryGeneration = 0;
 let mobile = null, mobileBack = null;
 const computerRows = new Map();
 const updateProgress = setupUpdateProgress({
+  async sendCommand(data) {
+    if (!usable) throw Error('Wait for the dashboard to reconnect.');
+    // Delivery only. No settings mutation, overview reload or background retry.
+    let result, response;
+    try {
+      response = await fetch(endpoint, { method:'POST', credentials:'same-origin', cache:'no-store',
+        signal:AbortSignal.timeout(15000), headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'computer-command', ...data}) });
+      result = await response.json();
+    } catch { throw Error('Request unconfirmed. Check the computer’s status before trying again.'); }
+    if (!response.ok || result.delivery !== 'sent') throw Error(result.error || 'Request not sent. Check the connection and try again.');
+  },
   getSnapshot: () => snapshot, connectionState, now: () => monitoring.connectionNow(),
   refreshReports: () => reports.updateComputers()
 });
