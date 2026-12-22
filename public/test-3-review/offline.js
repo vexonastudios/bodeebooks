@@ -39,7 +39,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     var quizPath = '/test-3-review';
     var quizUrl = new URL(quizPath + '/', self.location.origin).href;
     var cacheName = 'bodee-test-3-review-offline-v1';
-    var revision = '8';
+    var revision = '9';
     self.addEventListener('install', function (event) { return event.waitUntil(self.skipWaiting()); });
     self.addEventListener('activate', function (event) { return event.waitUntil(self.clients.claim()); });
     function isQuiz(response) {

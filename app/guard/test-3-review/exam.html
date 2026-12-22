@@ -80,6 +80,15 @@
     .choice.selected { background: var(--wash); border-color: var(--green); }
     .choice:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
     .choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--green); }
+    .choices:disabled .choice { cursor: default; }
+    .choice.correct-choice { background: var(--wash); border-color: var(--green); }
+    .choice.incorrect-choice { background: #fcf1ee; border-color: #b96c64; }
+    .answer-actions { margin-top: 16px; }
+    .answer-feedback { margin-top: 16px; padding: 13px 15px; border: 1px solid #a6c4b1; border-radius: 9px; background: var(--wash); }
+    .answer-feedback.incorrect { border-color: #d7a7a0; background: #fcf1ee; }
+    .answer-feedback h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 5px; color: var(--green); font: inherit; font-weight: 700; }
+    .answer-feedback.incorrect h3 { color: var(--error); }
+    .answer-feedback p { margin: 5px 0 0; line-height: 1.45; }
     .panel-actions { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 14px 28px; border-top: 1px solid var(--line); background: var(--paper); border-radius: 0 0 16px 16px; }
     .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 9px 14px; border: 1px solid #a6baac; border-radius: 9px; background: var(--paper); color: var(--forest); font-weight: 650; }
     .quiz-icon { display: inline-block; flex-shrink: 0; width: 1.06em; height: 1.06em; }
@@ -941,10 +950,19 @@ var __values = (this && this.__values) || function(o) {
         var map = maps[question.map];
         return "<figure class=\"map\" data-marker=\"".concat(markup(question.marker || ''), "\">\n        ").concat(map.svg, "\n        ").concat(toolbar ? "<figcaption class=\"map-toolbar\"><span>".concat(question.marker ? "Find marker ".concat(markup(question.marker), ".") : 'Use the lettered map.', "</span><button class=\"button\" type=\"button\" data-action=\"enlarge\">").concat(buttonLabel('Maximize2', 'Enlarge map'), "</button></figcaption>") : '', "\n      </figure>");
     }
+    function answerWasChecked() {
+        return Array.isArray(attempt.checked) && attempt.checked.includes(attempt.current);
+    }
     function questionScreen() {
         var question = questions[attempt.current];
+        var answer = attempt.answers[attempt.current];
+        var checked = answer !== null && answerWasChecked();
+        var correct = answer === question.correct;
         var isLast = attempt.current === questions.length - 1;
-        return "".concat(progress(), "<div class=\"body\">\n        ").concat(migrated ? '<p class="plain" role="status">Your answers from the original 50 questions carried over.</p>' : '', "\n        <p class=\"section-name\">").concat(markup(sections[question.section].title), "</p>\n        <h2 id=\"screen-title\" tabindex=\"-1\">").concat(markup(question.prompt), "</h2>\n        ").concat(question.map ? mapFigure(question, true) : '', "\n        <fieldset aria-labelledby=\"screen-title\" class=\"choices\">\n          ").concat(question.choices.map(function (choice, i) { return "<label class=\"choice".concat(attempt.answers[attempt.current] === i ? ' selected' : '', "\"><input type=\"radio\" name=\"answer\" value=\"").concat(i, "\" ").concat(attempt.answers[attempt.current] === i ? 'checked' : '', "><span>").concat(markup(choice), "</span></label>"); }).join(''), "\n        </fieldset></div>\n        <div class=\"panel-actions\">\n          <button class=\"button\" type=\"button\" data-action=\"previous\" ").concat(attempt.current === 0 ? 'disabled' : '', ">").concat(buttonLabel('ChevronLeft', 'Back'), "</button>\n          ").concat(isLast ? '' : "<button class=\"button text-button\" type=\"button\" data-action=\"review\">".concat(buttonLabel('ListChecks', 'Review & grade'), "</button>"), "\n          <button class=\"button primary\" type=\"button\" data-action=\"").concat(isLast ? 'review' : 'next', "\">").concat(isLast ? buttonLabel('ListChecks', 'Review & grade') : "<span>Next</span>".concat(icons.ChevronRight), "</button>\n        </div>");
+        return "".concat(progress(), "<div class=\"body\">\n        ").concat(migrated ? '<p class="plain" role="status">Your answers from the original 50 questions carried over.</p>' : '', "\n        <p class=\"section-name\">").concat(markup(sections[question.section].title), "</p>\n        <h2 id=\"screen-title\" tabindex=\"-1\">").concat(markup(question.prompt), "</h2>\n        ").concat(question.map ? mapFigure(question, true) : '', "\n        <fieldset aria-labelledby=\"screen-title\" class=\"choices\" ").concat(checked ? 'disabled' : '', ">\n          ").concat(question.choices.map(function (choice, i) {
+            var mark = checked && i === question.correct ? ' correct-choice' : i === answer ? (checked ? ' incorrect-choice' : ' selected') : '';
+            return "<label class=\"choice".concat(mark, "\"><input type=\"radio\" name=\"answer\" value=\"").concat(i, "\" ").concat(answer === i ? 'checked' : '', "><span>").concat(markup(choice), "</span></label>");
+        }).join(''), "\n        </fieldset>\n        ").concat(checked ? "<section id=\"answer-feedback\" class=\"answer-feedback".concat(correct ? '' : ' incorrect', "\" tabindex=\"-1\" aria-labelledby=\"feedback-title\" aria-describedby=\"feedback-detail\">\n          <h3 id=\"feedback-title\">").concat(buttonLabel(correct ? 'CircleCheck' : 'X', correct ? 'Correct' : 'Incorrect'), "</h3>\n          <div id=\"feedback-detail\">").concat(correct ? '' : "<p>The correct answer is <strong>".concat(markup(question.choices[question.correct]), "</strong>.</p>"), "\n          <p>").concat(markup(question.explanation), "</p></div>\n        </section>") : "<div class=\"answer-actions\"><button class=\"button\" type=\"button\" data-action=\"check-answer\" ".concat(answer === null ? 'disabled' : '', ">").concat(buttonLabel('CircleCheck', 'Check answer'), "</button></div>"), "\n        </div>\n        <div class=\"panel-actions\">\n          <button class=\"button\" type=\"button\" data-action=\"previous\" ").concat(attempt.current === 0 ? 'disabled' : '', ">").concat(buttonLabel('ChevronLeft', 'Back'), "</button>\n          ").concat(isLast ? '' : "<button class=\"button text-button\" type=\"button\" data-action=\"review\">".concat(buttonLabel('ListChecks', 'Review & grade'), "</button>"), "\n          <button class=\"button primary\" type=\"button\" data-action=\"").concat(isLast ? 'review' : 'next', "\">").concat(isLast ? buttonLabel('ListChecks', 'Review & grade') : "<span>Next</span>".concat(icons.ChevronRight), "</button>\n        </div>");
     }
     function reviewScreen() {
         var unanswered = questions.length - countAnswered();
@@ -999,7 +1017,7 @@ var __values = (this && this.__values) || function(o) {
     }
     function setupOfflineSave() {
         var _this = this;
-        var revision = '8';
+        var revision = '9';
         var scope = '/test-3-review';
         var pagePath = scope + '/';
         if ((location.pathname !== scope && location.pathname !== pagePath) || window.isSecureContext === false || !navigator.serviceWorker)
@@ -1278,7 +1296,7 @@ var __values = (this && this.__values) || function(o) {
     }
     document.addEventListener('change', function (event) {
         var e_5, _a;
-        if (event.target.name === 'answer' && screen === 'question') {
+        if (event.target.name === 'answer' && screen === 'question' && !answerWasChecked()) {
             attempt.answers[attempt.current] = Number(event.target.value);
             try {
                 for (var _b = __values(exam.querySelectorAll('.choice')), _c = _b.next(); !_c.done; _c = _b.next()) {
@@ -1293,6 +1311,7 @@ var __values = (this && this.__values) || function(o) {
                 }
                 finally { if (e_5) throw e_5.error; }
             }
+            exam.querySelector('[data-action="check-answer"]').disabled = false;
             save();
             updateProgress();
         }
@@ -1318,6 +1337,17 @@ var __values = (this && this.__values) || function(o) {
             case 'section-menu': return button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
             case 'close-modal': return closeModal(button.closest('dialog'));
             case 'history': return showHistory();
+            case 'check-answer': {
+                if (screen !== 'question' || attempt.answers[attempt.current] === null || answerWasChecked())
+                    return;
+                attempt.checked = Array.isArray(attempt.checked) ? __spreadArray(__spreadArray([], __read(attempt.checked), false), [attempt.current], false) : [attempt.current];
+                save();
+                render(false);
+                var feedback = document.querySelector('#answer-feedback');
+                feedback.focus({ preventScroll: true });
+                feedback.scrollIntoView({ block: 'center' });
+                return;
+            }
             case 'previous': return go(attempt.current - 1);
             case 'next': return go(attempt.current + 1);
             case 'review':
