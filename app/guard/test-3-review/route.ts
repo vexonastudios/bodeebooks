@@ -10,7 +10,7 @@ export async function GET() {
       "Content-Type": "text/html; charset=utf-8",
       "X-Robots-Tag": "noindex, nofollow",
       "X-Bodee-Quiz": "test-3-review",
-      "X-Bodee-Quiz-Revision": "2",
+      "X-Bodee-Quiz-Revision": "3",
     },
   });
 }
