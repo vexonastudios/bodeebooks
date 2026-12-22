@@ -2,6 +2,7 @@
 
 const quizUrl = new URL('/test-3-review/', self.location.origin).href;
 const cacheName = 'bodee-test-3-review-offline-v1';
+const revision = '2';
 
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
@@ -14,14 +15,18 @@ function savedQuiz() {
   return caches.match(quizUrl, { cacheName });
 }
 
+function hasBothTests(response) {
+  return isQuiz(response) && response.headers.get('X-Bodee-Quiz-Revision') === revision;
+}
+
 async function handleMessage(action) {
   if (action === 'quiz-save-offline') {
     const response = await fetch(quizUrl, { cache: 'no-store', credentials: 'omit', redirect: 'error' });
-    if (!isQuiz(response)) throw new Error('Unexpected quiz response');
+    if (!hasBothTests(response)) throw new Error('Unexpected quiz version');
     const cache = await caches.open(cacheName);
     await cache.put(quizUrl, response);
   }
-  return Boolean(isQuiz(await savedQuiz()));
+  return Boolean(hasBothTests(await savedQuiz()));
 }
 
 self.addEventListener('message', event => {
