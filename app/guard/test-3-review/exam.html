@@ -5,8 +5,8 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#12342d">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="quiz-192.png">
+  <link rel="manifest" href="/test-3-review/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/test-3-review/quiz-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>World Geography · Test 3 Full Practice Exam</title>
   <style>
@@ -576,13 +576,15 @@
     }
 
     function setupOfflineSave() {
-      const scope = '/test-3-review/';
-      if (location.pathname !== scope || !window.isSecureContext || !navigator.serviceWorker) return;
+      const scope = '/test-3-review';
+      const pagePath = scope + '/';
+      if (![scope, pagePath].includes(location.pathname) || !window.isSecureContext || !navigator.serviceWorker) return;
       const controls = document.querySelector('#offline-controls');
       const button = document.querySelector('#offline-save');
       const status = document.querySelector('#offline-status');
       const scopeUrl = new URL(scope, location.origin).href;
-      const scriptUrl = new URL('offline.js?v=4', scopeUrl).href;
+      const pageUrl = new URL(pagePath, location.origin).href;
+      const scriptUrl = new URL('offline.js?v=5', pageUrl).href;
       controls.hidden = false;
 
       function showSaved() {
@@ -644,10 +646,13 @@
         try {
           const persistence = navigator.storage?.persist?.();
           persistence?.catch(() => {});
+          const earlier = await navigator.serviceWorker.getRegistration(pageUrl);
           const registration = await navigator.serviceWorker.register(scriptUrl, { scope, updateViaCache: 'none' });
           const worker = await activeWorker(registration);
           if (!await askWorker(worker, 'quiz-save-offline')) throw new Error('Quiz copy missing');
           showSaved();
+          // Replace only the quiz's former directory registration after the new copy is saved.
+          if (earlier?.scope === pageUrl) earlier.unregister().catch(() => {});
         } catch {
           status.textContent = 'Couldn’t save the quiz. Connect to Wi-Fi in Safari and try again.';
           button.textContent = 'Save for offline use';
