@@ -57,6 +57,7 @@
     .layout { display: grid; grid-template-columns: 222px minmax(0, 1fr); gap: 28px; padding-top: 32px; padding-bottom: 60px; align-items: start; }
     aside { padding: 6px 0; }
     .aside-heading { margin: 0 0 12px; font-weight: 700; color: var(--forest); }
+    #section-toggle { display: none; }
     #sections { display: grid; gap: 6px; }
     .section-link { width: 100%; text-align: left; color: var(--forest); padding: 10px 12px; min-height: 44px; background: transparent; border: 1px solid transparent; border-radius: 8px; font-size: .92rem; }
     .section-link:hover, .section-link[aria-current="step"] { background: var(--wash); border-color: #c3d8c8; }
@@ -89,10 +90,11 @@
     .primary:hover { background: #205744; }
     .text-button { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
     .mobile-jump { display: none; }
-    .map { margin: 0 0 18px; }
-    .map svg { display: block; width: 100%; max-height: 310px; border: 1px solid #bac8c5; background: #eff5f4; border-radius: 9px; }
-    .map-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 9px; color: var(--muted); font-size: .85rem; }
-    .map-toolbar button { flex-shrink: 0; }
+    .map { margin: 0 0 18px; min-width: 0; }
+    .map > svg { display: block; width: 100%; height: auto; max-height: 310px; border: 1px solid #bac8c5; background: #eff5f4; border-radius: 9px; }
+    .map-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 8px; color: var(--muted); font-size: .89rem; }
+    .map-toolbar > span { flex: 1 1 110px; margin: 4px 10px 4px 0; }
+    .map-toolbar .button { flex: 0 0 auto; max-width: 100%; margin-left: auto; }
     .map[data-marker="A"] .marker-A circle, .map[data-marker="B"] .marker-B circle,
     .map[data-marker="C"] .marker-C circle, .map[data-marker="D"] .marker-D circle { fill: #113b31; }
     .map[data-marker="A"] .marker-A text, .map[data-marker="B"] .marker-B text,
@@ -127,8 +129,8 @@
     dialog header form { display: flex; gap: 6px; }
     dialog .map { margin: 0; }
     #map-dialog-content { max-height: 72vh; max-height: 72dvh; overflow: auto; }
-    dialog .map svg { max-height: 70vh; max-height: 70dvh; }
-    #map-dialog-content.zoomed .map svg { width: 190%; max-height: none; }
+    dialog .map > svg { max-height: 70vh; max-height: 70dvh; }
+    #map-dialog-content.zoomed .map > svg { width: 190%; max-height: none; }
     #history-dialog { max-width: 630px; padding: 16px 18px; }
     #history-dialog h2 { margin: 0; }
     #history-content { max-height: 72vh; max-height: 72dvh; overflow: auto; padding-right: 3px; }
@@ -141,11 +143,27 @@
     .history-retries { margin-top: 8px; padding-left: 11px; border-left: 2px solid #c4d7c9; }
     .history-retries li { padding: 4px 0; font-size: .92rem; line-height: 1.4; }
     .history-trend { color: var(--green); font-weight: 650; }
+    @media (max-width: 1100px), (pointer: coarse) {
+      .quiz-tools, .mode-picker, .layout { max-width: 920px; }
+      .layout { display: block; }
+      aside { padding: 0 0 12px; }
+      aside[hidden] + .panel { max-width: none; }
+      .aside-heading { display: none; }
+      #section-toggle { display: flex; justify-content: space-between; width: 100%; min-height: 49px; text-align: left; padding: 8px 14px; }
+      #section-toggle .section-toggle-label { display: block; min-width: 0; padding-right: 8px; }
+      .section-toggle-title { display: block; font-size: .87rem; color: var(--muted); }
+      #section-toggle[aria-expanded="true"] .quiz-icon { transform: rotate(180deg); }
+      #sections { display: none; max-height: 310px; overflow-y: auto; padding: 5px; margin-top: 6px; border: 1px solid var(--line); background: var(--paper); border-radius: 9px; }
+      #section-toggle[aria-expanded="true"] + #sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #sections .section-link { min-width: 0; }
+      #exam .map > svg { max-height: 400px; max-height: min(47vh, 400px); }
+      .panel-actions { position: sticky; bottom: 0; z-index: 1; padding-bottom: calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px #15372c0e; }
+    }
     @media (max-width: 700px) {
       .shell { padding-inline: 14px; }
       .masthead .shell { padding-top: 14px; padding-bottom: 14px; }
       .layout { display: block; padding-top: 14px; padding-bottom: 20px; }
-      aside { display: none; }
+      #section-toggle[aria-expanded="true"] + #sections { grid-template-columns: minmax(0, 1fr); }
       .panel { border-radius: 12px; }
       .progress-area, .body { padding: 15px; }
       .progress-area.with-jump { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; column-gap: 10px; }
@@ -195,6 +213,9 @@
   <div class="shell layout">
     <aside id="sidebar" aria-label="Exam navigation">
       <p class="aside-heading">Jump to a section</p>
+      <button type="button" class="button" id="section-toggle" data-action="section-menu" aria-controls="sections" aria-expanded="false">
+        <span class="section-toggle-label">Jump to section<span class="section-toggle-title" id="current-section"></span></span><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down quiz-icon" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
       <nav id="sections" aria-label="Sections"></nav>
     </aside>
     <main class="panel" id="exam" aria-label="Practice exam"></main>
@@ -531,7 +552,7 @@ var __values = (this && this.__values) || function(o) {
     'use strict';
     var _a;
     var data = JSON.parse(document.querySelector('#exam-data').textContent);
-    var icons = { "Globe": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-globe quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"></path><path d=\"M2 12h20\"></path></svg>", "Download": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-download quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 15V3\"></path><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"></path><path d=\"m7 10 5 5 5-5\"></path></svg>", "CircleCheck": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-circle-check quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"m9 12 2 2 4-4\"></path></svg>", "History": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-history quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path><path d=\"M12 7v5l4 2\"></path></svg>", "ClipboardList": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-clipboard-list quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"></path><path d=\"M12 11h4\"></path><path d=\"M12 16h4\"></path><path d=\"M8 11h.01\"></path><path d=\"M8 16h.01\"></path></svg>", "BookOpen": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-book-open quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 7v14\"></path><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"></path></svg>", "ChevronLeft": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-left quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m15 18-6-6 6-6\"></path></svg>", "ChevronRight": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m9 18 6-6-6-6\"></path></svg>", "ListChecks": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-list-checks quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M13 5h8\"></path><path d=\"M13 12h8\"></path><path d=\"M13 19h8\"></path><path d=\"m3 17 2 2 4-4\"></path><path d=\"m3 7 2 2 4-4\"></path></svg>", "Maximize2": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-maximize2 lucide-maximize-2 quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M15 3h6v6\"></path><path d=\"m21 3-7 7\"></path><path d=\"m3 21 7-7\"></path><path d=\"M9 21H3v-6\"></path></svg>", "ZoomIn": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-zoom-in quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"11\" cy=\"11\" r=\"8\"></circle><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\"></line><line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\"></line><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\"></line></svg>", "ZoomOut": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-zoom-out quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"11\" cy=\"11\" r=\"8\"></circle><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\"></line><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\"></line></svg>", "X": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg>", "RotateCcw": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-rotate-ccw quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path></svg>", "ArrowLeft": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-left quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path></svg>" };
+    var icons = { "Globe": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-globe quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"></path><path d=\"M2 12h20\"></path></svg>", "Download": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-download quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 15V3\"></path><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"></path><path d=\"m7 10 5 5 5-5\"></path></svg>", "CircleCheck": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-circle-check quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"m9 12 2 2 4-4\"></path></svg>", "History": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-history quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path><path d=\"M12 7v5l4 2\"></path></svg>", "ClipboardList": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-clipboard-list quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"></rect><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"></path><path d=\"M12 11h4\"></path><path d=\"M12 16h4\"></path><path d=\"M8 11h.01\"></path><path d=\"M8 16h.01\"></path></svg>", "BookOpen": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-book-open quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 7v14\"></path><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"></path></svg>", "ChevronLeft": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-left quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m15 18-6-6 6-6\"></path></svg>", "ChevronRight": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-right quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m9 18 6-6-6-6\"></path></svg>", "ChevronDown": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-chevron-down quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m6 9 6 6 6-6\"></path></svg>", "ListChecks": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-list-checks quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M13 5h8\"></path><path d=\"M13 12h8\"></path><path d=\"M13 19h8\"></path><path d=\"m3 17 2 2 4-4\"></path><path d=\"m3 7 2 2 4-4\"></path></svg>", "Maximize2": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-maximize2 lucide-maximize-2 quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M15 3h6v6\"></path><path d=\"m21 3-7 7\"></path><path d=\"m3 21 7-7\"></path><path d=\"M9 21H3v-6\"></path></svg>", "ZoomIn": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-zoom-in quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"11\" cy=\"11\" r=\"8\"></circle><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\"></line><line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\"></line><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\"></line></svg>", "ZoomOut": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-zoom-out quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"11\" cy=\"11\" r=\"8\"></circle><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\"></line><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\"></line></svg>", "X": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-x quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path></svg>", "RotateCcw": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-rotate-ccw quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"></path><path d=\"M3 3v5h5\"></path></svg>", "ArrowLeft": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-left quiz-icon\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path></svg>" };
     var maps = data.maps, _b = data.legacyCount, legacyCount = _b === void 0 ? 0 : _b, quickQuestion = data.quickQuestion;
     var exam = document.querySelector('#exam');
     var dialog = document.querySelector('#map-dialog');
@@ -896,9 +917,11 @@ var __values = (this && this.__values) || function(o) {
     }
     function updateSections() {
         document.querySelector('#sidebar').hidden = screen === 'results';
+        var currentSection = questions[attempt.current].section;
+        document.querySelector('#current-section').textContent = sections[currentSection].title;
         document.querySelector('#sections').innerHTML = sections.map(function (section, index) {
             var answered = attempt.answers.slice(section.start, section.end).filter(function (answer) { return answer !== null; }).length;
-            var current = questions[attempt.current].section === index ? ' aria-current="step"' : '';
+            var current = currentSection === index ? ' aria-current="step"' : '';
             return "<button class=\"section-link\" type=\"button\" data-go=\"".concat(section.start, "\"").concat(current, ">").concat(markup(section.title), "<small>").concat(answered, " of ").concat(section.end - section.start, " answered</small></button>");
         }).join('');
     }
@@ -915,7 +938,7 @@ var __values = (this && this.__values) || function(o) {
     function mapFigure(question, toolbar) {
         if (toolbar === void 0) { toolbar = false; }
         var map = maps[question.map];
-        return "<figure class=\"map\" data-marker=\"".concat(markup(question.marker || ''), "\">\n        ").concat(map.svg, "\n        ").concat(toolbar ? "<figcaption class=\"map-toolbar\"><span>".concat(question.marker ? "Find marker ".concat(markup(question.marker), ".") : 'Use the lettered map.', "</span><button class=\"button text-button\" type=\"button\" data-action=\"enlarge\">").concat(buttonLabel('Maximize2', 'Enlarge map'), "</button></figcaption>") : '', "\n      </figure>");
+        return "<figure class=\"map\" data-marker=\"".concat(markup(question.marker || ''), "\">\n        ").concat(map.svg, "\n        ").concat(toolbar ? "<figcaption class=\"map-toolbar\"><span>".concat(question.marker ? "Find marker ".concat(markup(question.marker), ".") : 'Use the lettered map.', "</span><button class=\"button\" type=\"button\" data-action=\"enlarge\">").concat(buttonLabel('Maximize2', 'Enlarge map'), "</button></figcaption>") : '', "\n      </figure>");
     }
     function questionScreen() {
         var question = questions[attempt.current];
@@ -966,6 +989,7 @@ var __values = (this && this.__values) || function(o) {
     function go(index) {
         if (!Number.isInteger(index) || index < 0 || index >= questions.length)
             return;
+        document.querySelector('#section-toggle').setAttribute('aria-expanded', 'false');
         attempt.current = index;
         screen = 'question';
         migrated = false;
@@ -983,7 +1007,7 @@ var __values = (this && this.__values) || function(o) {
         var status = document.querySelector('#offline-status');
         var scopeUrl = new URL(scope, location.origin).href;
         var pageUrl = new URL(pagePath, location.origin).href;
-        var scriptUrl = new URL('offline.js?v=6', pageUrl).href;
+        var scriptUrl = new URL('offline.js?v=7', pageUrl).href;
         controls.hidden = false;
         function showSaved() {
             button.innerHTML = buttonLabel('CircleCheck', 'Saved for offline use');
@@ -1138,6 +1162,7 @@ var __values = (this && this.__values) || function(o) {
         if (button.dataset.mode && quickQuestion) {
             if (button.dataset.mode !== activeMode && hasOwn(modes, button.dataset.mode)) {
                 chooseMode(button.dataset.mode);
+                document.querySelector('#section-toggle').setAttribute('aria-expanded', 'false');
                 render(false);
             }
             return;
@@ -1145,6 +1170,7 @@ var __values = (this && this.__values) || function(o) {
         if (button.dataset.go !== undefined)
             return go(Number(button.dataset.go));
         switch (button.dataset.action) {
+            case 'section-menu': return button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
             case 'close-modal': return closeModal(button.closest('dialog'));
             case 'history': return showHistory();
             case 'previous': return go(attempt.current - 1);
