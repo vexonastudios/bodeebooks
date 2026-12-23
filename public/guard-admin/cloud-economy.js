@@ -122,7 +122,9 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
   const tab = el('tab-economy'), gift = el('reward-gift');
   const amount = el('gift-amount'), recipients = el('gift-children'), note = el('gift-status');
   const message = el('gift-message');
-  const send = gift.querySelector('[type=submit]'), fieldsGroup = gift.querySelector('fieldset');
+  const review = gift.querySelector('[type=submit]'), fieldsGroup = gift.querySelector('fieldset');
+  const send = el('gift-send'), edit = el('gift-edit');
+  let reviewed = null;
   const countLabel = n => n === 1 ? '1 child' : n + ' children';
   const coinsLabel = n => n.toLocaleString() + (n === 1 ? ' coin' : ' coins');
   let gifting = false, retryGift = null, currentView = 'balances';
@@ -143,13 +145,26 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
     const selected = new Set([...recipients.querySelectorAll(':checked')].map(input => input.value));
     return (data?.balances || []).filter(row => gift.elements.group.value === 'all' || selected.has(row.studentId));
   }
+  function giftSelection(rows) {
+    return JSON.stringify([amount.valueAsNumber, rows.map(row => [row.studentId,row.name])]);
+  }
   function previewGift() {
-    const everyone = gift.elements.group.value === 'all', n = targets().length, each = amount.valueAsNumber;
+    const rows = targets(), everyone = gift.elements.group.value === 'all', n = rows.length, each = amount.valueAsNumber;
+    if (reviewed && !gifting && reviewed !== giftSelection(rows)) {
+      reviewed = null;
+      note.className = 'is-error';
+      note.textContent = 'Your selection changed. Please review the gift again.';
+    }
+    const reviewing = reviewed !== null;
+    fieldsGroup.hidden = review.hidden = el('gift-preview').hidden = reviewing;
+    el('gift-review').hidden = el('gift-actions').hidden = !reviewing;
     recipients.hidden = everyone;
-    fieldsGroup.disabled = !active || gifting || !data?.balances.length;
+    message.disabled = fieldsGroup.disabled = !active || gifting || !data?.balances.length;
     for (const preset of gift.querySelectorAll('[data-coins]')) preset.setAttribute('aria-pressed', String(+preset.dataset.coins === each));
-    send.disabled = fieldsGroup.disabled || !n || !amount.validity.valid || !Number.isInteger(each);
-    send.querySelector('span').textContent = gifting ? 'Sending…' : n ? 'Send to ' + countLabel(n) : 'Send gift';
+    review.disabled = fieldsGroup.disabled || !n || !amount.validity.valid || !Number.isInteger(each);
+    send.disabled = !reviewing || review.disabled;
+    edit.disabled = gifting;
+    send.querySelector('span').textContent = gifting ? 'Sending…' : 'Send to ' + countLabel(n);
     el('gift-preview').textContent = !data ? '' : !data.balances.length ? 'Add a child to start gifting.' :
       !n ? 'Choose at least one child.' : !amount.value ? 'Choose an amount for each child.' :
       !amount.validity.valid ? 'Enter a whole number from 1 to 100,000,000.' :
@@ -160,8 +175,24 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
   for (const preset of gift.querySelectorAll('[data-coins]')) preset.addEventListener('click', () => {
     amount.value = preset.dataset.coins; changedGift();
   });
-  gift.addEventListener('submit', async event => {
+  gift.addEventListener('submit', event => {
     event.preventDefault();
+    previewGift();
+    if (review.disabled || reviewed) return;
+    const rows = targets(), each = amount.valueAsNumber;
+    reviewed = giftSelection(rows);
+    el('gift-review-names').textContent = rows.map(row => row.name).join(', ');
+    el('gift-review-total').textContent = coinsLabel(rows.length * each) + ' total';
+    el('gift-review-each').textContent = countLabel(rows.length) + ' × ' + coinsLabel(each);
+    changedGift();
+    el('gift-review-title').focus();
+  });
+  edit.addEventListener('click', () => {
+    reviewed = null;
+    changedGift();
+    amount.focus();
+  });
+  send.addEventListener('click', async () => {
     previewGift();
     if (send.disabled || gifting || !active) return;
     const rows = targets(), each = amount.valueAsNumber;
@@ -169,15 +200,13 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
     const input = {kind:'gift', studentIds:rows.map(row => row.studentId).sort(), amount:each, ...(reason ? {reason} : {})};
     const key = JSON.stringify(input);
     const names = rows.map(row => row.name).join(', ');
-    if (!window.confirm('Give ' + coinsLabel(each) + (rows.length > 1 ? ' each' : '') + ' to ' + names + '?\n\nTotal: ' + coinsLabel(rows.length * each) +
-      (reason ? '\n\nMessage for each child\n' + reason : ''))) return;
     if (retryGift?.key !== key) retryGift = {key, id:crypto.randomUUID()};
     const id = retryGift.id;
     gifting = true; note.textContent = ''; previewGift();
     try {
       const result = await mutate('store-command', {...input,id}, {notify:false});
       if (!result.saved || result.id !== id || result.gifts?.length !== rows.length) throw new Error('Gift could not be confirmed.');
-      retryGift = null; amount.value = ''; message.value = '';
+      reviewed = retryGift = null; amount.value = ''; message.value = '';
       if (!active) return;
       note.className = 'is-success';
       note.textContent = '✓ Sent ' + coinsLabel(each) + (rows.length > 1 ? ' each to ' + countLabel(rows.length) : ' to ' + names) + '.';
@@ -190,7 +219,10 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
     } catch (error) {
       note.className = 'is-error';
       note.textContent = error.message + ' You can retry the same gift safely.';
-    } finally { gifting = false; previewGift(); }
+    } finally {
+      gifting = false; previewGift();
+      if (active && currentView === 'balances' && note.textContent) note.focus();
+    }
   });
   function renderWallets(value) {
     const selected = new Set([...recipients.querySelectorAll(':checked')].map(input => input.value));
@@ -295,7 +327,7 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
       active = value; generation++;
       syncChallenges();
       if (active) void load();
-      else { close(); data = null; note.textContent = ''; gift.reset(); recipients.replaceChildren(); previewGift(); }
+      else { close(); data = null; reviewed = null; note.textContent = ''; gift.reset(); recipients.replaceChildren(); previewGift(); }
     }
   };
 }

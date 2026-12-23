@@ -128,7 +128,15 @@
 }
 #reward-gift fieldset { border:0; min-width:0; margin:20px 0 0; padding:0; }
 #reward-gift legend, #reward-gift fieldset>label { display:block; margin:0 0 9px; font-weight:600; }
-#reward-gift fieldset>label { margin-top:20px; }
+#reward-gift fieldset>label, #reward-gift label[for=gift-message] { display:block; margin:20px 0 9px; font-weight:600; }
+#gift-review { padding:16px; margin-top:18px; border:1px solid #65508d; background:#30264c; border-radius:14px; }
+#gift-review h3 { margin:0 0 10px; font-size:15px; color:#d7c9ff; }
+#gift-review-total { display:block; font-size:23px; font-variant-numeric:tabular-nums; }
+#gift-review-each { margin-top:3px; color:#d3c8e9; font-size:14px; }
+#gift-review-names { margin:12px 0 0; padding-top:12px; border-top:1px solid #ffffff25; line-height:1.55; overflow-wrap:anywhere; }
+#gift-actions { display:flex; gap:10px; margin-top:18px; }
+#gift-actions .btn { min-height:46px; white-space:normal; padding:9px 12px; }
+#tab-economy #gift-send { flex:1; background:#bba4ff; color:#201538; font-weight:750; }
 #reward-gift :where(.gift-mode,#gift-children,.gift-amounts) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 #reward-gift :is(#gift-children,.gift-amounts) { margin:10px 0; }
 #reward-gift .gift-amounts { grid-template-columns:repeat(4,minmax(0,1fr)); }
@@ -190,7 +198,7 @@
   #tab-economy .wallet-row { gap:10px; }
   #tab-economy .wallet-row button { min-height:44px; }
   #reward-gift fieldset { margin-top:14px; }
-  #reward-gift fieldset>label, #gift-preview { margin-top:14px; }
+  #reward-gift fieldset>label, #reward-gift label[for=gift-message], #gift-preview { margin-top:14px; }
 }
 @container rewards (max-width:490px) {
   #tab-economy .purchase-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
