@@ -5,13 +5,19 @@ const nextConfig: NextConfig = {
   // Public build identity, frozen into both the loaded client and release route.
   env: { NEXT_PUBLIC_GUARD_RELEASE: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || "local" },
   async redirects() {
-    return [{ source: "/bmx/", destination: "/play/bell-street-bmx/race.html?family=1", permanent: false }];
+    return [
+      { source: "/bmx/", destination: "/play/bodee-bikes/race.html?family=1", permanent: false },
+      { source: "/play/bell-street-bmx/", destination: "/play/bodee-bikes/", permanent: false },
+      { source: "/play/bell-street-bmx/bell-street.svg", destination: "/play/bodee-bikes/bodee-bikes.svg", permanent: false },
+      { source: "/play/bell-street-bmx/bell-icon.svg", destination: "/play/bodee-bikes/bodee-icon.svg", permanent: false },
+      { source: "/play/bell-street-bmx/:file+", destination: "/play/bodee-bikes/:file+", permanent: false },
+    ];
   },
   async rewrites() {
-    return [{ source: "/play/bell-street-bmx/", destination: "/play/bell-street-bmx/index.html" }];
+    return [{ source: "/play/bodee-bikes/", destination: "/play/bodee-bikes/index.html" }];
   },
   async headers() {
-    return [{ source: "/play/bell-street-bmx/:path*", headers: [
+    return [{ source: "/play/bodee-bikes/:path*", headers: [
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
       { key: "X-Content-Type-Options", value: "nosniff" }
     ] }, { source: "/guard-parent-sw.js", headers: [

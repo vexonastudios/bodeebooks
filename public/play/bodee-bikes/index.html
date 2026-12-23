@@ -1,5 +1,5 @@
-<!doctype html><html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ride a BMX through a sunset city, find ramps, and land stunts."><title>Bell Street BMX | City Bike Ride</title><link rel="stylesheet" href="style.css"><link rel="icon" href="bell-icon.svg" type="image/svg+xml"></head>
-<body><main id="game" class="atHome" aria-label="Bell Street BMX game"><div id="stage"></div><header><div class="brand"><div class="eyebrow" id="modeLabel">BMX · STREET RIDE</div><b><img src="bell-street.svg" width="510" height="82" alt="Bell Street BMX"></b></div><div class="scores"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>BEST</small><strong id="best">0</strong></div></div></header>
+<!doctype html><html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ride a BMX through a sunset city, find ramps, and land stunts."><title>Bodee Bikes | City Bike Ride</title><link rel="stylesheet" href="style.css"><link rel="icon" href="bodee-icon.svg" type="image/svg+xml"></head>
+<body><main id="game" class="atHome" aria-label="Bodee Bikes game"><div id="stage"></div><header><div class="brand"><div class="eyebrow" id="modeLabel">BMX · STREET RIDE</div><b><img src="bodee-bikes.svg" width="426" height="82" alt="Bodee Bikes"></b></div><div class="scores"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>BEST</small><strong id="best">0</strong></div></div></header>
 <aside id="race" hidden><div><span>CHECKPOINT</span><b id="progress">0 / 4</b></div><div><span>TIME</span><b id="timer">0:00.00</b></div><div><span>BEST TIME</span><b id="record">—</b></div></aside><section id="feedback" aria-live="polite"></section><aside class="dash"><div><strong id="speed">0</strong><small> MPH</small></div><span id="ground">ON STREET</span></aside><canvas id="map" width="140" height="140" aria-label="City minimap"></canvas>
 <footer><span><kbd>WASD</kbd> Ride</span><span><kbd>SPACE</kbd> Hop</span><span class="streetOnly"><kbd>Shift</kbd> Stand</span><span class="streetOnly"><kbd>X</kbd> Wheelie</span><span><kbd>C</kbd> View</span><div class="tools"><button id="atlas">Map</button><button id="bell">Bell</button><button id="more" title="Pause and exit options (Esc)">Menu <kbd>Esc</kbd></button><button id="view" type="button" title="Change camera (C)">Chase</button><button id="replay" type="button" title="Watch your last jump (V)" disabled>Replay</button></div></footer>
 <div id="replayHUD" hidden><strong>JUMP REPLAY</strong><span>Slow motion</span><button id="exitReplay" type="button">Back to ride</button></div>
@@ -25,12 +25,12 @@
 <div id="photoTools" hidden>
  <label>Orbit <input id="orbit" type="range" min="-180" max="180" value="38"></label>
  <label>Distance <input id="zoom" type="range" min="2" max="10" value="4" step=".1"></label>
- <button id="capture">Take photo</button><span id="snap" hidden><img id="print" alt="Captured frame"><a id="savePhoto" download="Bell-Street-BMX-Sunset-District.png">Save PNG</a></span><button id="back">Resume</button>
+ <button id="capture">Take photo</button><span id="snap" hidden><img id="print" alt="Captured frame"><a id="savePhoto" download="Bodee-Bikes-Sunset-District.png">Save PNG</a></span><button id="back">Resume</button>
 </div>
 <div id="intro">
  <section class="card" aria-label="Main menu">
-  <div class="eyebrow">BODEE BOOKS &nbsp; / &nbsp; PLAYTEST</div>
-  <h1><img src="bell-street.svg" width="510" height="82" alt="Bell Street BMX"></h1>
+  <div class="eyebrow">BODEE BOOKS &nbsp; / &nbsp; BMX RACING</div>
+  <h1><img src="bodee-bikes.svg" width="426" height="82" alt="Bodee Bikes"></h1>
   <div class="profile">
    <label for="homeName">Rider nickname</label>
    <input id="homeName" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Pick a nickname" aria-describedby="nameHint">

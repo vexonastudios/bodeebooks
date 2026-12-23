@@ -1,4 +1,4 @@
-Bell Street BMX race surface photographs (diffuse and OpenGL normal maps where included).
+Bodee Bikes race surface photographs (diffuse and OpenGL normal maps where included).
 Public-domain / CC0 assets from Poly Haven, locally resized and converted to WebP.
 Asphalt 02 — https://polyhaven.com/a/asphalt_02
 Concrete — https://polyhaven.com/a/concrete

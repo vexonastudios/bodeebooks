@@ -116,4 +116,11 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
 #familyForm .assist{display:flex;align-items:center;gap:6px}
 #familyForm .assist input{width:16px;height:16px;accent-color:var(--acid);margin:0}
 #familyForm .assists{margin-top:12px}
+.roomBrand{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:14px}
+.roomBrand img{display:block;width:min(53%,220px);height:auto}
+.roomBrand span{color:#aae9da;font-size:clamp(.69rem,3.1vw,.86rem);font-weight:750}
+#familyCreate .roomBrand+h2{margin-top:0}
+#familyCreate #riderName,#familyCreate #roomCode{font-size:16px}
+#familyForm .actions button{min-height:44px}
+.lobbyHelp b{color:var(--acid)}
 #lobbyCode:focus{outline:none}

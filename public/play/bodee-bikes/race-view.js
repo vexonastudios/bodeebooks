@@ -605,7 +605,7 @@ if(gfx&&benchmark){
    $('familyForm').hidden=!ok;
    if(!ok){
      if(screen==='familyCreate'){
-       $('familyIntro').textContent='To race on separate devices, ask a parent to start the Bell Street BMX family host on a home computer. Open the Wi-Fi address it shows on each device, then enter the same room code.';
+       $('familyIntro').textContent='To race on separate devices, ask a parent to start the Bodee Bikes family host on a home computer. Open the Wi-Fi address it shows on each device, then enter the same room code.';
        $('familyFormError').textContent='';
        $('familyLocal').hidden=false;
      }
