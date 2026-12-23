@@ -63,7 +63,8 @@ export default function HomePage() {
 
             <a href="https://fit.bodeebooks.com/" className={`${styles.destination} ${styles.fitnessBanner}`}>
               <div className={styles.art}>
-                <Image src="/home/homeschool-fitness.webp" alt="Two children stretching outdoors" fill sizes="(max-width: 700px) 70vw, 430px" className={styles.coverImage} />
+                <Image src="/home/bodeefit-skater-jump.webp" alt="The 3D BodeeFit coach midair during a skater jump" width={640} height={480} sizes="(max-width: 700px) 38vw, 220px" className={`${styles.artCard} ${styles.fitnessJump}`} />
+                <Image src="/home/bodeefit-side-bend.webp" alt="The BodeeFit coach demonstrating a standing side bend" width={640} height={480} sizes="(max-width: 700px) 34vw, 200px" className={`${styles.artCard} ${styles.fitnessStretch}`} />
               </div>
               <div className={styles.bannerBody}>
                 <p className={styles.bannerLabel}><Activity size={15} aria-hidden="true" /> BodeeFit</p>
@@ -75,7 +76,9 @@ export default function HomePage() {
 
             <a href="https://games.bodeebooks.com/" className={`${styles.destination} ${styles.gamesBanner}`}>
               <div className={styles.art}>
-                <Image src="/home/games.webp" alt="Sailing ships in the Broadside Bay game" fill sizes="(max-width: 700px) 70vw, 430px" className={styles.coverImage} />
+                <Image src="/home/games.webp" alt="Sailing ships in Broadside Bay" width={960} height={600} sizes="(max-width: 700px) 41vw, 230px" className={`${styles.artCard} ${styles.gameBroadside}`} />
+                <Image src="/guard-admin/family-games/v1/tank-battle.webp" alt="Two tanks in Tank Battle" width={960} height={540} sizes="(max-width: 700px) 38vw, 220px" className={`${styles.artCard} ${styles.gameTank}`} />
+                <Image src="/home/family-paintball.webp" alt="Family Paintball artwork showing a team on the field" width={1200} height={675} sizes="(max-width: 700px) 41vw, 230px" className={`${styles.artCard} ${styles.gamePaintball}`} />
               </div>
               <div className={styles.bannerBody}>
                 <p className={styles.bannerLabel}><Gamepad2 size={16} aria-hidden="true" /> Games Hub</p>

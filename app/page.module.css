@@ -48,7 +48,6 @@
 .gamesBanner { --panel-color: #124347; }
 
 .art { position: absolute; inset: 0 0 0 auto; width: 70%; z-index: -2; overflow: hidden; transition: transform .4s; }
-.coverImage { object-fit: cover; object-position: center; }
 .bookArt { background: radial-gradient(ellipse at 65% 20%, #cfbc83, #8e794b); }
 .firstBook, .secondBook { position: absolute; width: 93%; height: auto; border-radius: 5px; box-shadow: 0 12px 24px #21190966; }
 .firstBook { top: 15px; right: -10%; transform: rotate(-12deg); }
@@ -57,6 +56,23 @@
 .guardScreen { position: absolute; top: 78px; left: 15%; width: 115%; padding: 7px; background: #122f2b; border-radius: 11px; transform: rotate(-7deg); box-shadow: 0 15px 28px #102c2655; }
 .guardScreen img { display: block; width: 100%; height: auto; border-radius: 5px; }
 .guardIcon { position: absolute; top: 24px; right: 24px; padding: 5px; background: #fff; border-radius: 14px; box-shadow: 0 4px 12px #183f3520; }
+
+.fitnessBanner .art { background: radial-gradient(ellipse at 88% 40%, #627f4f, #293e29 78%); }
+.gamesBanner .art { background: radial-gradient(ellipse at 86% 40%, #24767b, #124347 80%); }
+.artCard {
+  position: absolute;
+  height: auto;
+  object-fit: cover;
+  border: 1px solid #fffdf461;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px #1025226b;
+}
+.fitnessJump, .fitnessStretch { aspect-ratio: 4 / 5; }
+.fitnessJump { width: 53%; top: 12%; right: 34%; transform: rotate(-9deg); }
+.fitnessStretch { width: 46%; top: 24%; right: 4%; transform: rotate(8deg); }
+.gameBroadside { width: 53%; top: 9%; right: 31%; transform: rotate(-11deg); }
+.gameTank { width: 57%; top: 27%; right: 2%; aspect-ratio: 4 / 3; object-position: right; transform: rotate(9deg); }
+.gamePaintball { width: 54%; top: 44%; right: 24%; aspect-ratio: 3 / 2; object-position: right; transform: rotate(-5deg); }
 
 .bannerBody { width: 65%; position: relative; padding: 30px; }
 .bannerLabel { display: flex; align-items: center; gap: 7px; color: #e1eacb; text-transform: uppercase; letter-spacing: .1em; font-weight: 600; font-size: .65rem; margin-bottom: 12px; }
@@ -96,6 +112,11 @@
   .secondBook { top: 128px; width: 115%; right: -28%; }
   .guardScreen { top: 82px; width: 145%; left: 12%; }
   .guardIcon { width: 45px; height: 45px; top: 20px; right: 17px; }
+  .fitnessJump { top: 18%; right: 30%; }
+  .fitnessStretch { top: 34%; right: 3%; }
+  .gameBroadside { top: 12%; right: 24%; }
+  .gameTank { top: 33%; }
+  .gamePaintball { top: 56%; right: 17%; }
   .latest { padding-top: 32px; }
 }
 
