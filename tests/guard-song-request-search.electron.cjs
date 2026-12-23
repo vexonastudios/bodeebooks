@@ -70,14 +70,14 @@ const until = async code => { for (let i = 0; i < 120; i++) { if (await js(code)
     await until("document.querySelector('.song-review-dialog')?.open");
     await until("document.querySelectorAll('.song-review-result').length===2");
     assert.match(searches[0], /type=video&q=First%20recording%20Band%20Jaren/);
-    assert.equal(await js("document.querySelector('.song-review-dialog > .btn').disabled"), true);
+    assert.equal(await js("document.querySelector('.song-review-approve').disabled"), true);
     assert.equal(await js("document.querySelector('.song-review-dialog').scrollWidth <= innerWidth+1"), true);
     assert.equal(writes.length, 0);
     await js("document.querySelector('.song-review-result').click()");
     await until("document.querySelector('.song-review-preview iframe')");
     assert.match(await js("document.querySelector('.song-review-preview iframe').src"), /abcdefghijk/);
     assert.equal(await js("document.querySelector('input[aria-label=\"Recording title\"]').value"), 'First recording');
-    await js("document.querySelector('.song-review-consent input').click();document.querySelector('.song-review-dialog > .btn').click()");
+    await js("document.querySelector('.song-review-consent input').click();document.querySelector('.song-review-approve').click()");
     await until("!document.querySelector('.song-review-dialog')");
     assert.equal(writes.length, 1);
     assert.deepEqual(writes[0].body, { action: 'approve', resource_type: 'video', youtube_id: 'abcdefghijk', artist: 'Band Jaren', title: 'First recording', screened: true });
@@ -90,7 +90,7 @@ const until = async code => { for (let i = 0; i < 120; i++) { if (await js(code)
     assert.match(await js("document.querySelector('.song-review-preview a').href"), /\/channel\/UCA{22}$/);
     assert.equal(await js("!!document.querySelector('.song-review-preview iframe')"), false);
     assert.equal(await js("document.querySelector('.song-review-dialog').scrollWidth <= innerWidth+1"), true);
-    await js("document.querySelector('.song-review-consent input').click();document.querySelector('.song-review-dialog > .btn').click()");
+    await js("document.querySelector('.song-review-consent input').click();document.querySelector('.song-review-approve').click()");
     await until("!document.querySelector('.song-review-dialog')");
     assert.equal(writes[1].body.resource_type, 'channel');
     assert.equal(writes[1].body.youtube_id, 'UC' + 'A'.repeat(22));
@@ -102,7 +102,7 @@ const until = async code => { for (let i = 0; i < 120; i++) { if (await js(code)
     await js("document.querySelector('.song-review-result').click()");
     assert.match(await js("document.querySelector('.song-review-preview a').href"), /playlist\?list=PL1234567890/);
     assert.equal(await js("document.querySelector('.song-review-dialog').scrollWidth <= innerWidth+1"), true);
-    await js("document.querySelector('.song-review-consent input').click();document.querySelector('.song-review-dialog > .btn').click()");
+    await js("document.querySelector('.song-review-consent input').click();document.querySelector('.song-review-approve').click()");
     await until("!document.querySelector('.song-review-dialog')");
     assert.equal(writes[2].body.resource_type, 'playlist');
     assert.equal(writes[2].body.youtube_id, 'PL1234567890');

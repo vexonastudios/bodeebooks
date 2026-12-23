@@ -24,7 +24,7 @@ import { setupCloudSchoolReview } from './cloud-school-review.js?v=20261007-abek
 import { setupSidebarGroups, activateSidebarGroupForItem } from './navigation-groups.js';
 import { connectionState, applyConnectionStatus, deliveryState, editSchedule } from './cloud-workspace-model.js?v=20261007-abeka-day1';
 import { setupCloudMessages } from './cloud-messages.js?v=20261221-mobile-back';
-import { setupSongRequests } from './cloud-song-requests.js?v=20261101-collections1';
+import { setupSongRequests } from './cloud-song-requests.js?v=20261223-song-review';
 import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
 import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';

@@ -5,25 +5,93 @@
 .song-request-actions svg,.song-review-dialog svg{width:18px;height:18px;flex:none}.song-request-status{font-size:14px;min-height:20px}
 .song-request-card.is-reviewed{border-color:#34d399}.song-request-card.is-reviewed .song-request-status{color:#34d399}
 .song-request-badge{margin-left:auto;border-radius:20px;background:#a78bfa;color:#100d1e;padding:2px 7px;font-size:12px;font-weight:700}
-.song-review-dialog{box-sizing:border-box;margin:auto;width:min(960px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:24px;border:1px solid #56516e;border-radius:20px;color:var(--text,#eeeaf9);background:#131220}
-.song-review-dialog::backdrop{background:rgba(0,0,0,.75)}.song-review-dialog input:not([type=checkbox]),.song-review-dialog select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px;border:1px solid #56516e;border-radius:10px;background:#201e30;color:#f1eefa;font:inherit}
-.song-review-source{display:grid;gap:10px}.song-review-source p{margin:0;color:#b8b2cc}.song-review-preview iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;margin-top:14px}
-.song-review-consent{display:flex;gap:12px;align-items:flex-start;margin-top:18px;line-height:1.5}.song-review-consent input{width:22px;height:22px;flex:none;accent-color:#34d399}
-@media(max-width:600px){.song-review-dialog{padding:16px}.song-request-actions .btn{flex:1}.song-review-dialog> .btn{width:100%}.song-review-dialog h2{font-size:20px}}
-@media(min-width:760px){.song-review-dialog[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px}.song-review-dialog>.song-request-actions,.song-review-dialog>p,.song-review-dialog>.song-review-consent,.song-review-dialog>.btn{grid-column:1/-1}.song-review-preview iframe{margin:0;height:auto}.song-review-dialog>.btn{justify-self:end}.song-review-dialog>.song-review-consent{margin:0}}
 
-.song-review-search-status{margin:0;min-height:0;color:#b8b2cc;overflow-wrap:anywhere}
-.song-review-search-status:empty,.song-review-results:empty{display:none}
-.song-review-results{display:grid;gap:8px;max-height:min(36dvh,320px);overflow:auto;overscroll-behavior:contain}
-.song-review-dialog .song-review-result{width:100%;justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:10px 12px}
-.song-review-dialog .song-review-result span{min-width:0}
-.song-review-search-row{display:grid;grid-template-columns:minmax(115px,.45fr) minmax(0,1.55fr);gap:8px}
-.song-review-dialog :is(input,select)[hidden]{display:none!important}
-.song-review-dialog .song-review-result{gap:10px}
-.song-review-result img{width:72px;height:48px;object-fit:cover;border-radius:7px;flex:none;background:#242638}
-.song-review-result small{display:block;margin-top:3px;color:#aebbd0;font-size:11px;font-weight:500}
-.song-review-preview{min-width:0;overflow-wrap:anywhere}
-.song-review-preview strong{display:block;margin-top:12px;font-size:16px}
-.song-review-preview p{margin:8px 0;color:#c7bfd9;font-size:13px;line-height:1.45}
-.song-review-preview a{display:inline-block;margin-top:9px;color:#b9a6ff;font-size:13px;font-weight:700}
-@media(max-width:420px){.song-review-search-row{grid-template-columns:1fr}.song-review-dialog .song-review-result{padding:8px}.song-review-result img{width:60px;height:44px}}
+.song-review-dialog {
+  box-sizing:border-box; margin:auto; width:min(980px,calc(100vw - 24px)); max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain; padding:22px;
+  border:1px solid #514967; border-radius:20px; background:#131220; color:#f1efff; color-scheme:dark;
+  overflow-wrap:anywhere; scrollbar-color:#5d5577 transparent;
+}
+.song-review-dialog::backdrop { background:rgba(3,3,10,.78); }
+/* Let only the list shrink when the request or the search controls wrap. */
+.song-review-dialog[open]:not(.is-reviewing) { display:flex; flex-direction:column; }
+.song-review-dialog:not(.is-reviewing) .song-review-layout { display:flex; flex-direction:column; min-height:0; order:1; }
+.song-review-dialog:not(.is-reviewing) .song-review-source { align-self:stretch; min-height:0; }
+.song-review-dialog:not(.is-reviewing) .song-review-results { min-height:160px; max-height:535px; }
+.song-review-dialog:not(.is-reviewing) .song-review-results:has(> :only-child) { min-height:80px; }
+.song-review-dialog .song-request-actions { flex-wrap:nowrap; }
+.song-review-dialog h2 { font-size:22px; min-width:0; }
+.song-review-dialog .song-request-actions .btn { flex:none; padding-inline:14px; }
+.song-review-dialog .song-review-request { margin:4px 0 18px; color:#cecae1; font-size:15px; line-height:1.45; }
+.song-review-dialog :is(input:not([type=checkbox]),select) {
+  box-sizing:border-box; width:100%; min-width:0; min-height:44px; padding:10px;
+  border:1px solid #504b68; border-radius:10px; background:#201e30; color:#f1eefa; font:inherit;
+}
+.song-review-dialog :is(input,select)[hidden], .song-review-dialog .song-request-status:empty,
+.song-review-search-status:empty, .song-review-results:empty { display:none!important; }
+.song-review-dialog .song-request-status { margin:14px 0 0; color:#ffd59b; }
+.song-review-search-row { display:grid; grid-template-columns:135px minmax(0,1fr) auto; gap:10px; }
+.song-review-search-row button { background:#342953; border-color:#675290; }
+.song-review-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; margin-top:18px; }
+.song-review-source { min-width:0; display:flex; flex-direction:column; align-self:start; gap:10px; }
+.song-review-search-status { color:#bcb6d3; margin:0; font-size:14px; }
+.song-review-results {
+  display:flex; flex-direction:column; gap:8px; max-height:clamp(180px,calc(100dvh - 315px),535px);
+  overflow:auto; overscroll-behavior:contain; padding:3px; margin:-3px; scrollbar-gutter:stable; scroll-padding:4px;
+}
+/* A result must always own the full height of its wrapped title and channel. */
+.song-review-dialog .song-review-result {
+  flex:0 0 auto; display:flex; width:100%; height:auto; min-height:64px; gap:14px; padding:10px 14px;
+  justify-content:flex-start; text-align:left; white-space:normal; overflow-wrap:anywhere;
+  line-height:1.4; font-size:15px; background:#1b1a2b; border:1px solid #333149; border-radius:12px;
+}
+.song-review-dialog .song-review-result:hover { transform:none; background:#26243a; border-color:#6f6396; }
+.song-review-dialog .song-review-result[aria-pressed=true] { background:#322850; border-color:#b8a2ff; }
+.song-review-dialog .song-review-result span { min-width:0; flex:1; }
+.song-review-result img { width:96px; aspect-ratio:16/9; object-fit:cover; border-radius:7px; flex:none; background:#252538; }
+.song-review-result small { display:block; margin-top:4px; color:#b9b6d2; font-size:13px; font-weight:500; }
+.song-review-result svg { color:#c3b2ff; }
+.song-review-dialog :focus-visible { outline:2px solid #c1abff; outline-offset:1px; }
+.song-review-details { display:none; }
+.song-review-dialog.is-reviewing .song-review-details {
+  display:flex; flex-direction:column; gap:14px; min-width:0; align-self:start;
+  padding:16px; border:1px solid #393550; background:#1a192a; border-radius:14px;
+}
+.song-review-dialog .song-review-back { align-self:flex-start; padding:6px 10px; color:#dacdff; font-size:14px; }
+.song-review-preview { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr); line-height:1.45; }
+.song-review-preview iframe { width:100%; height:auto; aspect-ratio:16/9; border:0; border-radius:10px; background:#0a0a12; }
+.song-review-preview strong { font-size:16px; }
+.song-review-preview p { margin:0; color:#cecae1; font-size:14px; }
+.song-review-preview a { color:#c6b4ff; font-size:14px; font-weight:600; }
+.song-review-consent { display:flex; gap:10px; align-items:flex-start; line-height:1.45; font-size:15px; cursor:pointer; }
+.song-review-consent input { width:22px; height:22px; flex:none; accent-color:#34d399; }
+.song-review-dialog .song-review-approve { white-space:normal; }
+.song-review-dialog .song-review-approve:enabled { background:#237853; color:white; }
+@media(min-width:800px) {
+  .song-review-dialog.is-reviewing .song-review-layout { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+  .song-review-dialog.is-reviewing .song-review-result { gap:10px; padding:10px; font-size:14px; }
+  .song-review-dialog.is-reviewing .song-review-result img { width:74px; }
+}
+@media(max-width:799px) {
+  .song-review-dialog.is-reviewing :is(.song-review-source,.song-review-search-row) { display:none; }
+  .song-review-dialog.is-reviewing .song-review-details { border:none; background:none; padding:0; }
+}
+@media(max-width:620px) {
+  .song-request-card .song-request-actions .btn { flex:1; }
+  .song-review-dialog { padding:14px; border-radius:15px; }
+  .song-review-dialog h2 { font-size:19px; }
+  .song-review-dialog .song-request-actions .btn { padding-inline:9px; }
+  .song-review-dialog .song-review-request { font-size:14px; margin:6px 0 12px; }
+  .song-review-search-row { grid-template-columns:minmax(0,1fr) minmax(0,1.45fr); gap:8px; }
+  .song-review-search-row input { grid-column:1/-1; grid-row:1; }
+  .song-review-search-row .btn { padding:8px; font-size:13px; }
+  .song-review-dialog .song-review-result { gap:10px; padding:10px; font-size:14px; }
+  .song-review-result img { width:64px; }
+  .song-review-results { scrollbar-gutter:auto; }
+  .song-review-layout { margin-top:14px; }
+}
+@media(max-width:370px) {
+  .song-review-dialog .song-review-result svg, .song-review-search-row .btn svg { display:none; }
+  .song-review-dialog .song-review-result { gap:8px; padding:9px; }
+  .song-review-result img { width:54px; }
+}

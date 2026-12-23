@@ -1,4 +1,4 @@
-import { reviewSongRequest } from './cloud-song-request-review.js?v=20261101-collections1';
+import { reviewSongRequest } from './cloud-song-request-review.js?v=20261223-song-review';
 
 export function setupSongRequests({ endpoint, navigate }) {
   const el = (tag, text = '', cls = '') => { const n = document.createElement(tag); n.textContent = text; n.className = cls; return n; };
@@ -6,7 +6,7 @@ export function setupSongRequests({ endpoint, navigate }) {
     const n = el('button', '', 'btn btn-secondary'); n.type = 'button';
     const mark = el('i'); mark.dataset.lucide = icon; n.append(mark, el('span', text)); n.onclick = action; return n;
   };
-  const sheet = el('link'); sheet.rel = 'stylesheet'; sheet.href = '/guard-admin/cloud-song-requests.css?v=20261101-collections1'; document.head.append(sheet);
+  const sheet = el('link'); sheet.rel = 'stylesheet'; sheet.href = '/guard-admin/cloud-song-requests.css?v=20261223-song-review'; document.head.append(sheet);
   let pending = 0, reading = null, dirty = true, lastRead = 0, loading = null, generation = 0, displayedPending = null;
   const list = document.getElementById('mreq-list');
   async function call(path, body, method = 'GET', requestId) {
