@@ -136,3 +136,23 @@
 .daily-plan-driver-limit .daily-plan-field { margin-top:0; font-weight:700; }
 .daily-plan-limit-presets { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .daily-plan-limit-presets .btn { display:flex; flex:1 0 76px; min-height:44px; padding:10px 8px; gap:6px; justify-content:center; white-space:nowrap; }
+
+dialog.daily-plan-course-progress {
+  width:min(580px,calc(100% - 24px)); max-height:85vh; margin:auto;
+  box-sizing:border-box; overflow:auto; padding:20px;
+  border:1px solid #41425e; border-radius:16px; background:#151628; color:#f2efff;
+}
+.daily-plan-course-progress::backdrop { background:rgba(5,6,16,.75); }
+.daily-plan-course-progress > h2 { margin:0 0 12px; }
+.daily-plan-course-progress > p:not(:empty) { margin:0 0 12px; }
+.daily-plan-course-progress > p:empty { display:none; }
+.daily-plan-course-students, .daily-plan-course-students > article { display:grid; gap:10px; }
+.daily-plan-course-students > article { margin:0; }
+.daily-plan-course-students :is(h3,h4,p) { margin:0; }
+.daily-plan-course-progress > button { margin-top:14px; }
+.daily-plan-course-history, .daily-plan-course-confirmation { padding:12px; border:1px solid #ffffff24; border-radius:10px; }
+.daily-plan-course-history summary { cursor:pointer; font-weight:650; }
+.daily-plan-course-history section { margin-top:10px; padding-top:10px; border-top:1px solid #ffffff24; }
+.daily-plan-course-confirmation { background:#211c2f; }
+.daily-plan-course-confirmation p { margin-top:6px; }
+.daily-plan-course-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
