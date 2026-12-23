@@ -5,7 +5,7 @@
 <meta name="description" content="Race four kid riders through four original BMX courses in Bodee Bikes.">
 <title>Bodee Bikes | BMX Race League</title>
 <link rel="stylesheet" href="race.css">
-<link rel="icon" href="bodee-icon.svg" type="image/svg+xml"></head><body>
+<link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"></head><body>
 <main id="game" aria-label="Bodee Bikes Race League">
 <div id="stage"></div>
 <header id="hud" hidden>
@@ -30,7 +30,7 @@
 <footer id="keys" hidden><span><kbd>WASD</kbd> ride</span><span><kbd>SPACE</kbd> hop</span><span><kbd>C</kbd> view</span><span><kbd>Esc</kbd> menu</span></footer>
 <section id="menu" class="overlay">
  <div class="panel menuPanel">
-  <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><div class="links"><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
+  <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><div class="links"><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
   <label class="soloRider">Rider nickname <input id="soloName" maxlength="18" placeholder="Optional" autocomplete="off" spellcheck="false"></label>
   <div id="courseList" class="courseList" role="group" aria-label="Courses"></div>
   <div class="setup"><fieldset><legend>Competition</legend><div class="levels">
@@ -49,12 +49,12 @@
 </section>
 <section id="paused" class="overlay" hidden>
  <div class="panel compact"><div class="eyebrow">TAKE A BREATHER</div><h2>Race paused.</h2><p id="pausedDetail"></p>
- <div class="actions"><button id="resume" class="primary" type="button">Resume</button><a class="homeLink" href="./">Main menu</a><button id="restart" type="button">Restart race</button><button id="pick" type="button">Change course</button><button data-sound>Sound</button></div><p class="exitHint">Main menu ends this race. Press Esc to resume.</p></div>
+ <div class="actions"><button id="resume" class="primary" type="button">Resume</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><button id="restart" type="button">Restart race</button><button id="pick" type="button">Change course</button><button data-sound>Sound</button></div><p class="exitHint">Main menu ends this race. Press Esc to resume.</p></div>
 </section>
 <section id="result" class="overlay" hidden>
  <div class="panel compact"><div class="eyebrow" id="resultLabel">RACE COMPLETE</div><h2 id="resultTitle">Finish.</h2>
  <p id="resultStats"></p><p id="mySplits"></p><ol id="standings"></ol>
- <div class="actions"><button id="again" type="button" class="primary">Race again</button><button id="switch" type="button">Change course</button><a class="homeLink" href="./">Main menu</a></div></div>
+ <div class="actions"><button id="again" type="button" class="primary">Race again</button><button id="switch" type="button">Change course</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div></div>
 </section>
 </main>
 <section id="familyCreate" class="overlay" hidden>
@@ -70,7 +70,7 @@
      <label class="assist"><input id="familyAssist" type="checkbox"> Auto-pedal</label></div>
    <div class="actions"><button id="makeRoom" type="submit" class="primary">Create room</button><button id="joinRoom" type="submit">Join room</button></div>
   </form>
-  <div class="actions"><button id="familyBack" type="button">Race League</button><a class="homeLink" href="./">Main menu</a></div>
+  <div class="actions"><button id="familyBack" type="button">Race League</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div>
   <p id="familyFormError" class="fieldError" role="alert"></p>
  </div>
 </section>
@@ -104,7 +104,7 @@
  <div class="eyebrow">FAMILY RACE</div><h2 id="leaveTitle">Race menu</h2>
  <p class="ridingAs" id="menuRider"></p>
  <p id="leaveHint"></p>
- <div class="actions"><button class="primary" id="stay">Keep racing</button><button class="homeLink" id="leaveHome">Leave for main menu</button></div>
+ <div class="actions"><button class="primary" id="stay">Keep racing</button><button class="homeLink" id="leaveHome">Leave for main menu</button><button id="leaveGames" class="gamesLink">Back to Games</button></div>
 </dialog>
 <dialog id="history" class="panel compact"><form method="dialog"><div class="eyebrow">SAVED IN THIS BROWSER</div><h2>Personal bests</h2><div id="localTimes"></div><button class="primary">Done</button></form></dialog>
 <script type="module" src="race-view.js"></script>

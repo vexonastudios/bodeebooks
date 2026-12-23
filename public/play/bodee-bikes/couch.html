@@ -1,6 +1,6 @@
 <!doctype html><html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bodee Bikes | Split-screen race</title><link rel="stylesheet" href="couch.css"><link rel="icon" href="bodee-icon.svg" type="image/svg+xml"></head><body>
+<title>Bodee Bikes | Split-screen race</title><link rel="stylesheet" href="couch.css"><link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"></head><body>
 <main id="game"><div id="stage"></div>
 <div id="live" hidden><header><a href="./">Main menu</a><strong id="courseName"></strong><div class="viewButtons"><button id="aCamera" type="button" aria-label="Rider 1 camera: Switch to First Person">P1 First Person</button><button id="bCamera" type="button" aria-label="Rider 2 camera: Switch to First Person">P2 First Person</button></div><button id="pause" title="Pause and exit options (Esc)" type="button">Pause · Esc</button></header>
 <section id="screens" aria-label="Rider race status">
@@ -18,11 +18,11 @@
  <label for="firstPad" class="firstPad">First controller <select id="firstPad"><option value="0">Rider 1 · Orange</option><option value="1">Rider 2 · Blue</option></select></label>
  <label class="assist"><input id="auto" type="checkbox"> Auto-pedal for both riders</label>
  <p class="note">Choose who gets the first controller, then press a button to register each pad. The other rider can use the keyboard. On a standard-mapped controller: left stick to steer, right trigger to pedal, left trigger to brake, A/Cross to hop, Y/Triangle to change view, Start/Options to pause.</p>
- <div class="actions"><button data-sound>Sound</button><button id="start" class="start" type="button">Start split-screen race</button><a href="./race.html">Race League</a><a class="homeLink" href="./">Main menu</a></div>
+ <div class="actions"><button data-sound>Sound</button><button id="start" class="start" type="button">Start split-screen race</button><a href="./race.html">Race League</a><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div>
  <p id="error" role="alert"></p>
 </div></section>
 <section class="overlay" id="paused" hidden><div class="box compact"><div class="eyebrow">BOTH RIDERS PAUSED</div><h2>Take a breath.</h2>
- <div class="actions"><button id="resume" class="start" type="button">Resume</button><a class="homeLink" href="./">Main menu</a><button data-sound>Sound</button><button id="restart" type="button">Restart</button><button id="courses" type="button">Change course</button></div><p class="note">Main menu ends this race for both riders. Press Esc to resume.</p></div></section>
+ <div class="actions"><button id="resume" class="start" type="button">Resume</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><button data-sound>Sound</button><button id="restart" type="button">Restart</button><button id="courses" type="button">Change course</button></div><p class="note">Main menu ends this race for both riders. Press Esc to resume.</p></div></section>
 <section class="overlay" id="results" hidden><div class="box compact"><div class="eyebrow" id="resultLabel">FINISH LINE</div><h2 id="winner"></h2>
- <ol id="times"></ol><div class="actions"><button id="again" class="start" type="button">Rematch</button><button id="choose" type="button">Change course</button><a class="homeLink" href="./">Main menu</a></div></div></section>
+ <ol id="times"></ol><div class="actions"><button id="again" class="start" type="button">Rematch</button><button id="choose" type="button">Change course</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div></div></section>
 </main><script type="module" src="couch.js"></script></body></html>

@@ -543,21 +543,22 @@ function openExit(){
 familyMenu.addEventListener('close',()=>{clearInput();if(screen==='familyRace')document.activeElement?.blur()});
 $('stay').onclick=()=>familyMenu.close();
 $('leaveHome').onclick=()=>leaveFamily(true);
+$('leaveGames').onclick=()=>leaveFamily('games');
 for(const id of ['lobbyHome','resultsHome'])$(id).onclick=openExit;
 async function leaveFamily(home=false){
  if(leaving)return;
  leaving=true;clearInput();
  if(familyMenu.open){
    $('leaveHint').textContent='Leaving the room…';
-   $('stay').disabled=$('leaveHome').disabled=true;
+   $('stay').disabled=$('leaveGames').disabled=$('leaveHome').disabled=true;
  }
  await net.leave();
  if(familyMenu.open)familyMenu.close();
  familyActive=false;familySeat=0;familySnapshot=null;familyGen=-1;famUIKey='';holdNetwork=false;
- leaving=false;setConnecting(false);$('stay').disabled=$('leaveHome').disabled=false;
+ leaving=false;setConnecting(false);$('stay').disabled=$('leaveGames').disabled=$('leaveHome').disabled=false;
  $('soloName').value=familyName();$('soloName').setCustomValidity('');
  menu();
- if(home)location.assign('./');
+ if(home)location.assign(home==='games'?'https://games.bodeebooks.com/':'./');
 }
 $('familyOpen').addEventListener('click',()=>openFamily());
 $('familyBack').addEventListener('click',backToLeague);

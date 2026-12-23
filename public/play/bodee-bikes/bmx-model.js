@@ -109,13 +109,21 @@ if(palette.number){
 
 function model(p){
  bike.position.set(p.x,p.y+.002+.32*(1-Math.cos(p.pitch)*Math.cos(p.roll)),p.z);bike.rotation.y=p.a+p.airSpin;
- lean.rotation.set(-p.pitch,0,-p.roll);fork.rotation.y=p.steer;
+ lean.rotation.set(-p.pitch,0,-p.roll);
+ // Rotate the full rig about the combined centre of mass, not the tyre patch.
+ const flip=p.flip||0;
+ rider.rotation.x=-flip;
+ rider.position.set(0,.86*(1-Math.cos(flip)),.86*Math.sin(flip));
+ fork.rotation.y=p.steer+(p.barTurn||0);
  wheels[0].rotation.x=wheels[1].rotation.x=p.wheel;
  for(const c of controls){
    const x=c.x, phase=p.crank+(x===1?0:Math.PI);
    c.ped.set(x*.135,bb[1]+Math.sin(phase)*.133,bb[2]+Math.cos(phase)*.133);
    c.pedal.position.copy(c.ped);segment(c.crank,point(x*.09,bb[1],bb[2]),c.ped,.017);
    c.grip.set(x*.315,.204,-.034).applyQuaternion(fork.quaternion).add(fork.position);
+   // Let go before the grips cross the centreline, then catch them.
+   if(p.release)c.grip.lerp(point(x*.39,1.19,.32+x*.06),p.release);
+   if(p.noHands)c.grip.lerp(point(x*.648,1.37,.14),p.noHands);
  }
  kid.model(p,controls.map(c=>c.grip),controls.map(c=>c.ped));
 }

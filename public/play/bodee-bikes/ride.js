@@ -1,4 +1,5 @@
 import {bindName} from './rider-name.js';
+import {chooseTrick,trickPose} from './stunts.js';
 import {benchmark,runBenchmark} from './benchmark.js';
 import {kit} from './streetscape.js';
 import {drawPlan} from './atlas.js';
@@ -142,7 +143,7 @@ $('best').textContent=best.toLocaleString();
 const timeFmt=n=>{const c=Math.floor(n*100+.00001);return Math.floor(c/6000)+':'+String(Math.floor(c/100)%60).padStart(2,'0')+'.'+String(c%100).padStart(2,'0');};
 let jumpTap=false;
 let view=0, replayTime=null, replayFromFinish=false, wasAir=false, compression=0, tuck=0, roll=0, steer=0, wheel=0, crank=0, landing=0, displayedClip=null;
-let settledSpin=0;
+let settledSpin=0,flipCam=false;
 const tape=new JumpTape(), desired=newV(0,0,0), target=newV(0,0,0), origin=newV(0,0,0);
 try{const index=viewNames.indexOf(localStorage.getItem('curbline-view'));if(index>=0)view=index;}catch{}
 const helmetRequested=new URLSearchParams(location.search).get('view')==='helmet';
@@ -184,7 +185,8 @@ function livePose(s,d){
  steer=follow(steer,turn*(s.air?.12:.43/(1+s.speed*.10)),d,15);
  wheel+=s.speed*d/.319;
  if(keys.go&&!s.air&&s.speed>.08)crank+=Math.min(9,2.5+s.speed*.35)*d;
- return {x:s.x,y:s.y,z:s.z,a:s.a+(s.skid||0)*.22,stand:s.stand??.62,airSpin:s.air?s.spin:settledSpin,pitch:s.pitch,steer,crank,wheel,tuck,compression,roll,speed:s.speed};
+ const stunt=trickPose(s);
+ return {...stunt,x:s.x,y:s.y,z:s.z,a:s.a+(s.skid||0)*.22,stand:s.stand??.62,airSpin:s.air?s.spin:settledSpin,pitch:s.pitch,steer,crank,wheel,tuck:Math.max(tuck,stunt.curl*.97),compression,roll,speed:s.speed};
 }
 function clearCamera(p){
  if(mode!=='street')return;
@@ -194,6 +196,13 @@ function clearCamera(p){
 }
 function adjustCamera(p,d,clip){
  const dx=Math.sin(p.a),dz=Math.cos(p.a), rightX=dz,rightZ=-dx;
+ if(flipCam){
+   // Level three-quarter cutaway. Never roll the player's horizon upside down.
+   const range=cam.aspect<.82?4.6:3.65;
+   cam.position.set(p.x-2.8*dx+rightX*range,p.y+1.55,p.z-2.8*dz+rightZ*range);
+   clearCamera(p);cam.fov=62;cam.near=.12;cam.updateProjectionMatrix();
+   cam.lookAt(p.x+dx*.36,p.y+.85,p.z+dz*.36);camReady=false;return;
+ }
  if(started&&!clip&&!parked&&view===helmetViewIndex){
    const c=helmetFraming(cam.aspect,p.a,p.pitch,p.steer), v=eye(desired,cam.aspect);
    cam.position.copy(v);clearCamera(p);camReady=true;
@@ -240,10 +249,20 @@ $('first').onchange=()=>setView($('first').checked?helmetViewIndex:0);
 $('bell').onclick=()=>audio.cue('bell');
 play.addEventListener('click',()=>start('street'));$('roofPlay').addEventListener('click',()=>start('roof'));
 $('choose').addEventListener('click',choose);$('again').addEventListener('click',()=>start('roof'));
+const stuntButtons=[...document.querySelectorAll('[data-stunt]')];
+function selectStunt(button){
+ if(!started||state.done||parked||photo||replayTime!==null||guide.open||audio.dialog.open)return;
+ chooseTrick(state,button.dataset.stunt);
+ button.blur();
+}
+for(const button of stuntButtons)button.onclick=()=>selectStunt(button);
 addEventListener('keydown',e=>{
  if(e.code==='Escape'&&e.repeat){e.preventDefault();return}
  if(!started||audio.dialog.open||$('guide').open)return;
  if(photo){if(e.code==='Escape'||e.code==='KeyP')endPhoto();return}
+ if(!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&/^(Digit|Numpad)[1-4]$/.test(e.code)){
+   selectStunt(stuntButtons[Number(e.code.at(-1))-1]);return;
+ }
  if(!e.repeat&&replayTime===null&&!state.done){
    if(e.code==='KeyM'&&mode==='street'){panel('travel');return}
    if(e.code==='KeyP'&&mode==='street'){startPhoto();return}
@@ -389,7 +408,15 @@ function frame(t){
  }
  audio.update(s,{active:started&&!paused&&replayTime===null,street:mode==='street',pedal:keys.go,braking:keys.brake,finish:s.done});
  rides[bikeIndex].body.visible=!parked;
- setHelmetView(started&&!clip&&!photo&&!parked&&view===helmetViewIndex);
+ flipCam=started&&!clip&&!photo&&s.air&&
+   (s.move==='back'||s.move==='front'||s.doneMoves?.some(id=>id==='back'||id==='front'));
+ setHelmetView(started&&!clip&&!photo&&!parked&&!flipCam&&view===helmetViewIndex);
+ $('stunts').hidden=parked||s.done;
+ const highlighted=s.queued||s.move||'';
+ if($('stunts').dataset.active!==highlighted){
+   $('stunts').dataset.active=highlighted;
+   for(const b of stuntButtons)b.setAttribute('aria-pressed',String(b.dataset.stunt===highlighted));
+ }
  model(pose);
  const surface=mode==='roof'?roofAt(pose.x,pose.z):groundAt(pose.x,pose.z);
  sh.visible=!!surface;

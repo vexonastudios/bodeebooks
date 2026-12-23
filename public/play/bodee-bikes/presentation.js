@@ -19,8 +19,11 @@ export function samplePose(frames,time){
      return {...q,z:q.z+(next.z-q.z)*t,stride:q.stride+(next.stride-q.stride)*t};
    });
  }
- const tau=2*Math.PI, delta=b.airSpin-a.airSpin;
- p.airSpin=a.airSpin+(delta-Math.round(delta/tau)*tau)*t;
+ for(const key of ['release','noHands'])p[key]=(a[key]??0)*(1-t)+(b[key]??0)*t;
+ for(const key of ['airSpin','flip','barTurn']){
+   const tau=2*Math.PI, start=a[key]??0,delta=(b[key]??0)-start;
+   p[key]=start+(delta-Math.round(delta/tau)*tau)*t;
+ }
  return p;
 }
 // Replay never references mutable simulation state. Abort on respawn/reset.

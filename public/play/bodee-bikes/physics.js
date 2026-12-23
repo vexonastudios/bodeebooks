@@ -1,6 +1,7 @@
 import {nearby, createWalkers, walk, traffic, trafficX, groundAt, ramps, rampLocal, bikes} from './district.js';
 export {groundAt, ramps, lots} from './district.js';
 import {clamp, follow} from './presentation.js';
+import {launchTricks,advanceTricks,landTricks} from './stunts.js';
 const TAU=Math.PI*2;
 export function createState(){
  return {x:0,z:-69,a:0,speed:0,y:0,vy:0,air:false,timeAir:0,peak:0,spin:0,score:0,trick:'',pitch:0,crash:0,jumpWas:false,jumps:0,
@@ -92,7 +93,9 @@ function advance(s,k,d){
  }
  const path=s.a-.32*s.skid;
  s.x+=Math.sin(path)*s.speed*d;s.z+=Math.cos(path)*s.speed*d;
+ const impacts=s.impacts;
  collide(s);
+ if(s.air&&s.impacts!==impacts)s.stuntHit=true;
  const g=groundAt(s.x,s.z);
  const lip=old.r&&!g.r&&rampLocal(old.r,s.x,s.z).v>old.r.l-.001;
  const launch=lip&&s.speed>4&&Math.cos(s.a-old.r.a)>.58;
@@ -100,16 +103,19 @@ function advance(s,k,d){
    s.air=true;s.timeAir=0;s.peak=old.h;s.spin=0;s.y=old.h;
    s.vy=launch?4+s.speed*.25+old.r.h*.35:jump?(5.3+s.speed*.055)*spec.hop:0;
    s.trick='';s.jumps++;
+   launchTricks(s,15,launch?0:null);
  }
  if(s.air){
+   advanceTricks(s,d);
    s.timeAir+=d;s.vy-=15*d;s.y+=s.vy*d;s.peak=Math.max(s.peak,s.y);
    s.pitch=follow(s.pitch,clamp(s.vy*.032,-.27,.27),d,13);
    if(s.vy<0&&s.y<=g.h){
      const angle=Math.abs(s.spin),spins=Math.round(angle/TAU);
-     if(angle>1.7&&Math.abs(angle-spins*TAU)>1.18){s.trick='Sketchy landing';s.speed*=.28;s.crash=.25;s.impacts++}
+     const stunt=landTricks(s,spins);
+     if(stunt.failed||angle>1.7&&Math.abs(angle-spins*TAU)>1.18){s.trick='Sketchy landing';s.speed*=.28;s.crash=.25;s.impacts++}
      else{
-       const p=Math.round(35+s.timeAir*100+s.peak*16+spins*250);
-       s.score+=p;s.trick=spins?spins*360+'° spin  +'+p:'Clean landing  +'+p;
+       const p=Math.round(35+s.timeAir*100+s.peak*16+spins*250+stunt.bonus);
+       s.score+=p;s.trick=(stunt.label||'Clean landing')+'  +'+p;
      }
      s.air=false;s.y=g.h;s.vy=0;s.spin=0;s.pitch=0;
    }

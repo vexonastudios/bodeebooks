@@ -1,3 +1,4 @@
+import {clearStunts,launchTricks,advanceTricks,landTricks} from './stunts.js';
 export const roofs=[
  {x:0,a:-96,b:-54,w:22,h:18,rise:1.8,len:8},
  {x:3,a:-43,b:-13,w:20,h:19.1,rise:2.2,len:8},
@@ -23,6 +24,7 @@ export function makeRoof(){
  return {x:0,z:roofs[0].a+4,y:roofs[0].h,a:0,speed:0,vy:0,air:false,timeAir:0,peak:0,spin:0,score:0,trick:'',pitch:0,crash:0,jumpWas:false,checkpoint:0,falls:0,elapsed:0,done:false,moved:false,respawns:0};
 }
 export function roofReset(s,count=true){
+ clearStunts(s);
  const p=roofs[s.checkpoint];if(count){s.falls++;s.elapsed+=3;}
  Object.assign(s,{x:p.x,z:p.a+3,y:p.h,a:0,speed:0,vy:0,air:false,spin:0,pitch:0,crash:0,jumpWas:false,timeAir:0,peak:0,respawns:s.respawns+1,trick:count?'Back to checkpoint · +3 sec':'Checkpoint restarted'});
 }
@@ -56,18 +58,21 @@ export function roofStep(s,k,d){
  if(!s.air&&(jump||lip||!at||s.y-at.h>.28)){
    s.air=true;s.spin=0;s.timeAir=0;s.peak=s.y;s.trick='';
    s.vy=lip?6.35+.205*s.speed:jump?5.55+.035*s.speed:0;
+   launchTricks(s,14.4,lip?roofs[old.i+1]?.h:null);
  }
  if(s.air){
+   advanceTricks(s,d);
    const oldY=s.y;
    s.vy-=14.4*d;s.y+=s.vy*d;s.peak=Math.max(s.peak,s.y);s.timeAir+=d;s.pitch=clamp(.028*s.vy,-.27,.29);
    if(at&&s.vy<=0&&oldY>=at.h-dt0&&s.y<=at.h){
      const angle=Math.abs(s.spin), n=Math.round(angle/tau);
-     const sloppy=angle>1.75&&Math.abs(angle-n*tau)>1.18;
+     const stunt=landTricks(s,n);
+     const sloppy=stunt.failed||angle>1.75&&Math.abs(angle-n*tau)>1.18;
      const checkpoint=at.i>s.checkpoint;
      s.checkpoint=Math.max(at.i,s.checkpoint);
-     const p=Math.round(50+s.timeAir*78+(checkpoint?150:0)+n*240);
+     const p=Math.round(50+s.timeAir*78+(checkpoint?150:0)+n*240+stunt.bonus);
      if(sloppy){s.speed*=.45;s.crash=.28;s.trick='Sketchy landing';}
-     else if(s.timeAir>.15){s.score+=p;s.trick=(n?n*360+'° spin':checkpoint?'Gap cleared':'Clean landing')+'  +'+p;}
+     else if(s.timeAir>.15){s.score+=p;s.trick=(stunt.label||(checkpoint?'Gap cleared':'Clean landing'))+'  +'+p;}
      s.air=false;s.y=at.h;s.vy=0;s.spin=0;
    }else if(s.y<11){roofReset(s);return;}
  }else{
