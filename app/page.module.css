@@ -68,8 +68,8 @@
   box-shadow: 0 8px 20px #1025226b;
 }
 .fitnessJump, .fitnessStretch { aspect-ratio: 4 / 5; }
-.fitnessJump { width: 53%; top: 12%; right: 34%; transform: rotate(-9deg); }
-.fitnessStretch { width: 46%; top: 24%; right: 4%; transform: rotate(8deg); }
+.fitnessJump { width: 43%; top: 10%; right: 40%; transform: rotate(-9deg); }
+.fitnessStretch { width: 39%; top: 20%; right: 6%; transform: rotate(8deg); }
 .gameBroadside { width: 53%; top: 9%; right: 31%; transform: rotate(-11deg); }
 .gameTank { width: 57%; top: 27%; right: 2%; aspect-ratio: 4 / 3; object-position: right; transform: rotate(9deg); }
 .gamePaintball { width: 54%; top: 44%; right: 24%; aspect-ratio: 3 / 2; object-position: right; transform: rotate(-5deg); }
@@ -95,6 +95,10 @@
   .destination::after { background: linear-gradient(90deg, var(--panel-color) 0%, color-mix(in srgb, var(--panel-color) 95%, transparent) 35%, color-mix(in srgb, var(--panel-color) 30%, transparent) 100%); }
 }
 
+.fitnessBanner::after, .gamesBanner::after {
+  background: linear-gradient(90deg, var(--panel-color) 15%, color-mix(in srgb, var(--panel-color) 94%, transparent) 38%, color-mix(in srgb, var(--panel-color) 42%, transparent) 58%, transparent 84%);
+}
+
 @media (max-width: 700px) {
   .hero { padding: 28px 0 32px; }
   .intro { margin-bottom: 24px; }
@@ -112,11 +116,12 @@
   .secondBook { top: 128px; width: 115%; right: -28%; }
   .guardScreen { top: 82px; width: 145%; left: 12%; }
   .guardIcon { width: 45px; height: 45px; top: 20px; right: 17px; }
-  .fitnessJump { top: 18%; right: 30%; }
-  .fitnessStretch { top: 34%; right: 3%; }
+  .fitnessJump { width: 53%; top: 16%; right: 30%; }
+  .fitnessStretch { width: 46%; top: 32%; right: 3%; }
   .gameBroadside { top: 12%; right: 24%; }
   .gameTank { top: 33%; }
   .gamePaintball { top: 56%; right: 17%; }
+  .fitnessBanner .bannerBody, .gamesBanner .bannerBody { width: 61%; padding-right: 0; }
   .latest { padding-top: 32px; }
 }
 
