@@ -1,0 +1,21 @@
+.card { padding: clamp(16px, 4vw, 26px); background: #0a1a2cf2; border: 1px solid #57848c; border-radius: 16px; }
+.card > h2, .row h2 { margin: 0 0 8px; font-size: clamp(23px, 5vw, 31px); line-height: 1.15; }
+.card > p { margin: 8px 0 13px; color: #d3e3ee; }
+.card > label { display: block; margin: 10px 0 4px; }
+.card > select, .card > button, .error > button, .links > button { min-height: 46px; font: inherit; border-radius: 8px; }
+.card > select { width: 100%; max-width: 100%; padding: 6px 10px; background: #102c40; color: #fff; border: 1px solid #57848c; }
+.card > button, .error > button, .links > button { padding: 7px 16px; border: 1px solid transparent; background: #7df8e0; color: #07172b; font-weight: 750; cursor: pointer; }
+.card > button:disabled { opacity: .54; cursor: default; }
+.card .eyebrow { color: #7df8e0; letter-spacing: .12em; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.card .clock { color: #fff1d3; font-size: 28px; font-variant-numeric: tabular-nums; font-weight: 800; }
+.clock span { font-size: 16px; font-weight: 500; }
+.card .error { color: #ffd477; margin-top: 12px; }
+.row, .links { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.row { justify-content: space-between; }
+.links { margin-top: 14px; }
+.links a, .links button { display: inline-flex; align-items: center; color: #b6f5e9; background: transparent; padding: 5px 0; font-size: 15px; font-weight: 600; text-decoration: underline; min-height: 44px; }
+.legacy { margin-top: 14px; padding: 10px 15px; border-radius: 10px; background: #0a1a2cf2; color: #d3e3ee; }
+.legacy summary { cursor: pointer; min-height: 32px; }
+.legacyRoom button, .legacyRoom input, .legacyRoom a { min-height: 40px; padding: 7px; }
+.legacyRoom a { display: inline-flex; align-items: center; color: #b6f5e9; }
+.legacyRoom input { width: 100%; }

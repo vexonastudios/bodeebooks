@@ -4,6 +4,7 @@ import workspace from "../generated/workspace.json";
 import mediaPanels from "../generated/media.json";
 import { dashboardNotice } from "../dashboardNotice";
 import { dashboardLoading } from "../dashboardLoading";
+import { BOOKS_ORIGIN } from "@/shared/guard-domain";
 
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
@@ -31,6 +32,11 @@ export async function GET(request: Request) {
     await cloudApi();
     const user = await currentUser();
     const name = user?.firstName?.trim() || user?.fullName?.trim() || "Parent account";
+    const browserGames = process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true" ?
+      `<div class="card" aria-label="Browser games"><h2>Play in the browser</h2>
+        <p>Choose your child’s profile on their device. Both games use the Family Games allowance below.</p>
+        <p><a href="${BOOKS_ORIGIN}/play/family-paintball/?profiles=1" target="_top" rel="noreferrer">Family Paintball</a>
+        &nbsp;·&nbsp; <a href="${BOOKS_ORIGIN}/play/tank-battle/?profiles=1" target="_top" rel="noreferrer">Tank Battle</a></p></div>` : "";
     const html = Object.entries(mediaPanels).reduce((html,[id,panel]) => html.replace(new RegExp(`<section class="tab-content" id="tab-${id}"[\\s\\S]*?<\\/section>`),panel),workspace.html)
       .replace('<main class="main-content">', `<main class="main-content cloud-startup-loading" aria-busy="true">${dashboardLoading}`)
       .replace('</head>', `<script src="/guard-admin/parent-diagnostics.js?v=20260927" data-version="${/^[a-f0-9]{7,40}$/.test((process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA)||'')?(process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA):'unknown'}"></script></head>`)
@@ -42,7 +48,7 @@ export async function GET(request: Request) {
       .replace('/guard-admin/poems.css"', '/guard-admin/poems.css?v=20261005-photo-picker1"')
       .replace('/guard-admin/cloud-messages.css"', '/guard-admin/cloud-messages.css?v=20261221-chat-back"')
       .replace('/guard-admin/cloud-files.css"', '/guard-admin/cloud-files.css?v=20261007-grade-preview1"')
-      .replace(/<section class="tab-content" id="tab-family-games"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-family-games" aria-label="Family Games"><div id="cloud-family-games"></div></section>')
+      .replace(/<section class="tab-content" id="tab-family-games"[\s\S]*?<\/section>/, `<section class="tab-content" id="tab-family-games" aria-label="Family Games">${browserGames}<div id="cloud-family-games"></div></section>`)
       .replace(/<button\b(?=[^>]*data-tab="science-spelling")[\s\S]*?<\/button>/, '')
       .replace(/<section class="tab-content" id="tab-science-spelling"[\s\S]*?<\/section>/, '')
       .replace(/(<div id="admin-badge-name"[^>]*>)[\s\S]*?(<\/div>)/, (_match, start, end) => `${start}${escapeHtml(name)}${end}`)

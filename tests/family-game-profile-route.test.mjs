@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import Module, { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { NextRequest } from "next/server.js";
+import ts from "typescript";
+
+const site = "https://www.bodeebooks.com";
+const play = "https://play.bodeebooks.com";
+const url = site + "/api/family-game-profile/";
+const id = "99052d93-ca2c-4783-84c1-f27c5fdcbf15";
+const credential = "fixture-only-child-credential";
+const PAINT_KEY = "fixture-only-paintball-launch-key-0";
+const TANK_KEY = "fixture-only-tank-battle-launch-key";
+const filename = fileURLToPath(new URL("../app/api/family-game-profile/route.ts", import.meta.url));
+const local = createRequire(filename);
+const compiled = ts.transpileModule(readFileSync(filename, "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText;
+const cookieHeader = "__Host-bodee-game-profile=" + credential;
+
+test("browser profile route exposes only scoped game passes and only to the intended origins", async (t) => {
+  for (const [key, value] of Object.entries({
+    BODEE_GAMES_CHILD_PROFILES_ENABLED: "true", BODEEGUARD_COMMERCIAL_API_URL: "https://test.invalid/api",
+    PAINTBALL_PREVIEW_INVITES: "one-fixture-parent", PAINTBALL_LAUNCH_KEY: PAINT_KEY, TANK_BATTLE_LAUNCH_KEY: TANK_KEY,
+    TANK_BATTLE_GAME_ORIGIN: play, PAINTBALL_GAME_ORIGIN: play,
+  })) {
+    const old = process.env[key];
+    process.env[key] = value;
+    t.after(() => { if (old === undefined) delete process.env[key]; else process.env[key] = old; });
+  }
+  const parentCalls = [], childCalls = [];
+  let invited = false, parentSignedIn = true;
+  class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
+  const route = new Module(filename);
+  route.require = name => {
+    if (name === "@clerk/nextjs/server") return { currentUser: async () => parentSignedIn ? { id: "test-parent" } : null };
+    if (name === "@/app/guard/dashboard/cloud-api") return {
+      CloudApiError,
+      cloudApi: async (path, request) => {
+        parentCalls.push([path, JSON.parse(request.body)]);
+        return path.endsWith("pair") ? { credential, expiresIn: 604800 } : { profiles: [{ id, name: "Test Child" }] };
+      },
+    };
+    if (name === "@/shared/guard-domain") return { BOOKS_ORIGIN: site };
+    if (name === "@/shared/paintball-access") return { invitedParent: () => invited };
+    return local(name);
+  };
+  route._compile(compiled, filename);
+  t.mock.method(globalThis, "fetch", async (target, request) => {
+    assert.equal(target, "https://test.invalid/api/v1/cloud/games/browser");
+    assert.equal(request.headers.Authorization, "Bearer " + credential);
+    assert.equal(request.redirect, "error");
+    const body = JSON.parse(request.body);
+    childCalls.push(body);
+    return Response.json(body.action === "status" ? { profile: { name: "Test Child", remainingSeconds: 59 } } :
+      body.action === "finish" ? { finished: true } : { id, availableSeconds: 59, remainingSeconds: 45 });
+  });
+  const { POST, OPTIONS } = route.exports;
+  const post = (body, origin = site, paired = false) => POST(new NextRequest(url, { method: "POST", body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", Origin: origin, ...(paired ? { Cookie: cookieHeader } : {}) } }));
+  const options = origin => OPTIONS(new NextRequest(url, { method: "OPTIONS",
+    headers: { Origin: origin, "Access-Control-Request-Method": "POST" } }));
+  assert.equal((await post({ action: "profiles" })).status, 403);
+  invited = true;
+  assert.equal((await post({ action: "profiles" })).status, 200);
+  const pairing = await post({ action: "pair", studentId: id });
+  assert.deepEqual(await pairing.json(), { paired: true });
+  assert.match(pairing.headers.get("set-cookie"), /__Host-bodee-game-profile=[^;]+; Path=\/;.*Secure; HttpOnly; SameSite=lax/i);
+  assert.deepEqual(parentCalls[1], ["/games/browser-pair", { studentId: id }]);
+  parentSignedIn = false;
+  assert.equal((await post({ action: "profiles" }, site, true)).status, 401);
+  assert.equal((await post({ action: "pair", studentId: id }, site, true)).status, 401);
+  assert.equal((await post({ action: "start", game: "tank-battle" })).status, 401);
+  assert.equal((await post({ action: "start", game: "mountain-rush" }, site, true)).status, 400);
+  assert.equal((await post({ action: "status" }, play, true)).status, 403);
+  assert.equal((await options("https://not-bodee.example")).status, 403);
+  assert.equal((await options(play)).headers.get("access-control-allow-origin"), play);
+  for (const [game, key, gameKey] of [["family-paintball", PAINT_KEY, "family-paintball-showdown"], ["tank-battle", TANK_KEY, "tank-battle"]]) {
+    const launch = await post({ action: "start", game, id: "ignored", studentId: "ignored" }, site, true);
+    assert.equal(launch.status, 200);
+    const { pass, action } = await launch.json();
+    assert.equal(action, play + "/" + game + "/start");
+    assert.deepEqual(Object.keys(childCalls.at(-1)).sort(), ["action", "gameKey", "id"]);
+    assert.equal(childCalls.at(-1).gameKey, gameKey);
+    assert.match(pass, /^browser-launch\.\d{10}\.[a-f0-9]{32}\.[a-f0-9]{64}$/);
+    assert.equal(createHmac("sha256", key).update(pass.slice(0, -65)).digest("hex"), pass.slice(-64));
+    const renew = await post({ action: "renew", game, id }, play, true);
+    assert.equal(renew.status, 200);
+    assert.equal(renew.headers.get("access-control-allow-credentials"), "true");
+    assert.equal(renew.headers.get("cache-control"), "private, no-store");
+    assert.equal((await post({ action: "renew", game, id }, "https://not-bodee.example", true)).status, 403);
+    assert.equal((await post({ action: "renew", game, id }, site, true)).status, 403);
+  }
+  assert.equal((await post({ action: "finish", game: "tank-battle", id }, play, true)).status, 200);
+  process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED = "false";
+  assert.equal((await post({ action: "status" }, site, true)).status, 404);
+});

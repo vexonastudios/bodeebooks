@@ -1,5 +1,6 @@
 import { gameOrigin } from "@/shared/tank-battle-access";
 import Launch from "./Launch";
+import FamilyGameProfile from "../FamilyGameProfile";
 import styles from "./preview.module.css";
 
 export const metadata = {
@@ -9,7 +10,9 @@ export const metadata = {
   alternates: { canonical: "https://www.bodeebooks.com/play/tank-battle/" },
 };
 
-export default function TankBattlePage() {
+export default async function TankBattlePage({ searchParams }: { searchParams: Promise<{ profiles?: string }> }) {
+  const profilesEnabled = process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true";
+  const familyProfiles = profilesEnabled && (await searchParams).profiles === "1";
   const enabled = Boolean(gameOrigin(process.env.TANK_BATTLE_GAME_ORIGIN))
     && Boolean(process.env.PAINTBALL_PREVIEW_INVITES?.trim())
     && (process.env.PAINTBALL_LAUNCH_KEY?.length ?? 0) >= 32
@@ -19,9 +22,11 @@ export default function TankBattlePage() {
       <div className={styles.content}>
         <h1>Tank Battle</h1>
         <p className={styles.badge}>Private browser preview</p>
-        {enabled ? <Launch /> : <p>The browser preview is closed right now.</p>}
+        {enabled && profilesEnabled && !familyProfiles && <p className={styles.home}><a href="?profiles=1">Play with a BodeeGuard profile · Private beta</a></p>}
+        {enabled ? (familyProfiles ? <FamilyGameProfile game="tank-battle" /> : <Launch />) : <p>The browser preview is closed right now.</p>}
         <p className={styles.note}>Play the Family Campaign, explore four maps or practice against bots. The first load is about 103 MiB. Settings stay in this browser.</p>
-        <p className={styles.note}>To host, use <strong>Browser Play</strong> in a Windows LAN lobby (1.5.0 or newer). Join on the same home network. The QR code works offline.</p>
+        {familyProfiles ? <p className={styles.note}>Shared time applies to browser solo and practice. Direct LAN and QR joins aren’t part of this preview.</p> :
+          <p className={styles.note}>To host, use <strong>Browser Play</strong> in a Windows LAN lobby (1.5.0 or newer). Join on the same home network. The QR code works offline.</p>}
       </div>
     </section>
   );
