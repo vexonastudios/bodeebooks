@@ -10,12 +10,12 @@ import {makeBike} from './bmx-model.js';
 import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming} from './presentation.js';
 import {COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,nextThreat,hazardLane,hopCue} from './race-core.js';
 import {familyAvailable,makeFamilyNet} from './family-net.js';
-import {managed,backToRoom} from './guard-net.js';
+import {managed} from './guard-net.js';
 import {GhostTape,ghostAt,parseGhost} from './ghost.js';
 import {THEMES,buildTrack,trackView,moveProps} from './race-scenery.js';
 import {contactShadow,makeSky,courseLighting} from './race-art.js';
 const $=id=>document.getElementById(id), stage=$('stage');
-const soloName=bindName($('soloName')),familyName=bindName($('riderName'));
+const soloName=managed?()=>'':bindName($('soloName')),familyName=managed?()=>'':bindName($('riderName'));
 const familyMenu=$('familyMenu');
 let leaving=false,connecting=false;
 const get=(k,f)=>{try{return localStorage.getItem(k)??f;}catch{return f;}};
@@ -412,7 +412,7 @@ function frame(ts){
    if(!active||ui++%3===0)renderUI();
    renderScene(d);measure(active);
  }
- if(!benchmark)requestAnimationFrame(frame);
+ if(!benchmark||managed)requestAnimationFrame(frame);
 }
 const net=makeFamilyNet(handleRoom,handleConnection);
 function handleConnection(mode,msg){
@@ -457,12 +457,13 @@ function handleRoom(snap,ticket){
    if(famUIKey===key)return;
    const me=snap.seats[familySeat], host=familySeat===snap.owner;
    $('mySeat').textContent='Riding as '+players[familySeat]+(host?' · Host':'');
-   $('lobbyCode').textContent=snap.code;$('lobbyTitle').textContent=chosen.title.toUpperCase()+(snap.cup?' / CUP HEAT '+(snap.cup.heat+1)+' OF '+snap.cup.plan.length:' / FAMILY ROOM');
+   $('lobbyCode').textContent=managed?'Family race':snap.code;$('lobbyTitle').textContent=chosen.title.toUpperCase()+(snap.cup?' / CUP HEAT '+(snap.cup.heat+1)+' OF '+snap.cup.plan.length:' / FAMILY ROOM');
    $('hostSetup').hidden=!host;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
    if(managed){
-     $('lobbyCode').textContent='Family race';
      $('guardInvite').hidden=!host||!!snap.cup?.locked||!snap.seats.includes(null);
-     document.querySelector('.lobbyHelp').textContent='Siblings can join from Bodee Bikes in Family Game Room.';
+     document.querySelector('.lobbyHelp').textContent=host?
+       'Siblings join automatically when they open Bodee Bikes in Family Game Room.':
+       'Choose Ready when you’re ready to race. The host starts the race.';
    }
    $('hostFormat').value=snap.cup?'cup':'single';
    for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).disabled=!!snap.cup?.locked;
@@ -477,6 +478,7 @@ function handleRoom(snap,ticket){
  }else if(snap.phase==='racing'){
    const fresh=screen!=='familyRace'||familyGen!==snap.serial;
    if(fresh){
+     $('guardWelcome').hidden=true;
      $('raceRider').textContent=players[familySeat];
      familyGen=snap.serial;holdNetwork=document.hidden;camReady=false;clearInput();trace=null;
      dots=clearRibbon();$('ghostStatus').hidden=true;$('routeName').textContent=chosen.title;
@@ -528,7 +530,7 @@ function openFamily(code=''){
  $('riderName').focus({preventScroll:true});
 }
 function backToLeague(){
- if(managed)return backToRoom();
+ if(managed)return leaveFamily();
  if(net.ticket()){leaveFamily();return}
  if(connecting)return;
  $('soloName').value=familyName();$('soloName').setCustomValidity('');
@@ -603,22 +605,26 @@ $('familyReady').addEventListener('click',()=>roomAction('ready',{value:!familyS
 $('familyStart').addEventListener('click',()=>roomAction('start'));
 $('rematch').addEventListener('click',()=>roomAction('rematch',{},'familyResultError'));
 menuLabels();
-if(gfx&&benchmark){
+if(gfx&&benchmark&&!managed){
  level='club';assist=true;ghostOn=false;view=0;viewButton();mount(chosen);
  runBenchmark(gfx,frame,()=>{last=0;begin();state.clock=0},'Solo '+chosen.title,()=>state.clock);
 }else if(gfx){
  mount(chosen);requestAnimationFrame(frame);
  const params=new URLSearchParams(location.search),code=(params.get('room')??'').trim().toUpperCase();
- const direct=params.has('family')||/^[A-Z0-9]{6}$/.test(code);
- if(direct){openFamily(code);$('familyForm').hidden=true;$('familyFormError').textContent='Opening Family Race…'}
  if(managed){
+   show('familyCreate');
+   $('familyForm').hidden=true;
    $('familyFormError').textContent='';
    $('familyIntro').textContent='Checking Family Game Room…';
    for(const el of document.querySelectorAll('#familyCreate a, #familyForm label[for], #riderName, #roomCode, #joinRoom, #leaveHome, #lobbyHome, #resultsHome'))el.hidden=true;
+   $('hostSetup').before(document.querySelector('#familyForm .assists'));
    $('makeRoom').type='button';$('makeRoom').classList.add('primary');
-   $('familyBack').textContent=$('leaveGames').textContent='Back to Family Game Room';
+   $('familyBack').textContent=$('leaveGames').textContent=$('familyLeave').textContent=$('resultLeave').textContent='Back to Family Game Room';
    $('familyBack').focus();
- }else familyAvailable().then(ok=>{
+ }else{
+  const direct=params.has('family')||/^[A-Z0-9]{6}$/.test(code);
+  if(direct){openFamily(code);$('familyForm').hidden=true;$('familyFormError').textContent='Opening Family Race…'}
+  familyAvailable().then(ok=>{
    $('familyForm').hidden=!ok;
    if(!ok){
      if(screen==='familyCreate'){
@@ -636,5 +642,6 @@ if(gfx&&benchmark){
    }else if(screen==='familyCreate'){
      $('familyFormError').textContent='';$('riderName').focus({preventScroll:true});
    }
- });
+  });
+ }
 }
