@@ -77,7 +77,7 @@ function walker(parent,i){
    legs[0].rotation.x=Math.sin(stride+i)*.49;legs[1].rotation.x=-legs[0].rotation.x;
  };
 }
-export function buildCity(scene){
+export function buildCity(scene,loadModel){
  const district=new T.Group(),life=new T.Group(),lamps=new T.Group();
  district.name='Static streets';scene.add(district,life);district.add(lamps);
  const {add:b,flush}=kit(district,true),signs=lettering(district),label=signs.add;
@@ -98,7 +98,7 @@ export function buildCity(scene){
      if(park)for(const t of [-1,1])b(x+s*8.6,.129,z+t*8.6,13,.014,13,0x739856);
    }
  }
- const facades=[],market=marketBlock(district,solids);
+ const facades=[],market=marketBlock(district,solids,loadModel);
  for(const o of solids){
    const {x,z,h,w,d,kind,i,j,id,floors}=o;
    if(kind==='shop'){
@@ -250,7 +250,7 @@ export function buildCity(scene){
    const g=new T.Group(),k=kit(g);life.add(g);car(k.add,0,0,PI/2*o.s,i+1);k.flush();
    const sh=contactShadow();sh.scale.set(3.45,1.74,1);sh.position.y=.042;g.add(sh);return g;
  });
- const people=footpaths.map((_,i)=>marketWalker(i)?null:walker(life,i)),walkMarket=crowd(life);
+ const people=footpaths.map((_,i)=>marketWalker(i)?null:walker(life,i)),walkMarket=crowd(life,loadModel);
  const stars=finds.map(p=>{
    const g=new T.Group();life.add(g);g.position.set(p.x,1.2,p.z);
    const ring=new T.Mesh(new T.TorusGeometry(.58,.046,6,24),new T.MeshBasicMaterial({color:0xffc24c}));

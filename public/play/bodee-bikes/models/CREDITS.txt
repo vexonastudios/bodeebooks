@@ -1,0 +1,31 @@
+Juniper Avenue models · Bodee Bikes
+Original models and textures by Mint, CC0 1.0. https://creativecommons.org/publicdomain/zero/1.0/
+Local adaptations include fit, rigging, texture resampling, mesh simplification and three detail levels.
+The SHA-256 below each link identifies the source GLB. Download it with the original slug as filename.
+
+linen · https://mint.gg/free-3d-models/mexican-man-in-guayabera
+9e435f3bd5202abf4122ff12617e118d65e2055fe2af65af36c2bbd57a9e9978
+
+bucket · https://mint.gg/free-3d-models/woman-in-streetwear
+34de5f3c505371df2f016a8e2cab70223b1c338cb5714777e5b0d2df8284271e
+
+varsity · https://mint.gg/free-3d-models/man-in-varsity-jacket
+84bdfc040920aa7b800de8f0388359a436434cd0f05ad2a2cb75368d0bcbf8e4
+
+green · https://mint.gg/free-3d-models/realistic-young-black-woman
+8a565f7e2fb00a243cece1fe969ce7125d5bb10cbafbe08ef3488c048579b7e2
+
+ochre · https://mint.gg/free-3d-models/woman-in-casual-clothes
+81aadb23e9488b11f45644697c95b09cccfad418be7b507cc12ce645f6212457
+
+flatcap · https://mint.gg/free-3d-models/elderly-black-man
+5fe8774bb6a698a7e2202102f5e35be57c50475f4c81b420eb47be298237214b
+
+hatch · https://mint.gg/free-3d-models/blue-hatchback-car
+e6edcedba6ef93a68e3065e29df28d96b1c1976927d27e8b75c4d28c81bef5a9
+
+sedan · https://mint.gg/free-3d-models/realistic-modern-car
+a326b7a3201bec40c84cdc8a5a75e71439fb714fc9f2c42c1e0f3f7d0017f98b
+
+suv · https://mint.gg/free-3d-models/black-suv
+b5166c818f8ff83b9165964fb76976bc16e8c33262f8869715dd2885e0f27e7e

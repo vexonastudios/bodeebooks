@@ -1,3 +1,4 @@
+import {requestModel,parkedVehicle,detailLevel} from './street-models.js';
 import {arcade} from './mercado.js';
 import {surface} from './race-art.js';
 import * as T from './vendor/three.module.min.js';
@@ -231,7 +232,7 @@ function glazing(parent){
  return {pane,flush(){batch(parent,new T.MeshLambertMaterial({map:texture(c),emissive:0x090703}),p,uv,idx)}};
 }
 
-export function marketBlock(parent,solids){
+export function marketBlock(parent,solids,load=requestModel){
  const group=new T.Group();group.name="Juniper architecture";parent.add(group);
  const rows=solids.filter(o=>o.kind==='tree'&&onJuniper(o.x,o.z));
  const drawTrees=trees(group,rows);
@@ -239,7 +240,22 @@ export function marketBlock(parent,solids){
  const probe={value:null},darkness={value:0};
  group.userData.probe=probe;
  const finish=carFinish(probe,darkness);
- for(const o of cars)wagon(group,o,finish);
+ const fleet=cars.map(o=>{
+   const shell=wagon(group,o,finish);
+   const key=o.market?'hatch':o.s<0?'suv':'sedan';
+   const slot={shell,o};
+   load(key,source=>{
+     // Each vehicle picks a detail level independently, even with shared data.
+     const g=new T.BufferGeometry();
+     for(const [key,attr] of Object.entries(source.g.attributes))g.setAttribute(key,attr);
+     g.setIndex(source.lods[0]);g.boundingSphere=source.g.boundingSphere;
+     slot.geometry={g,lods:source.lods,map:source.map};
+     const car=parkedVehicle(slot.geometry,key,probe,darkness,o.z< -30&&key==='sedan');
+     car.position.copy(shell.position);car.rotation.copy(shell.rotation);
+     car.visible=false;group.add(car);slot.car=car;
+   });
+   return slot;
+ });
  const arches=arcade(group,probe,darkness),glass=glazing(group),layer=streetLayer(group,rows,cars);
  function detail(fx,fz,a,id,floors,facade){
    const s=Math.sin(a),c=Math.cos(a);
@@ -264,6 +280,11 @@ export function marketBlock(parent,solids){
  return {detail,arcade:(...args)=>arches.facade(...args,glass),flush(){glass.flush();arches.flush()},update(cam,night,roof,bake){
    group.visible=!roof;darkness.value=Number(night);arches.lighting(night);
    if(!roof)drawTrees(cam,night,bake);
+   for(const {car,shell,geometry,o} of fleet)if(car){
+     shell.visible=bake;
+     car.visible=!bake;
+     if(!bake)detailLevel(geometry,Math.hypot(cam.position.x-o.x,cam.position.z-o.z),11,26);
+   }
    layer.opacity=night?.42:1;
  }};
 }
@@ -409,7 +430,7 @@ function wagon(parent,o,finish){
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
  g.setAttribute('glazing',new T.Float32BufferAttribute(glass,1));
  const mesh=new T.Mesh(g,finish);mesh.name='Market car';mesh.rotation.y=sedan?pi:0;
- mesh.position.set(o.x,0,o.z);parent.add(mesh);
+ mesh.position.set(o.x,0,o.z);parent.add(mesh);return mesh;
 }
 
 // Plywood riding surface with a galvanized lip and a worn painted route.

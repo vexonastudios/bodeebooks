@@ -1,3 +1,5 @@
+import {requestModel} from './street-models.js';
+import {pedestrian} from './walker-rig.js';
 import * as T from './vendor/three.module.min.js';
 import {contactShadow} from './race-art.js';
 import {footpaths,pavement} from './district.js';
@@ -13,7 +15,14 @@ const residents=[
  [0x201f1c,0x844832,0xa1b5b9,0x544135]
 ];
 export const marketWalker=i=>i===1||i===4||i>=12;
-export function crowd(parent){
+export function crowd(parent,load=requestModel){
+ const rigs=[];
+ const keys=['linen','bucket','varsity','green','ochre','flatcap'];
+ // Prioritize the two walkers near the intersection.
+ for(const j of [2,4,0,3,5,1])load(keys[j],source=>{
+   const rig=pedestrian(keys[j],source);
+   rig.mesh.visible=false;parent.add(rig.mesh);rigs[j]=rig;
+ });
  const list=footpaths.map((_,i)=>i).filter(marketWalker);
  const fabric=new T.MeshLambertMaterial();
  // Radii along the cuff, elbow, shoulder and the hem, waist, chest and collar.
@@ -53,17 +62,31 @@ export function crowd(parent){
      const {x,z,facing,stride}=person;
      const d=Math.hypot(x-cam.position.x,z-cam.position.z);
      bounds.center.set(x,.92,z);
-     if(d>48||!frustum.intersectsSphere(bounds))continue;
+     const rig=rigs[j];
+     if(d>48||!frustum.intersectsSphere(bounds)){
+       if(rig)rig.mesh.visible=false;
+       continue;
+     }
      const [hair,skin,shirt,trousers]=residents[j],shoe=0x332c27;
      const step=Math.sin(stride),bounce=.021*Math.cos(stride*2),hip=.873+bounce;
      const scale=[.97,1.02,1,.95,.98,1.03][j];
      const height=pavement(x,z);
-     shade.position.set(x+.12,height+.047,z-.085);shade.scale.set(.64,.48,1);shade.updateMatrix();
+     shade.rotation.z=0;shade.position.set(x+.12,height+.047,z-.085);shade.scale.set(.64,.48,1);shade.updateMatrix();
      shadows.setMatrixAt(shadows.count++,shade.matrix);
      const turn=Math.min(1,Math.max(0,((path.span||12)-Math.abs(z-path.center))/.18));
      local.position.set(x,height,z);local.scale.setScalar(scale);
      local.rotation.y=(facing<0?Math.PI:0)*turn+(1-turn)*Math.PI*.5;
      local.updateMatrix();
+     if(rig){
+       rig.pose(x,height,z,local.rotation.y,stride,d,turn);
+       if(d<18)for(const {s,offset} of rig.feet){
+         // The skin pose and contact patches use the same forward displacement.
+         shade.position.set(s*.09,.054,offset).applyMatrix4(local.matrix);
+         shade.scale.set(.145,.207,1);shade.rotation.z=-local.rotation.y;
+         shade.updateMatrix();shadows.setMatrixAt(shadows.count++,shade.matrix);
+       }
+       continue;
+     }
      const lean=.017*Math.cos(stride),close=d<18;
      part(trousers,0,hip,.002,.166,.129,.119);
      part(shirt,lean,hip+.286,.016,j%2?.193:.217,.266,.139,.046,jackets);
@@ -134,6 +157,7 @@ export function crowd(parent){
        }
      }
    }
+   for(const mesh of batches)mesh.visible=mesh.count>0;
    for(const mesh of batches)if(mesh.count){
      mesh.instanceMatrix.needsUpdate=true;
      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
