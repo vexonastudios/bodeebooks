@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run build:with-bikes --",
+    "build:with-bikes": "npm run check:bikes && node --test tests/bodee-bikes-release.test.mjs && next build",
+    "check:bikes": "node scripts/check-bodee-bikes.cjs",
     "start": "next start",
     "lint": "eslint",
     "test:guard-account": "node --test tests/guard-account.test.mjs"

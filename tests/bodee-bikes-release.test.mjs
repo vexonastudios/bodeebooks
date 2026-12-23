@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { check } from '../scripts/check-bodee-bikes.cjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const bundle = 'public/play/bodee-bikes';
+
+test('a deployment archive without Git still rejects a stale race client or a missing profile route', t => {
+  const site = mkdtempSync(join(tmpdir(), 'bikes-archive-'));
+  t.after(() => rmSync(site, { recursive: true, force: true }));
+  for (const file of [bundle, 'app/play/family-bikes/page.tsx', 'app/play/FamilyGameProfile.tsx',
+    'app/api/family-game-profile/route.ts', 'public/guard-admin/cloud-games-ui.js']) {
+    cpSync(join(root, file), join(site, file), { recursive: true });
+  }
+  const net = join(site, bundle, 'guard-net.js');
+  const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
+  writeFileSync(net, current);
+  assert.ok(check({ site }) > 0);
+  writeFileSync(net, 'export function guardNet() {}');
+  assert.throws(() => check({ site }), /Unreviewed Bodee Bikes/);
+  writeFileSync(net, current);
+  rmSync(join(site, 'app/api/family-game-profile/route.ts'));
+  assert.throws(() => check({ site }), /route.ts/);
+});
+
+// Exercise the actual website export without a browser, child account or network.
+for (const action of ['create', 'join', 'resume']) {
+  test('managed race automatically sends ' + action + ' after the signed directory responds', async t => {
+    const js = readFileSync(join(root, bundle, 'guard-net.js')).toString('base64');
+    const { guardNet } = await import('data:text/javascript;base64,' + js);
+    const sent = [], notices = [], frame = new EventTarget();
+    frame.document = { getElementById: () => ({}) };
+    frame.parent = { postMessage: msg => notices.push(msg.type) };
+    const socket = { readyState: 1, send: msg => sent.push(JSON.parse(msg)), close() {} };
+    const net = guardNet('wss://fixture.invalid', { reset() {} }, () => socket, frame);
+    t.after(() => net.disconnect());
+    assert.deepEqual(notices, ['bikes-ready']);
+    const pass = Buffer.from(JSON.stringify({ family: 'a'.repeat(32) })).toString('base64url') + '.fixture';
+    const grant = source => frame.dispatchEvent(Object.assign(new Event('message'), { source, data: { type: 'bikes-pass', pass } }));
+    grant({});
+    assert.equal(socket.onopen, undefined);
+    grant(frame.parent);
+    socket.onopen();
+    const directory = session => socket.onmessage({ data: JSON.stringify({ type: 'directory', session, name: 'Test', host: 'Host' }) });
+    directory('busy');
+    assert.deepEqual(sent, [{ type: 'auth', pass }]);
+    directory(action);
+    directory(action);
+    assert.deepEqual(sent.slice(1), [{ type: action }]);
+  });
+}

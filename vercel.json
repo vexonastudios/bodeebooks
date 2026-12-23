@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "main": false,
-      "codex/release-310": false
+      "codex/release-310": false,
+      "codex/bikes-auto-entry": false
     }
   },
   "redirects": [
