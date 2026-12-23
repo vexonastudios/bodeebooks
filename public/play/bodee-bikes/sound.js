@@ -93,7 +93,13 @@ export function makeSound(){
      note(1380,.20,.10,'triangle',0,650);note(2300,.14,.15,'noise');
    }
    if(last?.split<r.checkpoint)cue('split');
-   if((r.crash>0&&!last?.crash)||last?.faults<r.faults||last?.falls<r.falls)cue('hit');
+   if((r.crash>0&&!last?.crash)||last?.faults<r.faults||last?.falls<r.falls){
+     cue('hit');
+     if(r.bail)for(let i=0;i<4;i++){
+       note(1250+i*196,.073,.13/(1+i),'triangle',.075+i*.062,680);
+       note(1840,.05,.14/(1+i),'noise',.08+i*.062);
+     }
+   }
    return {air:r.air,grind:!!r.grind,split:r.checkpoint,crash:r.crash>0,faults:r.faults,falls:r.falls};
  }
  function update(r,{active=true,dirt=false,street=false,pedal=true,braking=false,clock,finish=false,second=null}={}){

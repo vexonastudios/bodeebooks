@@ -2,7 +2,7 @@ import {launchAt,returnArc,railHeight,rails,rideRail,deck,inPark} from './park.j
 import {nearby, createWalkers, walk, traffic, trafficX, groundAt, ramps, rampLocal, bikes} from './district.js';
 export {groundAt, ramps, lots} from './district.js';
 import {clamp, follow} from './presentation.js';
-import {launchTricks,advanceTricks,landTricks} from './stunts.js';
+import {clearStunts,launchTricks,advanceTricks,landTricks} from './stunts.js';
 const TAU=Math.PI*2;
 export function createState(){
  return {x:0,z:-69,a:0,speed:0,y:0,vy:0,air:false,timeAir:0,peak:0,spin:0,score:0,trick:'',pitch:0,crash:0,jumpWas:false,jumps:0,
@@ -16,6 +16,12 @@ function contact(s,o,x,z,radius,cx=o.x){
  if(u<=0||v<=0)return;
  return u<v?[Math.sign(dx)||1,0,u]:[0,Math.sign(dz)||1,v];
 }
+export const recoveryTime=.72;
+function wipeout(s,nx=0,nz=0){
+ s.bail={nx,nz,side:Math.sign(nx*Math.cos(s.a)-nz*Math.sin(s.a))||1};
+ s.crash=recoveryTime;s.speed=0;s.lift=0;s.skid=0;
+ clearStunts(s);
+}
 function resolve(s,hit,person=false){
  const [nx,nz,depth]=hit;
  s.x+=nx*(depth+.0001);s.z+=nz*(depth+.0001);
@@ -23,6 +29,9 @@ function resolve(s,hit,person=false){
  if(into<=0)return;
  if(into>.78){
    if(s.speed>3){s.impacts++;s.trick=person?'Pedestrian • steer around':'Bump • steer away';s.crash=.16}
+   if(!person&&s.speed*into>=8){
+     wipeout(s,nx,nz);s.trick='Steer away and pedal';
+   }
    s.speed=0;
  }else{
    s.speed*=Math.sqrt(1-into*into);
@@ -81,7 +90,7 @@ function collide(s){
 function advance(s,k,d){
  s.clock+=d;
  walk(s.people,s,d);
- const jump=k.jump&&!s.jumpWas;s.jumpWas=!!k.jump;
+ const jump=k.jump&&!s.jumpWas&&!s.bail;s.jumpWas=!!k.jump;
  const spec=bikes[s.bike],turn=+!!k.left-+!!k.right;
  s.turn=follow(s.turn,turn,d,turn?14:19);
  s.braking=!!k.brake&&s.speed>1&&!s.air;
@@ -89,7 +98,14 @@ function advance(s,k,d){
  s.stand=follow(s.stand,k.stand||s.air?1:0,d,8);
  s.lift=follow(s.lift,k.wheelie&&!k.brake&&!s.air&&s.speed>2?1:0,d,6);
  s.crash=Math.max(0,s.crash-d);
+ if(!s.crash)s.bail=null;
  const oldZ=s.z,old=groundAt(s.x,s.z);
+ // Roll back along the contact normal in small, collision-checked steps.
+ // The player can turn the bars during recovery.
+ if(s.bail&&!s.air&&s.crash<.40&&s.crash>.04){
+   const recoil=3.5*d*Math.sin(Math.PI*(s.crash-.04)/.36);
+   s.x+=s.bail.nx*recoil;s.z+=s.bail.nz*recoil;
+ }
  if(!s.air){
    const power=k.go&&!k.brake&&!s.crash?(9.75+2*s.stand)*spec.drive:0;
    s.speed=clamp(s.speed+(power-.44-.064*s.speed-.004*s.speed*s.speed-1.15*s.lift-(k.brake?17:0))*d,0,19+s.stand);
@@ -116,7 +132,7 @@ function advance(s,k,d){
    s.airBase=inPark(s)?Math.min(s.y,deck):0;
    s.vy=parkLaunch?parkLaunch.vy:launch?4+s.speed*.25+old.r.h*.35:jump?(5.3+s.speed*.055)*spec.hop:0;
    s.trick='';s.jumps++;
-   if(parkLaunch?.vert)s.vert={x:s.x,z:s.z,a:s.a,duration:2*s.vy/15-d};
+   if(parkLaunch?.vert)s.vert={pocket:parkLaunch.pocket,x:s.x,z:s.z,a:s.a,duration:2*s.vy/15-d};
    launchTricks(s,15,parkLaunch?deck:launch?0:null);
  }
  if(s.air){
@@ -127,7 +143,13 @@ function advance(s,k,d){
      if(s.vert){s.timeAir=s.vert.duration;returnArc(s);s.vert=null}
      const angle=Math.abs(s.spin),spins=Math.round(angle/TAU);
      const stunt=landTricks(s,spins);
-     if(stunt.failed||angle>1.7&&Math.abs(angle-spins*TAU)>1.18){s.trick='Sketchy landing';s.speed*=.28;s.crash=.25;s.impacts++}
+     if(stunt.failed||angle>1.7&&Math.abs(angle-spins*TAU)>1.18){
+       if(!s.bail){
+         s.trick='Sketchy landing';s.impacts++;
+         if(s.speed>=8)wipeout(s);
+         else{s.speed*=.28;s.crash=.25}
+       }
+     }
      else{
        const p=Math.round(35+s.timeAir*100+Math.max(0,s.peak-s.airBase)*16+spins*250+stunt.bonus);
        if(s.jam&&((!s.fromRamp&&!stunt.bonus)||s.speed<3))s.trick='Ride a ramp or add a trick';

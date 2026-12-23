@@ -222,11 +222,6 @@ export function buildCity(scene){
  b(37,17.3,107,2.86,.36,2.86,ink,0,'pole');
  b(37,18.56,107,1.75,2.4,1.75,0xffcf82,0,'pole','light');
  b(37,20.91,107,2.45,2.45,2.45,0x9e3927,0,'cap');
- // Pennants over the farmers' market.
- for(const z of [-61,-57.5]){
-   b(0,6.3,z,21,.039,.04,ink);
-   for(let i=-13;i<=13;i++)b(i*.74,5.99,z,.27,.65,.27,[0xe75439,0xffbc33,0x139584][(i+15)%3],0,'cap','',PI);
- }
  for(const {x,z,w,d,h,n} of skyline){
    b(x,h*.5-3,z,w,h,d,0x687489);b(x,h-2.5,z,9,2.4,11,0x576678);
    for(let j=2;j<h-4;j+=3)b(x,j,z,w+.16,.98,d+.16,0x465467);

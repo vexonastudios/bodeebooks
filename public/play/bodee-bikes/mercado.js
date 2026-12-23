@@ -1,3 +1,4 @@
+import {shopWindows} from './shopfront.js';
 import * as T from './vendor/three.module.min.js';
 
 // Four corner properties around Juniper and Market. All of the trim at
@@ -46,8 +47,8 @@ function artwork(){
    rect('#896346',x+47,264,6,376);rect('#766047',x,251,60,17);
  }
  rect('#52331e',60,244,392,32);rect('#cf9b53',60,246,392,3);
- for(let x=60;x<=442;x+=96)rect('#342822',x,276,9,364);
- for(const y of [385,490,592])rect('#37261d',60,y,392,8);
+ for(const x of [61,252,442])rect('#342822',x,276,8,364);
+ for(const y of [354,592])rect('#37261d',60,y,392,8);
  for(let x=0;x<512;x+=64){
    rect('#173f56',x,603,64,37);rect('#cfab52',x,603,64,3);
    arc(x+32,622,12,'#e8dbb9',6);arc(x+32,622,4,'#d59637',7);
@@ -84,7 +85,65 @@ function artwork(){
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
 }
 
-export function arcade(parent){
+// Cut-paper banners and the suspended bulbs share a cutout texture. The
+// slight dip of the cable leaves the traffic lights and takeoff in view.
+function garland(parent){
+ const c=document.createElement('canvas');c.width=1024;c.height=256;
+ const g=c.getContext('2d');
+ for(let i=0;i<5;i++){
+   const x=i*204;
+   g.fillStyle='#302525';g.fillRect(x,0,204,5);
+   g.fillStyle=['#dc4a24','#00a99c','#f2a21d','#b43147','#157391'][i];
+   g.fillRect(x+9,3,156,108);
+   for(let j=0;j<6;j++){g.beginPath();g.arc(x+22+j*26,110,13,0,Math.PI);g.fill()}
+   g.globalCompositeOperation='destination-out';
+   const cut=(u,v,w,h=w,a=0)=>{g.beginPath();g.ellipse(x+u,v,w,h,a,0,Math.PI*2);g.fill()};
+   for(let j=0;j<6;j++){cut(22+j*26,110,5);cut(22+j*26,17,5)}
+   for(const u of [35,87,139]){
+     const r=u===87?22:12;
+     for(let j=0;j<8;j++){
+       const a=j*Math.PI/4;
+       cut(u+r*Math.cos(a),62+r*Math.sin(a),r*.55,r*.22,a);
+     }
+     cut(u,62,r*.34);
+   }
+   g.globalCompositeOperation='source-over';
+   g.fillStyle='#25211f';g.fillRect(x+181,3,9,23);
+   g.fillStyle='#fff0af';g.beginPath();g.arc(x+185,34,10,0,Math.PI*2);g.fill();
+ }
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const pos=[],uv=[],idx=[];
+ for(const z of [-60.4,-54.3]){
+   for(let j=-10;j<10;j++){
+     const k=pos.length/3;
+     for(const [u,v] of [[0,1],[1,1],[1,0],[0,0]]){
+       const x=(j+u)*1.06;
+       pos.push(x,5.33+x*x*.008-.675*v,z+v*.072*Math.sin(j*.81+z));
+       uv.push(((j+10)%5+u)*204/1024,1-v*.496);
+     }
+     idx.push(k,k+1,k+2,k,k+2,k+3);
+   }
+ }
+ const geo=new T.BufferGeometry();geo.setIndex(idx);
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.5,toneMapped:false});
+ parent.add(new T.Mesh(geo,mat));return mat;
+}
+
+export function arcade(parent,probe,night){
+ const flags=garland(parent);
+ const halos=[],shine=[],faces=[];
+ function light(x,y,z,angle,w,h,ground=false){
+   const k=halos.length/3,s=Math.sin(angle),c=Math.cos(angle);
+   for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+     const d=ground?v*h:0;
+     halos.push(x+c*u*w+s*d,y+(ground?0:v*h),z-s*u*w+c*d);
+     shine.push(.5+.5*u,.5+.5*v);
+   }
+   faces.push(k,k+1,k+2,k,k+2,k+3);
+ }
+ const windows=shopWindows(parent,probe,night);
  const p=[],uv=[],idx=[];
  function facade(fx,fz,a,id,floors,box,glass){
    const s=Math.sin(a),c=Math.cos(a),which=[...properties.keys()].indexOf(id);
@@ -102,7 +161,8 @@ export function arcade(parent){
    // Recess the glass behind the arch and place projecting capitals on the piers.
    for(let j=-2;j<=2;j++){
      const u=2.62*j;
-     pane((id+j+8)%8,u,1.69,.032,2.54,3.04);
+     windows.add(fx+u*c,fz-u*s,a,which,j);
+     light(fx+u*c+.46*s,.161,fz-u*s+.46*c,a,2.2,1.74,true);
      face(u,1.725,.225,2.62,3.2,2,1,508,638);
      for(const edge of [-1,1]){
        box(u+edge*1.04,1.14,.128,.087,2.04,.21,dark);
@@ -131,6 +191,7 @@ export function arcade(parent){
      box(u,4.99,1.11,.052,1.16,.052,dark);
      box(u,2.38,.25,.127,.35,.19,0x392f26);
      box(u,2.38,.315,.099,.225,.081,0xffca76);
+     light(fx+u*c+.37*s,2.38,fz-u*s+.37*c,a,.65,.89);
    }
    box(0,3.61,.13,13.56,.55,.28,0x8b5e47);
    box(0,4.31,.57,13.6,.21,1.17,band);box(0,5.486,1.118,13.45,.066,.083,dark);
@@ -145,7 +206,19 @@ export function arcade(parent){
      for(const h of [5.96,9.95])box(-5.42,h,.27,.135,.18,.61,dark);
    }
  }
- return {facade,flush(){
+ const lamp=new T.MeshBasicMaterial({color:0xffb853,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false});
+ return {facade,lighting(dark){
+   lamp.opacity=dark?.69:.105;
+   flags.color.setHex(dark?0xa99ac3:0xffffff);
+ },flush(){
+   const cv=document.createElement('canvas');cv.width=cv.height=128;
+   const ctx=cv.getContext('2d'),pool=ctx.createRadialGradient(64,64,0,64,64,64);
+   for(const [d,c] of [[0,'#fff'],[.14,'#ffeeb989'],[.46,'#ffd79a49'],[1,'#ffc26400']])pool.addColorStop(d,c);
+   ctx.fillStyle=pool;ctx.fillRect(0,0,128,128);lamp.map=new T.CanvasTexture(cv);
+   const lit=new T.BufferGeometry();
+   lit.setAttribute('position',new T.Float32BufferAttribute(halos,3));lit.setAttribute('uv',new T.Float32BufferAttribute(shine,2));
+   lit.setIndex(faces);parent.add(new T.Mesh(lit,lamp));
+   windows.flush();
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
    g.setIndex(idx);g.computeVertexNormals();

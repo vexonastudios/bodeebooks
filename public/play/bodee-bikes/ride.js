@@ -1,4 +1,4 @@
-import {lines,deck,standings,inPark} from './park.js';
+import {lines,deck,standings,inPark,currentPocket,deckExit} from './park.js';
 import {makePark} from './park-view.js';
 import {nickname} from './rider-name.js';
 import {bindName} from './rider-name.js';
@@ -14,7 +14,7 @@ import {switchView,viewLabel} from './presentation.js';
 import {makeBike} from './bmx-model.js';
 import {surface,contactShadow,makeSky,courseLighting} from './race-art.js';
 import * as T from './vendor/three.module.min.js';
-import {ramps,createState,step,groundAt} from './physics.js';
+import {ramps,createState,step,groundAt,recoveryTime} from './physics.js';
 import {roofs,vents,finish,roofAt,makeRoof,roofStep} from './rooftop.js';
 import {JumpTape, cameraSettings, ease, follow, replaySpeed, samplePose, viewNames, helmetViewIndex, helmetFraming} from './presentation.js';
 const $=id=>document.getElementById(id), stage=$('stage'), play=$('play');
@@ -73,6 +73,21 @@ function bakeMarket(){
    if(o.isMesh&&(!o.material.transparent||o.material.alphaTest))o.castShadow=true;
  });
  gfx.render(scene,pass);
+ // Reuse the packed static geometry for a single local environment probe.
+ // The cars are excluded, and the texture is bound only after all six sides.
+ const district=scene.getObjectByName('Static streets');
+ const market=district.getObjectByName('Juniper architecture');
+ const hidden=[];
+ for(const o of [...scene.children,...market.children]){
+   if(!o.visible||o===district||o===sky||o.isLight||o===sun.target)continue;
+   if(o.parent===scene||o.name==='Market car'){hidden.push(o);o.visible=false}
+ }
+ const target=new T.WebGLCubeRenderTarget(mapSize/8,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});
+ const capture=new T.CubeCamera(.18,130,target);
+ capture.position.set(-3.8,1.3,-63.3);sky.position.copy(capture.position);
+ capture.update(gfx,scene);
+ market.userData.probe.value=target.texture;
+ for(const o of hidden)o.visible=true;
 }
 scene.add(sun.target);
 let night=false,mode='street';
@@ -80,8 +95,9 @@ function lighting(){
  courseLighting(scene,sky,hemi,sun,night?'harbor':'canal',night?
   {sky:0x253159,fog:0x304162,sun:0xb0caff}:{sky:0xcaddf0,fog:0xb4c7db,sun:0xffebcc});
  if(!night){
-   sky.material.uniforms.top.value.setHex(0x2f79be);
-   sun.position.set(-60,75,54);hemi.intensity=1.97;sun.intensity=2.7;
+   sky.material.uniforms.top.value.setHex(0x1767b2);
+   hemi.color.setHex(0xc8deff);hemi.groundColor.setHex(0x9a7456);sun.color.setHex(0xffdeb2);
+   sun.position.set(-64,62,50);hemi.intensity=1.87;sun.intensity=3.42;
  }
  sun.target.position.copy(shadowCenter);sun.position.add(shadowCenter);
  sun.shadow.intensity=night||mode==='roof'?0:.87;
@@ -206,6 +222,7 @@ function startReplay(){
 }
 $('view').addEventListener('click',()=>setView(switchView(view)));
 $('replay').addEventListener('click',startReplay);$('finishReplay').addEventListener('click',startReplay);$('exitReplay').addEventListener('click',endReplay);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function livePose(s,d){
  const onRamp=mode==='roof'?roofAt(s.x,s.z)?.ramp:groundAt(s.x,s.z).r;
  if(wasAir&&!s.air)landing=1;
@@ -215,12 +232,15 @@ function livePose(s,d){
  tuck=follow(tuck,s.air?ease(0,.22,s.timeAir)*(.37+.63*ease(-7,-.3,s.vy)):onRamp?.36:0,d,10);
  compression=follow(compression,landing,d,25);
  const turn=s.turn??(+!!keys.left-+!!keys.right);
- roll=follow(roll,turn*.29*Math.min(1,s.speed/5)+(s.crash>0?.24:0),d,9);
+ const fall=s.bail&&!reduced.matches?Math.sin(Math.PI*(s.crash/recoveryTime)**2):0;
+ const side=fall*(s.bail?.side||1);
+ const helmet=view===helmetViewIndex;
+ roll=follow(roll,turn*.29*Math.min(1,s.speed/5)+(s.bail?side*(helmet?.24:1.17):s.crash>0?.24:0),d,16);
  steer=follow(steer,turn*(s.air?.12:.43/(1+s.speed*.10)),d,15);
  wheel+=s.speed*d/.319;
  if(keys.go&&!s.air&&s.speed>.08)crank+=Math.min(9,2.5+s.speed*.35)*d;
  const stunt=trickPose(s);
- return {...stunt,x:s.x,y:s.y,z:s.z,a:s.a+(s.skid||0)*.22,stand:s.stand??.62,airSpin:s.air?s.spin:settledSpin,pitch:s.pitch,steer,crank,wheel,tuck:Math.max(tuck,stunt.curl*.97),compression,roll,speed:s.speed};
+ return {...stunt,x:s.x,y:s.y,z:s.z,a:s.a+(s.skid||0)*.22,stand:s.stand??.62,airSpin:s.air?s.spin:settledSpin,pitch:s.pitch-.095*fall,steer:steer+side*.54,crank,wheel,tuck:Math.max(fall,tuck,stunt.curl*.97),compression:Math.max(fall,compression),roll,speed:s.speed};
 }
 function clearCamera(p){
  if(mode!=='street')return;
@@ -280,11 +300,12 @@ function start(route='street'){
  $('intro').hidden=true;$('race').hidden=mode!=='roof';started=true;reset();document.activeElement?.blur();
 }
 function reset(){
+ $('impact').hidden=true;
  endReplay();clear();tape.reset();refreshReplay();wasAir=false;settledSpin=0;landing=roll=steer=tuck=compression=wheel=crank=0;
  state=mode==='roof'?makeRoof():createState();state.bike=bikeIndex;parked=false;camReady=false;flash=0;shown='';lastRespawn=0;acc=0;$('feedback').textContent='';$('finishPanel').hidden=true;
 }
 function choose(){
- jam=null;
+ $('impact').hidden=true;jam=null;
  $('game').classList.add('atHome');
  $('dock').hidden=true;
  endReplay();started=false;camReady=false;clear();$('finishPanel').hidden=true;$('intro').hidden=false;$('race').hidden=true;
@@ -309,6 +330,7 @@ addEventListener('keydown',e=>{
    selectStunt(stuntButtons[Number(e.code.at(-1))-1]);return;
  }
  if(!e.repeat&&replayTime===null&&!state.done){
+   if(e.code==='KeyG'&&mode==='street'){leavePocket();return}
    if(e.code==='KeyM'&&mode==='street'){panel('travel');return}
    if(e.code==='KeyP'&&mode==='street'){startPhoto();return}
    if(e.code==='KeyT'&&mode==='street'){changeTime();return}
@@ -339,7 +361,7 @@ const tips=[
  'Tap Backflip before the ramp. Add a barspin in the air. Tap Retry for another go.',
  'Hold Pedal to air both walls. Release it at the lip to ride out.',
  'Ride straight onto the orange rails. Hop off early for a barspin.',
- 'Hold Pedal to air the rim. Steer on the way down to carve a different line.',
+ 'Follow the green EXIT arrows to ride out. Tap Exit bowl or press G for the deck. Hold Pedal on the other walls for tricks.',
  'Ride toward the city and flip over the gap. Release Pedal after landing.',
  'Hold Pedal to go back and forth. Queue a trick before each lip.'
 ];
@@ -400,8 +422,23 @@ function finishJam(){
  try{localStorage.setItem(scoresKey,JSON.stringify(results))}catch{result+=' · Session only'}
  jam=null;state.jam=false;state.score=0;audio.cue('finish');panel('session');
 }
+function leavePocket(){
+ if(!started||jam&&!jam.ticks||guide.open||photo||replayTime!==null||mode!=='street')return;
+ const p=deckExit(state);
+ if(!p)return;
+ const {score,people,clock}=state;
+ reset();Object.assign(state,p,{score,people,clock,jam:!!jam,trick:'Back on deck'});
+}
+$('leavePocket').onclick=leavePocket;
 function pierUI(){
  const here=mode==='street'&&inPark(state);
+ const pocket=here&&currentPocket(state);
+ const exit=$('leavePocket');
+ if(exit.hidden===!!pocket)exit.hidden=!pocket;
+ if(pocket){
+   const label=pocket.pipe?'Exit pipe':'Exit bowl';
+   if(exit.textContent!==label)exit.textContent=label;
+ }
  if($('pierTools').hidden===here)$('pierTools').hidden=!here;
  const title=jam?'Jam · '+Math.ceil(60-jam.ticks/120)+'s':'Park · 60s Jam';
  if($('parkMenu').textContent!==title){
@@ -540,6 +577,9 @@ function frame(t){
    flash=Math.max(0,flash-d);$('feedback').style.opacity=Math.min(1,flash*2.4);
  }
  const s=state, clip=replayTime!==null?tape.clip:null;
+ const down=started&&!paused&&!clip&&!!s.bail;
+ if($('impact').hidden===down)$('impact').hidden=!down;
+ if(down)$('impact').style.opacity=reduced.matches?1:Math.min(1,s.crash*5);
  let pose;
  if(clip){
    replayTime+=d*replaySpeed;

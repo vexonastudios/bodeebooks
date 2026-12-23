@@ -1,11 +1,11 @@
 import * as T from './vendor/three.module.min.js';
 import {kit,lettering} from './streetscape.js';
-import {parkGround,deck,fences,rails,pockets,jumps,railHeight} from './park.js';
+import {parkGround,deck,fences,rails,pockets,jumps,railHeight,exitAngle,exitWidth} from './park.js';
 
 const dark='#19394b',mint='#69eac3',sun='#ffb735',cream='#fff5cf',red='#ec5739';
 function paintDeck(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=2048;
- const c=canvas.getContext('2d');c.scale(-25.6,25.6);c.translate(-40,-114);
+ const c=canvas.getContext('2d');c.scale(25.6,25.6);c.translate(40,-114);
  const fill=(color,x,z,w,d)=>{c.fillStyle=color;c.fillRect(x-w/2,z-d/2,w,d)};
  function label(text,x,z,size,color){
    c.save();c.translate(x,z);c.scale(-1,-1);c.fillStyle=color;c.textAlign='center';
@@ -26,9 +26,21 @@ function paintDeck(){
      c.fill();
    }
    for(const [size,col] of [[-1.15,color],[-.47,cream],[-.26,dark],[0,'#607986'],[.16,cream],[.34,color],[1,color],[1.14,cream],[1.24,color],[2,'#abbabd'],[3.5,'#b4c2c1'],[4,'#c2cecc']])ring(size,col);
+   for(const dir of [-1,1])for(const side of [-1,1])fill(cream,p.x+side*2.8,p.z+dir*5,.12,6);
+   if(!p.pipe){
+     c.save();c.translate(p.x,p.z);c.rotate(-Math.sign(p.x)*exitAngle);
+     const lip=p.r+1.1,wide=lip*Math.tan(exitWidth);
+     c.fillStyle='#056953';c.beginPath();
+     c.moveTo(-1.12,-3);c.lineTo(-wide,-lip);c.lineTo(wide,-lip);c.lineTo(1.12,-3);c.fill();
+     for(let i=4;i<p.r-4.1;i+=2.15){
+       c.fillStyle='#ceff88';c.beginPath();
+       for(const [x,y] of [[-1.24,0],[0,-.91],[1.24,0],[1.24,-.62],[0,-1.53],[-1.24,-.62]])c.lineTo(x,-i+y);
+       c.fill();
+     }
+     c.rotate(Math.PI);label('EXIT',0,p.r-2,1.44,cream);c.restore();
+   }
    fill(dark,p.x,p.z,7.2,2.3);
    label(p.pipe?'PIPE  //  '+(p.x<0?'01':'02'):'BOWL  //  '+(p.x<0?'03':'04'),p.x,p.z-.45,1.1,cream);
-   for(const dir of [-1,1])for(const side of [-1,1])fill(cream,p.x+side*2.8,p.z+dir*5,.12,6);
  }
  for(const j of jumps){
    c.save();c.translate(0,j.z);if(j.dir<0)c.rotate(Math.PI);

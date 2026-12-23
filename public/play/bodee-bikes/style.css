@@ -176,3 +176,7 @@
  .helmet #stunts{bottom:16px;left:24px;transform:none}
  .helmet #stunts button{background:#102329dc}
 }
+#pierTools #leavePocket{background:#caff79;color:#0c3333;white-space:nowrap}
+#impact{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 56%,#c652244a);color:#fff4d2}
+#impact b{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%) rotate(-5deg);background:#bb3e22;border:3px solid #fff0c7;border-radius:.22em;font:italic 1000 clamp(26px,5vw,58px)/1 system-ui;box-shadow:0 .12em #351f22;padding:.13em .42em .2em;letter-spacing:-.055em}
+@media(max-width:420px){#pierTools button{padding-inline:6px;font-size:12px}}

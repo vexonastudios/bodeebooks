@@ -50,6 +50,23 @@ export function parkGround(x,z){
  }
  return {h:deck};
 }
+// The painted run-out points diagonally into the open deck between the
+// bowls and the pipes. The middle of the bowl still supports repeating airs.
+export const exitAngle=.56,exitWidth=.31;
+export function rideOut(p,x,z){
+ if(p.pipe)return false;
+ const dx=(p.x-x)*Math.sign(p.x),dz=p.z-z;
+ return Math.abs(Math.atan2(dx,dz)-exitAngle)<=exitWidth;
+}
+export function currentPocket(s){
+ if(!inPark(s))return;
+ return parkGround(s.x,s.z).pocket||s.vert?.pocket;
+}
+export function deckExit(s){
+ const p=currentPocket(s);
+ if(!p)return;
+ return {x:p.x,z:p.z-p.r-3,a:Math.sign(p.x)*-Math.PI/2,y:deck};
+}
 export function launchAt(s,old,g,go,oldZ){
  if(old.bank&&oldZ<bankLip&&s.z>=bankLip&&Math.abs(s.x)<=11&&Math.cos(s.a)>.7&&s.speed>6){
    return {vy:9.8,base:deck+3.2,vert:true};
@@ -60,8 +77,8 @@ export function launchAt(s,old,g,go,oldZ){
      return {vy:6+s.speed*.28,base:deck};
    }
  }
- if(go&&old.pocket&&!g.pocket&&old.dist<.22&&s.speed>6){
-   return {vy:5+old.pocket.depth*.85+s.speed*.13,base:deck,vert:true};
+ if(go&&old.pocket&&!g.pocket&&old.dist<.22&&s.speed>6&&!rideOut(old.pocket,s.x,s.z)){
+   return {vy:5+old.pocket.depth*.85+s.speed*.13,base:deck,vert:true,pocket:old.pocket};
  }
 }
 // Let pedals carry a rider back into the same transition. The wheels

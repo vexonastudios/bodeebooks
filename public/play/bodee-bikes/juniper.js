@@ -236,9 +236,11 @@ export function marketBlock(parent,solids){
  const rows=solids.filter(o=>o.kind==='tree'&&onJuniper(o.x,o.z));
  const drawTrees=trees(group,rows);
  const cars=solids.filter(o=>o.kind==='car'&&onJuniper(o.x,o.z));
- const finish=carFinish();
+ const probe={value:null},darkness={value:0};
+ group.userData.probe=probe;
+ const finish=carFinish(probe,darkness);
  for(const o of cars)wagon(group,o,finish);
- const arches=arcade(group),glass=glazing(group),layer=streetLayer(group,rows,cars);
+ const arches=arcade(group,probe,darkness),glass=glazing(group),layer=streetLayer(group,rows,cars);
  function detail(fx,fz,a,id,floors,facade){
    const s=Math.sin(a),c=Math.cos(a);
    const pane=(i,u,y,t,w,h)=>glass.pane(i,fx+u*c+t*s,y,fz-u*s+t*c,w,h,a);
@@ -260,7 +262,7 @@ export function marketBlock(parent,solids){
    for(let i=0;i<20;i++)facade(i*.67-6.39,3.68+floors*2.85,.20,.28,.24,.38,0xbcb19e);
  }
  return {detail,arcade:(...args)=>arches.facade(...args,glass),flush(){glass.flush();arches.flush()},update(cam,night,roof,bake){
-   group.visible=!roof;
+   group.visible=!roof;darkness.value=Number(night);arches.lighting(night);
    if(!roof)drawTrees(cam,night,bake);
    layer.opacity=night?.42:1;
  }};
@@ -268,22 +270,26 @@ export function marketBlock(parent,solids){
 
 // A continuous set of body sections leaves the wheelbase and corners inside
 // the existing car footprint. All surfaces share one indexed mesh.
-function carFinish(){
- // Analytic skyline reflections on the side glass and windshield. No
- // extra camera, render target or environment texture for parked cars.
- const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.18,side:T.DoubleSide});
+function carFinish(probe,night){
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:.24,side:T.DoubleSide});
  mat.onBeforeCompile=shader=>{
-   shader.vertexShader='attribute float glazing; varying float glass;\n'+shader.vertexShader
-     .replace('#include <begin_vertex>','#include <begin_vertex>\n glass=glazing;');
-   shader.fragmentShader='varying float glass;\n'+shader.fragmentShader
+   Object.assign(shader.uniforms,{probe,night});
+   shader.vertexShader='attribute float glazing; varying float glass; varying vec3 localPos,panelBend;\n'+shader.vertexShader
+     .replace('#include <begin_vertex>','#include <begin_vertex>\n glass=glazing;localPos=position;panelBend=normalMatrix*vec3(.021*position.x,.24*position.y-.173,.043*position.z);');
+   shader.fragmentShader='uniform samplerCube probe;uniform float night;varying float glass;varying vec3 localPos,panelBend;\n'+shader.fragmentShader
      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+     vec3 view=normalize(vViewPosition);
+     float rim=pow(1.-abs(dot(view,normal)),3.);
+     vec3 panelNormal=normalize(normal+panelBend);
+     vec3 ray=inverseTransformDirection(reflect(-view,panelNormal),viewMatrix);
+     vec3 surroundings=textureCube(probe,ray,glass>.5?.35:1.45).rgb*(1.-night*.85);
      if(glass>.5){
-       vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-       float skyline=.34+.23*sin(floor(ray.x*12.+ray.z*7.));
-       float sky=smoothstep(skyline-.018,skyline+.018,ray.y);
-       float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.);
-       diffuseColor.rgb=mix(vec3(.011,.026,.038),vec3(.11,.21,.32),sky)
-         + rim*vec3(.18,.21,.23)+.024*step(.73,fract(12.*(ray.x+ray.z)))*(1.-sky);
+       diffuseColor.rgb=vec3(.009,.017,.026);
+       totalEmissiveRadiance+=surroundings*vec3(.47,.65,.78)*(.48+rim);
+     }else if(glass<-.5){
+       totalEmissiveRadiance+=diffuseColor.rgb*(.38+night*1.7);
+     }else if(localPos.y>.32&&glass>0.){
+       totalEmissiveRadiance+=surroundings*(.036+rim*.21);
      }`);
  };
  return mat;
@@ -299,19 +305,20 @@ function wagon(parent,o,finish){
    }
  };
  const trim=0x202630,steel=0x93999d,sedan=o.x>0;
- const paint=o.market?0x235782:sedan?(o.z< -30?0xaa3926:0xb8a88a):0x4b5c59;
+ const paint=o.market?0x1e5672:sedan?(o.z< -30?0xaa3926:0xb8a88a):0x4b5c59;
  // Height, half-width, tail and nose positions. Narrow shoulders at the roof.
  const rings=[
    [.17,.76,-1.98,1.96,0x19232b],[.29,.87,-2.06,2.08,0x17212b],
    [.39,.89,-2.11,2.12,0x516980],[.45,.89,-2.11,2.12,0x263548],
-   [.72,.88,-2.1,2.1,0x526f85],[.84,.865,-2.055,1.91,0x7895af],
+   [.72,.886,-2.1,2.1,0x526f85],[.84,.865,-2.055,1.91,0x7895af],
    [.91,.84,-1.99,1.17,0x293c55],[.948,.81,-1.94,1.1,trim],
-   [1.16,.76,-1.74,.78,0x30404e],[1.39,.67,-1.49,.35,0x678097],
-   [1.445,.65,-1.46,.29,trim],[1.49,.56,-1.32,.16,0x7d95ad]];
+   [1.16,.76,-1.74,.78,0x30404e],[1.39,.666,-1.49,.35,0x678097],
+   [1.445,.628,-1.46,.29,trim],[1.49,.56,-1.32,.16,0x7d95ad]];
  for(let i=2;i<rings.length;i++){
    if(sedan&&i>5)rings[i][2]+=[.42,.46,.42,.39,.38,.36][i-6];
    if(i!==7&&i!==10)rings[i][4]=new T.Color(paint).multiplyScalar([0,0,.72,.48,.94,1.7,.83,1,1,1,1,1.25][i]);
  }
+ // Crown the hood, rear haunches and roof around the central cabin.
  function ring([y,w,b,f]){
    return [[-w+.18,y,b],[w-.18,y,b],[w-.053,y,b+.053],[w,y,b+.19],[w,y,f-.23],[w-.098,y,f-.052],[w-.24,y,f],[-w+.24,y,f],[-w+.098,y,f-.052],[-w,y,f-.23],[-w,y,b+.19],[-w+.053,y,b+.053]];
  }
@@ -320,11 +327,21 @@ function wagon(parent,o,finish){
    for(let j=0;j<a.length;j++){
      const k=(j+1)%a.length;
      const low=i===8?0x16232c:rings[i-1][4],high=rings[i][4];
-     panel([a[j],a[k],b[k],b[j]],[low,low,high,high],(i===8||i===9)&&j%3===0);
+     const finish=(i===8||i===9)&&j%3===0?1:i>=2&&i<=6?.25:0;
+     if(j%3===0&&i>=3){
+       function mid(v,w){
+         const curve=j%6===0?0:(v[1]>.5&&v[1]<1.39?.011:0);
+         return [(v[0]+w[0])*.5+(j===3?curve:j===9?-curve:0),
+           v[1]+(j%6===0&&v[1]>.85&&v[1]<1.46?.019:0),(v[2]+w[2])*.5+(j===0?-curve:j===6?curve:0)];
+       }
+       const m=mid(a[j],a[k]),n=mid(b[j],b[k]);
+       panel([a[j],m,n,b[j]],[low,low,high,high],finish);
+       panel([m,a[k],b[k],n],[low,low,high,high],finish);
+     }else panel([a[j],a[k],b[k],b[j]],[low,low,high,high],finish);
    }
  }
  panel(ring(rings.at(-1)),rings.at(-1)[4]);
- const plate=(x,y,z,w,h,col)=>panel([[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]],col);
+ const plate=(x,y,z,w,h,col,lit=false)=>panel([[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]],col,lit?-1:0);
  for(const side of [-1,1]){
    for(const z of [-1.33,1.32]){
      const wheel=(u,r,t)=>[u*side,.342+Math.cos(t)*r,z+Math.sin(t)*r];
@@ -341,25 +358,40 @@ function wagon(parent,o,finish){
        panel([wheel(.92,.061,a),wheel(.92,.061,b),wheel(.92,0,a)],0xc6cacf);
      }
    }
+   // Belt seals and polished trim follow the glass instead of floating over it.
+   const edge=(w,y,z)=>[side*w,y,z],tail=sedan?-1.265:-1.718;
+   for(const [w,y,z,end,color] of [[.852,.919,tail,.94,steel],[.847,.937,tail,.92,trim],[.69,1.389,tail+.394,.156,trim]]){
+     panel([edge(w,y,z),edge(w,y,end),edge(w-.004,y+.018,end),edge(w-.004,y+.018,z)],color);
+   }
+   if(!sedan){
+     panel([edge(.514,1.48,-1.28),edge(.514,1.48,.13),edge(.516,1.535,.05),edge(.516,1.535,-1.19)],trim);
+     panel([edge(.518,1.535,-1.19),edge(.518,1.535,.05),edge(.518,1.553,.05),edge(.518,1.553,-1.19)],steel);
+   }
    for(const z of [sedan?-1.24:-1.71,-.91,-.21,.89]){
      const u=z>.7?.25:z< -1.2?(sedan?-.88:-1.27):z;
-     panel([[.849*side,.93,z],[.849*side,.93,z+.083],[.705*side,1.415,u+.09],[.705*side,1.415,u]],trim);
+     const mid=(u+z)*.5;
+     panel([edge(.846,.939,z),edge(.846,.939,z+.074),edge(.778,1.16,mid+.074),edge(.778,1.16,mid)],trim);
+     panel([edge(.778,1.16,mid),edge(.778,1.16,mid+.074),edge(.686,1.404,u+.09),edge(.686,1.404,u)],trim);
    }
    for(const z of [-.91,-.185,.90]){
      for(let i=3;i<=7;i++){
        const [y,w]=rings[i-1],[h,t]=rings[i];
-       panel([[side*(w+.004),y,z],[side*(w+.004),y,z+.014],[side*(t+.004),h,z+.014],[side*(t+.004),h,z]],trim);
+       panel([[side*(w+.014),y,z],[side*(w+.014),y,z+.014],[side*(t+.014),h,z+.014],[side*(t+.014),h,z]],trim);
      }
    }
    panel([[.899*side,.334,-.935],[.899*side,.334,.93],[.899*side,.37,.93],[.899*side,.37,-.935]],steel);
    for(const z of [-.86,-.12]){
-     panel([[.884*side,.764,z],[.884*side,.764,z+.2],[.88*side,.8,z+.2],[.88*side,.8,z]],steel);
+     panel([[.899*side,.764,z],[.899*side,.764,z+.2],[.895*side,.8,z+.2],[.895*side,.8,z]],steel);
    }
    panel([[.84*side,1,.68],[1*side,.98,.71],[.99*side,1.11,.75],[.82*side,1.09,.71]],paint);
-   plate(.56*side,.731,-2.105,.435,.168,0x500f19);plate(.56*side,.755,-2.11,.394,.062,0xe73821);
-   plate(.45*side,.687,-2.114,.18,.027,0xffba89);plate(.68*side,.31,-2.09,.22,.04,0xd2372b);
+   panel([edge(.887,.64,-1.93),edge(.887,.667,-1.65),edge(.867,.794,-1.73),edge(.876,.794,-1.928)],0x6b1013);
+   panel([edge(.892,.71,-1.93),edge(.892,.727,-1.7),edge(.884,.76,-1.73),edge(.884,.76,-1.921)],0xfb2a0e,-1);
+   panel([edge(.899,.653,1.56),edge(.892,.651,1.866),edge(.881,.746,1.861),edge(.889,.766,1.69)],steel);
+   panel([edge(.901,.684,1.64),edge(.899,.676,1.865),edge(.889,.704,1.865),edge(.892,.724,1.71)],0xffeabe,-1);
+   plate(.56*side,.731,-2.105,.435,.168,0x500f19);plate(.56*side,.755,-2.11,.394,.062,0xe73821,true);
+   plate(.45*side,.687,-2.114,.18,.027,0xffba89,true);plate(.68*side,.31,-2.09,.22,.04,0xd2372b);
    plate(.56*side,.713,2.108,.41,.147,trim);
-   plate(.55*side,.727,2.113,.367,.077,0xffebca);
+   plate(.55*side,.727,2.113,.367,.077,0xffebca,true);
    plate(.55*side,.409,2.123,.19,.042,0xfdf0de);
    plate(.698*side,.722,2.116,.049,.072,0xffad38);
    plate(.933*side,1.044,.676,.208,.119,trim);
@@ -376,7 +408,7 @@ function wagon(parent,o,finish){
  const g=new T.BufferGeometry();g.setIndex(indices);
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
  g.setAttribute('glazing',new T.Float32BufferAttribute(glass,1));
- const mesh=new T.Mesh(g,finish);mesh.rotation.y=sedan?pi:0;
+ const mesh=new T.Mesh(g,finish);mesh.name='Market car';mesh.rotation.y=sedan?pi:0;
  mesh.position.set(o.x,0,o.z);parent.add(mesh);
 }
 
