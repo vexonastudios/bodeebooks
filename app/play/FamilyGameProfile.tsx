@@ -138,7 +138,7 @@ export default function FamilyGameProfile({ game, timedLan = false }: { game: Ga
         <h2>Playing as {profile.name}</h2>
         <p className={styles.clock}>{stamp(profile.remainingSeconds)} <span>left today</span></p>
         <p>{stamp(profile.usedSeconds)} used · {profile.dailyMinutes} min daily allowance, plus any time you’ve earned.</p>
-        <p>Paintball and Tank Battle use the same time as Family Games in BodeeGuard.</p>
+        <p>Racing, Paintball and Tank Battle share your BodeeGuard Family Games time.</p>
         {!profile.allowed && <p className={styles.error}>{profile.reason}</p>}
         <button type="button" disabled={busy || !profile.allowed} onClick={start}>{busy ? "Opening…" : "Play →"}</button>
         {game !== "family-bikes" && timedLan && profile.allowed && <details className={styles.legacy}>

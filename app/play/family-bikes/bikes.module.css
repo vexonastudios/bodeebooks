@@ -1,0 +1,19 @@
+.field {
+  background: linear-gradient(90deg, #061e24 0%, #061e24eb 33%, #061e2433 80%), url('/play/bodee-bikes/canal.jpg') center / cover;
+  min-height: 90svh;
+  padding: clamp(36px, 6vw, 88px) 8vw;
+  color: #f5fff8;
+}
+.content { max-width: 480px; line-height: 1.45; }
+.badge { margin: 0 0 12px; color: #adffcf; letter-spacing: .08em; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+.content h1 { margin: 0; }
+.content h1 img { display: block; width: min(100%, 385px); height: auto; }
+.intro { margin: 16px 0 22px; font-size: 17px; }
+@media (max-width: 740px) {
+  .field {
+    background: linear-gradient(180deg, transparent 15vw, #061e24 52vw), url('/play/bodee-bikes/canal.jpg') center top / 100% auto no-repeat, #061e24;
+    padding: 45vw 16px 36px;
+  }
+  .content { margin: auto; }
+  .intro { margin: 12px 0 16px; font-size: 16px; }
+}
