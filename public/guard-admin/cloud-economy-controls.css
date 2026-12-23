@@ -143,7 +143,14 @@
 #reward-gift #gift-children input { flex:none; width:18px; height:18px; accent-color:#b99aff; }
 #reward-gift :is(label:has(:checked),[aria-pressed=true]) { border-color:#b79aff; background:#3e3064; color:#f5f1ff; }
 #reward-gift #gift-amount { width:100%; font-size:16px; background:#101022; font-weight:500; text-align:left; cursor:text; padding:10px 12px; color-scheme:dark; }
-#reward-gift #gift-amount::placeholder { color:#a7a5bd; }
+#reward-gift :is(#gift-amount,#gift-message)::placeholder { color:#a7a5bd; }
+#reward-gift #gift-message {
+  display:block; box-sizing:border-box; width:100%; resize:vertical; min-height:70px; padding:10px 12px;
+  font:inherit; font-size:16px; line-height:1.45; color:#ebe9fc; background:#101022; border:1px solid #494361; border-radius:10px;
+}
+#reward-gift #gift-message:focus { outline:2px solid #b79aff; outline-offset:2px; }
+#reward-gift label[for=gift-message] span, #gift-message-help { font-size:13px; color:#bdb9d4; font-weight:400; }
+#gift-message-help { display:block; line-height:1.45; margin-top:6px; }
 #gift-preview { color:#d2c7ed; font-size:14px; margin:18px 0 12px; line-height:1.5; }
 #tab-economy #reward-gift [type=submit] { width:100%; min-height:46px; background:#bba4ff; color:#201538; border:0; font-weight:750; }
 #tab-economy #reward-gift [type=submit]:disabled { background:#403658; color:#d4c9ee; cursor:default; transform:none; }

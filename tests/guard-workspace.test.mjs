@@ -75,9 +75,9 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261223-song-review/);
+  assert.match(html, /cloud-workspace\.js\?v=20261223-gift-message/);
   assert.equal((html.match(/cloud-economy-controls\.css/g) || []).length, 1);
-  assert.match(html, /cloud-economy-controls\.css\?v=20261222-gifts/);
+  assert.match(html, /cloud-economy-controls\.css\?v=20261223-gift-message/);
   assert.match(html, /id="reward-gift"/);
   assert.match(html, /cloud-messages\.css\?v=20261221-chat-back/);
   const workspace = fs.readFileSync('public/guard-admin/cloud-workspace.js','utf8');
@@ -94,6 +94,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.match(workspace, /cloud-push-client\.js\?v=20261220-updates1/);
   assert.match(workspace, /cloud-update-progress\.js\?v=20261221-guardian-recovery/);
   assert.match(workspace, /cloud-song-requests\.js\?v=20261223-song-review/);
+  assert.match(workspace, /cloud-economy\.js\?v=20261223-gift-message/);
   const songs = fs.readFileSync('public/guard-admin/cloud-song-requests.js','utf8');
   assert.match(songs, /cloud-song-request-review\.js\?v=20261223-song-review/);
   assert.match(songs, /cloud-song-requests\.css\?v=20261223-song-review/);
@@ -512,7 +513,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261223-song-review/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261223-gift-message/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=20261221-guardian-recovery/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
@@ -781,9 +782,9 @@ test('remote sleep bridge forwards only the selected computer and parent request
 
 test('parent coin gifts forward explicit recipients with one authenticated store request', async () => {
   const calls=[], route=load('bridge/route.ts',{api:async(path,init)=>{calls.push({path,body:JSON.parse(init.body)});return {saved:true};}});
-  const input={action:'store-command',kind:'gift',id:deviceId,studentIds:[deviceId,'20000000-0000-4000-8000-000000000002'],amount:25,householdId:'forged',wallet:{balance:999999}};
+  const input={action:'store-command',kind:'gift',id:deviceId,studentIds:[deviceId,'20000000-0000-4000-8000-000000000002'],amount:25,reason:'Great job!',householdId:'forged',wallet:{balance:999999}};
   assert.equal((await route.POST(request(input))).status,200);
-  assert.deepEqual(calls,[{path:'/store/command',body:{kind:'gift',id:deviceId,studentIds:input.studentIds,amount:25}}]);
+  assert.deepEqual(calls,[{path:'/store/command',body:{kind:'gift',id:deviceId,studentIds:input.studentIds,amount:25,reason:input.reason}}]);
   assert.equal((await load('bridge/route.ts',{authenticated:false}).POST(request(input))).status,401);
   assert.equal((await route.POST(request(input,{requestOrigin:'https://foreign.example'}))).status,403);
 });

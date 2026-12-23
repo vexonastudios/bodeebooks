@@ -121,6 +121,7 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
   }
   const tab = el('tab-economy'), gift = el('reward-gift');
   const amount = el('gift-amount'), recipients = el('gift-children'), note = el('gift-status');
+  const message = el('gift-message');
   const send = gift.querySelector('[type=submit]'), fieldsGroup = gift.querySelector('fieldset');
   const countLabel = n => n === 1 ? '1 child' : n + ' children';
   const coinsLabel = n => n.toLocaleString() + (n === 1 ? ' coin' : ' coins');
@@ -164,17 +165,19 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
     previewGift();
     if (send.disabled || gifting || !active) return;
     const rows = targets(), each = amount.valueAsNumber;
-    const input = {kind:'gift', studentIds:rows.map(row => row.studentId).sort(), amount:each};
+    const reason = message.value.trim();
+    const input = {kind:'gift', studentIds:rows.map(row => row.studentId).sort(), amount:each, ...(reason ? {reason} : {})};
     const key = JSON.stringify(input);
     const names = rows.map(row => row.name).join(', ');
-    if (!window.confirm('Give ' + coinsLabel(each) + (rows.length > 1 ? ' each' : '') + ' to ' + names + '?\n\nTotal: ' + coinsLabel(rows.length * each))) return;
+    if (!window.confirm('Give ' + coinsLabel(each) + (rows.length > 1 ? ' each' : '') + ' to ' + names + '?\n\nTotal: ' + coinsLabel(rows.length * each) +
+      (reason ? '\n\nMessage for each child\n' + reason : ''))) return;
     if (retryGift?.key !== key) retryGift = {key, id:crypto.randomUUID()};
     const id = retryGift.id;
     gifting = true; note.textContent = ''; previewGift();
     try {
       const result = await mutate('store-command', {...input,id}, {notify:false});
       if (!result.saved || result.id !== id || result.gifts?.length !== rows.length) throw new Error('Gift could not be confirmed.');
-      retryGift = null; amount.value = '';
+      retryGift = null; amount.value = ''; message.value = '';
       if (!active) return;
       note.className = 'is-success';
       note.textContent = '✓ Sent ' + coinsLabel(each) + (rows.length > 1 ? ' each to ' + countLabel(rows.length) : ' to ' + names) + '.';
