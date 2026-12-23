@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { directRooms, homeCandidates, usesAppleMobileHandoff, verifyLobby } from "../shared/home-lan.ts";
+import { directRooms, directTimedRooms, homeCandidates, usesAppleMobileHandoff, verifyLobby } from "../shared/home-lan.ts";
 
 const id = "1234abcd".repeat(4);
 
@@ -38,10 +38,24 @@ for (const [game, port] of [["family-paintball", 8780], ["tank-battle", 8790]]) 
     assert.deepEqual(await verifyLobby(game, candidate, signal), {
       name: "After school", href: `http://192.168.1.40:${port}/?join=${id}`, verified: true,
     });
+    lobby = { ...lobby, timed: true };
+    assert.equal((await verifyLobby(game, candidate, signal)).candidate.address, "192.168.1.40");
     lobby = { ...lobby, id: "bad" };
     assert.equal(await verifyLobby(game, candidate, signal), null);
     lobby = { ...lobby, id, game: "different-game" };
     assert.equal(await verifyLobby(game, candidate, signal), null);
+  });
+
+  test(`${game}: iPhone timed discovery excludes offline-only rooms and forged public hosts`, () => {
+    const candidates = homeCandidates(game, [
+      { address: "192.168.1.40", id, timed: "true" },
+      { address: "172.17.0.21", id, timed: true },
+      { address: "8.8.8.8", id, timed: true },
+    ]);
+    const [timed, ...extra] = directTimedRooms(candidates);
+    assert.equal(extra.length, 0);
+    assert.equal(timed.verified, false);
+    assert.deepEqual(timed.candidate, { host: `http://172.17.0.21:${port}/`, id, address: "172.17.0.21", timed: true });
   });
 }
 

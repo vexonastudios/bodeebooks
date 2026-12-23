@@ -23,7 +23,7 @@ async function api<T>(action: string, input = {}, signal?: AbortSignal): Promise
   return result;
 }
 
-export default function FamilyGameProfile({ game }: { game: Game }) {
+export default function FamilyGameProfile({ game, timedLan = false }: { game: Game; timedLan?: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const preview = `/play/${game}/?profiles=1`;
@@ -105,6 +105,7 @@ export default function FamilyGameProfile({ game }: { game: Game }) {
       {status && !isSignedIn && <p role="status">{status === "ended" ? "Game time ended or play was paused. Check your time below." :
         status === "connection" ? "The game closed because it couldn’t check your time. Try again when you’re connected." :
         status === "game-error" ? "The game couldn’t load. Your session was closed." :
+        status === "lan-join" ? "That timed LAN invitation can’t be reopened. Choose the Windows game again." :
         status === "duplicate" ? "This game is already open in another tab." : "Your game is closed."}</p>}
       {isSignedIn ? <>
         <div className={styles.row}><h2>Who’s playing?</h2><UserButton /></div>
@@ -124,6 +125,11 @@ export default function FamilyGameProfile({ game }: { game: Game }) {
         <p>Paintball and Tank Battle use the same time as Family Games in BodeeGuard.</p>
         {!profile.allowed && <p className={styles.error}>{profile.reason}</p>}
         <button type="button" disabled={busy || !profile.allowed} onClick={start}>{busy ? "Opening…" : "Play →"}</button>
+        {timedLan && profile.allowed && <details className={styles.legacy}>
+          <summary>Join LAN with BodeeGuard</summary>
+          <p>Counts towards your daily allowance. Ask the Windows host to turn on Browser Play.</p>
+          <HomeLanGames game={game} className={styles.legacyRoom} timed />
+        </details>}
         <div className={styles.links}>
           <a href={game === "tank-battle" ? "/play/family-paintball/?profiles=1" : "/play/tank-battle/?profiles=1"}>{game === "tank-battle" ? "Play Paintball instead" : "Play Tank Battle instead"}</a>
           <button type="button" onClick={() => setSwitching(true)}>Switch player (parent)</button>

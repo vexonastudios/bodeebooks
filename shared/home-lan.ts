@@ -5,8 +5,8 @@ const games = {
 
 export type HomeGame = keyof typeof games;
 export const homeGameSettings = games;
-export type Room = { name: string; href: string; verified: boolean };
-export type Candidate = { host: string; id: string };
+export type Room = { name: string; href: string; verified: boolean; timed?: boolean; candidate?: Candidate };
+export type Candidate = { host: string; id: string; address?: string; timed?: boolean };
 
 export function lobbyURL(game: HomeGame, address: unknown, id: unknown): string | null {
   if (typeof address !== "string" || !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address) ||
@@ -22,11 +22,11 @@ export function homeCandidates(game: HomeGame, hints: unknown[]): Candidate[] {
   const seen = new Set<string>();
   return hints.slice(0, 6).flatMap((entry) => {
     if (typeof entry !== "object" || !entry) return [];
-    const { address, id } = entry as Record<string, unknown>;
+    const { address, id, timed } = entry as Record<string, unknown>;
     const host = lobbyURL(game, address, id);
     if (!host || typeof id !== "string" || seen.has(host)) return [];
     seen.add(host);
-    return [{ host, id }];
+    return [{ host, id, ...(timed === true ? { timed: true, address: String(address) } : {}) }];
   });
 }
 
@@ -48,6 +48,13 @@ export function directRooms(candidates: Candidate[]): Room[] {
   }));
 }
 
+// Safari can't reliably probe an HTTP host from this HTTPS page. Only offer
+// announced timed hosts there; the dedicated path and seat must still validate.
+export function directTimedRooms(candidates: Candidate[]): Room[] {
+  const valid = candidates.filter(candidate => candidate.timed);
+  return directRooms(valid).map((room, index) => ({ ...room, timed: true, candidate: valid[index] }));
+}
+
 export async function verifyLobby(game: HomeGame, candidate: Candidate, signal: AbortSignal): Promise<Room | null> {
   const { host, id } = candidate;
   const options: RequestInit & { targetAddressSpace: "local" } = {
@@ -59,6 +66,7 @@ export async function verifyLobby(game: HomeGame, candidate: Candidate, signal: 
     if (!response.ok || !response.headers.get("content-type")?.startsWith("application/json")) return null;
     const lobby = await response.json();
     if (lobby?.game !== game || lobby.id !== id || typeof lobby.name !== "string") return null;
-    return { name: lobby.name.slice(0, 32).trim() || games[game].name, href: joinURL(candidate), verified: true };
+    return { name: lobby.name.slice(0, 32).trim() || games[game].name, href: joinURL(candidate), verified: true,
+      ...(lobby.timed === true ? { timed: true, candidate: { ...candidate, address: new URL(host).hostname } } : {}) };
   } catch { return null; }
 }

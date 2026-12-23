@@ -23,7 +23,7 @@ const cookieHeader = "__Host-bodee-game-profile=" + credential;
 
 test("browser profile route exposes only scoped game passes and only to the intended origins", async (t) => {
   for (const [key, value] of Object.entries({
-    BODEE_GAMES_CHILD_PROFILES_ENABLED: "true", BODEEGUARD_COMMERCIAL_API_URL: "https://test.invalid/api",
+    BODEE_GAMES_CHILD_PROFILES_ENABLED: "true", BODEE_GAMES_TIMED_LAN_ENABLED: "true", BODEEGUARD_COMMERCIAL_API_URL: "https://test.invalid/api",
     PAINTBALL_PREVIEW_INVITES: "one-fixture-parent", PAINTBALL_LAUNCH_KEY: PAINT_KEY, TANK_BATTLE_LAUNCH_KEY: TANK_KEY,
     TANK_BATTLE_GAME_ORIGIN: play, PAINTBALL_GAME_ORIGIN: play,
   })) {
@@ -45,7 +45,19 @@ test("browser profile route exposes only scoped game passes and only to the inte
       },
     };
     if (name === "@/shared/guard-domain") return { BOOKS_ORIGIN: site };
-    if (name === "@/shared/paintball-access") return { invitedParent: () => invited };
+    if (name === "@/shared/paintball-access") return {
+      invitedParent: () => invited,
+      paintballPass: (key, scope) => {
+        const payload = scope + ".1999999999." + id.replaceAll("-", "");
+        return payload + "." + createHmac("sha256", key).update(payload).digest("hex");
+      },
+    };
+    if (name === "@/shared/home-lan") {
+      const lanFile = fileURLToPath(new URL("../shared/home-lan.ts", import.meta.url));
+      const lan = new Module(lanFile);
+      lan._compile(ts.transpileModule(readFileSync(lanFile, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, lanFile);
+      return lan.exports;
+    }
     return local(name);
   };
   route._compile(compiled, filename);
@@ -55,7 +67,8 @@ test("browser profile route exposes only scoped game passes and only to the inte
     assert.equal(request.redirect, "error");
     const body = JSON.parse(request.body);
     childCalls.push(body);
-    return Response.json(body.action === "status" ? { profile: { name: "Test Child", remainingSeconds: 59 } } :
+    return Response.json(body.action === "status" ? { profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
+      body.action === "lan-prepare" ? { invitation: id + "." + "b".repeat(64) } :
       body.action === "finish" ? { finished: true } : { id, availableSeconds: 59, remainingSeconds: 45 });
   });
   const { POST, OPTIONS } = route.exports;
@@ -95,6 +108,23 @@ test("browser profile route exposes only scoped game passes and only to the inte
     assert.equal((await post({ action: "renew", game, id }, site, true)).status, 403);
   }
   assert.equal((await post({ action: "finish", game: "tank-battle", id }, play, true)).status, 200);
+  const roomId = "fabe0000000000000000000000000001";
+  assert.equal((await post({ action: "lan-find", game: "tank-battle" })).status, 401);
+  assert.equal((await post({ action: "lan-find", game: "tank-battle" }, play, true)).status, 403);
+  const search = await post({ action: "lan-find", game: "tank-battle" }, site, true);
+  const discovery = await search.json();
+  assert.equal(discovery.action, play + "/tank-battle/lan/find");
+  assert.match(discovery.pass, /^lan\./);
+  assert.equal(childCalls.at(-1).action, "status", "discovery doesn't start a running lease");
+  assert.equal((await post({ action: "lan-prepare", game: "tank-battle", address: "127.0.0.1", roomId }, site, true)).status, 400);
+  for (const [game, port, gameKey] of [["family-paintball", 8780, "family-paintball-showdown"], ["tank-battle", 8790, "tank-battle"]]) {
+    const response = await post({ action: "lan-prepare", game, address: "192.168.0.14", roomId, studentId: "forged" }, site, true);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { handoff: "http://192.168.0.14:" + port + "/timed/" + roomId + "/", invitation: id + "." + "b".repeat(64) });
+    assert.deepEqual(childCalls.at(-1), { action: "lan-prepare", gameKey, roomId });
+  }
+  process.env.BODEE_GAMES_TIMED_LAN_ENABLED = "false";
+  assert.equal((await post({ action: "lan-find", game: "tank-battle" }, site, true)).status, 404);
   process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED = "false";
   assert.equal((await post({ action: "status" }, site, true)).status, 404);
 });

@@ -23,9 +23,9 @@ export default async function PaintballPage({ searchParams }: { searchParams: Pr
         <h1><Image width={1720} height={410} src="/paintball-field_club_wordmark.png" alt="Family Paintball" priority /></h1>
         <p className={styles.badge}>Private browser preview</p>
         {enabled && profilesEnabled && !familyProfiles && <p className={styles.home}><a href="?profiles=1">Play with a BodeeGuard profile · Private beta</a></p>}
-        {enabled ? (familyProfiles ? <FamilyGameProfile game="family-paintball" /> : <Launch />) : <p>The browser preview is closed right now.</p>}
+        {enabled ? (familyProfiles ? <FamilyGameProfile game="family-paintball" timedLan={process.env.BODEE_GAMES_TIMED_LAN_ENABLED === "true"} /> : <Launch />) : <p>The browser preview is closed right now.</p>}
         <p className={styles.note}>Play solo in Kestrel Island or practice against bots. The first load is about 87 MB. Progress stays in this browser.</p>
-        {familyProfiles ? <p className={styles.note}>Shared time applies to browser solo and practice. Direct LAN and QR joins aren’t part of this preview.</p> :
+        {familyProfiles ? <p className={styles.note}>The child-profile options use Family Games time. Regular LAN and offline QR joins are separate.</p> :
           <p className={styles.note}>To host, use <strong>Browser Play</strong> in a Windows LAN lobby (0.9.91 or newer). Join on the same home network. The QR code works offline.</p>}
       </div>
     </section>
