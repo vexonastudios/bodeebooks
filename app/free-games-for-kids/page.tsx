@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   ShieldCheck,
   Gamepad2,
+  Bike,
   BanIcon,
   Globe,
   Users,
@@ -84,7 +85,7 @@ const faqs = [
   },
   {
     q: "Do my kids need to create an account or sign up?",
-    a: "No account or sign-up is required to play any game. We do offer an optional profile system so kids can track their own progress, but it's entirely local to your device — we don't collect any personal information.",
+    a: "The games listed here are free to play without an account. Optional player profiles stay on your device. For Bodee Bikes Family Race, choose a nickname that the other riders in your room can see.",
   },
   {
     q: "Is the content appropriate for children?",
@@ -100,7 +101,7 @@ const faqs = [
   },
   {
     q: "Can multiple kids play together?",
-    a: "Yes! Most of our games support 2 or more players on the same computer using shared or split keyboard controls. Spelling Bee supports up to 6 players! They're perfect for siblings, co-ops, or family game nights.",
+    a: "Yes! Many games let kids share a keyboard, and Spelling Bee supports up to six players. In Bodee Bikes, choose Family Race to play on two to four devices. One rider creates a room and shares the code with the others. Anyone with the code can join an open seat, so keep it in the family.",
   },
   {
     q: "Is there a play timer or parental controls?",
@@ -248,6 +249,16 @@ const categories: GameCategory[] = [
     icon: Swords,
     iconBg: "#fee2e2",
     games: [
+      {
+        title: "Bodee Bikes",
+        category: "BMX RACING",
+        players: "1–4 Players",
+        desc: "Find jumps in Street Ride, race a friend in split-screen, or choose Family Race to ride together on separate devices.",
+        color: "#c9ff72",
+        bg: "linear-gradient(180deg, #185553 0%, #082428 100%)",
+        Icon: Bike,
+        url: "https://www.bodeebooks.com/play/bodee-bikes/",
+      },
       {
         title: "Duck Hunt Duel",
         category: "SHOOTER",
