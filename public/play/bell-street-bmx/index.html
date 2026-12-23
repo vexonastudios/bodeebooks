@@ -1,4 +1,4 @@
-<!doctype html><html lang="en" data-playtest><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ride a BMX through a sunset city, find ramps, and land stunts."><title>Bell Street BMX | City Bike Ride</title><link rel="stylesheet" href="style.css"><link rel="icon" href="bell-icon.svg" type="image/svg+xml"></head>
+<!doctype html><html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ride a BMX through a sunset city, find ramps, and land stunts."><title>Bell Street BMX | City Bike Ride</title><link rel="stylesheet" href="style.css"><link rel="icon" href="bell-icon.svg" type="image/svg+xml"></head>
 <body><main id="game" class="atHome" aria-label="Bell Street BMX game"><div id="stage"></div><header><div class="brand"><div class="eyebrow" id="modeLabel">BMX · STREET RIDE</div><b><img src="bell-street.svg" width="510" height="82" alt="Bell Street BMX"></b></div><div class="scores"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>BEST</small><strong id="best">0</strong></div></div></header>
 <aside id="race" hidden><div><span>CHECKPOINT</span><b id="progress">0 / 4</b></div><div><span>TIME</span><b id="timer">0:00.00</b></div><div><span>BEST TIME</span><b id="record">—</b></div></aside><section id="feedback" aria-live="polite"></section><aside class="dash"><div><strong id="speed">0</strong><small> MPH</small></div><span id="ground">ON STREET</span></aside><canvas id="map" width="140" height="140" aria-label="City minimap"></canvas>
 <footer><span><kbd>WASD</kbd> Ride</span><span><kbd>SPACE</kbd> Hop</span><span class="streetOnly"><kbd>Shift</kbd> Stand</span><span class="streetOnly"><kbd>X</kbd> Wheelie</span><span><kbd>C</kbd> View</span><div class="tools"><button id="atlas">Map</button><button id="bell">Bell</button><button id="more" title="Pause and exit options (Esc)">Menu <kbd>Esc</kbd></button><button id="view" type="button" title="Change camera (C)">Chase</button><button id="replay" type="button" title="Watch your last jump (V)" disabled>Replay</button></div></footer>
@@ -34,11 +34,11 @@
   <div class="profile">
    <label for="homeName">Rider nickname</label>
    <input id="homeName" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Pick a nickname" aria-describedby="nameHint">
-   <small id="nameHint">Optional. Your nickname stays in this tab.</small>
+   <small id="nameHint">Use a nickname. Riders in your room will see it.</small>
   </div>
   <nav class="rideChoices" aria-label="Play modes">
    <a class="raceLaunch" href="race.html"><b>BMX Race League</b><span>Solo · Four courses · Three computer rivals</span></a>
-   <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Home Wi-Fi setup</span></a>
+   <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Online · 2–4 riders</span></a>
    <a href="couch.html"><b>Split-screen</b><span>2 riders · One computer</span></a>
    <button id="play" type="button"><b>Street Ride</b><span>Free ride · Nine ramps</span></button>
    <button id="roofPlay" type="button"><b>Rooftop Run</b><span>Time trial · Four gaps</span></button>

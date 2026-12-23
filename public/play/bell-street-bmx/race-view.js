@@ -416,9 +416,11 @@ function frame(ts){
 const net=makeFamilyNet(handleRoom,handleConnection);
 function handleConnection(mode,msg){
  if(leaving)return;
+ if(mode==='connected')famUIKey='';
  if(mode==='expired'){
    setConnecting(false);
-   familyActive=false;familySnapshot=null;show('familyCreate');$('familyFormError').textContent=msg;menuLabels();return;
+   familyActive=false;familySnapshot=null;famUIKey='';familyGen=-1;
+   show('familyCreate');$('familyFormError').textContent=msg;menuLabels();return;
  }
  if(screen==='familyCreate')$('familyFormError').textContent=mode==='connected'?'':msg;
  if(screen==='familyLobby'&&mode!=='connected')$('lobbyNote').textContent=msg;
@@ -501,11 +503,21 @@ function handleRoom(snap,ticket){
 function setConnecting(value){
  connecting=value;
  for(const id of ['riderName','roomCode','makeRoom','joinRoom'])$(id).disabled=value;
+ if(!value)updateRoomButtons();
 }
+function updateRoomButtons(){
+ const joining=!!$('roomCode').value.trim();
+ $('makeRoom').classList.toggle('primary',!joining);
+ $('joinRoom').classList.toggle('primary',joining);
+}
+$('roomCode').addEventListener('input',()=>{
+ $('roomCode').value=$('roomCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+ $('familyFormError').textContent='';updateRoomButtons();
+});
 function openFamily(code=''){
  if(!gfx)return;
  show('familyCreate');$('familyFormError').textContent='';
- $('roomCode').value=code;
+ $('roomCode').value=code;updateRoomButtons();
  $('riderName').value=soloName();$('riderName').setCustomValidity('');
  $('riderName').focus({preventScroll:true});
 }
@@ -556,7 +568,7 @@ $('familyForm').addEventListener('submit',async e=>{
  const name=familyName(), code=$('roomCode').value.trim().toUpperCase();
  const join=e.submitter?.id==='joinRoom'||(!e.submitter&&code.length>0);
  if(!name){$('familyFormError').textContent='Choose a nickname first.';$('riderName').focus();return}
- if(join&&!/^[A-Z0-9]{6}$/.test(code)){$('familyFormError').textContent='Enter the six-character room code.';$('roomCode').focus();return;}
+ if(join&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){$('familyFormError').textContent='Check the six-character code. It never includes I, O, 0 or 1.';$('roomCode').focus();return;}
  if(!join&&code){$('familyFormError').textContent='Choose Join room to use that code, or clear it to create a new room.';$('joinRoom').focus();return}
  $('familyFormError').textContent='';setConnecting(true);
  try{
@@ -588,7 +600,7 @@ if(gfx&&benchmark){
  mount(chosen);requestAnimationFrame(frame);
  const params=new URLSearchParams(location.search),code=(params.get('room')??'').trim().toUpperCase();
  const direct=params.has('family')||/^[A-Z0-9]{6}$/.test(code);
- if(direct){openFamily(code);$('familyForm').hidden=true;$('familyFormError').textContent='Looking for the family host…'}
+ if(direct){openFamily(code);$('familyForm').hidden=true;$('familyFormError').textContent='Opening Family Race…'}
  familyAvailable().then(ok=>{
    $('familyForm').hidden=!ok;
    if(!ok){

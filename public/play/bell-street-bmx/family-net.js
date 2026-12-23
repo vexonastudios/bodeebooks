@@ -1,4 +1,6 @@
-const tag='curbline-family-seat-v1';
+import {onlineTransport} from './online.js';
+const server=()=>globalThis.document?.documentElement?.dataset?.raceServer;
+const tag=server()?'bell-street-online-seat-v1':'curbline-family-seat-v1';
 function restored(){
  try{
    const v=JSON.parse(sessionStorage.getItem(tag)??'null');
@@ -8,14 +10,14 @@ function restored(){
 }
 function save(ticket){try{if(ticket)sessionStorage.setItem(tag,JSON.stringify(ticket));else sessionStorage.removeItem(tag);}catch{}}
 export async function familyAvailable(){
- // The public playtest has no room server. Keep local seat tokens local.
- if(document.documentElement.hasAttribute('data-playtest'))return false;
+ // The public game connects only when a rider creates, joins or resumes a room.
+ if(globalThis.document?.documentElement?.hasAttribute('data-playtest'))return !!server();
  try{
    const r=await fetch('/api/family/status',{cache:'no-store',signal:AbortSignal.timeout(3500)});
    return r.ok&&(await r.json()).family===true;
  }catch{return false;}
 }
-export function makeFamilyNet(onSnapshot,onStatus){
+export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactory){
  let ticket=null,stream=null,generation=0,seq=Date.now()*256, retry=0, pending=false, sent=0;
  let queue=[],newer=null, received=0;
  let queuedHop=false;
@@ -67,7 +69,7 @@ export function makeFamilyNet(onSnapshot,onStatus){
  function connect(next){
    generation++;stream?.abort();ticket=next;save(ticket);
    queue=[];newer=null;received=0;queuedHop=false;sent=0;
-   onStatus('connecting','Connecting…');read(generation);
+   if(!endpoint){onStatus('connecting','Connecting…');read(generation);}
  }
  function disconnect(){
    generation++;stream?.abort();stream=null;ticket=null;save(null);
@@ -96,7 +98,11 @@ export function makeFamilyNet(onSnapshot,onStatus){
  function send(now,input,hop=false,force=false){
    if(!ticket||newer?.value.phase!=='racing')return;
    queuedHop=queuedHop||hop;
-   if(pending||!force&&now-sent<64)return;
+   if(pending||!force&&now-sent<(online&&queuedHop?34:64))return;
+   if(online){
+     online.input({seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,jump:queuedHop});
+     sent=now;queuedHop=false;return;
+   }
    sent=now;pending=true;
    const wasHop=queuedHop;queuedHop=false;
    const gen=generation;
@@ -104,8 +110,11 @@ export function makeFamilyNet(onSnapshot,onStatus){
      if(gen===generation&&wasHop&&performance.now()-sent<170)queuedHop=true;
    }).finally(()=>{pending=false;});
  }
+ const common={ticket:()=>ticket,received:()=>received,frame,send,restore:()=>restored()};
+ const online=endpoint?onlineTransport(endpoint,{joined:connect,state:store,status:onStatus,reset:disconnect},socketFactory):null;
+ if(online)return {...common,...online};
  return {
-   ticket:()=>ticket,received:()=>received,frame,send,restore:()=>restored(),disconnect,
+   ...common,disconnect,
    create:async(data)=>connect(await call('/api/family/create','POST',data,false)),
    join:async(code,name)=>connect(await call('/api/family/'+encodeURIComponent(code)+'/join','POST',{name},false)),
    resume:connect,

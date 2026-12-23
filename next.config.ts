@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   // Public build identity, frozen into both the loaded client and release route.
   env: { NEXT_PUBLIC_GUARD_RELEASE: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || "local" },
+  async redirects() {
+    return [{ source: "/bmx/", destination: "/play/bell-street-bmx/race.html?family=1", permanent: false }];
+  },
   async rewrites() {
     return [{ source: "/play/bell-street-bmx/", destination: "/play/bell-street-bmx/index.html" }];
   },
