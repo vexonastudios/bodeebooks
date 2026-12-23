@@ -1,3 +1,4 @@
+import {finishGlove} from './cockpit.js';
 import * as T from './vendor/three.module.min.js';
 
 const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
@@ -184,13 +185,13 @@ export function createRider(parent,palette,merge){
  const limbs=[-1,1].map(x=>{
    const glove=group(parent), shoe=group(parent), pad=group(parent);
    ell(glove,dark,0,.013,.001,.051,.037,.045);
-   ell(glove,jersey,0,.036,-.014,.048,.019,.041);
+   ell(glove,jersey,0,.031,-.012,.051,.023,.053);
    for(let i=-1;i<=1;i++)ell(glove,dark,i*.022,.048,.006,.009,.009,.026);
    for(let i=-1.5;i<2;i++)ell(glove,dark,i*.023,.005,.032,.013,.032,.017);
    ell(glove,dark,-x*.046,.005,-.008,.021,.022,.042);
    ell(glove,0x121e29,0,.026,-.048,.043,.029,.016);
    ell(glove,dark,x*.031,.013,.020,.018,.023,.018);
-   ell(glove,trim,0,.054,-.024,.026,.004,.009);
+   ell(glove,dark,0,.015,-.055,.044,.035,.026);
    for(let i=-1;i<=1;i++)ell(glove,tint(dark,0x8c9199,.34),i*.020,.017,.017,.009,.009,.018);
    part(shoe,bootGeo,dark,[0,0,.008],[1,1,1]);
    const sole=ell(shoe,0xc3b7a2,0,-.023,.008,.053,.012,.101);
@@ -200,7 +201,7 @@ export function createRider(parent,palette,merge){
    ell(pad,0x1b222b,0,0,.015,.066,.076,.051);
    ell(pad,0x404950,0,.009,.047,.053,.052,.027);
    ell(pad,trim,0,.028,.069,.030,.011,.005);
-   merge(glove);merge(shoe);merge(pad);
+   merge(glove);finishGlove(glove);merge(shoe);merge(pad);
    const sleeve=shortPart(parent,jersey), arm=shortPart(parent,skin);
    return {x,glove,shoe,pad,sleeve,arm,upperArm:shortPart(parent,skin),
     thigh:shortPart(parent,pants),shin:shortPart(parent,pants),

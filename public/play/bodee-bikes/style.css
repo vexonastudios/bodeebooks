@@ -170,3 +170,9 @@
  #pierTools{top:105px}
  #feedback{top:41%}
 }
+
+@media(pointer:fine) and (min-width:961px) and (min-height:481px){
+ .helmet footer>span{display:none}
+ .helmet #stunts{bottom:16px;left:24px;transform:none}
+ .helmet #stunts button{background:#102329dc}
+}

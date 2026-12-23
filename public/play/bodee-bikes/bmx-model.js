@@ -1,3 +1,4 @@
+import {hardware} from './cockpit.js';
 import * as T from './vendor/three.module.min.js';
 import {createRider} from './bmx-rider.js';
 const m=new Map(),cube=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,10);
@@ -75,13 +76,13 @@ for(const x of [-1,1]){
  tube([x*.397,.205,-.047],[x*.41,.205,-.05],.029,frameColor,fork);
  tube([x*.224,.176,-.02],[x*.246,.205,-.02],.026,metal,fork);
  tube([x*.228,.18,-.02],[x*.259,.197,.068],.009,metal,fork);
- tube([x*.259,.197,.068],[x*.347,.196,.045],.008,0xc0ced6,fork);
+
  const path=new T.CatmullRomCurve3([[.24,.184,.05],[.19,.15,.138],[.035,.11,.224],[-.076,.035,.202],[.02,-.23,.08]].map(([u,v,w])=>point(u*x,v,w)));
  mesh(new T.TubeGeometry(path,18,.005,5,false),0x12212b,0,0,0,1,1,1,fork);
 }
 tube([-.108,.15,-.021],[.108,.15,-.021],.024,0x1a2a32,fork);
 for(const x of [-1,1])tube([x*.09,.15,-.021],[x*.102,.15,-.021],.025,frameColor,fork);
-for(let i=-1;i<=1;i++)box(i*.025,.167,-.038,.012,.009,.022,0xf6ce6f,fork).rotation.z=-.4;
+hardware(fork,tube,box,mesh,frameColor);
 tube([0,.085,-.03],[0,.118,-.04],.04,0x192936,fork);
 tube([-.14,-.055,-.02],[.14,-.055,-.02],.021,0x263a41,fork);
 tube([-.22,.15,-.021],[.22,.15,-.021],.012,metal,fork);
@@ -136,7 +137,7 @@ function setHelmetView(on){
 let pose;
 function eye(v,aspect=1.7){
  const p=pose,heading=p.a;
- const back=-.105+Math.max(0,1.14-aspect)*.37;
+ const back=-.077+Math.max(0,1.14-aspect)*.37;
  const side=p.roll*.83;
  return v.set(p.x+Math.cos(heading)*side-Math.sin(heading)*back,
    p.y+1.428-.064*p.compression-.044*p.tuck+.028*(p.stand||0),

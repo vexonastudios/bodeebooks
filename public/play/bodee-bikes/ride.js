@@ -51,12 +51,12 @@ const city=buildCity(scene);
 let night=false;
 function lighting(){
  courseLighting(scene,sky,hemi,sun,night?'harbor':'canal',night?
-  {sky:0x253159,fog:0x304162,sun:0xb0caff}:{sky:0xffd2a6,fog:0xe4baa6,sun:0xffddb0});
+  {sky:0x253159,fog:0x304162,sun:0xb0caff}:{sky:0xcaddf0,fog:0xb4c7db,sun:0xffebcc});
  if(!night){
-   sky.material.uniforms.top.value.setHex(0x438bc3);
-   sun.position.set(-48,80,55);hemi.intensity=2.24;
+   sky.material.uniforms.top.value.setHex(0x2f79be);
+   sun.position.set(-60,75,54);hemi.intensity=1.97;sun.intensity=2.7;
  }
- fill.intensity=night?.26:1.06;
+ fill.intensity=night?.26:.66;
 }
 lighting();
 const roofSet=new T.Group();roofSet.visible=false;scene.add(roofSet);
@@ -153,6 +153,7 @@ const helmetRequested=new URLSearchParams(location.search).get('view')==='helmet
 if(helmetRequested)view=helmetViewIndex;
 function setView(i){
  if((i===helmetViewIndex)!==(view===helmetViewIndex))camReady=false;
+ $('game').classList.toggle('helmet',i===helmetViewIndex);
  view=i;const b=$('view');b.textContent=viewLabel(switchView(i));b.setAttribute('aria-label','Switch to '+b.textContent);$('first').checked=i===helmetViewIndex;
  if(!benchmark)try{localStorage.setItem('curbline-view',viewNames[i]);}catch{}
 }

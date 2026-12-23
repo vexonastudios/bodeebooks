@@ -64,6 +64,10 @@ for(const v of streets)for(const k of centers)for(const s of [-1,1]){
  if((centers.indexOf(k)+streets.indexOf(v)+s)%3===0)
     put('car',v+s*5.02,k+7,1.78,4.25,1.5,{s});
 }
+// Market Street trees are planted in the curb strip, clear of the dock and pedestrian path.
+for(const s of [-1,1])for(const z of [-73,-64,-60.8,-41,-35,-22,-14])
+ put('tree',s*8.92,z,.38,.38,6.5);
+put('car',-4.91,-63.7,1.78,4.25,1.5,{s:1,market:true});
 for(const x of [17,-17,68,-68])put('bollard',x,-25.5,.24,.24,.84);
 for(const p of docks)put('dock',p.x,p.z,.68,3.2,1.36);
 export const quayEdge=96;
