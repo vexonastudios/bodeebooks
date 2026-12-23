@@ -66,11 +66,15 @@ export async function POST(request: NextRequest) {
     if (raw.length > 1024) return send({ error: "Invalid request." }, 400);
     const input = JSON.parse(raw);
     action = input?.action;
-    if (!action || !["status", "profiles", "pair", "forget", "start", "renew", "finish", "lan-find", "lan-prepare"].includes(action))
+    if (!action || !["status", "profiles", "pair", "forget", "start", "renew", "finish", "lan-find", "lan-prepare", "bikes-start", "bikes-renew", "bikes-finish"].includes(action))
       return send({ error: "Choose a supported action." }, 400);
     if ((origin === PLAY) !== (action === "renew" || action === "finish"))
       return send({ error: "Open Family Games to continue." }, 403);
     const paired = request.cookies.get(COOKIE)?.value;
+    if (action.startsWith("bikes-")) {
+      if (typeof input.id !== "string" || !uuid.test(input.id)) return send({ error: "Invalid race session." }, 400);
+      return send(await child<object>(paired, { action: action.slice(6), id: input.id, gameKey: "bodee-bikes" }));
+    }
     if (action === "profiles") {
       await parent();
       return send(await cloudApi<object>("/games/browser-profiles", { method: "POST", body: "{}" }));

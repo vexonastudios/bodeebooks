@@ -1,4 +1,5 @@
 import {onlineTransport} from './online.js';
+import {managed,guardNet} from './guard-net.js';
 const server=()=>globalThis.document?.documentElement?.dataset?.raceServer;
 const tag=server()?'bell-street-online-seat-v1':'curbline-family-seat-v1';
 function restored(){
@@ -67,12 +68,12 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
    retry++;setTimeout(()=>read(gen),Math.min(3500,350*2**Math.min(4,retry)));
  }
  function connect(next){
-   generation++;stream?.abort();ticket=next;save(ticket);
+   generation++;stream?.abort();ticket=next;if(!managed)save(ticket);
    queue=[];newer=null;received=0;queuedHop=false;sent=0;
    if(!endpoint){onStatus('connecting','Connecting…');read(generation);}
  }
  function disconnect(){
-   generation++;stream?.abort();stream=null;ticket=null;save(null);
+   generation++;stream?.abort();stream=null;ticket=null;if(!managed)save(null);
    queue=[];newer=null;received=0;queuedHop=false;
  }
  function frame(now){
@@ -111,7 +112,7 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
    }).finally(()=>{pending=false;});
  }
  const common={ticket:()=>ticket,received:()=>received,frame,send,restore:()=>restored()};
- const online=endpoint?onlineTransport(endpoint,{joined:connect,state:store,status:onStatus,reset:disconnect},socketFactory):null;
+ const online=endpoint?(managed?guardNet:onlineTransport)(endpoint,{joined:connect,state:store,status:onStatus,reset:disconnect},socketFactory):null;
  if(online)return {...common,...online};
  return {
    ...common,disconnect,

@@ -125,6 +125,12 @@ test("browser profile route exposes only scoped game passes and only to the inte
   }
   process.env.BODEE_GAMES_TIMED_LAN_ENABLED = "false";
   assert.equal((await post({ action: "lan-find", game: "tank-battle" }, site, true)).status, 404);
+  assert.equal((await post({ action: "bikes-start", id }, site, false)).status, 401);
+  assert.equal((await post({ action: "bikes-start", id }, play, true)).status, 403);
+  for (const action of ["start", "renew", "finish"]) {
+    assert.equal((await post({ action: "bikes-" + action, id, studentId: "wrong", gameKey: "tank-battle" }, site, true)).status, 200);
+    assert.deepEqual(childCalls.at(-1), { action, id, gameKey: "bodee-bikes" });
+  }
   process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED = "false";
   assert.equal((await post({ action: "status" }, site, true)).status, 404);
 });

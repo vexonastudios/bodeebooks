@@ -10,6 +10,7 @@ import {makeBike} from './bmx-model.js';
 import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming} from './presentation.js';
 import {COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,nextThreat,hazardLane,hopCue} from './race-core.js';
 import {familyAvailable,makeFamilyNet} from './family-net.js';
+import {managed,backToRoom} from './guard-net.js';
 import {GhostTape,ghostAt,parseGhost} from './ghost.js';
 import {THEMES,buildTrack,trackView,moveProps} from './race-scenery.js';
 import {contactShadow,makeSky,courseLighting} from './race-art.js';
@@ -458,6 +459,11 @@ function handleRoom(snap,ticket){
    $('mySeat').textContent='Riding as '+players[familySeat]+(host?' · Host':'');
    $('lobbyCode').textContent=snap.code;$('lobbyTitle').textContent=chosen.title.toUpperCase()+(snap.cup?' / CUP HEAT '+(snap.cup.heat+1)+' OF '+snap.cup.plan.length:' / FAMILY ROOM');
    $('hostSetup').hidden=!host;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
+   if(managed){
+     $('lobbyCode').textContent='Family race';
+     $('guardInvite').hidden=!host||!!snap.cup?.locked||!snap.seats.includes(null);
+     document.querySelector('.lobbyHelp').textContent='Siblings can join from Bodee Bikes in Family Game Room.';
+   }
    $('hostFormat').value=snap.cup?'cup':'single';
    for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).disabled=!!snap.cup?.locked;
    $('endCup').hidden=!host||!snap.cup?.locked;
@@ -522,6 +528,7 @@ function openFamily(code=''){
  $('riderName').focus({preventScroll:true});
 }
 function backToLeague(){
+ if(managed)return backToRoom();
  if(net.ticket()){leaveFamily();return}
  if(connecting)return;
  $('soloName').value=familyName();$('soloName').setCustomValidity('');
@@ -533,7 +540,7 @@ function openExit(){
  clearInput();
  if(racing)net.send(performance.now(),{brake:true},false,true);
  $('leaveTitle').textContent=racing?'Race menu':'Leave room?';
- $('menuRider').textContent=familySnapshot.seats[familySeat].name+' · Room '+familySnapshot.code;
+ $('menuRider').textContent=familySnapshot.seats[familySeat].name+(managed?' · Family race':' · Room '+familySnapshot.code);
  $('leaveHint').textContent=(racing?'Your bike will brake while the race continues. ':'')+
    (familySeat===familySnapshot.owner&&familySnapshot.seats.some((s,i)=>s&&!s.retired&&i!==familySeat)
      ?'If you leave, another rider will host.':'Leaving gives up your seat in this room.');
@@ -553,6 +560,7 @@ async function leaveFamily(home=false){
    $('stay').disabled=$('leaveGames').disabled=$('leaveHome').disabled=true;
  }
  await net.leave();
+ if(managed)return;
  if(familyMenu.open)familyMenu.close();
  familyActive=false;familySeat=0;familySnapshot=null;familyGen=-1;famUIKey='';holdNetwork=false;
  leaving=false;setConnecting(false);$('stay').disabled=$('leaveGames').disabled=$('leaveHome').disabled=false;
@@ -565,6 +573,7 @@ $('familyBack').addEventListener('click',backToLeague);
 for(const id of ['familyLeave','resultLeave'])$(id).onclick=()=>leaveFamily();
 $('familyForm').addEventListener('submit',async e=>{
  e.preventDefault();
+ if(managed)return;
  if(connecting||leaving)return;
  const name=familyName(), code=$('roomCode').value.trim().toUpperCase();
  const join=e.submitter?.id==='joinRoom'||(!e.submitter&&code.length>0);
@@ -587,7 +596,7 @@ async function roomAction(action,data={},error='lobbyError'){
  $(error).textContent='';try{await net.command(action,data);}catch(e){$(error).textContent=e.message;}
 }
 for(const c of COURSES){const o=document.createElement('option');o.value=c.id;o.textContent=c.title;$('hostCourse').append(o);}
-for(const [k,v] of Object.entries({off:{label:'Off (family only)'},...DIFFICULTIES})){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('hostLevel').append(o);}
+for(const [k,v] of Object.entries({off:{label:managed?'Off':'Off (family only)'},...DIFFICULTIES})){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('hostLevel').append(o);}
 for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).addEventListener('change',()=>roomAction('setup',{course:$('hostCourse').value,level:$('hostLevel').value,mode:$('hostFormat').value}));
 $('endCup').addEventListener('click',()=>roomAction('cancelCup'));
 $('familyReady').addEventListener('click',()=>roomAction('ready',{value:!familySnapshot?.seats[familySeat]?.ready}));
@@ -602,7 +611,14 @@ if(gfx&&benchmark){
  const params=new URLSearchParams(location.search),code=(params.get('room')??'').trim().toUpperCase();
  const direct=params.has('family')||/^[A-Z0-9]{6}$/.test(code);
  if(direct){openFamily(code);$('familyForm').hidden=true;$('familyFormError').textContent='Opening Family Race…'}
- familyAvailable().then(ok=>{
+ if(managed){
+   $('familyFormError').textContent='';
+   $('familyIntro').textContent='Checking Family Game Room…';
+   for(const el of document.querySelectorAll('#familyCreate a, #familyForm label[for], #riderName, #roomCode, #joinRoom, #leaveHome, #lobbyHome, #resultsHome'))el.hidden=true;
+   $('makeRoom').type='button';$('makeRoom').classList.add('primary');
+   $('familyBack').textContent=$('leaveGames').textContent='Back to Family Game Room';
+   $('familyBack').focus();
+ }else familyAvailable().then(ok=>{
    $('familyForm').hidden=!ok;
    if(!ok){
      if(screen==='familyCreate'){

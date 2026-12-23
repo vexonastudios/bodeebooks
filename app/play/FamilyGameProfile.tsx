@@ -1,11 +1,13 @@
 "use client";
 
 import { SignIn, useAuth, useClerk, UserButton } from "@clerk/nextjs";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { launchBikes } from "../../public/play/bodee-bikes/bikes-launch.js";
+import "../../public/play/bodee-bikes/bikes-launch.css";
 import HomeLanGames from "@/components/HomeLanGames";
 import styles from "./family-game-profile.module.css";
 
-type Game = "family-paintball" | "tank-battle";
+type Game = "family-paintball" | "tank-battle" | "family-bikes";
 type Profile = { name: string; allowed: boolean; reason: string; remainingSeconds: number; usedSeconds: number; dailyMinutes: number };
 type Student = Profile & { id: string };
 const stamp = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
@@ -27,6 +29,8 @@ export default function FamilyGameProfile({ game, timedLan = false }: { game: Ga
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
   const preview = `/play/${game}/?profiles=1`;
+  const closeRace = useRef<null | (() => void)>(null);
+  useEffect(() => () => { closeRace.current?.(); }, []);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [children, setChildren] = useState<Student[]>([]);
   const [selected, setSelected] = useState("");
@@ -79,6 +83,18 @@ export default function FamilyGameProfile({ game, timedLan = false }: { game: Ga
     setBusy(true);
     setError("");
     try {
+      if (game === "family-bikes") {
+        closeRace.current = launchBikes({
+          request: (action: string, id: string) => api("bikes-" + action, { id }),
+          finished: (reason: string) => {
+            closeRace.current = null;
+            setBusy(false);
+            if (reason) setError(reason);
+            else setRefresh(value => value + 1);
+          },
+        });
+        return;
+      }
       const { action, pass } = await api<{ action: string; pass: string }>("start", { game });
       if (action !== `https://play.bodeebooks.com/${game}/start`) throw new Error("Unrecognized game address.");
       const form = document.createElement("form");
@@ -125,12 +141,14 @@ export default function FamilyGameProfile({ game, timedLan = false }: { game: Ga
         <p>Paintball and Tank Battle use the same time as Family Games in BodeeGuard.</p>
         {!profile.allowed && <p className={styles.error}>{profile.reason}</p>}
         <button type="button" disabled={busy || !profile.allowed} onClick={start}>{busy ? "Opening…" : "Play →"}</button>
-        {timedLan && profile.allowed && <details className={styles.legacy}>
+        {game !== "family-bikes" && timedLan && profile.allowed && <details className={styles.legacy}>
           <summary>Join LAN with BodeeGuard</summary>
           <p>Counts towards your daily allowance. Ask the Windows host to turn on Browser Play.</p>
           <HomeLanGames game={game} className={styles.legacyRoom} timed />
         </details>}
         <div className={styles.links}>
+          {game !== "family-bikes" && <a href="/play/family-bikes/">Play Bodee Bikes</a>}
+          {game === "family-bikes" && <a href="/play/family-paintball/?profiles=1">Play Paintball instead</a>}
           <a href={game === "tank-battle" ? "/play/family-paintball/?profiles=1" : "/play/tank-battle/?profiles=1"}>{game === "tank-battle" ? "Play Paintball instead" : "Play Tank Battle instead"}</a>
           <button type="button" onClick={() => setSwitching(true)}>Switch player (parent)</button>
           <button type="button" onClick={() => setRefresh(value => value + 1)}>Refresh time</button>
@@ -145,7 +163,7 @@ export default function FamilyGameProfile({ game, timedLan = false }: { game: Ga
         {!busy && <button type="button" onClick={() => setRefresh(value => value + 1)}>Check again</button>}
       </div>}
     </section>
-    {isSignedIn && children.length > 0 && <details className={styles.legacy}>
+    {game !== "family-bikes" && isSignedIn && children.length > 0 && <details className={styles.legacy}>
       <summary>Parent tools: direct LAN play</summary>
       <p>Direct LAN joins don’t use the shared game clock. Use a child profile above for timed play.</p>
       <HomeLanGames game={game} className={styles.legacyRoom} />

@@ -71,7 +71,7 @@
    <div class="actions"><button id="makeRoom" type="submit" class="primary">Create room</button><button id="joinRoom" type="submit">Join room</button></div>
   </form>
   <div class="actions"><button id="familyBack" type="button">Race League</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div>
-  <p id="familyFormError" class="fieldError" role="alert"></p>
+  <a href="/play/family-bikes/">Play with a BodeeGuard profile</a><p id="familyFormError" class="fieldError" role="alert"></p>
  </div>
 </section>
 <section id="familyLobby" class="overlay" hidden>
@@ -80,6 +80,7 @@
   <p class="ridingAs" id="mySeat"></p>
   <p class="lobbyHelp">Other riders can go to <b>bodeebooks.com/bmx</b> and join with this code. Only share it with people you know.</p>
   <ol id="familySeats"></ol>
+  <button type="button" hidden id="guardInvite">Invite siblings</button>
   <div id="hostSetup" class="setup" hidden>
    <label for="hostCourse">Course<select id="hostCourse"></select></label>
    <label for="hostLevel">Computer riders<select id="hostLevel"></select></label>

@@ -259,7 +259,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     };
     field('Enable family games', 'enabled', 'checkbox', child.settings.enabled);
     const gameChoices=node('fieldset','','cloud-game-choices');gameChoices.append(node('legend','Games this child may play'),node('p','Uncheck a game to hide and block it. Changes apply to this child; games stay subject to the time and school rules below.','cloud-note'));
-    const availableGames=[['tabletop-chess','Chess','Strategy board game'],['tabletop-connect-four','Connect Four','Four-in-a-row board game'],['tabletop-checkers','Checkers','Classic board game'],['tabletop-fleet-battle','Fleet Battle','Battleship-style board game'],...FAMILY_GAME_PREVIEWS.map(game=>[game.id,game.name,game.description])];
+    const availableGames=[['bodee-bikes','Bodee Bikes','BMX racing · 2–4 players · Private family races'],['tabletop-chess','Chess','Strategy board game'],['tabletop-connect-four','Connect Four','Four-in-a-row board game'],['tabletop-checkers','Checkers','Classic board game'],['tabletop-fleet-battle','Fleet Battle','Battleship-style board game'],...FAMILY_GAME_PREVIEWS.map(game=>[game.id,game.name,game.description])];
     // A parent coming from App Launcher should see this game beside the
     // master switch, even on a short phone screen. Use the same saved value.
     let requested = null;
