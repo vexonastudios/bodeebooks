@@ -2,7 +2,9 @@ import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { gameOrigin, tankBattlePass } from "../shared/tank-battle-access.ts";
-import { lobbyURL } from "../app/play/tank-battle/nearby.ts";
+import { lobbyURL as homeLobbyURL } from "../shared/home-lan.ts";
+
+const lobbyURL = (address, id) => homeLobbyURL("tank-battle", address, id);
 
 test("LAN passes and URLs are confined to the home game", () => {
   assert.match(tankBattlePass("a".repeat(32),"lan"), /^lan\./);
