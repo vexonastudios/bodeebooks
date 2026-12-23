@@ -1,3 +1,5 @@
+import {marketWalker,crowd} from './market-life.js';
+import {plaster} from './mercado.js';
 import {marketBlock,onJuniper,buildKicker} from './juniper.js';
 import * as T from './vendor/three.module.min.js';
 import {lots,blocks,centers,solids,ramps,streets,avenues,roads,pavement,traffic,trafficX,finds,footpaths,skyline} from './district.js';
@@ -14,7 +16,7 @@ function streetShade(parent){
  ctx.fillStyle='#102039';
  for(const {x,z,w,d,h,kind} of solids){
    const u=x-w/2,v=z-d/2;
-   if(kind==='shop'||kind==='clock'){
+   if((kind==='shop'||kind==='clock')&&!onJuniper(x,z)){
      const l=h*.44;
      ctx.globalAlpha=.32;ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(u+l,v-l*.72);
      ctx.lineTo(u+w+l,v-l*.72);ctx.lineTo(u+w+l,v+d-l*.72);ctx.lineTo(u+w,v+d);ctx.lineTo(u,v+d);ctx.fill();
@@ -77,7 +79,7 @@ function walker(parent,i){
 }
 export function buildCity(scene){
  const district=new T.Group(),life=new T.Group(),lamps=new T.Group();
- scene.add(district,life);district.add(lamps);
+ district.name='Static streets';scene.add(district,life);district.add(lamps);
  const {add:b,flush}=kit(district,true),signs=lettering(district),label=signs.add;
  const lit=(x,y,z,w,h,d,c,a=0)=>b(x,y,z,w,h,d,c,a,'box','light');
  b(0,-.16,0,192,.32,192,0xbabec3,0,'box','asphalt');
@@ -101,7 +103,10 @@ export function buildCity(scene){
    const {x,z,h,w,d,kind,i,j,id,floors}=o;
    if(kind==='shop'){
      const col=[0xc3a398,0xe5c4a1,0xc48d73,0x99a6ac,0xe7d9be,0x9f817d,0xc4947a][id%7];
-     b(x,h/2,z,w,h,d,col,0,'box','brick');
+     if(plaster(id)){
+       b(x,h/2,z,w,h,d,plaster(id),0,'box','stucco');
+       b(x,1.76,z,w+.04,3.5,d+.04,0xffeac8,0,'box','stone');
+     }else b(x,h/2,z,w,h,d,col,0,'box','brick');
      b(x,h,z,w+.47,.37,d+.47,0x73645c);b(x,h+.21,z,w+.6,.14,d+.6,0xeedbc3);
      b(x,h+.79,z,4,1.27,3,0x849098,0,'box','panel');
      if(id%7===0||x>60&&z>60){
@@ -112,8 +117,13 @@ export function buildCity(scene){
      for(const a of [i*PI/2,j===1?0:PI]){
        const s=Math.sin(a),c=Math.cos(a),fx=x+s*w/2,fz=z+c*d/2;
        const details=kit(district,'facade'),start=district.children.length;
-       storefront(details.add,label,fx,.12,fz,a,13.46,id);
        const facade=(u,y,t,width,height,depth,col)=>details.add(fx+u*c+t*s,y,fz-u*s+t*c,width,height,depth,col,a);
+       if(plaster(id)){
+         market.arcade(fx,fz,a,id,floors,facade);
+         details.flush();facades.push({meshes:district.children.slice(start),fx,fz,s,c,h});
+         continue;
+       }
+       storefront(details.add,label,fx,.12,fz,a,13.46,id);
        const marketFace=onJuniper(fx,fz);
        if(marketFace)market.detail(fx,fz,a,id,floors,facade);
        facade(0,3.94,.1,13.8,.22,.45,cream);
@@ -146,7 +156,7 @@ export function buildCity(scene){
    }else if(kind==='tree'){
      if(onJuniper(x,z))continue;
      b(x,1.76,z,w/2,3.52,w/2,0x744937,0,'pole');crown(b,x,0,z,h*.83,Math.round(Math.abs(z+x)));
-   }else if(kind==='car'&&!o.market)car(b,x,z,o.s<0?0:PI,Math.abs(Math.round(z)));
+   }else if(kind==='car'&&!onJuniper(x,z))car(b,x,z,o.s<0?0:PI,Math.abs(Math.round(z)));
    else if(kind==='rail'){
      if(o.pier)continue;
      for(const y of [.22,.97])b(x,y,z,w,.21,d,steel);
@@ -245,7 +255,7 @@ export function buildCity(scene){
    const g=new T.Group(),k=kit(g);life.add(g);car(k.add,0,0,PI/2*o.s,i+1);k.flush();
    const sh=contactShadow();sh.scale.set(3.45,1.74,1);sh.position.y=.042;g.add(sh);return g;
  });
- const people=footpaths.map((_,i)=>walker(life,i));
+ const people=footpaths.map((_,i)=>marketWalker(i)?null:walker(life,i)),walkMarket=crowd(life);
  const stars=finds.map(p=>{
    const g=new T.Group();life.add(g);g.position.set(p.x,1.2,p.z);
    const ring=new T.Mesh(new T.TorusGeometry(.58,.046,6,24),new T.MeshBasicMaterial({color:0xffc24c}));
@@ -271,22 +281,25 @@ export function buildCity(scene){
    }
    return false;
  }
- return (state,night,roof,found,cam)=>{
+ return (state,night,roof,found,cam,bake=false)=>{
    const eye=cam.position;
-   market.update(cam,night,roof);
+   market.update(cam,night,roof,bake);
+   const trimRange=!roof&&onJuniper(eye.x,eye.z)?80:120;
    for(const f of facades){
      const dx=eye.x-f.fx,dz=eye.z-f.fz,dist=dx*dx+dz*dz;
-     const visible=dx*f.s+dz*f.c>-.8&&dist<14400&&(dist<625||roof||!screened(f,eye));
+     const visible=bake||dx*f.s+dz*f.c>-.8&&dist<trimRange*trimRange&&(dist<625||roof||!screened(f,eye));
      for(const mesh of f.meshes)mesh.visible=visible;
    }
    // Leave headroom along the time trial's outer edges.
    district.scale.y=roof?.71:1;
    pack(cam);
+   if(bake)return;
    life.visible=!roof;lamps.visible=night;shade.opacity=night?.56:1;
    if(roof)return;
    const t=state.clock;
    cars.forEach((g,i)=>g.position.set(trafficX(i,t),0,traffic[i].z));
-   people.forEach((w,i)=>w(state.people[i],state.x,state.z));
+   people.forEach((w,i)=>w?.(state.people[i],state.x,state.z));
+   walkMarket(state.people,cam);
    stars.forEach((g,i)=>{g.visible=!found.has(i);g.rotation.y=t*1.7;g.position.y=1.23+.14*Math.sin(t*3+i)});
  };
 }

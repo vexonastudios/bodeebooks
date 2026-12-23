@@ -68,6 +68,7 @@ for(const v of streets)for(const k of centers)for(const s of [-1,1]){
 for(const s of [-1,1])for(const z of [-73,-64,-60.8,-41,-35,-22,-14])
  put('tree',s*8.92,z,.38,.38,6.5);
 put('car',-4.91,-63.7,1.78,4.25,1.5,{s:1,market:true});
+put('car',5.02,-38.7,1.78,4.25,1.5,{s:1});
 for(const x of [17,-17,68,-68])put('bollard',x,-25.5,.24,.24,.84);
 for(const p of docks)put('dock',p.x,p.z,.68,3.2,1.36);
 export const quayEdge=96;
@@ -94,13 +95,21 @@ export const footpaths=centers.flatMap((z,row)=>streets.map((v,col)=>{
  const i=row*streets.length+col;
  return {x:v+(i%2?8.26:-8.26),center:z,phase:i*7};
 }));
+// Short stretches between the crossing signals. Keep the same path object
+// for collision, animation and replay. A shorter path has a faster phase.
+footpaths.push(
+ {x:8.26,center:-61.86,phase:0,span:1.36,pace:.65},
+ {x:-8.26,center:-40.1,phase:0,span:1.6,pace:.69},
+ {x:-8.26,center:-61.48,phase:0,span:1.14,pace:.79},
+ {x:8.26,center:-37.9,phase:0,span:3.55,pace:.35}
+);
 export function createWalkers(){
  return footpaths.map(p=>({...p,kind:'person',w:.60,d:.58,h:1.75,
-   z:p.center+12*Math.sin(p.phase),facing:Math.sign(Math.cos(p.phase)),stride:0}));
+   z:p.center+(p.span??12)*Math.sin(p.phase),facing:Math.sign(Math.cos(p.phase)),stride:0}));
 }
 export function walk(people,bike,dt){
  for(const p of people){
-   const phase=p.phase+.12*dt,z=p.center+12*Math.sin(phase);
+   const phase=p.phase+(p.pace??.12)*dt,z=p.center+(p.span??12)*Math.sin(phase);
    // A walker waits for a bike that has stopped across the footpath.
    // Do not move either object through the other to make progress.
    if(Math.abs(bike.x-p.x)<1.28&&Math.abs(bike.z-z)<1.4&&

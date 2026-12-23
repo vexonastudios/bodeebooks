@@ -16,8 +16,8 @@ function tile(name, linear = false) {
   return cache.get(name);
 }
 
-const meters = {asphalt: 3.6, concrete: 3.8, trail: 7, brick: 2.9, panel: 3.3};
-const relief = {asphalt: .48, concrete: .52, brick: .7, panel: .66};
+const meters = {stucco:4.5,stone:3.6,asphalt: 3.6, concrete: 3.8, trail: 7, brick: 2.9, panel: 3.3};
+const relief = {stucco:.42,stone:.72,asphalt: .48, concrete: .52, brick: .7, panel: .66};
 export function surface(options, name, box = false) {
   const m = new T.MeshStandardMaterial(options);
   if (!name) return m;

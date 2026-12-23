@@ -1,3 +1,5 @@
+import {arcade} from './mercado.js';
+import {surface} from './race-art.js';
 import * as T from './vendor/three.module.min.js';
 import {packCells} from './streetscape.js';
 
@@ -31,7 +33,7 @@ function spray(){
    if(n===0)for(let i=0;i<13;i++){
      const q=rand()*tau,r=rand()**.5*38,px=endX+Math.cos(q)*r,py=endY+Math.sin(q)*r;
      const v=rand()*.48+.18*(1-py/512)+i*.019+.22;
-     c.fillStyle='rgb('+Math.floor(255*v)+','+Math.floor(v*241)+','+Math.floor(142*v)+')';
+     c.fillStyle='rgb('+Math.floor(255*v)+','+Math.floor(v*241)+','+Math.floor(201*v)+')';
      c.beginPath();c.ellipse(px,py,2+rand()*3,3.5+rand()*5.4,q+rand(),0,tau);c.fill();
      if(i%4===0)line(c,'#ffef9d',.64,[px-1,py],[px+1,py+3]);
    }
@@ -42,7 +44,7 @@ function spray(){
 function trees(parent,rows){
  const wood=[],foliage=[],rot=new T.Object3D(),rand=randomSequence(72);
  const stand=new T.Group();parent.add(stand);
- const bark=new T.MeshLambertMaterial(),branches=new T.CylinderGeometry(.64,1,1,6,1,true);
+ const bark=surface({roughness:.93},'oak'),branches=new T.CylinderGeometry(.64,1,1,6,1,true);
  const leaves=new T.MeshBasicMaterial({side:T.DoubleSide,map:spray(),alphaTest:.30});
  const card=new T.PlaneGeometry(),optional=[];
  // Share one geometry and material per layer. Compact visible trees into
@@ -51,20 +53,23 @@ function trees(parent,rows){
    const v=b.clone().sub(a);
    rot.position.lerpVectors(a,b,.5);rot.scale.set(r,v.length()+.02,r);
    rot.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());
-   rot.updateMatrix();wood.push([rot.matrix.clone(),0x665244]);
+   rot.updateMatrix();wood.push([rot.matrix.clone(),0xe8d6ba]);
  }
  for(const o of rows){
    const {x,z}=o, right=Math.sign(x),root=new T.Vector3(x,0,z);
-   const joint=root.clone().add(new T.Vector3(.09,2.6+rand()*.55,.06));
-   branch(root,joint,o.w*.54);
-   const shade=[0xd69d61,0xaec674,0xd2a451,0xb68159,0xda9b5b,0x95bc7b][Math.abs(Math.floor(z+x))%6];
+   const joint=root.clone().add(new T.Vector3(.09,2.45+rand()*.52,.06));
+   const fork=root.clone().add(new T.Vector3(-right*.04,1.65,.08));
+   branch(root,fork,o.w*.57);branch(fork,joint,o.w*.42);
+   const shade=[0x769963,0x98af68,0x73895b,0x819c61,0x8caa76,0x93b276][Math.abs(Math.floor(z+x))%6];
    for(let i=0;i<7;i++){
-     const a=i*2.4+z,h=i===6?3.95:1.12+rand()*2.1;
-     const reach=i===6?.3:1.7+rand()*1.4;
+     const a=i*2.4+z,h=i===6?3.3:.94+rand()*1.67;
+     const reach=i===6?.3:2.1+rand()*1.61;
      const tx=Math.cos(a)*reach,tz=Math.sin(a)*reach;
-     const limb=joint.clone().add(new T.Vector3(tx*.38-right*.32,h*.69,tz*.47));
+     const limb=joint.clone().add(new T.Vector3(tx*.38-right*.38,h*.46,tz*.42));
      const end=joint.clone().add(new T.Vector3(tx-right*.83,h,tz));
-     branch(joint,limb,.082);branch(limb,end,.053);
+     branch(joint,limb,.106);
+     const bend=limb.clone().lerp(end,.55);bend.y-=.24;
+     branch(limb,bend,.075);branch(bend,end,.051);
      for(let j=0;j<4;j++){
        const yaw=j*2.4+i*.9,pitch=(rand()-.5)*1.45;
        const scale=2.32+rand()*1.72;
@@ -87,16 +92,16 @@ function trees(parent,rows){
    stand.add(m);return m;
  }
  const pack=packCells(stand);
- return (cam,night)=>{
+ return (cam,night,bake)=>{
    const eye=cam.position;
    const reach=cam.aspect<.8?32:52;
-   for(const o of optional)o.canopy.visible=(eye.x-o.x)**2+(eye.z-o.z)**2<reach*reach;
+   for(const o of optional)o.canopy.visible=bake||(eye.x-o.x)**2+(eye.z-o.z)**2<reach*reach;
    leaves.color.setHex(night?0x666b92:0xffffff);
    pack(cam);
  };
 }
 
-function streetLayer(parent,rows){
+function streetLayer(parent,rows,cars){
  const c=paint(768,2048),rand=randomSequence(33);
  c.scale(32,-32);c.translate(12,16);
  const spot=(x,z,w,h,color)=>{
@@ -137,20 +142,18 @@ function streetLayer(parent,rows){
    }
    c.restore();
  }
- // Project clusters and branches onto the road, without a shadow-map pass.
- for(const {x,z} of rows){
-   const sx=x+4.1,sz=z-3.8;
-   line(c,'#0a132775',.26,[x,z],[x+2.3,z-2],[sx,sz]);
-   for(let j=0;j<18;j++){
-     const tx=sx+rand()*7-3.5,tz=sz+rand()*6-3;
-     line(c,'#10152855',.034+rand()*.04,[x+2.3,z-2],[tx,tz]);
-     spot(tx,tz,2.5,2.15,'#171d3139');
-     for(let i=0;i<145;i++){
-       const a=rand()*tau,r=rand()**.5*1.96;
-       c.fillStyle='#171e2d30';c.beginPath();
-       c.ellipse(tx+Math.cos(a)*r,tz+Math.sin(a)*r,.06+rand()*.23,.05+rand()*.1,a,0,tau);c.fill();
-     }
+ for(const {x,z} of cars){
+   for(const end of [-1,1]){
+     spot(x,z+end,1.41,1.97,'#090a10ee');
+     for(const side of [-1,1])spot(x+side*.8,z+end*1.33,.41,.58,'#08080afb');
    }
+ }
+ // Set tree wells and small contact marks below the real canopy shadow.
+ for(const {x,z} of rows){
+   if(Math.abs(x)>10)continue;
+   c.fillStyle='#504339';c.fillRect(x-.47,z-.6,.94,1.2);
+   for(let j=-4;j<=4;j++)line(c,'#282d2d',.052,[x+j*.097,z-.59],[x+j*.097,z+.59]);
+   spot(x,z,.63,.64,'#120f0cdc');
  }
  const tex=texture(c);
  const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false});
@@ -229,11 +232,13 @@ function glazing(parent){
 }
 
 export function marketBlock(parent,solids){
- const group=new T.Group();parent.add(group);
+ const group=new T.Group();group.name="Juniper architecture";parent.add(group);
  const rows=solids.filter(o=>o.kind==='tree'&&onJuniper(o.x,o.z));
  const drawTrees=trees(group,rows);
- for(const o of solids)if(o.market)wagon(group,o);
- const glass=glazing(group),layer=streetLayer(group,rows);
+ const cars=solids.filter(o=>o.kind==='car'&&onJuniper(o.x,o.z));
+ const finish=carFinish();
+ for(const o of cars)wagon(group,o,finish);
+ const arches=arcade(group),glass=glazing(group),layer=streetLayer(group,rows,cars);
  function detail(fx,fz,a,id,floors,facade){
    const s=Math.sin(a),c=Math.cos(a);
    const pane=(i,u,y,t,w,h)=>glass.pane(i,fx+u*c+t*s,y,fz-u*s+t*c,w,h,a);
@@ -254,26 +259,47 @@ export function marketBlock(parent,solids){
    for(const y of [3.83,4.12,3.8+floors*2.85])facade(0,y,.21,13.61,.082,.54,0x4f423c);
    for(let i=0;i<20;i++)facade(i*.67-6.39,3.68+floors*2.85,.20,.28,.24,.38,0xbcb19e);
  }
- return {detail,flush:glass.flush,update(cam,night,roof){
+ return {detail,arcade:(...args)=>arches.facade(...args,glass),flush(){glass.flush();arches.flush()},update(cam,night,roof,bake){
    group.visible=!roof;
-   if(!roof)drawTrees(cam,night);
+   if(!roof)drawTrees(cam,night,bake);
    layer.opacity=night?.42:1;
  }};
 }
 
 // A continuous set of body sections leaves the wheelbase and corners inside
 // the existing car footprint. All surfaces share one indexed mesh.
-function wagon(parent,o){
- const p=[],colors=[],indices=[];
- const panel=(points,paint)=>{
+function carFinish(){
+ // Analytic skyline reflections on the side glass and windshield. No
+ // extra camera, render target or environment texture for parked cars.
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.18,side:T.DoubleSide});
+ mat.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute float glazing; varying float glass;\n'+shader.vertexShader
+     .replace('#include <begin_vertex>','#include <begin_vertex>\n glass=glazing;');
+   shader.fragmentShader='varying float glass;\n'+shader.fragmentShader
+     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+     if(glass>.5){
+       vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+       float skyline=.34+.23*sin(floor(ray.x*12.+ray.z*7.));
+       float sky=smoothstep(skyline-.018,skyline+.018,ray.y);
+       float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.);
+       diffuseColor.rgb=mix(vec3(.011,.026,.038),vec3(.11,.21,.32),sky)
+         + rim*vec3(.18,.21,.23)+.024*step(.73,fract(12.*(ray.x+ray.z)))*(1.-sky);
+     }`);
+ };
+ return mat;
+}
+function wagon(parent,o,finish){
+ const p=[],colors=[],indices=[],glass=[];
+ const panel=(points,paint,glazed=false)=>{
    const base=p.length/3;
    for(const [i,v] of points.entries()){
-     p.push(...v);const col=new T.Color(Array.isArray(paint)?paint[i]:paint);
+     glass.push(+glazed);p.push(...v);const col=new T.Color(Array.isArray(paint)?paint[i]:paint);
      colors.push(col.r,col.g,col.b);
      if(i>1)indices.push(base,base+i-1,base+i);
    }
  };
- const trim=0x202630,steel=0x93999d,paint=0x466886;
+ const trim=0x202630,steel=0x93999d,sedan=o.x>0;
+ const paint=o.market?0x235782:sedan?(o.z< -30?0xaa3926:0xb8a88a):0x4b5c59;
  // Height, half-width, tail and nose positions. Narrow shoulders at the roof.
  const rings=[
    [.17,.76,-1.98,1.96,0x19232b],[.29,.87,-2.06,2.08,0x17212b],
@@ -282,6 +308,10 @@ function wagon(parent,o){
    [.91,.84,-1.99,1.17,0x293c55],[.948,.81,-1.94,1.1,trim],
    [1.16,.76,-1.74,.78,0x30404e],[1.39,.67,-1.49,.35,0x678097],
    [1.445,.65,-1.46,.29,trim],[1.49,.56,-1.32,.16,0x7d95ad]];
+ for(let i=2;i<rings.length;i++){
+   if(sedan&&i>5)rings[i][2]+=[.42,.46,.42,.39,.38,.36][i-6];
+   if(i!==7&&i!==10)rings[i][4]=new T.Color(paint).multiplyScalar([0,0,.72,.48,.94,1.7,.83,1,1,1,1,1.25][i]);
+ }
  function ring([y,w,b,f]){
    return [[-w+.18,y,b],[w-.18,y,b],[w-.053,y,b+.053],[w,y,b+.19],[w,y,f-.23],[w-.098,y,f-.052],[w-.24,y,f],[-w+.24,y,f],[-w+.098,y,f-.052],[-w,y,f-.23],[-w,y,b+.19],[-w+.053,y,b+.053]];
  }
@@ -290,10 +320,10 @@ function wagon(parent,o){
    for(let j=0;j<a.length;j++){
      const k=(j+1)%a.length;
      const low=i===8?0x16232c:rings[i-1][4],high=rings[i][4];
-     panel([a[j],a[k],b[k],b[j]],[low,low,high,high]);
+     panel([a[j],a[k],b[k],b[j]],[low,low,high,high],(i===8||i===9)&&j%3===0);
    }
  }
- panel(ring(rings.at(-1)),0x8093a8);
+ panel(ring(rings.at(-1)),rings.at(-1)[4]);
  const plate=(x,y,z,w,h,col)=>panel([[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]],col);
  for(const side of [-1,1]){
    for(const z of [-1.33,1.32]){
@@ -303,29 +333,50 @@ function wagon(parent,o){
        for(const [x1,r1,x2,r2,col] of [[.72,.344,.878,.344,0x11151a],[.878,.344,.899,.315,0x272d36],[.899,.315,.903,.211,0x18191d],[.903,.211,.91,.191,steel],[.91,.191,.91,0,0x212c33]]){
          panel([wheel(x1,r1,a),wheel(x1,r1,b),wheel(x2,r2,b),wheel(x2,r2,a)],col);
        }
+       if(Math.cos(a+.15)>-.28){
+         panel([wheel(.907,.347,a),wheel(.907,.347,b),wheel(.899,.396,b),wheel(.899,.396,a)],trim);
+         panel([wheel(.899,.396,a),wheel(.899,.396,b),wheel(.884,.422,b),wheel(.884,.422,a)],paint);
+       }
        if(i%2===0)panel([wheel(.918,.042,a),wheel(.918,.061,b+.25),wheel(.918,.193,b),wheel(.918,.193,a+.12)],0xa1a6aa);
        panel([wheel(.92,.061,a),wheel(.92,.061,b),wheel(.92,0,a)],0xc6cacf);
      }
    }
-   for(const z of [-1.71,-.91,-.21,.89]){
-     const u=z>.7?.25:z< -1.6?-1.27:z;
+   for(const z of [sedan?-1.24:-1.71,-.91,-.21,.89]){
+     const u=z>.7?.25:z< -1.2?(sedan?-.88:-1.27):z;
      panel([[.849*side,.93,z],[.849*side,.93,z+.083],[.705*side,1.415,u+.09],[.705*side,1.415,u]],trim);
    }
-   for(const z of [-1,-.02]){
+   for(const z of [-.91,-.185,.90]){
+     for(let i=3;i<=7;i++){
+       const [y,w]=rings[i-1],[h,t]=rings[i];
+       panel([[side*(w+.004),y,z],[side*(w+.004),y,z+.014],[side*(t+.004),h,z+.014],[side*(t+.004),h,z]],trim);
+     }
+   }
+   panel([[.899*side,.334,-.935],[.899*side,.334,.93],[.899*side,.37,.93],[.899*side,.37,-.935]],steel);
+   for(const z of [-.86,-.12]){
      panel([[.884*side,.764,z],[.884*side,.764,z+.2],[.88*side,.8,z+.2],[.88*side,.8,z]],steel);
    }
    panel([[.84*side,1,.68],[1*side,.98,.71],[.99*side,1.11,.75],[.82*side,1.09,.71]],paint);
    plate(.56*side,.731,-2.105,.435,.168,0x500f19);plate(.56*side,.755,-2.11,.394,.062,0xe73821);
    plate(.45*side,.687,-2.114,.18,.027,0xffba89);plate(.68*side,.31,-2.09,.22,.04,0xd2372b);
-   plate(.58*side,.735,2.106,.42,.11,0xffebca);
+   plate(.56*side,.713,2.108,.41,.147,trim);
+   plate(.55*side,.727,2.113,.367,.077,0xffebca);
+   plate(.55*side,.409,2.123,.19,.042,0xfdf0de);
+   plate(.698*side,.722,2.116,.049,.072,0xffad38);
+   plate(.933*side,1.044,.676,.208,.119,trim);
+   plate(.933*side,1.048,.67,.165,.086,steel);
  }
+ plate(0,.577,2.123,1.08,.325,0x101319);
+ for(let i=0;i<5;i++)plate(0,.49+i*.051,2.124,1.02,.012,steel);
+ plate(0,.61,2.125,.133,.077,steel);
+ plate(0,.435,2.126,.46,.135,0xdfd8c0);
  plate(0,.52,-2.117,.5,.164,trim);plate(0,.52,-2.12,.45,.134,0xe7dbb7);
  for(let i=-3;i<=3;i++)plate(i*.048,.52,-2.122,.023,.072,0x293747);
  plate(0,.715,-2.117,.128,.04,steel);
- plate(0,.87,-2.06,1.46,.023,steel);plate(0,1.4,-1.53,.57,.031,0xd03a36);
+ plate(0,.87,-2.06,1.46,.023,steel);plate(0,1.4,sedan?-1.13:-1.53,.57,.031,0xd03a36);
  const g=new T.BufferGeometry();g.setIndex(indices);
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
- const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.14,side:T.DoubleSide}));
+ g.setAttribute('glazing',new T.Float32BufferAttribute(glass,1));
+ const mesh=new T.Mesh(g,finish);mesh.rotation.y=sedan?pi:0;
  mesh.position.set(o.x,0,o.z);parent.add(mesh);
 }
 

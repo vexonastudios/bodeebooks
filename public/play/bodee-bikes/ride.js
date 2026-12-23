@@ -48,7 +48,34 @@ function mesh(geo,color,x,y,z,sx,sy,sz,parent=scene){const o=new T.Mesh(geo,mat(
 const newV=(x,y,z)=>new T.Vector3(x,y,z);
 const box=(x,y,z,w,h,d,c,p)=>mesh(cube,c,x,y,z,w,h,d,p);
 const city=buildCity(scene);
-let night=false;
+// Render one directional depth map for the fixed street geometry. Cars in
+// motion, walkers and the active bike only receive it. Their contact patches
+// follow their wheels and feet independently.
+const shadowCenter=new T.Vector3(0,0,-49);
+function bakeMarket(){
+ gfx.shadowMap.enabled=true;
+ gfx.shadowMap.type=T.PCFShadowMap;
+ const mapSize=matchMedia('(pointer:coarse)').matches?1024:2048;
+ sun.castShadow=true;
+ sun.shadow.mapSize.set(mapSize,mapSize);
+ sun.shadow.bias=-.00022;sun.shadow.normalBias=.045;sun.shadow.radius=1.65;
+ sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
+ const pass=new T.OrthographicCamera(-32,32,32,-32,38,166);
+ pass.position.copy(sun.position);pass.lookAt(shadowCenter);pass.updateMatrixWorld();
+ sun.shadow.camera.copy(pass);
+ city(state,false,false,found,pass,true);
+ scene.traverse(o=>{
+   if(!o.isMesh||o.material.isMeshBasicMaterial&&!o.material.alphaTest)return;
+   o.receiveShadow=true;
+   o.castShadow=false;
+ });
+ scene.getObjectByName('Static streets').traverse(o=>{
+   if(o.isMesh&&(!o.material.transparent||o.material.alphaTest))o.castShadow=true;
+ });
+ gfx.render(scene,pass);
+}
+scene.add(sun.target);
+let night=false,mode='street';
 function lighting(){
  courseLighting(scene,sky,hemi,sun,night?'harbor':'canal',night?
   {sky:0x253159,fog:0x304162,sun:0xb0caff}:{sky:0xcaddf0,fog:0xb4c7db,sun:0xffebcc});
@@ -56,6 +83,8 @@ function lighting(){
    sky.material.uniforms.top.value.setHex(0x2f79be);
    sun.position.set(-60,75,54);hemi.intensity=1.97;sun.intensity=2.7;
  }
+ sun.target.position.copy(shadowCenter);sun.position.add(shadowCenter);
+ sun.shadow.intensity=night||mode==='roof'?0:.87;
  fill.intensity=night?.26:.66;
 }
 lighting();
@@ -132,6 +161,7 @@ let {model,eye,setHelmetView}=rides[0];
 function selectBike(i){
  bikeIndex=i;
  rides[i]??=makeBike(scene,bikes[i]);
+ rides[i].bike.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
  rides.forEach((b,n)=>b.bike.visible=n===i);
  ({model,eye,setHelmetView}=rides[i]);
 }
@@ -140,7 +170,7 @@ const found=new Set();
 let parked=false;
 try{for(const n of JSON.parse(localStorage.getItem('curbline-stars')||'[]'))if(finds[n])found.add(n)}catch{}
 const sh=contactShadow();scene.add(sh);
-let state=createState(),mode='street',started=false,keys={},acc=0,last=0,flash=0,shown='',camReady=false,best=0,roofBest=0,record=0,lastRespawn=0;
+let state=createState(),started=false,keys={},acc=0,last=0,flash=0,shown='',camReady=false,best=0,roofBest=0,record=0,lastRespawn=0;
 try{best=Number(localStorage.getItem('curbline-best'))||0;roofBest=Number(localStorage.getItem('curbline-rooftop-score'))||0;record=Number(localStorage.getItem('curbline-rooftop-time'))||0;}catch{}
 $('best').textContent=best.toLocaleString();
 const timeFmt=n=>{const c=Math.floor(n*100+.00001);return Math.floor(c/6000)+':'+String(Math.floor(c/100)%60).padStart(2,'0')+'.'+String(c%100).padStart(2,'0');};
@@ -245,7 +275,7 @@ const mapping={KeyW:'go',ArrowUp:'go',KeyS:'brake',ArrowDown:'brake',KeyA:'left'
 function start(route='street'){
  jam=null;
  $('game').classList.remove('atHome');
- mode=route;if(mode==='roof'){selectBike(0);$('dock').hidden=true;}roofSet.visible=mode==='roof';$('game').classList.toggle('rooftops',mode==='roof');$('modeLabel').textContent=mode==='roof'?'BMX · ROOFTOP RUN':'BMX · FREE RIDE';
+ mode=route;lighting();if(mode==='roof'){selectBike(0);$('dock').hidden=true;}roofSet.visible=mode==='roof';$('game').classList.toggle('rooftops',mode==='roof');$('modeLabel').textContent=mode==='roof'?'BMX · ROOFTOP RUN':'BMX · FREE RIDE';
  if(riderName())$('modeLabel').textContent=riderName()+' · '+(mode==='roof'?'Rooftop Run':'Street Ride');
  $('intro').hidden=true;$('race').hidden=mode!=='roof';started=true;reset();document.activeElement?.blur();
 }
@@ -475,6 +505,7 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight;gfx.setSize(w,h
 const adapt=adaptiveResolution(gfx,stage,resize);
 const redraw=previewLimiter(),measure=gfx&&stats(gfx);
 resize();
+bakeMarket();
 let ui=0;
 function frame(t){
  const d=Math.min(.18,last?(t-last)/1000:0);last=t;
