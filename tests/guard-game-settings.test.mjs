@@ -23,4 +23,8 @@ test('game saves preserve conflict checks through the authenticated parent bridg
  assert.equal((await mod.exports.POST(req())).status,200);
  assert.equal(calls.at(-1)[0],'/computers/command');
  assert.deepEqual(JSON.parse(calls.at(-1)[1].body),{kind:'game-unlock',studentId:input.studentId,unlocked:true,revision:1});
+ input.kind='hosted-game-unlock';
+ assert.equal((await mod.exports.POST(req())).status,200);
+ assert.equal(calls.at(-1)[0],'/computers/command');
+ assert.deepEqual(JSON.parse(calls.at(-1)[1].body),{kind:'hosted-game-unlock',studentId:input.studentId,unlocked:true,revision:1});
 });

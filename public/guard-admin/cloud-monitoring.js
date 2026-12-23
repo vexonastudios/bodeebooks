@@ -13,18 +13,25 @@ export function clockTime(value) {
 }
 const duration = value => value < 60 ? '<1m' : value < 3600 ? `${Math.floor(value/60)}m` : `${Math.floor(value/3600)}h ${Math.floor(value/60)%60}m`;
 const creativeStudioUrls = new Set(['app://coloring','app://coloring-studio']);
+function hostedGame(goal) {
+  try {
+    const url=new URL(goal.url);
+    return url.origin==='https://games.bodeebooks.com'&&!url.username&&!url.password;
+  } catch { return false; }
+}
 function quickUnlockChoices(goals) {
   const games = {id:'family-games',familyGames:true,label:'Family Game Room',icon:'gamepad-2',color:'#facc15',accent:'#facc15',subjectIds:[]};
-  goals = goals.filter(goal => goal.url !== 'app://games');
+  const hosted = {id:'hosted-games',hostedGames:true,label:'BodeeBooks Games',icon:'globe',color:'#38bdf8',accent:'#38bdf8',subjectIds:[]};
+  goals = goals.filter(goal => goal.url !== 'app://games' && !hostedGame(goal));
   const studio = goals.filter(goal => creativeStudioUrls.has(goal.url));
-  if (!studio.length) return [...goals.map(goal => ({...goal, subjectIds:[goal.id]})),games];
+  if (!studio.length) return [...goals.map(goal => ({...goal, subjectIds:[goal.id]})),games,hosted];
   let shown = false;
   return [...goals.flatMap(goal => {
     if (!creativeStudioUrls.has(goal.url)) return [{...goal, subjectIds:[goal.id]}];
     if (shown) return [];
     shown = true;
     return [{...goal, label:'Art & Coloring Studio', icon:'palette', subjectIds:studio.map(item => item.id)}];
-  }),games];
+  }),games,hosted];
 }
 // Saved grades are free text. Sort recognized school levels numerically;
 // missing/custom levels follow them without changing the saved profiles.
@@ -48,17 +55,17 @@ export function monitoringChildren(snapshot, now=Date.parse(snapshot.serverTime)
       const progress=subjectProgress(snapshot,student.id,subject.id);
       const claim=snapshot.monitoring?.completions?.find(c=>c.student_id===student.id&&c.subject_id===subject.id);
       const portal=subject.isSchoolPortal===true;
-      const module=subject.kind==='activity'&&({'app://spelling':'spelling','app://vocabulary':'vocabulary','app://poems':'poems'})[subject.url];
+      const curriculumModule=subject.kind==='activity'&&({'app://spelling':'spelling','app://vocabulary':'vocabulary','app://poems':'poems'})[subject.url];
       const curriculum=snapshot.monitoring?.date&&snapshot.monitoring.date===snapshot.activityDate
-        ? snapshot.monitoring.requirements?.find(row=>row.student_id===student.id&&row.module===module) : null;
+        ? snapshot.monitoring.requirements?.find(row=>row.student_id===student.id&&row.module===curriculumModule) : null;
       const plan=assignmentFor(subject,student.id)?.dailyPlan||subject.dailyPlan;
       const today=snapshot.activityDate?new Date(snapshot.activityDate+'T00:00:00Z').getUTCDay():null;
       const plannedToday=!plan||plan.placement==='school'&&(today===null||plan.days.includes(today));
       const elapsed=progress?.seconds??0,goal=progress?.goalMinutes??30;
-      const complete=module ? curriculum?.assigned===true&&curriculum.completed===true : portal ? !!claim?.completed&&['provider','parent','legacy-saved'].includes(claim.source)
+      const complete=curriculumModule ? curriculum?.assigned===true&&curriculum.completed===true : portal ? !!claim?.completed&&['provider','parent','legacy-saved'].includes(claim.source)
         : goal>0&&elapsed>=goal*60||!!claim?.completed&&(goal<=0||elapsed>=Math.ceil(goal*48));
       return {id:subject.id,label:subject.title,icon:subject.icon||'book-open',url:subject.url,color:cardColor(subject),accent:activityAccent(subject),seconds:elapsed,complete,
-        required:!subject.isReward&&plannedToday&&(plan?plan.placement==='school':(subject.accessTier||'school')==='school')&&(!module||curriculum?.assigned===true&&curriculum.required===true)};
+        required:!subject.isReward&&plannedToday&&(plan?plan.placement==='school':(subject.accessTier||'school')==='school')&&(!curriculumModule||curriculum?.assigned===true&&curriculum.required===true)};
     });
     const media=Object.fromEntries(mediaTypes.map(([kind])=>[kind,snapshot.monitoring?.media?.find(row=>row.studentId===student.id&&row.kind===kind)||{seconds:0,unlocked:false}]));
     // Game receipts are authoritative; foreground catalog time is not play.
@@ -77,7 +84,9 @@ export function monitoringChildren(snapshot, now=Date.parse(snapshot.serverTime)
     const gamesUnlocked=!!snapshot.activityDate&&quick?.date===snapshot.activityDate
       && (goals.some(g=>g.url==='app://games'&&quick.subjectIds?.includes(g.id))
         || quick.gamesPlanRevision===(snapshot.rules?.revision||0)&&quick.subjectIds?.includes(gameId));
-    return {student,devices,device,online,connection,current,media,activity,goals,gamesUnlocked,color:colors[index%colors.length],
+    const hostedUnlocked=!!snapshot.activityDate&&quick?.date===snapshot.activityDate
+      && (quick.hostedGamesPlanRevision===(snapshot.rules?.revision||0)||goals.some(g=>hostedGame(g)&&quick.subjectIds?.includes(g.id)));
+    return {student,devices,device,online,connection,current,media,activity,goals,gamesUnlocked,hostedUnlocked,color:colors[index%colors.length],
       total:todaySeconds(snapshot,student.id),currentSeconds:current?goals.find(g=>g.id===current.id)?.seconds:null,
       done:required.filter(g=>g.complete).length,required:required.length,requiredGoals:required,
       portalChecks:(snapshot.portalProgress||[]).filter(p=>p.student_id===student.id).map(p=>p.checked_at).filter(Boolean),
@@ -209,7 +218,7 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
 
   const quickDialog=node('dialog','cloud-quick-dialog');quickDialog.id='cloud-quick-unlock-dialog';quickDialog.setAttribute('aria-labelledby','cloud-quick-unlock-title');
   document.getElementById('admin-dashboard').append(quickDialog);
-  quickDialog.addEventListener('close',()=>{quickStudentId=null;});
+  quickDialog.addEventListener('close',()=>{if(!quickDialog.open)quickStudentId=null;});
   quickDialog.addEventListener('click',event=>{if(event.target===quickDialog)quickDialog.close();});
   const header=grid.closest('section').querySelector('.tab-header');
   const refresh=document.getElementById('cloud-refresh');
@@ -300,20 +309,20 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
     head.append(heading,close);
     const choices=node('div','cloud-quick-dialog-choices');
     for(const subject of quickUnlockChoices(model.goals)){
-      const unlocked=subject.familyGames?model.gamesUnlocked:!!getSnapshot().activityDate&&model.student.quick_unlock?.date===getSnapshot().activityDate
+      const unlocked=subject.hostedGames?model.hostedUnlocked:subject.familyGames?model.gamesUnlocked:!!getSnapshot().activityDate&&model.student.quick_unlock?.date===getSnapshot().activityDate
         &&Array.isArray(model.student.quick_unlock.subjectIds)&&subject.subjectIds.every(id=>model.student.quick_unlock.subjectIds.includes(id));
-      const key=model.student.id+':quick:'+(subject.familyGames?'games':subject.subjectIds.slice().sort().join(',')),item=node('div','cloud-quick-item');
+      const key=model.student.id+':quick:'+(subject.hostedGames?'hosted-games':subject.familyGames?'games':subject.subjectIds.slice().sort().join(',')),item=node('div','cloud-quick-item');
       const choice=button(subject.label,unlocked?'circle-check':subject.icon,el=>subject.familyGames?saveGameUnlock(el,model):run(el,async()=>{
-        await mutate('computer-command',{kind:'quick-unlock',studentId:model.student.id,subjectId:subject.id,unlocked:!unlocked});
+        await mutate('computer-command',{...(subject.hostedGames?{kind:'hosted-game-unlock'}:{kind:'quick-unlock',subjectId:subject.id}),studentId:model.student.id,unlocked:!unlocked});
       },{pending:'Saving '+subject.label+' for '+model.student.name+'…',title:subject.label+(unlocked?' rules restored':' unlocked for today'),detail:'Saved for '+model.student.name+'. Applies on the child app’s next sync.',errorTitle:'Could not confirm '+subject.label}),
       `cloud-quick-choice${unlocked?' is-unlocked':''}`);
       notices.bind(choice,key);choice.dataset.cloudIndependent='true';choice.dataset.actionKeepLabel='true';
       choice.style.setProperty('--quick-color',subject.color);
       choice.style.setProperty('--quick-accent',subject.accent);
       choice.setAttribute('aria-pressed',String(unlocked));choice.dataset.cloudMutation='true';
-      choice.append(node('small','',subject.familyGames?(unlocked?'Restore usual rules':'Unlock today'):(unlocked?'Unlocked today':'Tap to unlock')));item.append(choice);notices.mount(item,key);choices.append(item);
+      choice.append(node('small','',subject.familyGames||subject.hostedGames?(unlocked?'Restore usual rules':'Unlock today'):(unlocked?'Unlocked today':'Tap to unlock')));item.append(choice);notices.mount(item,key);choices.append(item);
     }
-    choices.append(node('p','cloud-quick-empty','Family Game Room: skip schoolwork requirements and game hours until tonight. Daily time limits, chores and computer locks still apply.'));
+    choices.append(node('p','cloud-quick-empty','Unlock each game area separately until midnight in your school time zone. Your Daily Plan stays the same. Chores and computer locks still apply.'));
     const foot=node('footer','cloud-quick-dialog-footer'),status=node('p','cloud-quick-status',priorStatus),done=button('Done','check',()=>quickDialog.close(),'btn btn-secondary');
     status.setAttribute('role','status');foot.append(status,done);shell.append(head,choices,foot);quickDialog.append(shell);notices.render();window.lucide?.createIcons();
   }
