@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from "react";
 import {
-  directRooms, homeCandidates, homeGameSettings, usesAppleMobileHandoff, verifyLobby,
+  directRooms, directTimedRooms, homeCandidates, homeGameSettings, usesAppleMobileHandoff, verifyLobby,
   type HomeGame, type Room,
 } from "@/shared/home-lan";
 
-export default function HomeLanGames({ game, className }: { game: HomeGame; className: string }) {
+export default function HomeLanGames({ game, className, timed = false }: { game: HomeGame; className: string; timed?: boolean }) {
   const [player, setPlayer] = useState("");
   const [rooms, setRooms] = useState<Room[]>([]);
   const [foundAt, setFoundAt] = useState(0);
   const [note, setNote] = useState("Looking for Windows games…");
   const [round, setRound] = useState(0);
+  const [joining, setJoining] = useState(false);
+  const [timedHandoff, setTimedHandoff] = useState<string | null>(null);
 
   useEffect(() => {
     const direct = usesAppleMobileHandoff(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
@@ -39,11 +41,15 @@ export default function HomeLanGames({ game, className }: { game: HomeGame; clas
       const signal = attempt.signal;
       try {
         if (!auth || auth.until <= Date.now()) {
-          const response = await fetch(homeGameSettings[game].api, { method: "POST", cache: "no-store", signal });
+          const response = timed
+            ? await fetch("/api/family-game-profile/", { method: "POST", cache: "no-store", signal,
+                headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "lan-find", game }) })
+            : await fetch(homeGameSettings[game].api, { method: "POST", cache: "no-store", signal });
           if (controller.signal.aborted) return;
           if (response.status === 401 || response.status === 403) {
             setRooms([]);
-            setNote("Use the invited parent’s verified Gmail to find home games.");
+            setNote(timed ? ((await response.json().catch(() => null))?.error || "Ask a parent to reconnect this profile.") :
+              "Use the invited parent’s verified Gmail to find home games.");
             return;
           }
           if (!response.ok) throw new Error();
@@ -58,17 +64,19 @@ export default function HomeLanGames({ game, className }: { game: HomeGame; clas
         if (controller.signal.aborted) return;
         const candidates = homeCandidates(game, hints);
         if (!direct && candidates.length) setNote("Checking the lobby… Allow local network access if Chrome asks.");
-        const found = direct ? directRooms(candidates) :
+        const found = direct ? (timed ? directTimedRooms(candidates) : directRooms(candidates)) :
           (await Promise.all(candidates.map((room) => verifyLobby(game, room, signal))))
-            .filter((room): room is Room => room !== null);
+            .filter((room): room is Room => room !== null && (!timed || room.timed === true));
         if (controller.signal.aborted) return;
         setRooms(found);
         setFoundAt(Date.now());
         setNote(found.length
           ? direct
             ? "Tap Join Windows game. The Windows PC checks that the lobby is still open."
-            : "Choose your game. Play stays on your home network."
-          : candidates.length
+            : timed ? "Choose a game. Match traffic stays on your home network." : "Choose your game. Play stays on your home network."
+          : timed
+            ? "No timed Windows game found. Update the host, turn on Browser Play and check that you’re on the same network."
+            : candidates.length
             ? "Can’t reach the lobby. Allow local network access if asked, then tap Refresh."
             : "Looking for a game… Use the same Wi-Fi and turn on Browser Play in the Windows lobby.");
       } catch {
@@ -85,24 +93,61 @@ export default function HomeLanGames({ game, className }: { game: HomeGame; clas
 
     void search();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [game, round]);
+  }, [game, round, timed]);
 
   function refresh() {
+    setTimedHandoff(null);
     setRooms([]);
     setNote("Looking for games…");
     setRound((value) => value + 1);
   }
+  async function joinTimed(room: Room) {
+    if (!room.candidate?.address || joining) return;
+    setJoining(true);
+    setNote("Checking game time…");
+    try {
+      const response = await fetch("/api/family-game-profile/", {
+        method: "POST", cache: "no-store", signal: AbortSignal.timeout(10000),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "lan-prepare", game, address: room.candidate.address, roomId: room.candidate.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Couldn’t reserve a timed seat.");
+      if (result.handoff !== room.candidate.host + "timed/" + room.candidate.id + "/" ||
+          !/^[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(result.invitation)) throw new Error("The Windows lobby changed. Refresh and try again.");
+      // Only the one-use seat goes to the local page (in a fragment, not in its HTTP URL).
+      const fragment = new URLSearchParams({ seat: result.invitation, player: player.trim() });
+      const address = result.handoff + "#" + fragment;
+      if (usesAppleMobileHandoff(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)) {
+        // Keep the HTTP handoff a user-initiated link in WebKit.
+        setTimedHandoff(address);
+        setNote("Your timed seat is ready. Tap below to open it on the Windows host.");
+        setJoining(false);
+      } else {
+        location.assign(address);
+      }
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : "Couldn’t join the timed lobby.");
+      setJoining(false);
+    }
+  }
 
-  return <section className={className} aria-label="Home LAN games">
-    <header><strong>Home LAN games</strong>
+  return <section className={className} aria-label={timed ? "Timed LAN games" : "Home LAN games"}>
+    <header><strong>{timed ? "Join LAN with BodeeGuard" : "Home LAN games"}</strong>
       <button type="button" onClick={refresh}>Refresh</button>
     </header>
     <p role="status">{note}</p>
+    {timedHandoff && <a href={timedHandoff} referrerPolicy="no-referrer" rel="noreferrer">Open timed Windows game →</a>}
     {rooms.some(room => room.verified) && <label>Player name
       <input value={player} onChange={event => setPlayer(event.target.value)} autoComplete="off"
         placeholder="Use saved name" maxLength={18} />
     </label>}
-    {rooms.map(room => <a key={room.href} referrerPolicy="no-referrer" rel="noreferrer"
+    {!timedHandoff && rooms.map(room => timed
+      ? <button className="timed-lan-join" key={room.href} type="button" disabled={joining} onClick={() => {
+          if (Date.now() - foundAt > 16000) { refresh(); return; }
+          void joinTimed(room);
+        }}>Join {room.name} →</button>
+      : <a key={room.href} referrerPolicy="no-referrer" rel="noreferrer"
       href={room.verified ? room.href + "#player=" + encodeURIComponent(player.trim()) : room.href}
       onClick={(event) => {
         // A page restored from history or left in the background can show an

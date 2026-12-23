@@ -3,7 +3,8 @@ import { currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudApi, CloudApiError } from "@/app/guard/dashboard/cloud-api";
 import { BOOKS_ORIGIN } from "@/shared/guard-domain";
-import { invitedParent } from "@/shared/paintball-access";
+import { invitedParent, paintballPass } from "@/shared/paintball-access";
+import { lobbyURL, type HomeGame } from "@/shared/home-lan";
 
 const PLAY = "https://play.bodeebooks.com";
 const COOKIE = "__Host-bodee-game-profile";
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     if (raw.length > 1024) return send({ error: "Invalid request." }, 400);
     const input = JSON.parse(raw);
     action = input?.action;
-    if (!action || !["status", "profiles", "pair", "forget", "start", "renew", "finish"].includes(action))
+    if (!action || !["status", "profiles", "pair", "forget", "start", "renew", "finish", "lan-find", "lan-prepare"].includes(action))
       return send({ error: "Choose a supported action." }, 400);
     if ((origin === PLAY) !== (action === "renew" || action === "finish"))
       return send({ error: "Open Family Games to continue." }, 403);
@@ -93,6 +94,23 @@ export async function POST(request: NextRequest) {
       const response = send({ forgotten: true });
       response.cookies.set(COOKIE, "", { ...cookie, maxAge: 0 });
       return response;
+    }
+    if (action === "lan-find" || action === "lan-prepare") {
+      if (process.env.BODEE_GAMES_TIMED_LAN_ENABLED !== "true") return send({ error: "Timed LAN is not enabled." }, 404);
+      if (typeof input.game !== "string" || !Object.hasOwn(GAMES, input.game)) return send({ error: "Choose a supported game." }, 400);
+      const gameId = input.game as HomeGame, config = GAMES[gameId];
+      const key = process.env[config.secret];
+      if (!key || key.length < 32 || process.env[config.origin] !== PLAY)
+        return send({ error: "The timed LAN preview is not configured for this game." }, 503);
+      if (action === "lan-find") {
+        const state = await child<{ profile: { allowed: boolean; reason: string } }>(paired, { action: "status" });
+        if (!state.profile.allowed) return send({ error: state.profile.reason }, 403);
+        return send({ pass: paintballPass(key, "lan"), action: PLAY + "/" + gameId + "/lan/find" });
+      }
+      const address = lobbyURL(gameId, input.address, input.roomId);
+      if (!address) return send({ error: "Choose a Windows lobby on your home network." }, 400);
+      const seat = await child<{ invitation: string }>(paired, { action, gameKey: config.ledger, roomId: input.roomId });
+      return send({ handoff: address + "timed/" + input.roomId + "/", invitation: seat.invitation });
     }
     const game = typeof input.game === "string" && Object.hasOwn(GAMES, input.game) ? GAMES[input.game as keyof typeof GAMES] : null;
     if (!game || (action !== "start" && (typeof input.id !== "string" || !uuid.test(input.id))))
