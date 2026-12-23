@@ -1,0 +1,611 @@
+import {bindName,rememberName} from './rider-name.js';
+import {benchmark,runBenchmark} from './benchmark.js';
+import {viewLabel,switchView} from './presentation.js';
+import {makeSound} from './sound.js';
+import {adaptiveResolution,stats,previewLimiter,rendererOptions} from './rendering.js';
+const audio=makeSound();
+import * as T from './vendor/three.module.min.js';
+import {makePadSeats,padsInBrowser} from './pads.js';
+import {makeBike} from './bmx-model.js';
+import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming} from './presentation.js';
+import {COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,nextThreat,hazardLane,hopCue} from './race-core.js';
+import {familyAvailable,makeFamilyNet} from './family-net.js';
+import {GhostTape,ghostAt,parseGhost} from './ghost.js';
+import {THEMES,buildTrack,trackView,moveProps} from './race-scenery.js';
+import {contactShadow,makeSky,courseLighting} from './race-art.js';
+const $=id=>document.getElementById(id), stage=$('stage');
+const soloName=bindName($('soloName')),familyName=bindName($('riderName'));
+const familyMenu=$('familyMenu');
+let leaving=false,connecting=false;
+const get=(k,f)=>{try{return localStorage.getItem(k)??f;}catch{return f;}};
+const set=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
+const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.id)+':'+level;
+const personal=(c,l)=>Number(get(keyFor(c,l),0))||0;
+const ghostKey=(c,l)=>keyFor(c,l)+':ghost';
+let trace=null, ghostOn=get('curbline-ghost','1')==='1';$('ghostOn').checked=ghostOn;
+const tape=new GhostTape();
+const deepCourse=new URLSearchParams(location.search).get('course');
+let chosen=courseById(COURSES.some(c=>c.id===deepCourse)?deepCourse:get('curbline-course','canal')), level=get('curbline-competition','club');
+if(!Object.hasOwn(DIFFICULTIES,level))level='club';
+const touchLayout=matchMedia('(pointer:coarse),(max-width:650px)');
+let assist=get('curbline-auto',touchLayout.matches?'1':'0')==='1';
+if(touchLayout.matches)$('help').textContent='Hold Pedal or turn on Auto-pedal. Use the arrows to change your line, Brake to slow down, and Hop for beams. Opponents are computer-controlled.';
+$('familyAssist').checked=$('assist').checked=assist;
+document.querySelector('input[name=level][value='+level+']').checked=true;
+const racers=RIDERS.map(r=>({...r,color:'#'+r.jersey.toString(16).padStart(6,'0')}));
+const placeText=['','First place!','Second place','Third place','Fourth place'];
+const NS='http://www.w3.org/2000/svg';
+let gfx;
+try{gfx=new T.WebGLRenderer(rendererOptions());}
+catch{
+ $('run').disabled=true;$('help').textContent='This browser couldn’t start WebGL 2. Open in a browser with hardware acceleration enabled.';
+}
+if(gfx){
+ stage.appendChild(gfx.domElement);
+ gfx.domElement.setAttribute('aria-label','3D BMX race track');
+ gfx.outputColorSpace=T.SRGBColorSpace;
+ gfx.toneMapping=T.ACESFilmicToneMapping;gfx.toneMappingExposure=1.13;
+
+}
+const scene=new T.Scene(), cam=new T.PerspectiveCamera(62,1,.16,240);
+const light=new T.HemisphereLight(0xffebd6,0x425f57,2.50), sun=new T.DirectionalLight(0xffd4a1,2.25);
+sun.position.set(-35,38,-60);scene.add(light,sun);
+const sky=makeSky();scene.add(sky);
+const bikeModels=racers.map(r=>makeBike(scene,r));
+let ghostModel;
+function prepareGhost(){
+ if(ghostModel)return;
+ ghostModel=makeBike(scene,{jersey:0x93ffe0,helmet:0xdefff3,bike:0x8ef7dc});
+ const ghostMaterial=new T.MeshBasicMaterial({color:0xa9ffe0,transparent:true,opacity:.30,depthWrite:false});
+ ghostModel.bike.traverse(o=>{if(o.isMesh){o.material=ghostMaterial;o.renderOrder=2;}});
+ ghostModel.bike.visible=false;
+}
+let familySeat=0, familySnapshot=null, familyGen=-1, familyRank=[], familyActive=false, famUIKey='', holdNetwork=false;
+const tags=racers.map((r,i)=>{
+ const c=document.createElement('canvas');c.width=160;c.height=72;
+ const ctx=c.getContext('2d'), tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;
+ function draw(name){
+   ctx.clearRect(0,0,160,72);ctx.fillStyle='#14292fee';ctx.fillRect(9,10,142,52);ctx.fillStyle=r.color;ctx.fillRect(9,58,142,4);
+   ctx.fillStyle='#fff9e7';ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='900 31px system-ui';ctx.fillText(name,80,37,125);
+   tx.needsUpdate=true;
+ }
+ draw(r.name);
+
+ const o=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
+ o.scale.set(1.03,.463,1);scene.add(o);return {o,draw};
+});
+const shadows=racers.map(()=>{const s=contactShadow();scene.add(s);return s;});
+const tracks=new Map();
+let track, state=makeRace(chosen,level), screen='menu', last=0, acc=0, ui=0, camReady=false, resultReady=false, standingSig='';
+let view=new URLSearchParams(location.search).get('view')==='helmet'?helmetViewIndex:Math.max(0,viewNames.indexOf(get('curbline-race-camera','Chase')));
+const target=new T.Vector3(), camPos=new T.Vector3();
+let keyState=new Set(), pointerState=new Map(), hopQueued=false;
+const padSeats=makePadSeats(1);
+const controlsByCode={KeyW:'go',ArrowUp:'go',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump'};
+const humanNames={beam:'HOP THE BEAM',mud:'AVOID MUD',cart:'WATCH THE CART',gate:'WATCH THE MOVING GATE',ramp:'OPTIONAL KICKER',barrel:'WEAVE THE BARRELS',rock:'AVOID THE ROCKS',cones:'FIND A GAP',boost:'GREEN STRIP = BOOST'};
+const nowKeys=(key)=>[...keyState].some(code=>controlsByCode[code]===key)||[...pointerState.values()].includes(key);
+function clearInput(){hopQueued=false;keyState.clear();pointerState.clear();document.querySelectorAll('[data-down]').forEach(b=>b.removeAttribute('data-down'));}
+function show(name){
+ if(screen!==name&&familyMenu.open)familyMenu.close();
+ screen=name;
+ for(const [id,condition] of Object.entries({menu:name==='menu',paused:name==='pause',result:name==='result',
+  familyCreate:name==='familyCreate',familyLobby:name==='familyLobby',familyResults:name==='familyResults',
+  hud:['ride','result','familyRace','familyResults'].includes(name),quick:['ride','familyRace'].includes(name),
+  controls:['ride','familyRace'].includes(name),progressPanel:['ride','familyRace'].includes(name),keys:name==='ride'}))$(id).hidden=!condition;
+ if(!['ride','familyRace'].includes(name)){$('hint').hidden=true;$('callout').textContent='';}
+ $('pause').textContent=name==='familyRace'?'Menu':'Pause';
+ $('pause').title=name==='familyRace'?'Race menu (Esc)':'Pause and exit options (Esc)';
+ if(name!=='familyRace')$('netBanner').hidden=true;
+}
+function mount(c){
+ if(track)track.root.visible=false;
+ if(!tracks.has(c.id)){const t=buildTrack(c);tracks.set(c.id,t);scene.add(t.root);}
+ track=tracks.get(c.id);track.root.visible=true;
+ courseLighting(scene,sky,light,sun,c.theme,THEMES[c.theme]);
+ camReady=false;
+}
+function viewButton(){
+ const el=$('view');el.textContent=viewLabel(switchView(view));$('familyFirst').checked=$('first').checked=view===helmetViewIndex;
+ el.setAttribute('aria-label','Switch to '+el.textContent);
+}
+function cycle(extra=false){const old=view;view=switchView(view,extra===true);if((old===helmetViewIndex)!==(view===helmetViewIndex))camReady=false;set('curbline-race-camera',viewNames[view]);viewButton();}
+viewButton();
+function miniRoute(c){
+ const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','courseVisual');
+ svg.setAttribute('viewBox','0 0 160 64');svg.setAttribute('aria-hidden','true');
+ const points=[];
+ for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,32+p.x*.65]);}
+ const d=points.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
+ const bg=document.createElementNS(NS,'rect');bg.setAttribute('width','160');bg.setAttribute('height','64');
+ bg.setAttribute('fill',c.id==='yard'?'#43373a':c.id==='pines'?'#294935':c.id==='harbor'?'#283359':'#224748');svg.appendChild(bg);
+ for(const [width,color] of [[12,'#102625'],[5,c.id==='yard'?'#f5bd86':c.id==='pines'?'#c9ff72':c.id==='harbor'?'#b4b2ff':'#6bffe0']]){
+   const path=document.createElementNS(NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-linecap','round');svg.appendChild(path);
+ }
+ for(const i of [0,36]){
+   const dot=document.createElementNS(NS,'circle');dot.setAttribute('cx',points[i][0]);dot.setAttribute('cy',points[i][1]);
+   dot.setAttribute('r','4');dot.setAttribute('fill','#fff5df');svg.appendChild(dot);
+ }
+ return svg;
+}
+$('familyFirst').onchange=$('first').onchange=()=>cycle();
+$('records').onclick=()=>{
+ const table=$('localTimes');table.replaceChildren();
+ for(const value of ['Course','Rookie','Club','Fast']){
+    const el=document.createElement('b');el.textContent=value;table.append(el);
+ }
+ for(const c of COURSES){
+   const label=document.createElement('strong');label.textContent=c.title;table.append(label);
+   for(const l of Object.keys(DIFFICULTIES)){
+     const el=document.createElement('span');el.textContent=raceFormat(personal(c,l)||null);table.append(el);
+   }
+ }
+ $('history').showModal();
+};
+const courseButtons=COURSES.map(c=>{
+ const b=document.createElement('button');b.type='button';b.className='course';
+ b.appendChild(miniRoute(c));
+ const copy=document.createElement('span');copy.className='courseCopy';
+ const name=document.createElement('b');name.textContent=c.title;
+ const desc=document.createElement('small');desc.textContent=c.grade+' · '+c.length+' m';
+ const pb=document.createElement('small');pb.className='pb';
+ copy.append(name,desc,pb);b.append(copy);$('courseList').append(b);
+ b.addEventListener('click',()=>choose(c));
+ return {b,c,pb};
+});
+function menuLabels(){
+ for(const {b,c,pb} of courseButtons){
+   b.setAttribute('aria-pressed',String(c.id===chosen.id));
+   const best=personal(c,level);pb.textContent=best?'Best '+raceFormat(best):' ';
+ }
+ $('run').textContent='Race '+chosen.title;
+ $('courseTip').textContent=chosen.info;
+}
+function choose(c){
+ familyActive=false;tags.forEach((t,i)=>t.draw(racers[i].name));
+ chosen=c;set('curbline-course',c.id);
+ state=makeRace(c,level);mount(c);menuLabels();
+}
+function menu(){
+ clearInput();
+ show('menu');choose(chosen);
+ $('courseList').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+}
+function clearRibbon(){
+ $('ribbon').querySelectorAll('.tick,.dot').forEach(x=>x.remove());
+ for(const s of chosen.checkpoints){
+   const tick=document.createElement('i');tick.className='tick';tick.style.left=s/chosen.length*100+'%';$('ribbon').append(tick);
+ }
+ return racers.map((r,i)=>{
+   const el=document.createElement('i');el.className='dot'+(i?'':' player');
+   el.style.setProperty('--player',r.color);$('ribbon').append(el);return el;
+ });
+}
+let dots=clearRibbon();
+function begin(){
+ if(!gfx||!$('soloName').reportValidity())return;
+ racers[0].name=soloName()||'You';
+ $('raceRider').textContent=soloName()||'BMX RACE LEAGUE';
+ clearInput();state=makeRace(chosen,level);acc=0;resultReady=false;standingSig='';camReady=false;
+ tape.reset();trace=ghostOn?parseGhost(get(ghostKey(chosen,level),''),chosen):null;
+ if(trace)prepareGhost();
+ $('ghostStatus').hidden=!trace;
+ dots=clearRibbon();$('routeName').textContent=chosen.title;$('advance').style.width='0%';
+ audio.update(state.riders[0],{active:false});show('ride');$('callout').textContent='3';$('callout').classList.add('burst');
+ document.activeElement?.blur();renderUI();
+}
+function togglePause(){
+ if(screen==='ride'){
+   clearInput();acc=0;$('pausedDetail').textContent=chosen.title+' · '+DIFFICULTIES[level].label+' competition';
+   show('pause');$('resume').focus({preventScroll:true});
+ }else if(screen==='pause'){
+   clearInput();show('ride');document.activeElement?.blur();
+ }
+}
+$('run').addEventListener('click',begin);$('again').addEventListener('click',begin);
+$('view').addEventListener('click',()=>{cycle();$('view').blur()});$('resume').addEventListener('click',togglePause);
+$('pause').addEventListener('click',()=>screen==='familyRace'?openExit():togglePause());$('restart').addEventListener('click',begin);
+$('pick').addEventListener('click',menu);$('switch').addEventListener('click',menu);
+for(const radio of document.querySelectorAll('input[name=level]'))radio.addEventListener('change',()=>{level=radio.value;set('curbline-competition',level);menuLabels();});
+for(const id of ['assist','familyAssist'])$(id).addEventListener('change',e=>{
+ assist=e.target.checked;
+ $('familyAssist').checked=$('assist').checked=assist;
+ set('curbline-auto',assist?'1':'0');
+});
+$('ghostOn').addEventListener('change',()=>{ghostOn=$('ghostOn').checked;set('curbline-ghost',ghostOn?'1':'0');});
+for(const b of document.querySelectorAll('[data-key]')){
+ b.addEventListener('pointerdown',e=>{
+   if(!['ride','familyRace'].includes(screen))return;e.preventDefault();b.setPointerCapture(e.pointerId);
+   pointerState.set(e.pointerId,b.dataset.key);if(b.dataset.key==='jump')hopQueued=true;b.setAttribute('data-down','');
+ });
+ function release(e){pointerState.delete(e.pointerId);if(!nowKeys(b.dataset.key))b.removeAttribute('data-down');}
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,release);
+}
+addEventListener('keydown',e=>{
+ if(audio.dialog.open||$('history').open||familyMenu.open)return;
+ if(e.code==='Escape'&&!['ride','pause'].includes(screen)){
+   e.preventDefault();
+   if(e.repeat||connecting||leaving)return;
+   if(['familyRace','familyLobby','familyResults'].includes(screen))openExit();
+   else if(screen==='result')menu();
+   else if(screen==='familyCreate')backToLeague();
+   else if(screen==='menu')location.assign('./');
+   return;
+ }
+ if(e.code==='KeyF'&&!e.repeat&&['ride','familyRace'].includes(screen)){cycle(true);return}
+ if(e.code==='Escape'&&(screen==='ride'||screen==='pause')){e.preventDefault();if(!e.repeat)togglePause();return;}
+ if(!['ride','familyRace'].includes(screen))return;
+ if(e.code==='KeyC'){e.preventDefault();if(!e.repeat)cycle();return;}
+ if(e.code==='KeyR'&&screen==='ride'){e.preventDefault();if(!e.repeat)begin();return;}
+ if(!controlsByCode[e.code])return;
+ if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&e.target.closest('#quick'))return;
+ e.preventDefault();if(e.code==='Space'&&!e.repeat)hopQueued=true;keyState.add(e.code);
+});
+addEventListener('keyup',e=>keyState.delete(e.code));
+addEventListener('blur',()=>{clearInput();if(screen==='familyRace'){holdNetwork=true;net.send(performance.now(),{brake:true},false,true);}});
+addEventListener('focus',()=>{holdNetwork=false;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='ride')togglePause();
+ if(screen==='familyRace'){holdNetwork=document.hidden;clearInput();if(holdNetwork)net.send(performance.now(),{brake:true},false,true);}});
+function resize(){
+ if(!gfx)return;
+ const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
+ gfx.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+}
+const adapt=gfx&&adaptiveResolution(gfx,stage,resize);
+const redraw=previewLimiter(),measure=gfx&&stats(gfx);
+resize();
+function showFinish(){
+ resultReady=true;clearInput();const r=state.riders[0], place=positions(state).findIndex(x=>x===r)+1;
+ const best=personal(chosen,level), pb=!best||r.finishTime<best;
+ if(pb){
+   set(keyFor(chosen,level),r.finishTime);
+   const recording=tape.serialize();set(ghostKey(chosen,level),recording);
+ }
+ $('resultLabel').textContent=chosen.title.toUpperCase()+' / '+DIFFICULTIES[level].label.toUpperCase();
+ $('resultTitle').textContent=placeText[place];
+ const winner=positions(state)[0], behind=winner.finishTime===null?0:r.finishTime-winner.finishTime;
+ $('resultStats').textContent=raceFormat(r.finishTime)+' · '+(pb?'New personal best · ':'')+(r.airFinish?'Airborne finish · ':'')+(behind>0&&behind<.5?behind.toFixed(2)+' s off first · ':'')+r.clears+' clean '+(r.clears===1?'hop':'hops')+' · '+r.faults+' '+(r.faults===1?'clip':'clips');
+ $('mySplits').textContent='Splits  ·  '+r.splits.map(raceFormat).join('  /  ');
+ show('result');$('again').focus({preventScroll:true});
+}
+function renderStandings(){
+ const standings=positions(state);
+ const sig=standings.map(r=>r.index+':'+r.finishTime).join(',')+'|'+state.phase;
+ if(sig===standingSig)return;
+ standingSig=sig;const nodes=standings.map((r,i)=>{
+   const item=document.createElement('li');if(!r.index)item.className='you';
+   const place=document.createElement('b');place.textContent=i+1;
+   const color=document.createElement('i');color.className='swatch';color.style.setProperty('--player',racers[r.index].color);
+   const name=document.createElement('span');name.textContent=racers[r.index].name;
+   const time=document.createElement('strong');time.textContent=r.finishTime!==null?raceFormat(r.finishTime):state.phase==='results'?'DNF':'Racing';
+   item.append(place,color,name,time);return item;
+ });
+ $('standings').replaceChildren(...nodes);
+}
+function renderUI(){
+ const r=state.riders[screen==='familyRace'||screen==='familyResults'?familySeat:0], rank=familyActive?familyRank.indexOf(r.index)+1:positions(state).findIndex(x=>x===r)+1;
+ $('place').textContent=(rank>0?rank:'—')+' / '+(familyActive?familyRank.length||4:4);
+ $('raceTime').textContent=raceFormat(r.finishTime??state.clock);
+ if(screen==='result'){renderStandings();return;}
+ if(!['ride','familyRace'].includes(screen))return;
+ const progress=clamp(r.s/chosen.length,0,1)*100;
+ $('advance').style.width=progress+'%';
+ state.riders.forEach((x,i)=>{
+   dots[i].hidden=familyActive&&!familyRank.includes(i);
+   dots[i].classList.toggle('player',i===(familyActive?familySeat:0));
+   dots[i].style.left=clamp(x.s/chosen.length*100,0,100)+'%';
+ });
+ $('mph').textContent=Math.round(r.speed*2.237);
+ $('remaining').textContent=Math.min(chosen.length,Math.max(0,Math.ceil(chosen.length-r.s)))+' m to go';
+ $('splits').textContent='Split '+r.checkpoint+' / '+chosen.checkpoints.length+(r.splits?.length?' · '+raceFormat(r.splits.at(-1)):'');
+ if(trace){
+   const replay=ghostAt(trace,state.clock), gap=replay?Math.round(r.s-replay.s):0;
+   $('ghostStatus').textContent=gap?'VS BEST · '+Math.abs(gap)+' m '+(gap>0?'ahead':'behind'):'BEST GHOST';
+ }
+ const count=state.clock<0?String(Math.ceil(-state.clock)):state.clock<.64?'GO!':'';
+ const label=screen==='familyRace'&&r.finishTime!==null?'FINISHED':count||(r.noticeUntil>state.clock?r.notice:'');
+ if($('callout').textContent!==label)$('callout').textContent=label;
+ $('callout').classList.toggle('burst',!!count);
+ $('callout').classList.toggle('starting',state.clock<0);
+ const h=nextThreat(chosen,r,state.clock);
+ const dist=h?h.s-r.s:0, headingPrompt=h&&dist>1.6&&dist<Math.max(16,r.speed*1.30)&&r.noticeUntil<state.clock;
+ const hop=hopCue(chosen,r,h,state.clock);
+ $('hint').hidden=!headingPrompt;$('hint').classList.toggle('jumpNow',hop);
+ if(screen==='familyRace'&&r.finishTime!==null){
+   $('hint').hidden=false;$('hint').classList.remove('jumpNow');$('hint').textContent='Waiting for the other riders…';
+ }else if(headingPrompt){
+   const lane=hazardLane(h,state.clock);
+   const side=h.w>chosen.half*1.52?'':Math.abs(lane)<1?' · Center':lane>0?' · Left':' · Right';
+   $('hint').textContent=hop?'HOP NOW':h.fork?'HOP LEFT / GO AROUND RIGHT · '+Math.round(dist)+' m':h.type==='ramp'&&h.finale?'FINISH RAMP · '+Math.round(dist)+' m':humanNames[h.type]+side+' · '+Math.round(dist)+' m';
+ }
+}
+function renderScene(d){
+ const t=state.clock;
+ moveProps(track,chosen,t);
+ const riders=state.riders, main=familyActive?familySeat:0;
+ trackView(track,riders[main].s);
+ const helmet=view===helmetViewIndex&&['ride','pause','familyRace','result','familyResults'].includes(screen);
+ let a=0;
+ for(const r of riders){
+   const participating=!familyActive||!['familyRace','familyResults'].includes(screen)||familyRank.includes(r.index);
+   bikeModels[r.index].bike.visible=shadows[r.index].visible=participating;
+   bikeModels[r.index].setHelmetView(helmet&&r.index===main);
+   if(Math.abs(r.s-riders[main].s)>115)bikeModels[r.index].bike.visible=shadows[r.index].visible=false;
+   if(!bikeModels[r.index].bike.visible){tags[r.index].o.visible=false;continue;}
+   const p=pointAt(chosen,r.s,r.l);
+   const theta=p.a+clamp(r.vl*.061,-.34,.34);
+   bikeModels[r.index].model({x:p.x,y:r.y,z:p.z,a:theta,airSpin:0,pitch:r.pitch,roll:r.roll,steer:r.steer,
+    wheel:r.wheel,crank:r.crank,tuck:r.tuck,compression:r.compression??0});
+   const b=surfaceY(chosen,r.s,r.l);
+   const shadow=shadows[r.index], altitude=Math.max(0,r.y-b);
+   shadow.position.set(p.x-.13-altitude*.24,b+.049,p.z-.23-altitude*.33);
+   shadow.rotation.set(-Math.PI/2+p.pitch,theta,0,'YXZ');
+   shadow.material.opacity=clamp(.79-altitude*.23,.12,.79);shadow.scale.set(.68+altitude*.21,1.31+altitude*.22,1);
+   const {o:tag}=tags[r.index], gap=r.s-riders[main].s;
+   tag.position.set(p.x,r.y+2.05,p.z);tag.visible=r.index!==main&&['ride','familyRace'].includes(screen)&&gap>-2.9&&gap<24;
+   if(r.index===main)a=p.a;
+ }
+ const ghost=screen==='ride'?ghostAt(trace,state.clock):null;
+ if(ghostModel)ghostModel.bike.visible=!!ghost&&(Math.abs(riders[0].s-ghost.s)>.9||Math.abs(riders[0].l-ghost.l)>.62);
+ if(ghostModel?.bike.visible){
+   const q=pointAt(chosen,ghost.s,ghost.l);
+   ghostModel.model({...ghost,x:q.x,z:q.z,a:q.a+clamp(ghost.vl*.061,-.34,.34),airSpin:0,wheel:ghost.s/.319,crank:ghost.s*.48});
+ }
+ const r=riders[main], p=pointAt(chosen,r.s,r.l), narrow=cam.aspect<.8;
+ $('game').classList.toggle('helmetCam',helmet);
+ if(helmet){
+   const c=helmetFraming(cam.aspect,p.a+clamp(r.vl*.045,-.26,.26),r.pitch,r.steer);
+   bikeModels[main].eye(camPos,cam.aspect);
+   cam.position.copy(camPos);camReady=true;
+   target.set(cam.position.x+c.dx*6,cam.position.y+Math.tan(c.lookDown)*6,cam.position.z+c.dz*6);
+   cam.near=.065;cam.fov=c.fov;cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
+   track.pack(cam);gfx.render(scene,cam);return;
+ }
+ cam.near=.16;
+ const c=cameraSettings(view,narrow,r.speed);
+ const side=screen==='menu'?(narrow?-4.5:-7.3):c.side, back=screen==='menu'?8.9:c.back+(narrow?1.2:2.1);
+ const heading=pointAt(chosen,r.s+5,r.l), dx=Math.sin(a), dz=Math.cos(a);
+ const y=Math.max(r.y,pointAt(chosen,r.s-back,r.l).y+.44);
+ camPos.set(p.x-dx*back+dz*side,y+c.up,p.z-dz*back-dx*side);
+ target.set(heading.x+.17*(p.x-heading.x),r.y+c.target-(r.air?.30:0),heading.z);
+ if(!camReady){cam.position.copy(camPos);cam.fov=c.fov;camReady=true;}
+ else{cam.position.lerp(camPos,1-Math.exp(-d*7));cam.fov=follow(cam.fov,c.fov,d,8);}
+ cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
+ track.pack(cam);gfx.render(scene,cam);
+}
+function frame(ts){
+ const d=Math.min(.25,last?(ts-last)/1000:0);last=ts;
+ const pad=padSeats.poll(padsInBrowser())[0], driving=['ride','familyRace'].includes(screen)&&!document.hidden&&document.hasFocus()&&!familyMenu.open&&!leaving;
+ if(driving&&pad.jumpTap)hopQueued=true;
+ if(driving&&pad.cameraTap)cycle();
+ if(!document.hidden&&pad.pauseTap){
+   if(['ride','pause'].includes(screen))togglePause();
+   else if(screen==='familyRace')familyMenu.open?familyMenu.close():openExit();
+ }
+ const active=screen==='ride'||screen==='familyRace'||(screen==='result'&&state.phase!=='results');
+ adapt(d,ts,active);
+ if(screen==='ride'||(screen==='result'&&state.phase!=='results')){
+   acc+=d;
+   const buttons={go:assist||nowKeys('go')||(driving&&pad.go),turn:(+nowKeys('left')-+nowKeys('right'))||(driving?pad.turn:0),brake:nowKeys('brake')||(driving&&pad.brake)};
+   while(acc>=1/120){
+     buttons.jump=hopQueued||nowKeys('jump')||(driving&&pad.jump);hopQueued=false;
+     tickRace(state,buttons,1/120);acc-=1/120;
+     if(!resultReady){
+       const player=state.riders[0];
+       tape.push(player.finishTime??state.clock,player,player.finishTime!==null);
+     }
+   }
+   if(state.doneAt!==null&&!resultReady)showFinish();
+ }
+ if(screen==='familyRace'){
+   const f=net.frame(ts);if(f&&f.riders.length===4)setNetworkFrame(f);
+   const input=holdNetwork||familyMenu.open||leaving?{brake:true}:{go:assist||nowKeys('go')||(driving&&pad.go),left:nowKeys('left'),right:nowKeys('right'),turn:(+nowKeys('left')-+nowKeys('right'))||(driving?pad.turn:0),brake:nowKeys('brake')||(driving&&pad.brake)};
+   net.send(ts,input,hopQueued);hopQueued=false;
+   const delayed=ts-net.received()>1300;
+   if(delayed&&$('netBanner').hidden)$('netBanner').textContent='Waiting for the host…';
+   $('netBanner').hidden=!delayed;
+ }
+ const listener=state.riders[familyActive?familySeat:0];
+ if(listener)audio.update(listener,{active:['ride','familyRace','result','familyResults'].includes(screen),clock:state.clock,
+   finish:listener.finishTime!=null,dirt:chosen.id==='pines',pedal:assist||nowKeys('go')||pad.go,braking:nowKeys('brake')||pad.brake});
+ if(redraw(ts,active)){
+   if(!active||ui++%3===0)renderUI();
+   renderScene(d);measure(active);
+ }
+ if(!benchmark)requestAnimationFrame(frame);
+}
+const net=makeFamilyNet(handleRoom,handleConnection);
+function handleConnection(mode,msg){
+ if(leaving)return;
+ if(mode==='expired'){
+   setConnecting(false);
+   familyActive=false;familySnapshot=null;show('familyCreate');$('familyFormError').textContent=msg;menuLabels();return;
+ }
+ if(screen==='familyCreate')$('familyFormError').textContent=mode==='connected'?'':msg;
+ if(screen==='familyLobby'&&mode!=='connected')$('lobbyNote').textContent=msg;
+ if(screen==='familyRace'&&mode!=='connected'){$('netBanner').textContent=msg;$('netBanner').hidden=false;}
+}
+function setNetworkFrame(snap){
+ familyRank=snap.order;
+ const riderRows=snap.riders.map(r=>({...r,air:r.a,passed:new Set(),noticeUntil:r.notice?snap.clock+1:0}));
+ state={clock:snap.clock,riders:riderRows};
+}
+function copyStyleList(id,data,own,ranking=false){
+ $(id).replaceChildren(...data.map((d,i)=>{
+   const row=document.createElement('li');if(d.id===own)row.className='you';
+   const swatch=document.createElement('i');swatch.className='swatch';swatch.style.setProperty('--player',racers[d.id].color);
+   const name=document.createElement('strong');name.textContent=d.name+(d.id===own?' (you)':'');
+   const label=document.createElement('span');label.textContent=d.info;
+   if(ranking){const place=document.createElement('b');place.textContent=i+1;row.append(place);}
+   row.append(swatch,name,label);return row;
+ }));
+}
+function handleRoom(snap,ticket){
+ if(!ticket||leaving)return;
+ if(connecting)setConnecting(false);
+ familySnapshot=snap;familySeat=ticket.seat;familyActive=true;
+ const changed=chosen.id!==snap.course;if(changed){chosen=courseById(snap.course);mount(chosen);}
+ const players=snap.seats.map((p,i)=>p?.name??(i===0?'Rider 07':RIDERS[i].name));
+ const key=[snap.phase,snap.serial,snap.course,snap.level,snap.owner,JSON.stringify(snap.cup),JSON.stringify(snap.seats)].join('|');
+ if(snap.phase==='lobby'){
+   if(changed)state=makeRace(chosen,snap.level);
+   if(screen!=='familyLobby'){
+     state=makeRace(chosen,snap.level);show('familyLobby');clearInput();$('lobbyCode').focus();
+   }
+   if(famUIKey===key)return;
+   const me=snap.seats[familySeat], host=familySeat===snap.owner;
+   $('mySeat').textContent='Riding as '+players[familySeat]+(host?' · Host':'');
+   $('lobbyCode').textContent=snap.code;$('lobbyTitle').textContent=chosen.title.toUpperCase()+(snap.cup?' / CUP HEAT '+(snap.cup.heat+1)+' OF '+snap.cup.plan.length:' / FAMILY ROOM');
+   $('hostSetup').hidden=!host;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
+   $('hostFormat').value=snap.cup?'cup':'single';
+   for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).disabled=!!snap.cup?.locked;
+   $('endCup').hidden=!host||!snap.cup?.locked;
+   $('familyReady').hidden=host;$('familyStart').hidden=!host;
+   $('familyReady').textContent=me?.ready?'Not ready':'Ready';
+   const guests=snap.seats.filter(Boolean), all=guests.length>=2&&guests.every(p=>p.ready&&p.online);
+   $('familyStart').disabled=!all;
+   $('lobbyNote').textContent=guests.length<2?'Waiting for another device.':
+     all?(host?'All riders are ready.':'Ready. Waiting for the host to start.'):'Each guest needs to mark Ready before the race starts.';
+   copyStyleList('familySeats',snap.seats.map((p,i)=>p?{id:i,name:p.name,info:!p.online?'Offline':i===snap.owner?'Host':p.ready?'Ready':'Not ready'}:{id:i,name:'Open seat',info:snap.level==='off'?'Family only':'Computer if empty'}),familySeat);
+ }else if(snap.phase==='racing'){
+   const fresh=screen!=='familyRace'||familyGen!==snap.serial;
+   if(fresh){
+     $('raceRider').textContent=players[familySeat];
+     familyGen=snap.serial;holdNetwork=document.hidden;camReady=false;clearInput();trace=null;
+     dots=clearRibbon();$('ghostStatus').hidden=true;$('routeName').textContent=chosen.title;
+     show('familyRace');document.activeElement?.blur();
+   }
+   setNetworkFrame(snap);if(fresh)renderUI();
+ }else if(snap.phase==='results'){
+   setNetworkFrame(snap);
+   if(screen!=='familyResults'){show('familyResults');clearInput();}
+   const own=snap.riders[familySeat], rank=snap.order.indexOf(familySeat)+1;
+   $('raceRider').textContent=players[familySeat];
+   $('routeName').textContent=chosen.title;
+   $('familyResultLabel').textContent=chosen.title.toUpperCase()+' / FAMILY FINISH';
+   $('familyResultTitle').textContent=own.finishTime===null?'Race complete':placeText[rank];
+   $('familyResultNote').textContent=own.finishTime===null?'You did not finish.':raceFormat(own.finishTime)+' · '+(own.airFinish?'Airborne finish · ':'')+own.clears+' clean '+(own.clears===1?'hop':'hops')+' · Splits '+(own.splits??[]).map(raceFormat).join(' / ');
+   $('rematch').hidden=familySeat!==snap.owner;
+   $('rematch').textContent=snap.cup?(snap.cup.complete?'Back to lobby':'Next cup race'):'Open rematch';
+   $('cupBoard').hidden=!snap.cup;
+   if(snap.cup)$('cupBoardTitle').textContent=snap.cup.complete?'Cup winner: '+(snap.cup.standings[0]?.points?snap.cup.standings[0].name:'No finisher'):'Cup points · Heat '+(snap.cup.heat+1)+' of '+snap.cup.plan.length;
+   const sig=key+':'+snap.riders.map(r=>r.finishTime).join(',');
+   if(famUIKey===sig)return;
+   copyStyleList('familyStanding',snap.order.map(i=>({id:i,name:players[i]+(snap.seats[i]?'':' · CPU'),info:snap.riders[i].finishTime===null?'DNF':raceFormat(snap.riders[i].finishTime)})),familySeat,true);
+   if(snap.cup)copyStyleList('cupStanding',snap.cup.standings.map(row=>({id:row.id,name:row.name,info:row.points+' pts'})),familySeat,true);
+   famUIKey=sig;
+   return;
+ }
+ if(famUIKey!==key)tags.forEach((t,i)=>t.draw(players[i]));
+ famUIKey=key;
+}
+function setConnecting(value){
+ connecting=value;
+ for(const id of ['riderName','roomCode','makeRoom','joinRoom'])$(id).disabled=value;
+}
+function openFamily(code=''){
+ if(!gfx)return;
+ show('familyCreate');$('familyFormError').textContent='';
+ $('roomCode').value=code;
+ $('riderName').value=soloName();$('riderName').setCustomValidity('');
+ $('riderName').focus({preventScroll:true});
+}
+function backToLeague(){
+ if(net.ticket()){leaveFamily();return}
+ if(connecting)return;
+ $('soloName').value=familyName();$('soloName').setCustomValidity('');
+ menu();
+}
+function openExit(){
+ if(!familySnapshot||familyMenu.open||leaving)return;
+ const racing=screen==='familyRace';
+ clearInput();
+ if(racing)net.send(performance.now(),{brake:true},false,true);
+ $('leaveTitle').textContent=racing?'Race menu':'Leave room?';
+ $('menuRider').textContent=familySnapshot.seats[familySeat].name+' · Room '+familySnapshot.code;
+ $('leaveHint').textContent=(racing?'Your bike will brake while the race continues. ':'')+
+   (familySeat===familySnapshot.owner&&familySnapshot.seats.some((s,i)=>s&&!s.retired&&i!==familySeat)
+     ?'If you leave, another rider will host.':'Leaving gives up your seat in this room.');
+ $('stay').textContent=racing?'Keep racing':'Stay in room';
+ familyMenu.showModal();
+}
+familyMenu.addEventListener('close',()=>{clearInput();if(screen==='familyRace')document.activeElement?.blur()});
+$('stay').onclick=()=>familyMenu.close();
+$('leaveHome').onclick=()=>leaveFamily(true);
+for(const id of ['lobbyHome','resultsHome'])$(id).onclick=openExit;
+async function leaveFamily(home=false){
+ if(leaving)return;
+ leaving=true;clearInput();
+ if(familyMenu.open){
+   $('leaveHint').textContent='Leaving the room…';
+   $('stay').disabled=$('leaveHome').disabled=true;
+ }
+ await net.leave();
+ if(familyMenu.open)familyMenu.close();
+ familyActive=false;familySeat=0;familySnapshot=null;familyGen=-1;famUIKey='';holdNetwork=false;
+ leaving=false;setConnecting(false);$('stay').disabled=$('leaveHome').disabled=false;
+ $('soloName').value=familyName();$('soloName').setCustomValidity('');
+ menu();
+ if(home)location.assign('./');
+}
+$('familyOpen').addEventListener('click',()=>openFamily());
+$('familyBack').addEventListener('click',backToLeague);
+for(const id of ['familyLeave','resultLeave'])$(id).onclick=()=>leaveFamily();
+$('familyForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(connecting||leaving)return;
+ const name=familyName(), code=$('roomCode').value.trim().toUpperCase();
+ const join=e.submitter?.id==='joinRoom'||(!e.submitter&&code.length>0);
+ if(!name){$('familyFormError').textContent='Choose a nickname first.';$('riderName').focus();return}
+ if(join&&!/^[A-Z0-9]{6}$/.test(code)){$('familyFormError').textContent='Enter the six-character room code.';$('roomCode').focus();return;}
+ if(!join&&code){$('familyFormError').textContent='Choose Join room to use that code, or clear it to create a new room.';$('joinRoom').focus();return}
+ $('familyFormError').textContent='';setConnecting(true);
+ try{
+   rememberName(name);
+   if(join)await net.join(code,name);else await net.create({name,course:chosen.id,level:'off'});
+ }catch(error){setConnecting(false);$('familyFormError').textContent=error.message;}
+});
+$('familyForm').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&!e.isComposing){
+   e.preventDefault();
+   $('familyForm').requestSubmit($($('roomCode').value.trim()?'joinRoom':'makeRoom'));
+ }
+});
+async function roomAction(action,data={},error='lobbyError'){
+ $(error).textContent='';try{await net.command(action,data);}catch(e){$(error).textContent=e.message;}
+}
+for(const c of COURSES){const o=document.createElement('option');o.value=c.id;o.textContent=c.title;$('hostCourse').append(o);}
+for(const [k,v] of Object.entries({off:{label:'Off (family only)'},...DIFFICULTIES})){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('hostLevel').append(o);}
+for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).addEventListener('change',()=>roomAction('setup',{course:$('hostCourse').value,level:$('hostLevel').value,mode:$('hostFormat').value}));
+$('endCup').addEventListener('click',()=>roomAction('cancelCup'));
+$('familyReady').addEventListener('click',()=>roomAction('ready',{value:!familySnapshot?.seats[familySeat]?.ready}));
+$('familyStart').addEventListener('click',()=>roomAction('start'));
+$('rematch').addEventListener('click',()=>roomAction('rematch',{},'familyResultError'));
+menuLabels();
+if(gfx&&benchmark){
+ level='club';assist=true;ghostOn=false;view=0;viewButton();mount(chosen);
+ runBenchmark(gfx,frame,()=>{last=0;begin();state.clock=0},'Solo '+chosen.title,()=>state.clock);
+}else if(gfx){
+ mount(chosen);requestAnimationFrame(frame);
+ const params=new URLSearchParams(location.search),code=(params.get('room')??'').trim().toUpperCase();
+ const direct=params.has('family')||/^[A-Z0-9]{6}$/.test(code);
+ if(direct){openFamily(code);$('familyForm').hidden=true;$('familyFormError').textContent='Looking for the family host…'}
+ familyAvailable().then(ok=>{
+   $('familyForm').hidden=!ok;
+   if(!ok){
+     if(screen==='familyCreate'){
+       $('familyIntro').textContent='To race on separate devices, ask a parent to start the Bell Street BMX family host on a home computer. Open the Wi-Fi address it shows on each device, then enter the same room code.';
+       $('familyFormError').textContent='';
+       $('familyLocal').hidden=false;
+     }
+     return;
+   }
+   $('familyOpen').hidden=false;
+   const last=net.restore();
+   if(!['menu','familyCreate'].includes(screen))return;
+   if(last&&(!code||last.code===code)){
+     openFamily();setConnecting(true);net.resume(last);
+   }else if(screen==='familyCreate'){
+     $('familyFormError').textContent='';$('riderName').focus({preventScroll:true});
+   }
+ });
+}

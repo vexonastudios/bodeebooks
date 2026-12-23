@@ -4,8 +4,14 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   // Public build identity, frozen into both the loaded client and release route.
   env: { NEXT_PUBLIC_GUARD_RELEASE: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || "local" },
+  async rewrites() {
+    return [{ source: "/play/bell-street-bmx/", destination: "/play/bell-street-bmx/index.html" }];
+  },
   async headers() {
-    return [{ source: "/guard-parent-sw.js", headers: [
+    return [{ source: "/play/bell-street-bmx/:path*", headers: [
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      { key: "X-Content-Type-Options", value: "nosniff" }
+    ] }, { source: "/guard-parent-sw.js", headers: [
       { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
       { key: "Service-Worker-Allowed", value: "/" }
     ] }, { source: "/guard-parent.webmanifest", headers: [

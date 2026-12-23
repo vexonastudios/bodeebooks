@@ -1,0 +1,285 @@
+import {clamp, follow} from './presentation.js';
+export const RIDERS=[
+ {id:'you',name:'You',number:'07',jersey:0xff7146,helmet:0xffdc67,bike:0x4ce3b6,skin:0xc68f66},
+ {id:'max',name:'Max',number:'12',jersey:0x51b6ed,helmet:0x99ebff,bike:0x388dda,skin:0x996345,pace:1,skill:1,lane:-2.05},
+ {id:'ava',name:'Ava',number:'19',jersey:0xc762f5,helmet:0xfaacff,bike:0x9c57e1,skin:0xe1b38b,pace:.983,skill:.89,lane:1.75},
+ {id:'eli',name:'Eli',number:'24',jersey:0xdedd60,helmet:0xeaf986,bike:0x9db531,skin:0x9c674e,pace:.956,skill:.8,lane:3.18}
+];
+const line=(s,x,y)=>({s,x,y});
+const ob=(type,s,x,w,l=2,extra={})=>({type,s,x,w,l,...extra});
+const map=(id,title,theme,grade,width,lines,hazards,info)=>({
+ id,title,theme,grade,half:width/2,lines,hazards,info,length:lines.at(-1).s,checkpoints:lines.slice(0,-1).filter((_,i)=>i>0&&i%2===0).map(p=>p.s)
+});
+export const COURSES=[
+ map('canal','Canal Cut','canal','Easy',11.7,[
+  line(0,0,0),line(40,0,0),line(82,15,.2),line(124,11,.2),line(165,-11,.1),line(206,-11,0),line(250,2,0),line(300,2,0)
+ ],[
+  ob('cones',38,0,2.4),ob('boost',59,-2.9,2.35,8),ob('ramp',92,2.5,3.5,7),
+  ob('barrel',121,-2.75,2.8),ob('cones',147,2.6,3),ob('mud',174,-2.4,4.4,13),
+  ob('boost',201,2.6,2.2,7),ob('detour',230,-4.2,3.3,16),ob('beam',230,1.65,8.4,1,{fork:true}),ob('cones',256,-2.4,2.8),ob('ramp',273,0,4,7)
+ ],'Weave the cones. At the last beam, hop on the left or roll through the green lane on the right.'),
+ map('yard','Switchyard','yard','Medium',10.8,[
+  line(0,0,0),line(42,0,0),line(81,-20,.6),line(120,-3,1.3),line(160,21,.55),line(200,10,0),line(237,-17,.5),line(276,-9,0),line(329,-9,0)
+ ],[
+  ob('barrel',41,2.4,3),ob('boost',61,-3,2.1,7),ob('detour',85,-3.72,3.3,18),ob('beam',85,1.74,7.05,1.2,{fork:true}),
+  ob('ramp',111,2.35,3.7,8),ob('cones',137,-2.8,3.2),ob('cart',161,0,2.45,2.6,{amp:3.1,phase:0.7}),
+  ob('boost',184,2.6,2.35,8),ob('barrel',206,-2.55,3.2),ob('ramp',236,-2.35,3.7,8),
+  ob('beam',260,0,10.8,1.2),ob('cart',284,0,2.45,2.6,{amp:3,phase:2.4}),ob('boost',303,-2.55,2.4,8)
+ ],'First timber: jump left for speed or take the slower green line on the right. Watch for crossing carts.'),
+ map('pines','Pine Ridge','pines','Technical',11.4,[
+  line(0,0,1.1),line(40,0,2.1),line(81,19,4.2),line(122,2,2.8),line(158,-24,1.2),line(191,-5,1.6),line(226,20,4.5),line(265,11,3),line(304,-10,.65),line(350,-10,.2)
+ ],[
+  ob('mud',43,-2.55,4.8,17),ob('boost',54,3,2.25,7),ob('ramp',79,1.45,6.1,9),
+  ob('rock',113,-2.75,3.35,3),ob('beam',140,0,11.4,1.25),ob('mud',164,2.75,4.8,15),
+  ob('rock',188,.1,2.45,3.5),ob('boost',207,-2.6,2.4,8),ob('ramp',227,0,6,9),
+  ob('rock',249,2.25,3.5,3.3),ob('mud',269,-2.55,4.8,14),ob('detour',299,-4.05,3.3,15),ob('beam',299,1.65,8.1,1.2,{fork:true}),ob('boost',323,2.6,2.25,8)
+ ],'Skim dirt kickers and dodge the rocks. Hop the last log or take the trail to its right.'),
+ map('harbor','Harbor Lights','harbor','Medium',11.8,[
+  line(0,0,.7),line(40,0,.7),line(84,11,.9),line(126,26,2.1),line(172,15,1.3),
+  line(217,-10,.7),line(253,-23,.8),line(295,-13,1.3),line(334,6,.8),line(380,6,.8)
+ ],[
+  ob('cones',39,-2.6,2.3),ob('boost',59,2.7,2.4,8),
+  ob('gate',88,.1,4.1,1.15,{amp:2.66,phase:.46,rate:1.48}),
+  ob('boost',111,-2.9,2.12,8),ob('ramp',131,1.9,4.6,8),
+  ob('barrel',151,-2.7,2.9),ob('gate',188,-.1,4.4,1.16,{amp:2.55,phase:2.62,rate:1.60}),
+  ob('boost',215,2.55,2.8,8),ob('detour',237,-4.25,3.3,16),ob('beam',237,1.65,8.5,1.16,{fork:true}),
+  ob('gate',273,0,4.3,1.16,{amp:2.7,phase:1.2,rate:1.38}),
+  ob('cones',309,2.5,3.3),ob('boost',345,.1,4.0,10),
+  ob('ramp',373,0,8.6,10,{finale:true,rise:1.72})
+ ],'Slip past sliding gates. Hop the beam or go right, then fly over the finish.')
+];
+export const DIFFICULTIES={
+ rookie:{label:'Rookie',scale:.79,reaction:1.08},
+ club:{label:'Club',scale:.963,reaction:.99},
+ fast:{label:'Fast',scale:1.025,reaction:.94}
+};
+export function courseById(id){return COURSES.find(c=>c.id===id)??COURSES[0];}
+const mix=(a,b,t)=>a+(b-a)*t;
+function loc(c,s){
+ const points=c.lines;
+ let i=0;while(i<points.length-2&&s>points[i+1].s)i++;
+ const a=points[i], b=points[i+1], p=points[Math.max(0,i-1)], q=points[Math.min(points.length-1,i+2)];
+ return {a,b,p,q,t:clamp((s-a.s)/(b.s-a.s),0,1),d:b.s-a.s};
+}
+export function center(c,s){
+ const {a,b,p,q,t,d}=loc(c,s), u=t*t, v=u*t;
+ const x=(k)=> (2*v-3*u+1)*a[k]+(v-2*u+t)*(b[k]-p[k])*d/(b.s-p.s)+(3*u-2*v)*b[k]+(v-u)*(q[k]-a[k])*d/(q.s-a.s);
+ return {x:x('x'),y:x('y')};
+}
+export function pointAt(c,s,l=0){
+ const mid=center(c,s), n=center(c,s+.55), p=center(c,s-.55);
+ const dx=(n.x-p.x)/1.1, dy=(n.y-p.y)/1.1, a=Math.atan(dx);
+ return {x:mid.x+Math.cos(a)*l,y:mid.y,z:s-Math.sin(a)*l,a,pitch:Math.atan(dy/Math.hypot(1,dx)),distanceScale:Math.hypot(1,dx)};
+}
+export const hazardLane=(h,time)=>h.x+(h.amp??0)*Math.sin(time*(h.rate??1.95)+(h.phase??0));
+export const clearHeight={cones:.62,beam:.38,barrel:.86,cart:1.06,rock:1,gate:.80};
+// Mesh lengths in metres, separate from the advance warning distance.
+const depth={cones:.47,beam:.76,barrel:.66,rock:1.34,gate:.67};
+export function obstacleAt(h,s,l,t){
+ const half=(depth[h.type]??h.l*.9)/2;
+ const x=l-hazardLane(h,t);
+ if(Math.abs(s-h.s)>half+.38||Math.abs(x)>=h.w/2+.23)return false;
+ if(h.type==='barrel')return Math.min(Math.abs(x),Math.abs(Math.abs(x)-(h.w-.60)/2))<.55;
+ if(h.type==='rock')return Math.min(Math.abs(x),Math.abs(Math.abs(x)-(h.w-.55)/2))<.68;
+ return true;
+}
+export function surfaceY(c,s,l){
+ const base=center(c,s).y;
+ for(const h of c.hazards){
+   if(h.type!=='ramp'||s<h.s-h.l||s>h.s||Math.abs(l-h.x)>h.w/2)continue;
+   return base+(s-(h.s-h.l))/h.l*(h.rise??1.16);
+ }
+ return base;
+}
+function newRider(i){
+ return {index:i,s:-1-(i%2)*1.3,l:[0,-2.15,2.25,4.01][i],speed:0,vl:0,y:0,vy:0,air:false,pitch:0,crash:0,tuck:0,spin:0,roll:0,steer:0,wheel:0,crank:0,jumpDown:false,boost:0,slow:0,finishTime:null,airFinish:false,faults:0,jumps:0,clears:0,passed:new Set(),checkpoint:0,splits:[],notice:'',noticeUntil:0,maxSpeed:0};
+}
+export function makeRace(course=COURSES[0],level='club'){
+ const state={course,level:Object.hasOwn(DIFFICULTIES,level)?level:'club',clock:-3,phase:'staging',riders:RIDERS.map((_,i)=>newRider(i)),doneAt:null};
+ for(const r of state.riders)r.y=surfaceY(course,r.s,r.l);
+ return state;
+}
+export function positions(state){
+ return (state.entries?state.entries.map(i=>state.riders[i]):[...state.riders]).sort((a,b)=>
+  a.finishTime!==null&&b.finishTime!==null?a.finishTime-b.finishTime||a.index-b.index:
+  a.finishTime!==null?-1:b.finishTime!==null?1:b.s-a.s||a.index-b.index);
+}
+export function raceEnded(s){return s.phase==='results';}
+function feedback(r,clock,label){r.notice=label;r.noticeUntil=clock+1.2;}
+export function nextThreat(c,r,time){
+ return c.hazards.find(h=>h.type!=='detour'&&h.s+h.l/2>=r.s+.15&&h.s-r.s<30&&!r.passed.has(h))??null;
+}
+function steerBot(state,r){
+ const c=state.course, prof=RIDERS[r.index], diff=DIFFICULTIES[state.level], t=state.clock;
+ let target=prof.lane*.7+Math.sin(r.s*.028+r.index*2)*1.45;
+ let jump=false, brake=false;
+ const h=nextThreat(c,r,t), dist=h?h.s-r.s:Infinity;
+ if(h && t>.25){
+   const lane=hazardLane(h,t+Math.max(0,dist)/Math.max(4,r.speed));
+   // Different lines: Max favors clean ground, Ava takes kickers, Eli cuts late.
+   if((h.type==='boost'||(h.type==='ramp'&&r.index===2))&&dist<22){
+     target=mix(target,lane,clamp((24-dist)/11,0,1));
+   }else if(h.type==='mud'||h.type==='cart'||h.type==='gate'||h.type==='rock'||h.type==='barrel'||h.type==='cones'||h.type==='beam'){
+     const risky=Math.abs(target-lane)<h.w/2+.85||Math.abs(r.l-lane)<h.w/2+.6;
+     const left=lane-h.w/2-.83,right=lane+h.w/2+.83;
+     const edge=c.half-.68;
+     const approach=19*prof.skill/diff.reaction;
+     if(risky&&dist<approach){
+       if(left < -edge && right > edge){
+         target=clamp(target,-edge,edge);
+       }else{
+         if(left< -edge)target=right;
+         else if(right>edge)target=left;
+         else target=Math.abs(left-r.l)<Math.abs(right-r.l)?left:right;
+       }
+     }
+     const lead=r.speed*(h.type==='beam'?.30:.34)+h.l*.42;
+     if(clearHeight[h.type]!==undefined && !r.air && Math.abs(r.l-lane)<h.w/2+.45 && dist<lead && dist>1.6)
+       jump=Math.sin(h.s*1.21+r.index*4.91)<prof.skill*1.5-.47;
+   }
+ }
+ for(const other of state.riders){
+   if(other===r||other.finishTime!==null||Math.abs(other.s-r.s)>2.1||Math.abs(other.l-r.l)>.72)continue;
+   const side=Math.abs(other.l-r.l)<.06?(r.index%2?1:-1):Math.sign(r.l-other.l);
+   target=clamp(target+side*.74,-c.half+.59,c.half-.59);
+ }
+ const turn=clamp((target-r.l)*1.75-r.vl*.20,-1,1);
+ const curvature=Math.abs(pointAt(c,r.s+12).a-pointAt(c,r.s).a);
+ if(state.level==='rookie'&&curvature>.42&&r.speed>13.5)brake=true;
+ return {go:true,turn,jump,brake};
+}
+function tickRider(state,r,k,d,oldT){
+ const c=state.course, now=state.clock, prof=RIDERS[r.index], diff=DIFFICULTIES[state.level];
+ if(r.finishTime!==null){
+   r.speed=follow(r.speed,0,d,1.9);r.s=Math.min(c.length+13,r.s+r.speed*d);
+   const deck=surfaceY(c,r.s,r.l);
+   if(r.air){
+     r.vy-=14.3*d;r.y+=r.vy*d;
+     if(r.y<deck){r.air=false;r.y=deck;r.vy=0;r.compression=1;}
+   }else{r.y=deck;r.compression=Math.max(0,(r.compression??0)-d*4);}
+   r.pitch=follow(r.pitch,0,d,8);
+   r.wheel+=r.speed*d/.319;return;
+ }
+ const stopped=r.speed<.01, prevS=r.s, prevL=r.l, prevAir=r.air;
+ const turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
+ const wantHop=!!k.jump&&!r.jumpDown;r.jumpDown=!!k.jump;
+ const prevGround=surfaceY(c,prevS,prevL), slope=pointAt(c,prevS,prevL).pitch;
+ const curve=pointAt(c,prevS+3).a-pointAt(c,prevS-2).a;
+ r.boost=Math.max(0,r.boost-d);r.slow=Math.max(0,r.slow-d);r.crash=Math.max(0,r.crash-d);
+ const human=state.humans?state.humans.includes(r.index):r.index===0;
+ const difficulty=human?1:diff.scale*prof.pace;
+ const cap=(17.1+(r.boost>0?3.4:0))*difficulty;
+ const mud=c.hazards.some(h=>h.type==='mud'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
+ const detour=c.hazards.some(h=>h.type==='detour'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
+ const shoulder=Math.abs(prevL)>c.half-.76;
+ let accel=(k.go&&!k.brake?(r.air?3.3:9.65)*difficulty:0)-(.67+.093*r.speed)-Math.sin(slope)*8.8;
+ if(shoulder)accel-=r.speed*.38;if(mud)accel-=r.speed*.72;if(detour)accel-=6.1+Math.max(0,r.speed-12)*2.6;
+ if(r.crash>0)accel-=7;if(r.slow>0)accel-=2.1;
+ if(k.brake)accel-=r.air?3.5:15.5;
+ r.speed=clamp(r.speed+accel*d,0,cap);
+ const drift=curve*r.speed*.20*(c.theme==='pines'?1.3:1)*(r.air?.62:1);
+ const lateral=turn*(r.air?3.55:mud?4.55:5.1+Math.min(2.45,r.speed*.15))-drift;
+ r.vl=follow(r.vl,stopped?0:lateral,d,r.air?3.5:7.6);
+ r.l=clamp(r.l+r.vl*d,-c.half+.22,c.half-.22);
+ if(Math.abs(r.l)>=c.half-.221)r.vl*=.64;
+ r.s+=r.speed*d/pointAt(c,r.s,r.l).distanceScale;
+ // Enter only from the flush toe, or from above. Slide along the side
+ // instead of snapping from flat road onto an elevated ramp.
+ let ground=surfaceY(c,r.s,r.l);
+ if(ground>r.y+.18){
+   const face=c.hazards.find(h=>h.type==='ramp'&&prevS>=h.s-h.l&&r.s<=h.s&&Math.abs(prevL-h.x)>h.w/2);
+   if(face){
+     r.l=face.x+Math.sign(prevL-face.x)*(face.w/2+.005);
+     r.vl=0;ground=surfaceY(c,r.s,r.l);
+   }
+ }
+ if(!r.air&&prevGround-ground>.22&&!c.hazards.some(h=>h.type==='ramp'&&prevS<h.s&&r.s>=h.s&&Math.abs(r.l-h.x)<=h.w/2)){
+   r.air=true;r.vy=0;
+ }
+ const ramp=c.hazards.find(h=>h.type==='ramp'&&prevS<h.s&&r.s>=h.s&&Math.abs(r.l-h.x)<=h.w/2);
+ if(!r.air&&(wantHop||ramp)&&r.speed>2.3&&r.crash<=0){
+   r.air=true;
+   if(ramp){r.boost=Math.max(.7,r.boost);r.speed=Math.min(20.5,r.speed+1.35)}
+   r.vy=ramp?5.25+r.speed*.095:5.45+r.speed*.047;r.y=prevGround;r.jumps++;r.tuck=.16;
+   if(ramp&&r.index===0)feedback(r,now,'KICKER');
+ }
+ if(r.air){
+   r.vy-=14.3*d;r.y+=r.vy*d;
+   r.pitch=clamp(r.vy*.029,-.25,.27);
+   if(r.vy<=0&&r.y<=ground){r.air=false;r.y=ground;r.vy=0;r.compression=1;}
+ }else{
+   r.y=ground;
+   r.pitch=follow(r.pitch,clamp(Math.atan2(ground-prevGround,Math.max(.01,r.s-prevS)),-.34,.34),d,10);
+ }
+ r.tuck=follow(r.tuck,r.air?clamp(.42+r.vy*.041,.2,.76):0,d,10);
+ r.compression=Math.max(0,(r.compression??0)-d*4.0);
+ r.steer=follow(r.steer,.25*turn,d,10);r.roll=follow(r.roll,turn*.29+curve*.16+(r.crash?-.22:0),d,9);
+ r.crank+=k.go&&!k.brake&&!r.air&&r.speed>.3?d*Math.min(9,2.4+r.speed*.38):0;
+ r.wheel+=r.speed*d/.319;r.maxSpeed=Math.max(r.maxSpeed,r.speed);
+ for(const h of c.hazards){
+   if(h.type==='mud'||h.type==='ramp'||h.type==='detour'||r.passed.has(h))continue;
+   if(h.type==='boost'){
+     if(!r.air&&Math.abs(r.s-h.s)<h.l/2&&Math.abs(r.l-h.x)<h.w/2){
+       r.passed.add(h);r.boost=1.75;r.speed=Math.min(cap+3.4,r.speed+3.1);
+       if(!r.index)feedback(r,now,'BOOST');
+     }
+     continue;
+   }
+   const end=h.s+(depth[h.type]??h.l*.9)/2+.38;
+   if(prevS>end||r.s<h.s-h.l-1)continue;
+   if(obstacleAt(h,r.s,r.l,now)){
+     if((r.air||prevAir)&&r.y-center(c,r.s).y>=clearHeight[h.type]){
+       r.over=h;continue;
+     }
+     r.passed.add(h);r.over=null;
+     r.faults++;r.speed*=h.type==='cart'?.40:h.type==='gate'?.53:h.type==='cones'?.68:.48;r.crash=.29;r.slow=.58;
+     if(!r.index)feedback(r,now,h.type==='cart'?'CART CLIP':h.type==='gate'?'GATE CLIP':h.type==='beam'?'HOP THE BEAM':'CLIPPED OBSTACLE');
+   }else if(r.s>end){
+     r.passed.add(h);
+     if(r.over===h){
+       r.over=null;r.clears++;r.speed+=.84;r.boost=Math.max(r.boost,.66);
+       if(!r.index)feedback(r,now,'CLEAN HOP');
+     }
+   }
+ }
+ while(r.checkpoint<c.checkpoints.length&&r.s>=c.checkpoints[r.checkpoint]){
+   r.splits.push(mix(oldT,now,clamp((c.checkpoints[r.checkpoint]-prevS)/Math.max(.00001,r.s-prevS),0,1)));
+   r.checkpoint++;
+   if(!r.index&&now>r.noticeUntil)feedback(r,now,'SPLIT '+r.checkpoint+'/'+c.checkpoints.length);
+ }
+ if(r.s>=c.length){
+   r.airFinish=r.air&&r.y-surfaceY(c,r.s,r.l)>.4;
+   r.finishTime=mix(oldT,now,(c.length-prevS)/Math.max(.00001,r.s-prevS));
+   if(!state.humans&&!r.index)state.doneAt=r.finishTime;
+ }
+}
+export function tickRace(s,input,d){
+ if(s.phase==='results')return;
+ if(d>1/120){const n=Math.ceil(d*120);for(let i=0;i<n;i++)tickRace(s,input,d/n);return}
+ const old=s.clock;s.clock+=d;
+ if(s.clock<0)return;
+ if(s.phase==='staging')s.phase='racing';
+ const dt=Math.min(d,s.clock);
+ if(dt<=0)return;
+ const t=Math.max(0,old);
+ if(s.humans){
+   const participating=(s.entries??[0,1,2,3]).map(i=>s.riders[i]);
+   for(const r of participating)tickRider(s,r,s.humans.includes(r.index)?input[r.index]??{brake:true}:steerBot(s,r),dt,t);
+   if(s.doneAt===null&&s.humans.every(i=>s.riders[i].finishTime!==null))s.doneAt=s.clock;
+   const first=Math.min(...s.humans.map(i=>s.riders[i].finishTime??Infinity));
+   if(s.clock>=120||s.clock-first>=16||(s.doneAt!==null&&(participating.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=5)))s.phase='results';
+ }else{
+   for(const r of s.riders)tickRider(s,r,r.index?steerBot(s,r):input,dt,t);
+   if(s.doneAt!==null&&(s.riders.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=8))s.phase='results';
+ }
+}
+export function hopCue(c,r,h,t){
+ if(!h||h.type!=='beam'||r.air||r.speed<4)return false;
+ const dist=h.s-r.s, lane=hazardLane(h,t);
+ return Math.abs(r.l-lane)<h.w/2+.5&&dist>=r.speed*.11&&dist<=r.speed*.57+.48;
+}
+export function raceFormat(value){
+ if(value===null||!Number.isFinite(value))return '—';
+ const cs=Math.floor(Math.max(0,value)*100+.0000001);
+ return Math.floor(cs/6000)+':'+String(Math.floor(cs/100)%60).padStart(2,'0')+'.'+String(cs%100).padStart(2,'0');
+}

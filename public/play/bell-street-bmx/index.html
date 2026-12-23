@@ -1,0 +1,50 @@
+<!doctype html><html lang="en" data-playtest><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ride a BMX through a sunset city, find ramps, and land stunts."><title>Bell Street BMX | City Bike Ride</title><link rel="stylesheet" href="style.css"><link rel="icon" href="bell-icon.svg" type="image/svg+xml"></head>
+<body><main id="game" class="atHome" aria-label="Bell Street BMX game"><div id="stage"></div><header><div class="brand"><div class="eyebrow" id="modeLabel">BMX · STREET RIDE</div><b><img src="bell-street.svg" width="510" height="82" alt="Bell Street BMX"></b></div><div class="scores"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>BEST</small><strong id="best">0</strong></div></div></header>
+<aside id="race" hidden><div><span>CHECKPOINT</span><b id="progress">0 / 4</b></div><div><span>TIME</span><b id="timer">0:00.00</b></div><div><span>BEST TIME</span><b id="record">—</b></div></aside><section id="feedback" aria-live="polite"></section><aside class="dash"><div><strong id="speed">0</strong><small> MPH</small></div><span id="ground">ON STREET</span></aside><canvas id="map" width="140" height="140" aria-label="City minimap"></canvas>
+<footer><span><kbd>WASD</kbd> Ride</span><span><kbd>SPACE</kbd> Hop</span><span class="streetOnly"><kbd>Shift</kbd> Stand</span><span class="streetOnly"><kbd>X</kbd> Wheelie</span><span><kbd>C</kbd> View</span><div class="tools"><button id="atlas">Map</button><button id="bell">Bell</button><button id="more" title="Pause and exit options (Esc)">Menu <kbd>Esc</kbd></button><button id="view" type="button" title="Change camera (C)">Chase</button><button id="replay" type="button" title="Watch your last jump (V)" disabled>Replay</button></div></footer>
+<div id="replayHUD" hidden><strong>JUMP REPLAY</strong><span>Slow motion</span><button id="exitReplay" type="button">Back to ride</button></div>
+<div id="tricks" class="streetOnly"><button data-key="stand">Stand</button><button data-key="wheelie">Wheelie</button></div><div id="touch" aria-label="Touch controls"><div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div><div><button data-key="brake">BRAKE</button><button data-key="go">PEDAL</button><button data-key="jump" class="accent">HOP</button><button data-key="spinR">SPIN</button></div></div>
+<button id="dock" hidden>Bike dock</button>
+<dialog id="guide" class="ridePanel">
+ <form method="dialog"><h2 id="area">Sunset District</h2><button class="close">Resume</button></form>
+ <section id="travel">
+   <canvas id="plan" width="560" height="560" aria-label="North up. Amber marks are ramps. Turquoise squares are bike docks."></canvas>
+   <div><p id="findCount"></p><b>Fast travel</b><div id="places"></div></div>
+ </section>
+ <section id="rack" hidden><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
+ <section id="actions" hidden>
+   <button id="changeRide" class="homeLink">Main menu</button><button id="restartRide">Restart ride</button>
+   <button id="clock">Night ride</button><button id="photo">Photo mode</button>
+   <button id="wide">Wide / Low view</button><button data-sound>Sound</button>
+   <button id="watch">Jump replay</button><a href="race.html">Race League</a>
+   <p class="exitHint">Main menu ends this ride. Your best scores stay saved.</p>
+   <p>WASD or arrows to ride · Space to hop · Q / E to spin in the air · C for First Person or Chase · F for Wide or Low</p>
+   <p class="streetOnly">Shift to stand · X for a wheelie · Brake while turning to skid · B for bell · M for map · P for photo</p>
+ </section>
+</dialog>
+<div id="photoTools" hidden>
+ <label>Orbit <input id="orbit" type="range" min="-180" max="180" value="38"></label>
+ <label>Distance <input id="zoom" type="range" min="2" max="10" value="4" step=".1"></label>
+ <button id="capture">Take photo</button><span id="snap" hidden><img id="print" alt="Captured frame"><a id="savePhoto" download="Bell-Street-BMX-Sunset-District.png">Save PNG</a></span><button id="back">Resume</button>
+</div>
+<div id="intro">
+ <section class="card" aria-label="Main menu">
+  <div class="eyebrow">BODEE BOOKS &nbsp; / &nbsp; PLAYTEST</div>
+  <h1><img src="bell-street.svg" width="510" height="82" alt="Bell Street BMX"></h1>
+  <div class="profile">
+   <label for="homeName">Rider nickname</label>
+   <input id="homeName" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Pick a nickname" aria-describedby="nameHint">
+   <small id="nameHint">Optional. Your nickname stays in this tab.</small>
+  </div>
+  <nav class="rideChoices" aria-label="Play modes">
+   <a class="raceLaunch" href="race.html"><b>BMX Race League</b><span>Solo · Four courses · Three computer rivals</span></a>
+   <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Home Wi-Fi setup</span></a>
+   <a href="couch.html"><b>Split-screen</b><span>2 riders · One computer</span></a>
+   <button id="play" type="button"><b>Street Ride</b><span>Free ride · Nine ramps</span></button>
+   <button id="roofPlay" type="button"><b>Rooftop Run</b><span>Time trial · Four gaps</span></button>
+  </nav>
+  <div class="options"><label><input type="checkbox" id="first"> First Person</label><button data-sound>Sound</button></div>
+  <small id="how">WASD or arrows to ride · Space to hop · Esc for menu</small>
+ </section>
+</div>
+<div id="finishPanel" hidden><section class="card"><div class="eyebrow">ROOFTOP RUN</div><h2>Route cleared.</h2><p id="result"></p><div class="routeChoices"><button id="again" class="accent" type="button">Ride again</button><button id="choose" type="button">Main menu</button><button id="finishReplay" type="button" disabled>Replay last jump</button></div></section></div></main><script type="module" src="ride.js"></script></body></html>

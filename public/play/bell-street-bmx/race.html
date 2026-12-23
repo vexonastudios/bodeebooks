@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-playtest><head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Race four kid riders through four original BMX courses in Bell Street BMX.">
+<title>Bell Street BMX | BMX Race League</title>
+<link rel="stylesheet" href="race.css">
+<link rel="icon" href="bell-icon.svg" type="image/svg+xml"></head><body>
+<main id="game" aria-label="Bell Street BMX Race League">
+<div id="stage"></div>
+<header id="hud" hidden>
+  <div class="identity"><span id="raceRider">BMX RACE LEAGUE</span><strong id="routeName">Canal Cut</strong></div>
+  <div class="readout" aria-label="Race status"><div><span>PLACE</span><strong id="place">1 / 4</strong></div><div><span>TIME</span><strong id="raceTime">0:00.00</strong></div></div>
+</header>
+<nav id="quick" aria-label="Ride options" hidden>
+ <button id="view" title="Change camera (C)" type="button">Chase</button>
+ <button id="pause" title="Pause and exit options (Esc)" type="button">Pause</button>
+</nav>
+<div id="callout" role="status"></div>
+<div id="hint" hidden></div><div id="netBanner" role="status" hidden></div>
+<aside id="progressPanel" hidden aria-label="Course progress">
+ <div class="progressHead"><span><strong id="mph">0</strong> MPH</span><span id="remaining">300 m to go</span></div>
+ <div id="ribbon" aria-hidden="true"><span id="advance"></span></div>
+ <div class="progressFoot"><span id="ghostStatus" hidden></span><span id="splits"></span></div>
+</aside>
+<div id="controls" hidden aria-label="On-screen bike controls">
+ <div><button data-key="left" type="button" aria-label="Steer left">◀</button><button data-key="right" type="button" aria-label="Steer right">▶</button></div>
+ <div><button data-key="brake" type="button">BRAKE</button><button data-key="go" type="button">PEDAL</button><button data-key="jump" class="primary" type="button">HOP</button></div>
+</div>
+<footer id="keys" hidden><span><kbd>WASD</kbd> ride</span><span><kbd>SPACE</kbd> hop</span><span><kbd>C</kbd> view</span><span><kbd>Esc</kbd> menu</span></footer>
+<section id="menu" class="overlay">
+ <div class="panel menuPanel">
+  <div class="menuHead"><div><div class="eyebrow">BELL STREET BMX / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><div class="links"><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
+  <label class="soloRider">Rider nickname <input id="soloName" maxlength="18" placeholder="Optional" autocomplete="off" spellcheck="false"></label>
+  <div id="courseList" class="courseList" role="group" aria-label="Courses"></div>
+  <div class="setup"><fieldset><legend>Competition</legend><div class="levels">
+     <label><input type="radio" name="level" value="rookie">Rookie</label>
+     <label><input type="radio" name="level" value="club" checked>Club</label>
+     <label><input type="radio" name="level" value="fast">Fast</label>
+   </div></fieldset>
+   <div class="assists"><label class="assist"><input id="first" type="checkbox"> First Person</label>
+      <label class="assist" title="Keep pedaling automatically. Brake still works."><input id="assist" type="checkbox"> Auto-pedal</label>
+      <label class="assist" title="After setting a best time, race a translucent replay of that run."><input id="ghostOn" type="checkbox"> Best-run ghost</label>
+   </div>
+  </div>
+  <div class="launch"><p id="courseTip"></p><button id="run" type="button" class="primary">Race Canal Cut</button><button id="familyOpen" type="button" hidden>Family Race · Wi-Fi</button></div>
+  <div class="help" id="help">W or ↑ to pedal, A/D to steer, S to brake, Space to hop. The route guides you through turns; steer across it to pick a line. Opponents are computer-controlled.</div>
+ </div>
+</section>
+<section id="paused" class="overlay" hidden>
+ <div class="panel compact"><div class="eyebrow">TAKE A BREATHER</div><h2>Race paused.</h2><p id="pausedDetail"></p>
+ <div class="actions"><button id="resume" class="primary" type="button">Resume</button><a class="homeLink" href="./">Main menu</a><button id="restart" type="button">Restart race</button><button id="pick" type="button">Change course</button><button data-sound>Sound</button></div><p class="exitHint">Main menu ends this race. Press Esc to resume.</p></div>
+</section>
+<section id="result" class="overlay" hidden>
+ <div class="panel compact"><div class="eyebrow" id="resultLabel">RACE COMPLETE</div><h2 id="resultTitle">Finish.</h2>
+ <p id="resultStats"></p><p id="mySplits"></p><ol id="standings"></ol>
+ <div class="actions"><button id="again" type="button" class="primary">Race again</button><button id="switch" type="button">Change course</button><a class="homeLink" href="./">Main menu</a></div></div>
+</section>
+</main>
+<section id="familyCreate" class="overlay" hidden>
+ <div class="panel compact">
+  <div class="eyebrow">HOME WI-FI / 2–4 DEVICES</div><h2>Family Race<span>.</span></h2>
+  <p id="familyIntro">Pick a nickname so your family can spot you in the race. Everyone needs a different name.</p>
+  <p id="familyLocal" hidden>Sharing a computer? <a href="./couch.html">Play split-screen</a> with one keyboard or two controllers.</p>
+  <form id="familyForm" aria-label="Family race setup">
+   <label for="riderName">Your rider nickname</label><input id="riderName" maxlength="18" autocomplete="off" spellcheck="false" placeholder="e.g. Rocket" aria-describedby="nickHint" required>
+   <small id="nickHint">Shown to everyone in this room. Use up to 18 characters.</small>
+   <label for="roomCode">Room code <small>· Only if joining</small></label><input id="roomCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6 characters">
+   <div class="assists"><label class="assist"><input id="familyFirst" type="checkbox"> First Person</label>
+     <label class="assist"><input id="familyAssist" type="checkbox"> Auto-pedal</label></div>
+   <div class="actions"><button id="makeRoom" type="submit" class="primary">Create room</button><button id="joinRoom" type="submit">Join room</button></div>
+  </form>
+  <div class="actions"><button id="familyBack" type="button">Race League</button><a class="homeLink" href="./">Main menu</a></div>
+  <p id="familyFormError" class="fieldError" role="alert"></p>
+ </div>
+</section>
+<section id="familyLobby" class="overlay" hidden>
+ <div class="panel compact">
+  <div class="eyebrow" id="lobbyTitle">FAMILY ROOM</div><h2 id="lobbyCode" tabindex="-1"></h2>
+  <p class="ridingAs" id="mySeat"></p>
+  <p class="lobbyHelp">On the other devices, open Family Race, enter this code and choose Join room.</p>
+  <ol id="familySeats"></ol>
+  <div id="hostSetup" class="setup" hidden>
+   <label for="hostCourse">Course<select id="hostCourse"></select></label>
+   <label for="hostLevel">Computer riders<select id="hostLevel"></select></label>
+   <label for="hostFormat">Format<select id="hostFormat"><option value="single">Single race</option><option value="cup">Four-course cup</option></select></label>
+  </div>
+  <div class="actions"><button id="familyReady" class="primary" type="button" hidden>Ready</button>
+   <button id="familyStart" class="primary" type="button" hidden>Start race</button>
+   <button id="endCup" type="button" hidden>End cup</button><button id="familyLeave" type="button">Leave room</button><button id="lobbyHome" class="homeLink" type="button">Main menu</button></div>
+  <p id="lobbyNote" aria-live="polite"></p><p id="lobbyError" class="fieldError" role="alert"></p>
+ </div>
+</section>
+<section id="familyResults" class="overlay" hidden>
+ <div class="panel compact">
+  <div class="eyebrow" id="familyResultLabel">FAMILY FINISH</div><h2 id="familyResultTitle">Finish.</h2>
+  <p id="familyResultNote"></p><ol id="familyStanding"></ol>
+  <section id="cupBoard" hidden><h3 id="cupBoardTitle">Cup points</h3><ol id="cupStanding"></ol></section>
+  <div class="actions"><button id="rematch" class="primary" type="button" hidden>Open rematch</button><button id="resultLeave" type="button">Leave room</button><button id="resultsHome" class="homeLink" type="button">Main menu</button></div>
+  <p id="familyResultError" class="fieldError" role="alert"></p>
+ </div>
+</section>
+<dialog id="familyMenu" class="panel compact" aria-labelledby="leaveTitle">
+ <div class="eyebrow">FAMILY RACE</div><h2 id="leaveTitle">Race menu</h2>
+ <p class="ridingAs" id="menuRider"></p>
+ <p id="leaveHint"></p>
+ <div class="actions"><button class="primary" id="stay">Keep racing</button><button class="homeLink" id="leaveHome">Leave for main menu</button></div>
+</dialog>
+<dialog id="history" class="panel compact"><form method="dialog"><div class="eyebrow">SAVED IN THIS BROWSER</div><h2>Personal bests</h2><div id="localTimes"></div><button class="primary">Done</button></form></dialog>
+<script type="module" src="race-view.js"></script>
+</body></html>

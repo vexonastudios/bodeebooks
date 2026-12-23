@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 82" fill="#fff9e8" role="img" aria-label="Bell Street BMX">
+<title>Bell Street BMX</title>
+<defs>
+ <path id="b" fill-rule="evenodd" d="M0 0H24L32 8V22L27 27L32 32V46L24 54H0ZM11 10V22H21V10ZM11 32V44H21V32Z"/>
+ <path id="e" d="M0 0H28V10H11V22H26V32H11V44H28V54H0Z"/>
+ <path id="l" d="M0 0H11V44H28V54H0Z"/>
+ <path id="t" d="M0 0H32V10H22V54H10V10H0Z"/>
+</defs>
+<g transform="translate(14 14) skewX(-9)">
+ <use href="#b"/><use href="#e" x="36"/><use href="#l" x="68"/><use href="#l" x="100"/>
+ <path transform="translate(143)" d="M0 8L8 0H32V10H11V21H24L32 29V46L24 54H0V44H21V32H8L0 24Z"/>
+ <use href="#t" x="179"/>
+ <path transform="translate(215)" fill-rule="evenodd" d="M0 0H24L32 8V26L25 33L34 54H22L14 34H11V54H0ZM11 10V24H21V10Z"/>
+ <use href="#e" x="252"/><use href="#e" x="284"/><use href="#t" x="316"/>
+ <path fill="#c9ff72" d="M362-10H488L496-2V56L488 64H354V-2Z"/>
+ <g fill="#0c2729">
+  <use href="#b" x="366"/>
+  <path d="M402 0H414L422 21L430 0H442V54H431V24L422 45L413 24V54H402Z"/>
+  <path d="M446 0H459L466 16L473 0H486L473 27L486 54H473L466 38L459 54H446L459 27Z"/>
+ </g>
+</g>
+</svg>

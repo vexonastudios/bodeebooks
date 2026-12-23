@@ -1,0 +1,7 @@
+Bell Street BMX race surface photographs (diffuse and OpenGL normal maps where included).
+Public-domain / CC0 assets from Poly Haven, locally resized and converted to WebP.
+Asphalt 02 — https://polyhaven.com/a/asphalt_02
+Concrete — https://polyhaven.com/a/concrete
+Container Side — https://polyhaven.com/a/container_side (desaturated diffuse)
+Brick Wall 02 — https://polyhaven.com/a/brick_wall_02
+Aerial Grass Rock — https://polyhaven.com/a/aerial_grass_rock
