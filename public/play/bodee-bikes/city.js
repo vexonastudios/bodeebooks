@@ -144,8 +144,9 @@ export function buildCity(scene){
      b(x,1.76,z,w/2,3.52,w/2,0x744937,0,'pole');crown(b,x,0,z,h*.83,Math.round(Math.abs(z+x)));
    }else if(kind==='car')car(b,x,z,o.s<0?0:PI,Math.abs(Math.round(z)));
    else if(kind==='rail'){
+     if(o.pier)continue;
      for(const y of [.22,.97])b(x,y,z,w,.21,d,steel);
-     for(let k=-95;k<96;k+=5)b(x?x:k,.55,z?z:k,.26,1.1,.26,0xf5ac46);
+     for(let k=1;k<Math.max(w,d);k+=5)b(w>d?x-w/2+k:x,.55,d>w?z-d/2+k:z,.26,1.1,.26,0xf5ac46);
    }else if(kind==='bollard'){
      b(x,h/2+.12,z,.12,h,.12,ink,0,'pole');b(x,.82,z,.125,.13,.125,0xffc441,0,'pole');
    }else if(kind==='signal'){

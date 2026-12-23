@@ -89,16 +89,19 @@ export function makeSound(){
  let previous={},click=0;
  function events(r,last){
    if(last?.air!==undefined&&r.air!==last.air)cue(r.air?'air':'land');
+   if(r.grind&&!last?.grind){
+     note(1380,.20,.10,'triangle',0,650);note(2300,.14,.15,'noise');
+   }
    if(last?.split<r.checkpoint)cue('split');
    if((r.crash>0&&!last?.crash)||last?.faults<r.faults||last?.falls<r.falls)cue('hit');
-   return {air:r.air,split:r.checkpoint,crash:r.crash>0,faults:r.faults,falls:r.falls};
+   return {air:r.air,grind:!!r.grind,split:r.checkpoint,crash:r.crash>0,faults:r.faults,falls:r.falls};
  }
  function update(r,{active=true,dirt=false,street=false,pedal=true,braking=false,clock,finish=false,second=null}={}){
    city=street;playing=active;
    if(!ctx)return;
    const time=ctx.currentTime,speed=active?Math.max(!r.air?r.speed:0,second&&!second.air?second.speed:0):0;
    const set=(p,v)=>p.setTargetAtTime(v,time,.038);
-   set(tire.f,(dirt?175:400)+speed*(dirt?9:24));set(tire.g,speed*(dirt?.013:.005));
+   set(tire.f,r.grind?1600+speed*42:(dirt?175:400)+speed*(dirt?9:24));set(tire.g,speed*(r.grind?.009:dirt?.013:.005));
    set(brake.g,braking&&speed>1?.14:0);set(wind.g,active?(.0025*r.speed+(city?.046:.013)):0);
    if(!active){previous={};return}
    if(speed>1&&!pedal&&time>=click){note(3900,.024,.085,'noise');click=time+.41/(speed+1)}

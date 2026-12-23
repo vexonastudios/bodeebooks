@@ -10,6 +10,7 @@
  <button type="button" data-stunt="hands" aria-keyshortcuts="4"><kbd>4</kbd> No-hander</button>
 </div>
 <div id="tricks" class="streetOnly"><button data-key="stand">Stand</button><button data-key="wheelie">Wheelie</button></div><div id="touch" aria-label="Touch controls"><div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div><div><button data-key="brake">BRAKE</button><button data-key="go">PEDAL</button><button data-key="jump" class="accent">HOP</button><button data-key="spinR">SPIN</button></div></div>
+<div id="pierTools" hidden><button id="parkMenu">Park · 60s Jam</button><button id="retryLine" title="Restart this line (R)">Retry</button></div>
 <button id="dock" hidden>Bike dock</button>
 <dialog id="guide" class="ridePanel">
  <form method="dialog"><h2 id="area">Sunset District</h2><button class="close">Resume</button></form>
@@ -17,8 +18,27 @@
    <canvas id="plan" width="560" height="560" aria-label="North up. Amber marks are ramps. Turquoise squares are bike docks."></canvas>
    <div><p id="findCount"></p><b>Fast travel</b><div id="places"></div></div>
  </section>
+ <section id="session" hidden>
+   <div>
+     <strong id="jamResult" aria-live="polite"></strong>
+     <h3>Pick a line</h3>
+     <div id="lines"></div>
+     <p id="tip"></p>
+     <button id="practice">Practice</button>
+   </div>
+   <div>
+     <h3>60-second Jam</h3>
+     <label for="jamName">Rider nickname</label>
+     <input id="jamName" autocomplete="off" maxlength="18" placeholder="Pick a nickname" required>
+     <button id="runJam">Start Jam</button>
+     <p>Choose a line, then pedal to start the clock. Land combos and grind rails. Take turns on this device.</p>
+     <b>Top scores on this device</b>
+     <ol id="leaders"></ol>
+   </div>
+ </section>
  <section id="rack" hidden><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
  <section id="actions" hidden>
+   <button id="openPark" class="streetOnly">BMX Park · Practice &amp; Jam</button>
    <button id="changeRide" class="homeLink">Main menu</button><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a>
    <button id="restartRide">Restart ride</button>
    <button id="clock">Night ride</button><button id="photo">Photo mode</button>
@@ -48,6 +68,7 @@
    <a class="raceLaunch" href="race.html"><b>BMX Race League</b><span>Solo · Four courses · Three computer rivals</span></a>
    <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Online · 2–4 riders</span></a>
    <a href="couch.html"><b>Split-screen</b><span>2 riders · One computer</span></a>
+   <button id="parkPlay" type="button"><b>BMX Park</b><span>Big jumps · Bowls · Grinds · 60-second Jam</span></button>
    <button id="play" type="button"><b>Street Ride</b><span>Tricks · Nine ramps</span></button>
    <button id="roofPlay" type="button"><b>Rooftop Run</b><span>Time trial · Four gaps</span></button>
   </nav>

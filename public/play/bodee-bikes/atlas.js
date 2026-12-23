@@ -1,7 +1,22 @@
+import {rails,pockets,jumps} from './park.js';
+export function drawPark(ctx){
+ ctx.fillStyle='#e4cda1';ctx.fillRect(60,-94,80,80);ctx.fillRect(93,-14,14,18);
+ for(const p of pockets){
+   const {x,y}=onMap(p.x,p.z);ctx.fillStyle=p.x<0?'#ca523b':'#007e8e';
+   ctx.beginPath();
+   if(p.pipe)ctx.roundRect(x-p.r,y-p.r,2*p.r,2*p.r,5);
+   else ctx.arc(x,y,p.r,0,Math.PI*2);
+   ctx.fill();
+ }
+ ctx.fillStyle='#294554';
+ for(const j of jumps)ctx.fillRect(94,100-j.z-8,12,16);
+ for(const r of rails)ctx.fillRect(99-r.x,100-r.b,2,r.b-r.a);
+}
 import {blocks,onMap,ramps,docks,places} from './district.js';
 
 export function drawPlan(ctx,state){
- ctx.setTransform(2.55,0,0,2.55,25,17);ctx.fillStyle='#164858';ctx.fillRect(-10,-7,220,220);
+ ctx.setTransform(1.76,0,0,1.76,104,179);ctx.fillStyle='#164858';ctx.fillRect(-60,-102,320,320);
+ drawPark(ctx);
  ctx.fillStyle='#526570';ctx.fillRect(4,4,192,192);
  for(const block of blocks){
    const {x,y}=onMap(block.x,block.z);
@@ -11,12 +26,12 @@ export function drawPlan(ctx,state){
  for(const [list,col] of [[ramps,'#ffb74a'],[docks,'#58ffcf']]){
    ctx.fillStyle=col;for(const p of list){const q=onMap(p.x,p.z);ctx.fillRect(q.x-2,q.y-2,4,4)}
  }
- ctx.font='bold 6px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='bold 7px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
  places.forEach((p,i)=>{
    const q=onMap(p.x,p.z);ctx.fillStyle='#faf4db';ctx.beginPath();ctx.arc(q.x,q.y,5,0,2*Math.PI);ctx.fill();
    ctx.fillStyle='#10262b';ctx.fillText(i+1,q.x,q.y);
  });
- ctx.fillStyle='white';ctx.fillText('N',1,0);ctx.fillStyle='#ffb74a';ctx.fillText('■  Ramp',49,206);
+ ctx.fillStyle='white';ctx.fillText('N',1,-80);ctx.fillText('BMX PARK',168,-60);ctx.fillStyle='#ffb74a';ctx.fillText('■  Ramp',49,206);
  ctx.fillStyle='#58ffcf';ctx.fillText('■  Dock',100,206);ctx.fillStyle='#cef578';ctx.fillText('▲  You',151,206);
  const q=onMap(state.x,state.z);ctx.translate(q.x,q.y);ctx.rotate(-state.a);
  ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(-4,4);ctx.lineTo(4,4);ctx.closePath();ctx.strokeStyle='#12212c';ctx.stroke();ctx.fill();

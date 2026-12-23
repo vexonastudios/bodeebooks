@@ -125,3 +125,48 @@
 @media(max-height:480px) and (pointer:fine) and (min-width:701px){
  #stunts{bottom:16px}
 }
+#intro .rideChoices #parkPlay{grid-column:1/-1;border-color:#ffba58;background:#513721;color:#ffedce}
+#pierTools{position:absolute;z-index:3;top:24px;left:50%;transform:translateX(-50%);display:flex;gap:4px}
+#pierTools button,#session button{font:800 .91rem system-ui;border-radius:9px;border:1px solid #ffffff42;background:#132e36;color:#fff9de;min-height:41px;padding:6px 11px;white-space:nowrap}
+#pierTools #parkMenu,#session #runJam{background:#ffbf54;color:#172829}
+#parkMenu.running{font-variant-numeric:tabular-nums}
+.atHome #pierTools,.replaying #pierTools,#pierTools[hidden],#session[hidden]{display:none}
+#session{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#session h3{margin:.35rem 0 .7rem}
+#session p,#leaders{font-size:.9rem;line-height:1.4;color:#c5dcda}
+#jamResult{color:#ffcf76}
+#lines{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#session #practice,#lines button[aria-pressed=true]{background:#c9ff72;color:#132e36}
+#session button:hover,#pierTools button:hover{filter:brightness(1.15);border-color:#fff}
+#session label{display:block;font-size:.86rem}
+#jamName{width:100%;padding:9px 11px;margin:5px 0 8px;background:#06171c;border-radius:8px;border:1px solid #bdd3cf88;color:white;font:600 1rem system-ui}
+#session #runJam,#session #practice{width:100%}
+#leaders{padding-left:1.35rem;margin:6px 0}
+#leaders li{padding:3px 0;border-bottom:1px solid #fff2;overflow-wrap:anywhere}
+#leaders strong{float:right;color:#fff9de}
+#leaders li:first-child strong{color:#ffcf76}
+#openPark{grid-column:1/-1}
+@media(max-width:720px),(pointer:coarse){
+ #pierTools{top:110px;left:10px;transform:none}
+ #pierTools button{font-size:.8rem;padding:6px 8px;min-height:37px}
+}
+@media(max-width:570px){
+ #session{grid-template-columns:1fr;gap:10px}
+ #session p{margin:8px 0}
+ #session h3{font-size:1rem}
+}
+@media(max-height:490px) and (min-width:580px){
+ #pierTools{top:60px;left:8px;transform:none}
+ #pierTools button{font-size:.78rem;padding:5px 7px;min-height:36px}
+ #intro .rideChoices #parkPlay{grid-row:2}
+}
+@media(max-height:480px){
+ header .scores{padding:4px 9px;gap:12px}
+ header .scores strong{font-size:1.12rem}
+ header .scores small{font-size:.65rem}
+ #feedback{top:30%;font-size:1.1rem}
+}
+@media(max-width:590px) and (max-height:480px){
+ #pierTools{top:105px}
+ #feedback{top:41%}
+}

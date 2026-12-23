@@ -1,8 +1,11 @@
+import {lines,deck,standings,inPark} from './park.js';
+import {makePark} from './park-view.js';
+import {nickname} from './rider-name.js';
 import {bindName} from './rider-name.js';
 import {chooseTrick,trickPose} from './stunts.js';
 import {benchmark,runBenchmark} from './benchmark.js';
 import {kit} from './streetscape.js';
-import {drawPlan} from './atlas.js';
+import {drawPlan,drawPark} from './atlas.js';
 import {makeSound} from './sound.js';
 import {buildCity} from './city.js';
 import {adaptiveResolution,stats,previewLimiter,rendererOptions} from './rendering.js';
@@ -191,6 +194,15 @@ function livePose(s,d){
 function clearCamera(p){
  if(mode!=='street')return;
  origin.set(p.x,p.y+.9,p.z);
+ if(p.z>96){
+   // A chase camera below the lip would look through the concrete.
+   for(let i=1;i<=8;i++){
+     const t=i/8;
+     const h=groundAt(p.x+(cam.position.x-p.x)*t,p.z+(cam.position.z-p.z)*t).h;
+     cam.position.y=Math.max(cam.position.y,origin.y+(h+.23-origin.y)/t);
+   }
+   return;
+ }
  const reach=cameraReach(origin,cam.position);
  if(reach<1)cam.position.lerp(origin,1-reach);
 }
@@ -230,6 +242,7 @@ function adjustCamera(p,d,clip){
 }
 const mapping={KeyW:'go',ArrowUp:'go',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'stand',ShiftRight:'stand',KeyX:'wheelie',KeyQ:'spinL',KeyE:'spinR'};
 function start(route='street'){
+ jam=null;
  $('game').classList.remove('atHome');
  mode=route;if(mode==='roof'){selectBike(0);$('dock').hidden=true;}roofSet.visible=mode==='roof';$('game').classList.toggle('rooftops',mode==='roof');$('modeLabel').textContent=mode==='roof'?'BMX · ROOFTOP RUN':'BMX · FREE RIDE';
  if(riderName())$('modeLabel').textContent=riderName()+' · '+(mode==='roof'?'Rooftop Run':'Street Ride');
@@ -240,6 +253,7 @@ function reset(){
  state=mode==='roof'?makeRoof():createState();state.bike=bikeIndex;parked=false;camReady=false;flash=0;shown='';lastRespawn=0;acc=0;$('feedback').textContent='';$('finishPanel').hidden=true;
 }
 function choose(){
+ jam=null;
  $('game').classList.add('atHome');
  $('dock').hidden=true;
  endReplay();started=false;camReady=false;clear();$('finishPanel').hidden=true;$('intro').hidden=false;$('race').hidden=true;
@@ -274,7 +288,7 @@ addEventListener('keydown',e=>{
  if(replayTime!==null){if(['Escape','KeyV'].includes(e.code)){e.preventDefault();endReplay();}return;}
  if(!e.repeat&&e.code==='KeyC'){e.preventDefault();setView(switchView(view));return;}
  if(!e.repeat&&e.code==='KeyV'){e.preventDefault();startReplay();return;}
- if(e.code==='Escape'&&started){e.preventDefault();if(state.done)choose();else panel('actions');return;}if(e.code==='KeyR'&&started){reset();return;}
+ if(e.code==='Escape'&&started){e.preventDefault();if(state.done)choose();else panel('actions');return;}if(e.code==='KeyR'&&started&&!e.repeat){retry();return;}
  const k=mapping[e.code];if(!k||!started||state.done)return;e.preventDefault();keys[k]=true;if(k==='jump'&&!e.repeat)jumpTap=true;
 });
 addEventListener('keyup',e=>{if(mapping[e.code])keys[mapping[e.code]]=false;});
@@ -287,21 +301,104 @@ for(const b of document.querySelectorAll('[data-key]')){
 const guide=$('guide');
 let photo=false;
 const action=(title,run)=>{const el=document.createElement('button');el.textContent=title;el.onclick=run;return el};
+let line=0,results=[],result='',jam=null,parkScene;
+const scoresKey='bodee-pier-jam-1';
+try{results=standings(JSON.parse(localStorage.getItem(scoresKey)))}catch{}
+const tips=[
+ 'Tap Backflip before the ramp. Add a barspin in the air. Tap Retry for another go.',
+ 'Hold Pedal to air both walls. Release it at the lip to ride out.',
+ 'Ride straight onto the orange rails. Hop off early for a barspin.',
+ 'Hold Pedal to air the rim. Steer on the way down to carve a different line.',
+ 'Ride toward the city and flip over the gap. Release Pedal after landing.',
+ 'Hold Pedal to go back and forth. Queue a trick before each lip.'
+];
+function selectLine(i){
+ line=i;
+ for(const [j,b] of [...$('lines').children].entries())b.setAttribute('aria-pressed',String(j===i));
+ $('tip').textContent=tips[i];
+ $('practice').textContent=(jam?'Switch to ':'Practice · ')+lines[i].name;
+}
+lines.forEach((l,i)=>$('lines').append(action(l.name,()=>selectLine(i))));
+function showSession(){
+ $('jamResult').textContent=result;
+ $('jamName').value=jam?.name||riderName();
+ $('jamName').setCustomValidity('');
+ $('leaders').replaceChildren();
+ for(const {name,score} of results.slice(0,5)){
+   const item=document.createElement('li'),points=document.createElement('strong');
+   points.textContent=score.toLocaleString();item.append(points,name);$('leaders').append(item);
+ }
+ if(!results.length)$('leaders').textContent='Finish a Jam to set the first score.';
+ $('runJam').textContent=jam?'End Jam & practice':'Start Jam';
+ $('jamName').disabled=!!jam;
+ selectLine(line);
+}
+function lineStart(){
+ const {clock,people,score}=state;
+ if(guide.open)closeGuide();
+ $('dock').hidden=true;
+ reset();
+ const p=lines[line];
+ Object.assign(state,{clock,people,score,x:p.x,z:p.z,a:p.a,y:deck,jam:!!jam});
+ state.trick=jam&&!jam.ticks?'Pedal to start · 60s':tips[line].split('.')[0];
+}
+function retry(){
+ if(mode==='street'&&(jam||inPark(state)))lineStart();
+ else reset();
+}
+$('parkPlay').onclick=()=>{start();line=0;lineStart()};
+$('retryLine').onclick=retry;
+$('parkMenu').onclick=$('openPark').onclick=()=>panel('session');
+$('practice').onclick=lineStart;
+$('jamName').oninput=()=>$('jamName').setCustomValidity('');
+$('runJam').onclick=()=>{
+ if(jam){jam=null;state.score=0;lineStart();return}
+ const name=nickname($('jamName').value);
+ if(!name){
+   $('jamName').setCustomValidity('Enter a nickname with letters or numbers.');$('jamName').reportValidity();return;
+ }
+ $('homeName').value=name;$('homeName').dispatchEvent(new Event('input'));
+ result='';jam={name,ticks:0};state.score=0;lineStart();
+};
+function finishJam(){
+ const {name}=jam,score=state.score;
+ try{results=standings(JSON.parse(localStorage.getItem(scoresKey))||results)}catch{}
+ const previous=results.find(r=>r.name.toLowerCase()===name.toLowerCase())?.score||0;
+ results=standings(results,name,score);
+ result=name+' · '+score.toLocaleString()+' pts'+(score>previous?' · New best!':'');
+ try{localStorage.setItem(scoresKey,JSON.stringify(results))}catch{result+=' · Session only'}
+ jam=null;state.jam=false;state.score=0;audio.cue('finish');panel('session');
+}
+function pierUI(){
+ const here=mode==='street'&&inPark(state);
+ if($('pierTools').hidden===here)$('pierTools').hidden=!here;
+ const title=jam?'Jam · '+Math.ceil(60-jam.ticks/120)+'s':'Park · 60s Jam';
+ if($('parkMenu').textContent!==title){
+   $('parkMenu').textContent=title;
+   $('parkMenu').classList.toggle('running',!!jam);
+ }
+ const label=(riderName()||'BMX')+' · '+(jam?'Pier Jam':here?'North Pier':mode==='roof'?'Rooftop Run':'Street Ride');
+ if($('modeLabel').textContent!==label)$('modeLabel').textContent=label;
+}
 function closeGuide(){guide.close();clear();last=0;document.activeElement?.blur()}
 guide.onclose=()=>{clear();last=0};
 function panel(which){
  if(!started||replayTime!==null||state.done||photo)return;
  clear();
- for(const id of ['actions','rack','travel'])$(id).hidden=id!==which;
- $('area').textContent=which==='actions'?'Ride paused':which==='rack'?'Bike dock':'Sunset District';
+ for(const id of ['actions','rack','travel','session'])$(id).hidden=id!==which;
+ if(which==='session')showSession();
+ $('restartRide').textContent=jam?'Retry line':'Restart ride';
+ $('area').textContent=which==='session'?'North Pier BMX Park':which==='actions'?'Ride paused':which==='rack'?'Bike dock':'Sunset District';
  $('watch').disabled=!tape.clip||parked;
- $('findCount').textContent=found.size+' / '+finds.length+' stars · '+bikes[bikeIndex].name;
+ $('findCount').textContent=jam?'Fast travel ends your Jam. Use the Jam button to switch lines.':found.size+' / '+finds.length+' stars · '+bikes[bikeIndex].name;
  $('park').textContent=parked?'Ride again':'Park bike';
  if(which==='travel')drawPlan($('plan').getContext('2d'),state);
  guide.showModal();
 }
 places.forEach((p,i)=>{
  const el=action((i+1)+'  '+p.name,()=>{
+   if(jam){jam=null;state.score=0}
+   if(p.z>96)line=0;
    closeGuide();const {score,clock,people}=state;reset();Object.assign(state,{score,clock,people,x:p.x,z:p.z,a:p.a,y:groundAt(p.x,p.z).h});
  });
  const detail=document.createElement('small');detail.textContent=p.caption;el.append(detail);$('places').append(el);
@@ -315,7 +412,7 @@ $('map').onclick=$('atlas').onclick=()=>{if(mode==='street')panel('travel')};
 $('more').onclick=()=>panel('actions');
 $('wide').onclick=()=>{closeGuide();setView(switchView(view,true))};
 $('changeRide').onclick=()=>{closeGuide();choose()};
-$('restartRide').onclick=()=>{closeGuide();reset()};
+$('restartRide').onclick=()=>{closeGuide();retry()};
 $('watch').onclick=()=>{closeGuide();startReplay()};
 function changeTime(){night=!night;lighting();$('clock').textContent=night?'Day ride':'Night ride'}
 $('clock').onclick=()=>{changeTime();closeGuide()};
@@ -366,7 +463,12 @@ const mini=$('map').getContext('2d');function map(){
  if(!mini)return;const p=n=>(n+100)*.7;mini.clearRect(0,0,140,140);mini.fillStyle='#52646b';
  for(const v of [-51,0,51]){mini.fillRect(p(v)-4,0,8,140);mini.fillRect(0,p(-v)-4,140,8);}
  mini.fillStyle='#f6ba58';for(const r of ramps)mini.fillRect(p(-r.x)-2,p(-r.z)-2,4,4);
- mini.save();mini.translate(p(-state.x),p(-state.z));mini.rotate(-state.a);mini.fillStyle='#a5ffcf';mini.beginPath();mini.moveTo(0,-6);mini.lineTo(4,4);mini.lineTo(-4,4);mini.closePath();mini.fill();mini.restore();
+ mini.save();
+ if(state.z>89){
+   mini.clearRect(0,0,140,140);mini.setTransform(1.2,0,0,1.2,-50,119);
+   mini.fillStyle='#52646b';mini.fillRect(0,4,200,30);drawPark(mini);
+   mini.translate(100-state.x,100-state.z);
+ }else mini.translate(p(-state.x),p(-state.z));mini.rotate(-state.a);mini.fillStyle='#a5ffcf';mini.beginPath();mini.moveTo(0,-6);mini.lineTo(4,4);mini.lineTo(-4,4);mini.closePath();mini.fill();mini.restore();
 }
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;gfx.setSize(w,h,false);cam.aspect=w/Math.max(h,1);cam.updateProjectionMatrix();}
 const adapt=adaptiveResolution(gfx,stage,resize);
@@ -381,7 +483,16 @@ function frame(t){
  if(!redraw(t,active)){if(!benchmark)requestAnimationFrame(frame);return}
  if(started&&replayTime===null&&mode==='street')explore();
  if(started&&replayTime===null&&!paused){
-   acc+=d;while(acc>=1/120){(mode==='roof'?roofStep:step)(state,jumpTap?{...keys,jump:true}:keys,1/120);jumpTap=false;acc-=1/120;}
+   acc+=d;while(acc>=1/120){
+     if(jam&&!jam.ticks&&!keys.go){acc=0;break}
+     (mode==='roof'?roofStep:step)(state,jumpTap?{...keys,jump:true}:keys,1/120);jumpTap=false;acc-=1/120;
+     if(jam){
+       jam.ticks++;
+       if(jam.ticks>=7200){finishJam();break}
+       if(!inPark(state)){lineStart();break}
+       if(jam.ticks>=6600&&jam.ticks%120===0)audio.cue('tick');
+     }
+   }
    if(mode==='roof'){
     if(state.respawns!==lastRespawn){lastRespawn=state.respawns;camReady=false;tape.abort();wasAir=false;landing=0;}
     if(state.score>roofBest){roofBest=state.score;try{localStorage.setItem('curbline-rooftop-score',roofBest);}catch{}}
@@ -391,7 +502,7 @@ function frame(t){
      $('result').textContent=timeFmt(state.elapsed)+(pr?' · New best':'')+' · '+state.score.toLocaleString()+' points · '+state.falls+' '+(state.falls===1?'fall':'falls');
      $('finishPanel').hidden=false;clear();
     }
-   }else if(!benchmark&&state.score>best){best=state.score;try{localStorage.setItem('curbline-best',best);}catch{}}
+   }else if(!jam&&!benchmark&&state.score>best){best=state.score;try{localStorage.setItem('curbline-best',best);}catch{}}
    if(state.trick&&state.trick!==shown){shown=state.trick;$('feedback').textContent=shown;flash=1.85;}
    if(!state.trick)shown='';
    flash=Math.max(0,flash-d);$('feedback').style.opacity=Math.min(1,flash*2.4);
@@ -409,7 +520,7 @@ function frame(t){
  audio.update(s,{active:started&&!paused&&replayTime===null,street:mode==='street',pedal:keys.go,braking:keys.brake,finish:s.done});
  rides[bikeIndex].body.visible=!parked;
  flipCam=started&&!clip&&!photo&&s.air&&
-   (s.move==='back'||s.move==='front'||s.doneMoves?.some(id=>id==='back'||id==='front'));
+   (s.vert&&view===helmetViewIndex||s.move==='back'||s.move==='front'||s.doneMoves?.some(id=>id==='back'||id==='front'));
  setHelmetView(started&&!clip&&!photo&&!parked&&!flipCam&&view===helmetViewIndex);
  $('stunts').hidden=parked||s.done;
  const highlighted=s.queued||s.move||'';
@@ -423,16 +534,19 @@ function frame(t){
  const altitude=Math.max(0,pose.y-(surface?.h??0));
  sh.material.opacity=.80-Math.min(.66,altitude*.22);
  sh.position.set(pose.x-.13-altitude*.25,(surface?.h??0)+.045,pose.z-.20-altitude*.31);
- sh.rotation.set(-Math.PI/2+(surface?.r||surface?.ramp?pose.pitch:0),pose.a,0,'YXZ');sh.scale.set(.68+altitude*.21,1.28+altitude*.20,1);
+ sh.rotation.set(-Math.PI/2+(surface?.r||surface?.ramp||mode==='street'&&pose.z>96?pose.pitch:0),pose.a,0,'YXZ');sh.scale.set(.68+altitude*.21,1.28+altitude*.20,1);
  if(photo){
    const a=pose.a+Number($('orbit').value)*Math.PI/180,l=Number($('zoom').value);
    cam.position.set(pose.x-Math.sin(a)*l,pose.y+1.2+l*.13,pose.z-Math.cos(a)*l);
    clearCamera(pose);cam.fov=53;cam.updateProjectionMatrix();cam.lookAt(pose.x,pose.y+.88,pose.z);
  }else adjustCamera(pose,d,clip);
  if(mode==='roof')for(const sign of roofSigns)sign.visible=pose.z<sign.position.z||pose.z>sign.position.z+16;
+ const showPark=mode==='street'&&pose.z>15;
+ if(showPark&&!parkScene)parkScene=makePark(scene);
+ if(parkScene)parkScene.visible=showPark;
  city(clip&&mode==='street'?pose:state,night,mode==='roof',found,cam);
  sky.position.copy(cam.position);
- if((ui++%3)===0){$('speed').textContent=Math.round(s.speed*2.237);$('score').textContent=s.score.toLocaleString();$('best').textContent=(mode==='roof'?roofBest:best).toLocaleString();$('ground').textContent=s.air?'IN THE AIR':mode==='roof'?'ON ROOF':s.skid&&Math.abs(s.skid)>.3?'SKID':s.lift>.25?'WHEELIE':s.stand>.45?'STANDING':locationName(s.x,s.z);if(mode==='roof'){$('timer').textContent=timeFmt(s.elapsed);$('progress').textContent=s.checkpoint+' / 4';$('record').textContent=record?timeFmt(record):'—';}map();}
+ if((ui++%3)===0){pierUI();$('speed').textContent=Math.round(s.speed*2.237);$('score').textContent=s.score.toLocaleString();$('best').textContent=(jam?results[0]?.score||0:mode==='roof'?roofBest:best).toLocaleString();$('ground').textContent=s.air?'IN THE AIR':s.grind?'GRIND':mode==='roof'?'ON ROOF':s.skid&&Math.abs(s.skid)>.3?'SKID':s.lift>.25?'WHEELIE':s.stand>.45?'STANDING':locationName(s.x,s.z);if(mode==='roof'){$('timer').textContent=timeFmt(s.elapsed);$('progress').textContent=s.checkpoint+' / 4';$('record').textContent=record?timeFmt(record):'—';}map();}
  gfx.render(scene,cam);measure(active);if(clip&&replayTime>=clip.at(-1).t+.36)endReplay();if(!benchmark)requestAnimationFrame(frame);
 }
 if(benchmark)runBenchmark(gfx,frame,()=>{

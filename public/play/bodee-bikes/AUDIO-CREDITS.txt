@@ -2,6 +2,6 @@ BODEE BIKES / AUDIO CREDITS
 
 The original instrumental loop and effects were composed and programmed for this project in sound.js. The Web Audio API synthesizes them at runtime. The music uses a 120 BPM eight-bar sequence with a mallet melody, bass, kick, backbeat and hi-hat.
 
-Filtered noise and oscillator envelopes provide street ambience, birds, asphalt and dirt roll, coasting clicks, braking, bell, launch, landing, collision, star pickup, countdown, start, checkpoint and finish cues. The current races are point-to-point and have no lap changes.
+Filtered noise and oscillator envelopes provide street ambience, birds, asphalt and dirt roll, coasting clicks, braking, rail grinds, bell, launch, landing, collision, star pickup, countdown, start, checkpoint and finish cues. The current races are point-to-point and have no lap changes.
 
 All sound generation is local. No recordings, external music, third-party samples or audio from the reference game are included.

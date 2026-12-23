@@ -1,3 +1,4 @@
+import {parkGround,entrance,fences} from './park.js';
 // World space: north is +Z, west is +X. Buildings, map and hit tests use metres.
 export const streets = [-51,0,51];
 export const avenues = ['Copper Ave','Juniper Ave','Mill Ave'];
@@ -8,7 +9,7 @@ export const places = [
  {name:'Waterworks',x:51,z:57,a:Math.PI,caption:'Tank tower • southbound ramp'},
  {name:'Bell Street',x:-8,z:0,a:-Math.PI/2,caption:'Alley shops • east jump'},
  {name:'Freight Court',x:25.5,z:10,a:0,caption:'Pump ramps • bike dock'},
- {name:'North Pier',x:0,z:78,a:0,caption:'Marina • bike dock'}
+ {name:'North Pier',x:0,z:78,a:0,caption:'Marina • bike dock'},entrance
 ];
 export const finds = [
  {x:25.5,z:-76,name:'The baker’s star'},
@@ -68,8 +69,10 @@ for(const p of docks)put('dock',p.x,p.z,.68,3.2,1.36);
 export const quayEdge=96;
 for(const s of [-1,1]){
  put('rail',s*quayEdge,0,.35,2*quayEdge,1.1);
- put('rail',0,s*quayEdge,2*quayEdge,.35,1.1);
+ put('rail',s*51.5,quayEdge,89,.35,1.1);
 }
+put('rail',0,-quayEdge,2*quayEdge,.35,1.1);
+for(const [x,z,w,d] of fences)put('rail',x,z,w,d,4.7,{pier:true});
 // The quay is square. A circular skyline needs extra setback at the corners
 // or a distant tower can land across an alley inside the guard rail.
 export const skyline=[];
@@ -119,6 +122,7 @@ export function pavement(x,z){
  return Math.max(gap(x),gap(z))<=17.5?.12:0;
 }
 export function groundAt(x,z){
+ if(z>96)return parkGround(x,z);
  for(const r of ramps){
    if(Math.abs(x-r.x)>6||Math.abs(z-r.z)>6)continue;
    const {u,v}=rampLocal(r,x,z);
@@ -178,6 +182,8 @@ const empty=[];
 export function nearby(x,z){return cells.get(key(x,z))??empty}
 export function onMap(x,z){return {x:100-x,y:100-z}}
 export function locationName(x,z){
+ if(z>=114)return 'BMX PARK';
+ if(z>96)return 'PARK BRIDGE';
  const near=n=>streets.findIndex(v=>Math.abs(v-n)<8.4);
  const a=avenues[near(x)],b=roads[near(z)];
  if(a||b)return [a,b].filter(Boolean).join(' / ');
