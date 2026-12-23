@@ -51,7 +51,7 @@ import { setupCloudQuizzes } from './cloud-quizzes.js';
 import { setupCloudWorksheets } from './cloud-worksheets.js';
 import { setupCloudReading } from './cloud-reading.js?v=20261214-reports1';
 import { setupCloudTyping } from './cloud-typing.js?v=20260911-controls1';
-import { setupCloudEconomy } from './cloud-economy.js?v=20261007-opening1';
+import { setupCloudEconomy } from './cloud-economy.js?v=20261222-gifts';
 import { setupCloudLegacyArchive } from './cloud-legacy-archive.js';
 
 import { setupNotificationNavigation } from './cloud-notification-navigation.js?v=20261217-safari1';

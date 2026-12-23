@@ -71,14 +71,15 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
     const enabled = input('Add a finish-by bonus', 'bonusEnabled', 'checkbox', settings.bonusEnabled);
     const deadline = input('Finish by', 'finishBy', 'time', settings.finishBy);
     const bonus = input('Bonus coins', 'bonusCoins', 'number', settings.bonusCoins);
-    const hint = node('p', 'settings-hint', `Times use ${earnings.timeZone}. Give older children a later deadline. Missing it never reduces their school coins.`);
+    const hint = node('p', 'settings-hint', `Bonuses require online confirmation by the deadline (${earnings.timeZone}). A missed bonus never reduces school coins.`);
     hint.classList.add('cloud-earnings-wide'); form.append(hint);
-    form.append(node('p', 'settings-hint cloud-earnings-wide', 'New settings affect unpaid days. Bonuses require online confirmation before the deadline.'));
+    form.append(node('p', 'settings-hint cloud-earnings-wide', 'Changes apply to unpaid days only.'));
     const status = node('p', 'cloud-earnings-status'); status.setAttribute('role','status');
     const save = node('button', 'btn btn-primary', 'Save school rewards'); save.type = 'submit';
     function disabled() {
       coins.disabled = enabled.disabled = !!inherit?.checked || earningsSaving;
       deadline.disabled = bonus.disabled = !!inherit?.checked || !enabled.checked || earningsSaving;
+      deadline.parentElement.hidden = bonus.parentElement.hidden = hint.hidden = !enabled.checked;
       if (inherit) inherit.disabled = earningsSaving;
       choice.disabled = earningsSaving; save.disabled = earningsSaving;
     }
@@ -118,17 +119,109 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
     }));
     if (!earnings.history.length) el('cloud-economy-school-history').append(node('p','settings-hint','Payments appear here when a child finishes their required schoolwork.'));
   }
-  function render(value) {
-    renderEarnings(value);
-    el('econ-balances').replaceChildren(...value.balances.map(row => {
-      const line = node('div', 'cloud-panel'); line.append(node('strong', '', row.name), node('p', '', `${row.wallet.balance} coins · ${row.wallet.totalEarned} earned in total`));
-      line.append(button('+ / − Adjust coins', () => adjust(row, 'adjust')));
-      if (!row.wallet.initialized) {
-        const previous = node('details', ''), summary = node('summary', '', 'Have coins from the old app?');
-        previous.append(summary, button('Add previous balance', () => adjust(row, 'opening-wallet'))); line.append(previous);
+  const tab = el('tab-economy'), gift = el('reward-gift');
+  const amount = el('gift-amount'), recipients = el('gift-children'), note = el('gift-status');
+  const send = gift.querySelector('[type=submit]'), fieldsGroup = gift.querySelector('fieldset');
+  const countLabel = n => n === 1 ? '1 child' : n + ' children';
+  const coinsLabel = n => n.toLocaleString() + (n === 1 ? ' coin' : ' coins');
+  let gifting = false, retryGift = null, currentView = 'balances';
+  const challengeGroup = el('reward-challenges');
+  challengeGroup.append(el('cloud-learning-challenges-settings'));
+  function syncChallenges() { challenges.setActive(active && currentView === 'earnings' && challengeGroup.open); }
+  challengeGroup.addEventListener('toggle', syncChallenges);
+  for (const view of tab.querySelectorAll('[data-rewards]')) {
+    view.addEventListener('click', () => {
+      if (view.dataset.rewards === currentView) return;
+      currentView = view.dataset.rewards;
+      for (const control of tab.querySelectorAll('[data-rewards]')) control.setAttribute('aria-pressed', String(control === view));
+      for (const panel of tab.querySelectorAll('[data-reward-view]')) panel.hidden = panel.dataset.rewardView !== currentView;
+      syncChallenges();
+    });
+  }
+  function targets() {
+    const selected = new Set([...recipients.querySelectorAll(':checked')].map(input => input.value));
+    return (data?.balances || []).filter(row => gift.elements.group.value === 'all' || selected.has(row.studentId));
+  }
+  function previewGift() {
+    const everyone = gift.elements.group.value === 'all', n = targets().length, each = amount.valueAsNumber;
+    recipients.hidden = everyone;
+    fieldsGroup.disabled = !active || gifting || !data?.balances.length;
+    for (const preset of gift.querySelectorAll('[data-coins]')) preset.setAttribute('aria-pressed', String(+preset.dataset.coins === each));
+    send.disabled = fieldsGroup.disabled || !n || !amount.validity.valid || !Number.isInteger(each);
+    send.querySelector('span').textContent = gifting ? 'Sending…' : n ? 'Send to ' + countLabel(n) : 'Send gift';
+    el('gift-preview').textContent = !data ? '' : !data.balances.length ? 'Add a child to start gifting.' :
+      !n ? 'Choose at least one child.' : !amount.value ? 'Choose an amount for each child.' :
+      !amount.validity.valid ? 'Enter a whole number from 1 to 100,000,000.' :
+      countLabel(n) + ' × ' + coinsLabel(each) + ' = ' + coinsLabel(n * each) + ' total';
+  }
+  function changedGift() { note.textContent = ''; previewGift(); }
+  gift.addEventListener('input', changedGift);
+  for (const preset of gift.querySelectorAll('[data-coins]')) preset.addEventListener('click', () => {
+    amount.value = preset.dataset.coins; changedGift();
+  });
+  gift.addEventListener('submit', async event => {
+    event.preventDefault();
+    previewGift();
+    if (send.disabled || gifting || !active) return;
+    const rows = targets(), each = amount.valueAsNumber;
+    const input = {kind:'gift', studentIds:rows.map(row => row.studentId).sort(), amount:each};
+    const key = JSON.stringify(input);
+    const names = rows.map(row => row.name).join(', ');
+    if (!window.confirm('Give ' + coinsLabel(each) + (rows.length > 1 ? ' each' : '') + ' to ' + names + '?\n\nTotal: ' + coinsLabel(rows.length * each))) return;
+    if (retryGift?.key !== key) retryGift = {key, id:crypto.randomUUID()};
+    const id = retryGift.id;
+    gifting = true; note.textContent = ''; previewGift();
+    try {
+      const result = await mutate('store-command', {...input,id}, {notify:false});
+      if (!result.saved || result.id !== id || result.gifts?.length !== rows.length) throw new Error('Gift could not be confirmed.');
+      retryGift = null; amount.value = '';
+      if (!active) return;
+      note.className = 'is-success';
+      note.textContent = '✓ Sent ' + coinsLabel(each) + (rows.length > 1 ? ' each to ' + countLabel(rows.length) : ' to ' + names) + '.';
+      // Use the receipt immediately. Never replace a newer wallet with a replayed receipt.
+      for (const entry of result.gifts) {
+        const child = data?.balances.find(row => row.studentId === entry.studentId);
+        if (child && child.wallet.revision < entry.wallet.revision) child.wallet = entry.wallet;
       }
-      return line;
+      if (data) renderWallets(data);
+    } catch (error) {
+      note.className = 'is-error';
+      note.textContent = error.message + ' You can retry the same gift safely.';
+    } finally { gifting = false; previewGift(); }
+  });
+  function renderWallets(value) {
+    const selected = new Set([...recipients.querySelectorAll(':checked')].map(input => input.value));
+    el('gift-count').textContent = '(' + value.balances.length + ')';
+    recipients.replaceChildren(...value.balances.map(row => {
+      const label = node('label'), check = node('input');
+      check.type = 'checkbox'; check.value = row.studentId; check.checked = selected.has(row.studentId);
+      label.append(check,node('span','',row.name)); return label;
     }));
+    previewGift();
+    const list = el('econ-balances'), previous = el('wallet-import');
+    previous.querySelector('div').replaceChildren(); previous.hidden = true;
+    list.replaceChildren();
+    if (!value.balances.length) list.append(node('p', 'settings-hint', 'No children yet. Add a child in Students.'));
+    for (const row of value.balances) {
+      const line = node('div','wallet-row'), info = node('div','wallet-child');
+      const avatar = node('span','wallet-avatar',Array.from(row.name)[0]?.toUpperCase());
+      avatar.setAttribute('aria-hidden','true');
+      info.append(node('strong','',row.name),node('small','',row.wallet.totalEarned.toLocaleString() + ' earned in total'));
+      const balance = node('span','wallet-balance',coinsLabel(row.wallet.balance));
+      const adjustButton = button('Adjust', () => adjust(row,'adjust'));
+      adjustButton.setAttribute('aria-label','Adjust coins for ' + row.name);
+      line.append(avatar,info,balance,adjustButton); list.append(line);
+      if (!row.wallet.initialized) {
+        previous.hidden = false;
+        const importRow = node('div','wallet-previous');
+        importRow.append(node('strong','',row.name),button('Add previous balance', () => adjust(row,'opening-wallet')));
+        previous.querySelector('div').append(importRow);
+      }
+    }
+  }
+  function render(value) {
+    if (!earningsDirty) renderEarnings(value);
+    renderWallets(value);
     const catalog = el('reward-catalog-list');
     catalog.innerHTML = value.items.map(item => `<article class="reward-admin-card${item.active ? '' : ' is-hidden'}" data-media="${esc(item.media_type || 'custom')}"><div class="reward-admin-icon"><i data-lucide="${mediaIcons[item.media_type] || 'gift'}" aria-hidden="true"></i></div><div class="reward-admin-main"><div class="reward-admin-title-row"><strong>${esc(item.name)}</strong><span class="reward-admin-pill ${item.active ? 'is-live' : 'is-hidden'}">${item.active ? 'IN STORE' : 'HIDDEN'}</span></div><div class="reward-admin-price"><i data-lucide="coins" aria-hidden="true"></i> ${item.price.toLocaleString()} <small>coins</small></div><div class="reward-admin-description">${esc(item.description)}</div><div class="reward-admin-meta">${item.type === 'time' ? `<span class="reward-admin-pill">${item.time_minutes} minutes · ${esc(mediaLabels[item.media_type] || item.media_type)}</span>` : `<span class="reward-admin-pill">${esc(item.type)}</span>`}<span class="reward-admin-pill">${item.daily_limit} per child / day</span></div><div class="reward-admin-actions"><button class="btn btn-secondary" data-reward-edit="${esc(item.id)}"><i data-lucide="pencil" aria-hidden="true"></i> Edit reward</button><button class="btn btn-secondary" data-reward-toggle="${esc(item.id)}"><i data-lucide="${item.active ? 'eye-off' : 'eye'}" aria-hidden="true"></i> ${item.active ? 'Hide' : 'Show in Store'}</button></div></div></article>`).join('') || '<p class="settings-hint">No rewards yet. Select Add Reward to create one.</p>';
     for (const control of catalog.querySelectorAll('[data-reward-edit]')) control.addEventListener('click', () => open(value.items.find(item => item.id === control.dataset.rewardEdit)));
@@ -137,12 +230,19 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
       control.addEventListener('click', () => perform({ id: requestId, ...catalogCommand(item, !item.active) }));
     }
     const select = el('econ-purchase-sel'), selected = select.value;
-    select.replaceChildren(...[{ studentId: '', name: 'All students' }, ...value.balances].map(row => { const option = node('option', '', row.name); option.value = row.studentId; return option; }));
+    select.replaceChildren(...[{ studentId: '', name: 'All children' }, ...value.balances].map(row => { const option = node('option', '', row.name); option.value = row.studentId; return option; }));
     select.value = value.balances.some(row => row.studentId === selected) ? selected : '';
     const purchases = el('econ-purchases'); purchases.replaceChildren();
-    for (const record of value.redemptions.slice(0, 50)) {
-      const row = node('div', 'cloud-panel'), student = value.balances.find(child => child.studentId === record.student_id);
-      row.append(node('strong', '', `${student?.name || 'Archived student'} — ${record.item.name}`), node('p', '', `${record.coins_spent} coins · ${record.status} · ${new Date(record.purchased_at).toLocaleString()}`));
+    const page = value.redemptions.slice(0,50);
+    const pending = el('reward-pending'), count = page.filter(row => row.status === 'pending').length;
+    pending.hidden = !count; pending.textContent = count;
+    pending.title = count + ' pending on this page';
+    for (const record of page) {
+      const row = node('div', 'purchase-row'), student = value.balances.find(child => child.studentId === record.student_id);
+      const details = node('div');
+      details.append(node('strong', '', (student?.name || 'Archived student') + ' · ' + record.item.name),
+        node('p', '', coinsLabel(record.coins_spent) + ' · ' + new Date(record.purchased_at).toLocaleString()));
+      row.append(details,node('span','purchase-state',record.status === 'pending' ? 'Needs review' : record.status));
       if (record.status === 'pending') for (const kind of ['fulfill','refund']) {
         const id = crypto.randomUUID(); row.append(button(kind === 'fulfill' ? 'Mark fulfilled' : 'Refund coins', () => perform({ id, kind, redemptionId: record.id, revision: record.revision })));
       }
@@ -183,5 +283,16 @@ export function setupCloudEconomy({ endpoint, mutate, editor, field, node, butto
   });
   el('cloud-economy-refresh').addEventListener('click', load);
   el('econ-purchase-sel').addEventListener('change', () => { offset = 0; generation++; void load(); });
-  return { update() { challenges.update(); if (active && !saving && !earningsSaving && !earningsDirty && !modal.classList.contains('active')) void load(); }, setActive(value) { challenges.setActive(value); active = value; generation++; if (value) void load(); else { close(); data = null; } } };
+  return {
+    update() {
+      challenges.update();
+      if (active && !gifting && !saving && !earningsSaving && !earningsDirty && !modal.classList.contains('active')) void load();
+    },
+    setActive(value) {
+      active = value; generation++;
+      syncChallenges();
+      if (active) void load();
+      else { close(); data = null; note.textContent = ''; gift.reset(); recipients.replaceChildren(); previewGift(); }
+    }
+  };
 }

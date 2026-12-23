@@ -5,11 +5,6 @@
 #tab-economy .btn, #tab-typing .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; }
 #tab-economy .btn svg, #tab-typing .btn svg, #tab-typing h2 svg { width:18px; height:18px; flex-shrink:0; }
 #tab-economy .settings-section, #tab-typing .settings-section { padding:24px; margin:24px 0; border:1px solid var(--border,#2d2c43); border-radius:18px; background:rgba(255,255,255,.018); }
-#tab-economy #econ-balances { display:grid!important; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
-#tab-economy #econ-balances .cloud-panel { padding:18px; margin:0; border-radius:14px; }
-#tab-economy #econ-balances strong { font-size:18px; }
-#tab-economy #econ-balances p { color:#c8baff; margin:12px 0; }
-#tab-economy #econ-balances details { margin-top:12px; font-size:12px; color:var(--text-muted); }
 #tab-economy .reward-catalog-list { grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
 #tab-economy .reward-admin-card { display:flex; flex-direction:column; padding:20px; border-top:3px solid #818cf8; background:linear-gradient(145deg,rgba(129,140,248,.07),rgba(255,255,255,.02)); }
 #tab-economy .reward-admin-card[data-media=music] { border-top-color:#60a5fa; }
@@ -41,7 +36,7 @@
 #econ-typing-sel { display:block; max-width:260px; margin-top:8px; }
 @media(max-width:720px) {
  #tab-economy .settings-section, #tab-typing .settings-section { padding:16px; }
- #tab-economy .reward-catalog-list, #tab-economy #econ-balances, .cloud-typing-ranking, .cloud-typing-settings-grid { grid-template-columns:1fr; }
+ #tab-economy .reward-catalog-list, .cloud-typing-ranking, .cloud-typing-settings-grid { grid-template-columns:1fr; }
  #tab-economy .btn, #tab-typing .btn { min-height:44px; }
 }
 
@@ -82,3 +77,134 @@
 .cloud-challenge-settings, .cloud-challenge-settings * { box-sizing:border-box; }
 
 .challenge-admin-field[hidden] { display:none; }
+
+#tab-economy { max-width:1220px; container:rewards / inline-size; }
+#tab-economy [hidden] { display:none!important; }
+#tab-economy .tab-header { margin:0 0 20px; }
+#tab-economy h1 svg, #tab-economy .wallet-balance { color:#ffd586; }
+#tab-economy h2 { display:flex; align-items:center; gap:10px; font:700 19px 'Outfit',sans-serif; margin:0; }
+#tab-economy h2 svg { width:21px; height:21px; color:#bca7ff; }
+#tab-economy .reward-nav { display:flex; align-items:stretch; gap:10px; border-bottom:1px solid var(--border); }
+#tab-economy .reward-nav button {
+  display:flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:0 14px;
+  background:none; color:#b6b6d0; border:0; border-bottom:3px solid transparent;
+  cursor:pointer; font-family:inherit; font-size:14px; font-weight:600;
+}
+#tab-economy .reward-nav button[aria-pressed=true] { color:#d1bfff; border-bottom-color:#ae8bff; }
+#tab-economy .reward-nav svg { width:17px; height:17px; }
+#reward-pending { border-radius:10px; font-size:12px; padding:1px 6px; color:#170f04; background:#ffcc76; }
+#cloud-economy-status { margin:10px 0 14px; min-height:18px; font-size:13px; color:#b6b6cf; }
+#tab-economy .reward-overview {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,38%); align-items:start; gap:20px;
+  grid-template-areas:"wallet gift";
+}
+#tab-economy .reward-box, #tab-economy .settings-section {
+  border-radius:18px; padding:22px; min-width:0; border:1px solid #303046; background:#151524; overflow-wrap:anywhere;
+}
+#tab-economy .wallet-box { grid-area:wallet; }
+#tab-economy .wallet-box h2 { margin-bottom:8px; }
+#tab-economy :is(.wallet-row,.wallet-previous,.purchase-row) { align-items:center; gap:14px; padding:13px 0; }
+#tab-economy .wallet-row { display:grid; grid-template-columns:36px minmax(0,1fr) auto auto; }
+#tab-economy :is(.wallet-row,.purchase-row) + :is(.wallet-row,.purchase-row), #wallet-import { border-top:1px solid #2a2a40; }
+#tab-economy .wallet-avatar {
+  display:grid; place-items:center; width:36px; height:36px; border-radius:50%;
+  background:#342959; color:#d5c1ff; font-weight:700;
+}
+#tab-economy .wallet-row:nth-child(3n+2) .wallet-avatar { background:#173a3b; color:#85e6cf; }
+#tab-economy .wallet-row:nth-child(3n) .wallet-avatar { background:#203658; color:#9dcbff; }
+#tab-economy .wallet-child { display:grid; gap:4px; font-size:15px; }
+#tab-economy .wallet-child small, #tab-economy .purchase-row p { color:#a8aac5; font-size:13px; margin:0; }
+#tab-economy .wallet-balance { font-size:15px; font-weight:650; font-variant-numeric:tabular-nums; }
+#tab-economy .wallet-row button { padding:8px 13px; font-size:13px; }
+#wallet-import summary { color:#bcbad1; font-size:13px; font-weight:500; padding:16px 0 2px; cursor:pointer; }
+#tab-economy .wallet-previous, #tab-economy .purchase-row { display:flex; flex-wrap:wrap; justify-content:space-between; }
+#tab-economy .purchase-row>div { flex:1 1 220px; }
+#tab-economy .purchase-row p { margin-top:5px; }
+#tab-economy .purchase-state { text-transform:capitalize; color:#cbbafb; font-size:14px; }
+#tab-economy .reward-box .settings-hint { color:#b6b6d0; line-height:1.5; margin:12px 0 18px; }
+#tab-economy #reward-gift {
+  grid-area:gift; background:linear-gradient(150deg,#251e3d 0%,#19182d 60%);
+  border-color:#514275; font-size:14px;
+}
+#reward-gift fieldset { border:0; min-width:0; margin:20px 0 0; padding:0; }
+#reward-gift legend, #reward-gift fieldset>label { display:block; margin:0 0 9px; font-weight:600; }
+#reward-gift fieldset>label { margin-top:20px; }
+#reward-gift :where(.gift-mode,#gift-children,.gift-amounts) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#reward-gift :is(#gift-children,.gift-amounts) { margin:10px 0; }
+#reward-gift .gift-amounts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#reward-gift :where(.gift-mode label,#gift-children label,[data-coins],#gift-amount) {
+  display:flex; align-items:center; justify-content:center; gap:5px; min-width:0; min-height:44px;
+  color:#ebe9fc; padding:8px; font:inherit; font-weight:600; border-radius:10px; cursor:pointer;
+  border:1px solid #494361; background:#211f36; text-align:center;
+}
+#reward-gift .gift-mode label { position:relative; font-size:13px; }
+#reward-gift .gift-mode input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+#reward-gift #gift-children label { justify-content:flex-start; gap:8px; font-size:13px; text-align:left; }
+#reward-gift #gift-children input { flex:none; width:18px; height:18px; accent-color:#b99aff; }
+#reward-gift :is(label:has(:checked),[aria-pressed=true]) { border-color:#b79aff; background:#3e3064; color:#f5f1ff; }
+#reward-gift #gift-amount { width:100%; font-size:16px; background:#101022; font-weight:500; text-align:left; cursor:text; padding:10px 12px; color-scheme:dark; }
+#reward-gift #gift-amount::placeholder { color:#a7a5bd; }
+#gift-preview { color:#d2c7ed; font-size:14px; margin:18px 0 12px; line-height:1.5; }
+#tab-economy #reward-gift [type=submit] { width:100%; min-height:46px; background:#bba4ff; color:#201538; border:0; font-weight:750; }
+#tab-economy #reward-gift [type=submit]:disabled { background:#403658; color:#d4c9ee; cursor:default; transform:none; }
+#gift-status:empty { display:none; }
+#gift-status { margin:13px 0 0; padding:12px; border-radius:10px; line-height:1.5; }
+#gift-status.is-success { color:#8bf2cc; background:#123637; }
+#gift-status.is-error { color:#ffbaba; background:#452437; }
+#tab-economy :is(button:focus-visible,.gift-mode label:focus-within,input:focus-visible) { outline:2px solid #d1c0ff; outline-offset:3px; }
+#tab-economy :is(.reward-nav button,.gift-amounts button,.gift-mode label):not([aria-pressed=true]):not(:has(:checked)):hover { background-color:#ffffff10; color:white; }
+#tab-economy #reward-gift [type=submit] { transition:transform .15s; }
+#tab-economy .purchase-row:has(button) .purchase-state { color:#ffd586; }
+#tab-economy .purchase-row .btn { min-height:44px; font-size:13px; padding:8px 10px; }
+#tab-economy .purchase-row button:first-of-type { background:#193238; color:#91ebca; }
+#tab-economy .cloud-challenge-settings .settings-hint { color:#b6b6d0; line-height:1.55; margin:10px 0; }
+
+#tab-economy .reward-admin-card { flex-direction:row; min-width:0; padding:16px; }
+#tab-economy .reward-admin-title-row { flex-wrap:wrap; margin:0; font-size:16px; }
+#tab-economy .reward-admin-title-row>strong, #tab-economy .reward-admin-description { min-height:0; }
+#tab-economy .reward-admin-main { flex:1; }
+#tab-economy .reward-admin-price { font-size:18px; margin:10px 0; }
+#tab-economy .reward-admin-description { color:#bcbcd4; }
+#tab-economy .reward-admin-actions { flex-wrap:wrap; }
+#tab-economy .reward-admin-actions .btn { font-size:13px; min-height:40px; }
+#tab-economy .reward-catalog-list { grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); }
+#tab-economy .settings-section { margin:0 0 14px; }
+#tab-economy details.settings-section { padding-block:4px; }
+#tab-economy details.settings-section summary { display:list-item; padding:12px 0; font-size:15px; }
+#tab-economy #reward-challenges .cloud-challenge-settings { padding:0; border:0; }
+#reward-challenges .cloud-challenge-settings > h2 { display:none; }
+#tab-economy #econ-purchase-sel { max-width:100%; }
+@container rewards (max-width:810px) {
+  #tab-economy .reward-overview { grid-template-columns:100%; grid-template-areas:"gift" "wallet"; gap:14px; }
+  #tab-economy .reward-box, #tab-economy .settings-section { padding:16px; }
+  #tab-economy .reward-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; }
+  #tab-economy .reward-nav button { position:relative; flex-direction:column; gap:6px; padding:6px 0 10px; font-size:12px; }
+  #reward-pending { position:absolute; top:0; left:calc(50% + 9px); }
+  #tab-economy .wallet-row { gap:10px; }
+  #tab-economy .wallet-row button { min-height:44px; }
+  #reward-gift fieldset { margin-top:14px; }
+  #reward-gift fieldset>label, #gift-preview { margin-top:14px; }
+}
+@container rewards (max-width:490px) {
+  #tab-economy .purchase-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  #tab-economy .purchase-row :is(div,.purchase-state) { grid-column:1/-1; }
+  #tab-economy .tab-header { gap:6px; margin-bottom:10px; }
+  #tab-economy .tab-header h1 { font-size:20px; gap:7px; }
+  #tab-economy h1 svg { width:22px; }
+  #cloud-economy-refresh { font-size:13px; padding:8px; }
+  #tab-economy .wallet-row { grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; }
+  #tab-economy .wallet-child { display:contents; }
+  #tab-economy .wallet-avatar { display:none; }
+  #tab-economy .wallet-row button { grid-column:2; grid-row:1/4; }
+  #tab-economy .wallet-balance { grid-row:2; font-size:14px; }
+  #tab-economy .wallet-child small { grid-row:3; font-size:12px; }
+  #tab-economy .reward-admin-card { position:relative; flex-direction:column; }
+  #tab-economy .reward-admin-icon { position:absolute; top:13px; left:14px; width:28px; height:28px; }
+  #tab-economy .reward-admin-icon svg { width:17px; height:17px; }
+  #tab-economy .reward-admin-title-row { padding-left:36px; align-items:center; }
+}
+@container rewards (max-width:325px) {
+  #tab-economy h1 svg, #cloud-economy-refresh svg { display:none; }
+  #tab-economy .reward-nav button { font-size:11px; }
+  #reward-gift .gift-mode label { padding:5px; font-size:12px; }
+}
