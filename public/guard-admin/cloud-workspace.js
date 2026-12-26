@@ -33,7 +33,7 @@ import { setupUpdateProgress } from './cloud-update-progress.js?v=20261221-guard
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
-import { setupCloudGames } from './cloud-games-ui.js?v=20261225-games';
+import { setupCloudGames } from './cloud-games-ui.js?v=20261226-game-terms';
 import { setupCloudLearningVideos } from './cloud-learning-videos-ui.js';
 import { setupCloudAssistant } from './cloud-assistant.js?v=20261125-parent-questions';
 import { setupCloudDailyQuestions } from './cloud-daily-questions.js?v=20261214-reports1';
@@ -504,7 +504,7 @@ const legacy = setupCloudLegacyArchive({ root: byId('cloud-legacy-import'), onAp
 const games = setupCloudGames({ root: byId('cloud-family-games'), parent: true, assetBase: new URL('/guard-admin/family-games/v1/', location.href), request: async (kind, input = {}) => {
   if(kind==='unlock') return mutate('computer-command',{kind:'game-unlock',studentId:input.studentId,unlocked:input.unlocked});
   const body = kind === 'action' ? { action: 'game-action', gameAction: input.action, id: input.id, matchId: input.matchId, revision: input.revision }
-    : { ...input, action: kind === 'tabletop' ? 'game-tabletop' : kind === 'settings' ? 'game-settings' : kind === 'add-time' ? 'game-add-time' : 'game-room' };
+    : { ...input, action: kind === 'license' ? 'game-license' : kind === 'tabletop' ? 'game-tabletop' : kind === 'settings' ? 'game-settings' : kind === 'add-time' ? 'game-add-time' : 'game-room' };
   const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const value = await response.json();
   if (!response.ok) { const error = new Error(value.error || 'Family games could not connect.'); error.status = response.status; throw error; }

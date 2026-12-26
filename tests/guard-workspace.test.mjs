@@ -75,7 +75,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261225-games/);
+  assert.match(html, /cloud-workspace\.js\?v=20261226-game-terms/);
   assert.equal((html.match(/cloud-economy-controls\.css/g) || []).length, 1);
   assert.match(html, /cloud-economy-controls\.css\?v=20261223-inline-gift/);
   assert.match(html, /id="reward-gift"/);
@@ -514,7 +514,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261225-games/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261226-game-terms/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=20261221-guardian-recovery/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
@@ -908,8 +908,22 @@ test('Family Games offers all three managed browser games only for enabled child
   process.env[flag] = 'true';
   const html = await render();
   const cards = html.match(/<template id="family-browser-games">([\s\S]+?)<\/template>/)?.[1];
-  assert.ok(cards && html.includes('cloud-games.css?v=20261225-games'));
+  assert.ok(cards && html.includes('cloud-games.css?v=20261226-game-terms'));
+  assert.deepEqual([...cards.matchAll(/data-game-key="([^"]+)"/g)].map(m=>m[1]),
+    ['bodee-bikes','family-paintball-showdown','tank-battle']);
   assert.deepEqual([...cards.matchAll(/href="([^"]+)" target="_top" rel="noreferrer"/g)].map(m=>m[1]),
     ['family-bikes/', 'family-paintball/?profiles=1', 'tank-battle/?profiles=1'].map(route => origin+'/play/'+route));
   for (const [,image] of cards.matchAll(/<img src="([^"]+)"/g)) assert.ok(fs.statSync('public'+image).size);
+});
+
+test('Windows terms use only same-origin parent credentials and explicitly selected children', async () => {
+  const calls = [];
+  const api = async (path,init) => { calls.push({path,body:JSON.parse(init.body)}); return {saved:true}; };
+  const route = load('bridge/route.ts',{api});
+  const receipt = {operation:'accept',gameKey:'tank-battle',digest:'a'.repeat(64),accepted:true,studentIds:[deviceId]};
+  const input = {...receipt, action:'game-license',householdId:'other',userId:'forged',password:'unused',enabled:true};
+  assert.equal((await route.POST(request(input,{requestOrigin:'https://foreign.example'}))).status,403);
+  assert.equal((await load('bridge/route.ts',{api,authenticated:false}).POST(request(input))).status,401);
+  assert.equal((await route.POST(request(input))).status,200);
+  assert.deepEqual(calls,[{path:'/games/license',body:receipt}]);
 });

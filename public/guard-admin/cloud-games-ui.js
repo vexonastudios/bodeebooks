@@ -40,6 +40,32 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   const content = node('div', '', 'cloud-game-layout');
   const formArea = node('div');
   const browserGames = parent && document.getElementById('family-browser-games')?.content.firstElementChild?.cloneNode(true);
+  const featured = new Map(Array.from(browserGames?.querySelectorAll('article[data-game-key]') || [], card => [card.dataset.gameKey, card]));
+  const windows = /^Win/i.test(navigator.userAgentData?.platform || navigator.platform) || /Windows NT/i.test(navigator.userAgent);
+  if (browserGames) {
+    browserGames.querySelector('.cloud-note').textContent = windows
+      ? 'Kids choose Play in the Windows app. Bikes opens inside BodeeGuard. Paintball and Tank Battle use the installed games.'
+      : 'Choose a child’s profile on their device. For Paintball and Tank Battle, turn on Browser Play on the Windows host.';
+    for (const [key,card] of featured) {
+      const link = card.querySelector('a');
+      if (key === 'bodee-bikes') {
+        link.querySelector('small').textContent = windows ? 'BMX racing · 2–4 players · No download' : 'BMX racing · 2–4 players · Play in browser';
+        continue;
+      }
+      const game = FAMILY_GAME_PREVIEWS.find(item => item.id === key);
+      if (windows) {
+        const view = button('', () => preview(key,view));
+        view.className = 'game-feature-preview';
+        view.append(...link.childNodes);
+        view.querySelector('strong').textContent = game.name;
+        view.querySelector('small').textContent = 'Windows game · View details';
+        link.replaceWith(view);
+        card.append(windowsDownload(game));
+      } else {
+        link.querySelector('small').textContent = 'Play in browser · Join a Windows host';
+      }
+    }
+  }
   const gallery = makeGallery();
   const tabletopRoot=node('section');
   const onlineRoot=node('section');
@@ -144,6 +170,116 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     dialog.addEventListener('close', () => { dialog.remove(); opener?.focus({ preventScroll: true }); });
     draw(); icons(); dialog.showModal(); close.focus();
   }
+  function renderLicenseAction(game, area) {
+    const digest = room?.licenseDigests?.[game.id];
+    let review = area.querySelector('.game-review-license');
+    if (!parent || !digest) { review?.remove(); return; }
+    if (!review) {
+      review = button('', () => openLicense(game,review));
+      review.classList.add('game-review-license');
+      area.append(review);
+    }
+    const count = room.children.filter(c => c.acceptedGameTerms?.[game.id] === digest).length;
+    const label = count ? 'Windows terms · ' + count + '/' + room.children.length + ' approved' : 'Review Windows terms';
+    review.setAttribute('aria-label', label + ' for ' + game.name);
+    review.disabled = !fresh || !room.children.length;
+    review.replaceChildren(icon(count && count === room.children.length ? 'check-circle' : 'file-check'),document.createTextNode(label));
+  }
+
+  async function openLicense(game, opener) {
+    if (settingsOpen || !active || !fresh) return;
+    const ticket = generation, gameKey = game.id;
+    const children = room.children.map(({id,name,acceptedGameTerms})=>({id,name,acceptedGameTerms}));
+    const dialog = node('dialog','','cloud-game-dialog game-license-dialog');
+    dialog.setAttribute('aria-label',game.name + ' Windows terms');
+    settingsOpen = true;
+    let saving = false;
+    const current = () => dialog.open && active && ticket === generation;
+    const body = node('div','','game-license-body');
+    const close = button('Close', () => dialog.close(), false, 'x');
+    const header = node('header');
+    header.append(node('h3',game.name), close);
+    const feedback = node('p','Loading Windows terms…','cloud-note');
+    feedback.setAttribute('role','status');
+    const footer = node('footer');
+    dialog.append(header,body,feedback,footer);
+    dialog.addEventListener('cancel',e=>{ if (saving) e.preventDefault(); });
+    dialog.addEventListener('close',()=>{
+      dialog.remove(); settingsOpen=false;
+      opener.focus({preventScroll:true});
+    },{once:true});
+    root.append(dialog); dialog.showModal(); icons();
+    try {
+      const {digest,terms,gameKey:reviewKey} = await request('license',{operation:'review',gameKey});
+      if (!current()) return;
+      if (!terms || reviewKey !== gameKey || !digest || digest !== room.licenseDigests?.[gameKey])
+        throw Error('The terms changed. Close and refresh Family Game Room.');
+      const text = node('div',terms,'game-license-text'); text.tabIndex=0;
+      const group = node('fieldset');
+      group.append(node('legend','Which children are covered?'));
+      function option(label) {
+        const input = node('input'); input.type='checkbox';
+        const row = node('label'); row.append(input,document.createTextNode(label)); group.append(row);
+        return input;
+      }
+      const remaining = children.filter(c => c.acceptedGameTerms?.[gameKey] !== digest);
+      const all = option('Select all children');
+      const choices = remaining.map(c => ({id:c.id,box:option(c.name)}));
+      const approved = children.filter(c => c.acceptedGameTerms?.[gameKey] === digest);
+      body.append(node('p','Accept once for these children’s Windows installs and updates with the same terms. Game access and time limits stay the same.'),text);
+      if (approved.length) body.append(node('p','Already approved for ' + approved.map(c=>c.name).join(', '),'game-license-success'));
+      feedback.textContent='';
+      if (!remaining.length) return;
+      const agree = node('input'); agree.type='checkbox';
+      const statement = node('label','','game-license-agree');
+      statement.append(agree, document.createTextNode('I accept these Windows terms for the selected children.'));
+      body.append(group);
+      const selectedIds = () => choices.filter(c=>c.box.checked).map(c=>c.id);
+      const save = button('Approve',async()=>{
+        const studentIds = selectedIds();
+        if (!current() || saving || !agree.checked || !studentIds.length) return;
+        saving=true; close.disabled=agree.disabled=group.disabled=save.disabled=true;
+        feedback.textContent='Saving approval…';
+        try {
+          const result = await request('license',{operation:'accept',gameKey,digest,accepted:true,studentIds});
+          if (!current()) return;
+          if (!result.saved) throw Error('Could not confirm approval. Please try again.');
+          for (const child of room.children) if (studentIds.includes(child.id))
+            child.acceptedGameTerms = {...child.acceptedGameTerms,[gameKey]:digest};
+          const names = children.filter(child=>studentIds.includes(child.id)).map(child=>child.name);
+          body.replaceChildren(heading('h3','Windows terms approved','check-circle'),
+            node('p',names.join(', '),'game-license-success'),
+            node('p','On an updated PC, choose Play or Check for approval. Older BodeeGuard versions still need a local review.'));
+          feedback.textContent=''; footer.replaceChildren(); close.focus(); icons();
+          void refresh();
+        } catch (error) {
+          if (current()) {
+            feedback.textContent=error.message || 'Could not confirm approval. Try again.';
+            agree.disabled=group.disabled=save.disabled=false;
+          }
+        } finally { saving=false; close.disabled=false; }
+      },true,'check');
+      save.classList.add('btn-primary'); footer.append(statement,save);
+      const sync=()=>{
+        const count=selectedIds().length;
+        all.checked=count===choices.length; all.indeterminate=count>0&&!all.checked;
+        save.disabled=!agree.checked||!count||saving;
+        save.textContent=count ? 'Approve for ' + count + (count===1?' child':' children') : 'Approve';
+      };
+      group.addEventListener('change',e=>{
+        if(e.target===all) for(const choice of choices) choice.box.checked=all.checked;
+        agree.checked=false; sync();
+      });
+      agree.addEventListener('change',sync); sync();
+    } catch(error) { if(current()) feedback.textContent=error.message || 'Unable to load the terms.'; }
+  }
+
+  function windowsDownload(game) {
+    const link = node('a','Download for my Windows PC','btn btn-secondary game-windows-download');
+    link.href = familyGameDownloadUrl(game.id);
+    link.target = '_blank'; link.rel = 'noopener noreferrer'; link.prepend(icon('download'));
+    return link;
+  }
   function makeGallery() {
     const section = node('section', '', 'cloud-game-gallery'); section.setAttribute('aria-label', 'More family games');
     const top = node('div', '', 'cloud-game-section-heading'); top.append(heading('h3', 'Family adventures', 'sparkles'), node('span', 'Windows games', 'cloud-game-badge'));
@@ -155,10 +291,11 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
       'To join on your Windows computer, use the Windows download below and open the game. Choose Mom or Dad as your player name.',
       'For multiplayer, one player hosts in the game lobby. Everyone else joins from the same home Wi-Fi. Keep everyone on the same game version.'
     ]:['Choose Download & play below. The first download can take a few minutes.','Next time, choose Play. BodeeGuard checks for game updates automatically.','For multiplayer, one person hosts in the game lobby and the others join on the same home Wi-Fi.']))steps.append(node('li',text));
-    if (parent) section.append(steps);
-    else { const help = node('details', '', 'cloud-game-library-help'); help.append(node('summary', 'How to download & play together'), steps); section.append(help); }
+    const help = node('details', '', 'cloud-game-library-help');
+    help.append(node('summary', 'How to download & play together'), steps); section.append(help);
     const banners = node('div', '', 'cloud-game-banners');
     FAMILY_GAME_PREVIEWS.forEach(game => {
+      if (featured.has(game.id)) return;
       const card = button('', () => preview(game.id, card)); card.className = 'cloud-game-banner'; card.style.setProperty('--game-accent', game.color); card.setAttribute('aria-label', `Preview ${game.name}`);
       const img = node('img'); img.src = new URL(game.image, assetBase).href; img.alt = game.alt; img.loading = 'lazy'; img.decoding = 'async'; img.width = 960; img.height = 540;
       const cover = node('span', '', 'cloud-game-cover'); cover.dataset.titleStyle = game.coverTitle?.style || 'default';
@@ -186,13 +323,16 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   function renderExternalState(){
     gallery.hidden=!parent&&!external.supported;
     for(const game of FAMILY_GAME_PREVIEWS){
+      const feature = featured.get(game.id);
+      if (feature) { renderLicenseAction(game,feature); continue; }
       const area=gameActions.get(game.id);area.parentElement.hidden=!canSeeGame(game.id);area.replaceChildren();
       const downloadReady=FAMILY_GAME_DOWNLOADS[game.id]?.available!==false;
       if(parent && game.details)area.append(node('small',game.details,'cloud-note'));
       if(parent && game.help)area.append(node('small',game.help,'cloud-note'));
       if(parent){
         if(!downloadReady){area.append(button('Awaiting signed release',()=>{},true,'clock'),node('p',game.availability,'cloud-note'));continue;}
-        const link=node('a','Download for my Windows PC','btn btn-secondary');link.href=familyGameDownloadUrl(game.id);link.target='_blank';link.rel='noopener noreferrer';link.prepend(icon('download'));
+        const link=windowsDownload(game);
+        renderLicenseAction(game,area);
         area.append(link,node('p',game.id==='mountain-rush'?'Extract the ZIP, open MountainRush.exe, then choose your name in LAN Multiplayer. One person hosts; others select the host or enter its IP address. Use the same game version and home Wi-Fi. Progress is shared by players using the same Windows account.':game.id==='berean-rpg'?'Single player · Children download from their own app.':'Play as Mom or Dad in the game lobby · Same home Wi-Fi','cloud-note'));continue;
       }
       if(!external.supported)continue;

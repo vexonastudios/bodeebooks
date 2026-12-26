@@ -8,11 +8,25 @@ app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'bg-parent-game-sett
 app.disableHardwareAcceleration();
 const site=path.resolve(__dirname,'..');
 const head=require('../app/guard/dashboard/generated/workspace.json').html.split('</head>')[0].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
-const html=head+'<link rel="stylesheet" href="/guard-admin/parent-mobile.css"><link rel="stylesheet" href="/guard-admin/cloud-mobile.css"><link rel="stylesheet" href="/guard-admin/cloud-games.css"></head><body><main style="width:100%;padding:12px"><section id="games"></section></main><script src="/guard-admin/lucide.min.js"></script><script type="module" src="/fixture.js"></script></body></html>';
+const featured = '<template id="family-browser-games"><section class="family-browser-games"><p class="cloud-note"></p><div class="family-browser-list">'+
+ ['bodee-bikes','family-paintball-showdown','tank-battle'].map(key=>`<article data-game-key="${key}"><a href="/play/${key}"><img alt=""><span><strong>${key}</strong><small></small></span></a></article>`).join('')+'</div></section></template>';
+const html=head+'<link rel="stylesheet" href="/guard-admin/parent-mobile.css"><link rel="stylesheet" href="/guard-admin/cloud-mobile.css"><link rel="stylesheet" href="/guard-admin/cloud-games.css"></head><body>'+featured+'<main style="width:100%;padding:12px"><section id="games"></section></main><script src="/guard-admin/lucide.min.js"></script><script type="module" src="/fixture.js"></script></body></html>';
 const script=`import {setupCloudGames} from '/guard-admin/cloud-games-ui.js';
 window.fixtureRoom={date:'2026-10-30',timeZone:'America/Chicago',matches:[],children:['Alex','Emma','Noah','Ava','Ben','Mia','Sam','Zoe'].map((name,i)=>({id:'child-'+i,name,revision:0,settings:{enabled:true,dailyMinutes:60,requireSchool:true,start:'13:00',end:'18:00',days:[4,5,6],unlockDate:null},access:{allowed:false,remainingSeconds:3600,reason:'Finish schoolwork'}}))};
+const tablet=location.search==='?tablet';
+Object.defineProperty(navigator,'userAgentData',{value:{platform:tablet?'Chrome OS':'Windows'}});
+Object.defineProperty(navigator,'userAgent',{value:tablet?'CrOS':'Windows NT'});
+window.termsCalls=[];
+window.fixtureRoom.licenseDigests={'family-paintball-showdown':'a'.repeat(64),'tank-battle':'b'.repeat(64)};
 window.calls=[];window.unlockCalls=[];window.holdUnlock=false;window.failUnlock=false;window.holdRoom=false;
 window.games=setupCloudGames({root:document.getElementById('games'),parent:true,request:async(kind,input)=>{
+ if(kind==='license'){
+  window.termsCalls.push(input);
+  if(input.operation==='review')return {gameKey:input.gameKey,terms:'Example Windows agreement. '.repeat(300),digest:window.fixtureRoom.licenseDigests[input.gameKey]};
+  if(window.failTerms){window.failTerms=false;throw Error('Interrupted. Retry.');}
+  for(const c of window.fixtureRoom.children) if(input.studentIds.includes(c.id)) c.acceptedGameTerms={[input.gameKey]:input.digest};
+  return {saved:true};
+ }
  if(kind==='unlock'){
   window.unlockCalls.push(input);
   if(window.holdUnlock){window.holdUnlock=false;await new Promise(r=>window.releaseUnlock=r);}
@@ -43,6 +57,10 @@ let win;
  const evaluate=s=>win.webContents.executeJavaScript(s);
  const wait=async s=>{for(let i=0;i<160;i++){if(await evaluate(s))return;await new Promise(r=>setTimeout(r,40));}throw Error('Timed out: '+s);};
  await win.loadURL(origin);await wait('!!document.querySelector(".cloud-game-settings-all")');
+ assert.equal(await evaluate('document.querySelectorAll(".family-browser-list article").length'),3);
+ assert.equal(await evaluate('document.querySelectorAll(".family-browser-list a[href*=play]").length'),1);
+ assert.equal(await evaluate('document.querySelectorAll(".family-browser-list .game-windows-download").length'),2);
+ assert.equal(await evaluate('document.querySelectorAll(".cloud-game-gallery [aria-label*=Paintball],.cloud-game-gallery [aria-label*=Tank]").length'),0);
  const unlock=id=>'document.querySelector('+JSON.stringify('[data-student-id="'+id+'"] .cloud-game-quick-unlock')+')';
  const feedback=id=>'document.querySelector('+JSON.stringify('[data-student-id="'+id+'"] .cloud-game-unlock-status')+')';
  await evaluate('window.holdRoom=true;void window.games.refresh()');await wait('!!window.releaseRoom');
@@ -100,6 +118,29 @@ let win;
  assert.equal(await evaluate('window.fixtureRoom.children[1].settings.blockedGames.includes("family-paintball-showdown")'),true,'editing one child does not change a sibling');
  assert.equal(await evaluate('window.fixtureRoom.children[0].settings.blockedGames.includes("tank-battle")'),true,'Tank Battle can be hidden for one child');
  assert.equal(await evaluate('window.fixtureRoom.children[1].settings.blockedGames.includes("tank-battle")'),false);
+ win.setContentSize(390,844);
+ await win.loadURL(origin+'/?tablet');
+ await wait('document.querySelectorAll(".game-review-license").length===2');
+ assert.equal(await evaluate('document.querySelectorAll(".family-browser-list a[href*=play]").length'),3);
+ assert.equal(await evaluate('document.querySelectorAll(".family-browser-list .game-windows-download").length'),0);
+ assert.equal(await evaluate('window.termsCalls.length'),0);
+ await evaluate('document.querySelector(".game-review-license").click()');
+ await wait('!!document.querySelector(".game-license-dialog fieldset")');
+ const save='document.querySelector(".game-license-dialog footer button")';
+ await evaluate('document.querySelector(".game-license-dialog fieldset input").click()');
+ assert.equal(await evaluate(save+'.disabled'),true);
+ await evaluate('document.querySelector(".game-license-agree input").click()');
+ assert.equal(await evaluate(save+'.textContent'),'Approve for 8 children');
+ assert.equal(await evaluate('document.querySelector(".game-license-dialog").scrollWidth<=document.querySelector(".game-license-dialog").clientWidth'),true);
+ await evaluate('document.querySelectorAll(".game-license-dialog fieldset input")[1].click()');
+ assert.equal(await evaluate(save+'.disabled'),true);
+ await evaluate('window.failTerms=true;document.querySelector(".game-license-agree input").click();'+save+'.click()');
+ await wait('document.querySelector(".game-license-dialog [role=status]").textContent.includes("Retry")');
+ await evaluate(save+'.click();'+save+'.click()');
+ await wait('document.querySelector(".game-license-dialog").textContent.includes("Windows terms approved")');
+ assert.equal(await evaluate('window.termsCalls.length'),3);
+ assert.deepEqual(await evaluate('window.termsCalls.at(-1)'),{operation:'accept',gameKey:'family-paintball-showdown',studentIds:Array.from({length:7},(_,i)=>'child-'+(i+1)),accepted:true,digest:'a'.repeat(64)});
+ assert.equal(await evaluate('document.querySelector(".game-review-license").textContent.includes("7/8")'),true);
  console.log('Parent website Family Games passed: real styles, per-child unlock/restore, simultaneous saves, stale reads, failure/retry, retained chore block, 8-child save, phone/short-screen/desktop footer, no horizontal overflow.');
  win.destroy();server.close();app.quit();
 })().catch(error=>{console.error(error);win?.destroy();server.close();app.exit(1);});
