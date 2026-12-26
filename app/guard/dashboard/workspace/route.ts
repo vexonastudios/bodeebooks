@@ -33,10 +33,24 @@ export async function GET(request: Request) {
     const user = await currentUser();
     const name = user?.firstName?.trim() || user?.fullName?.trim() || "Parent account";
     const browserGames = process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true" ?
-      `<div class="card" aria-label="Browser games"><h2>Play in the browser</h2>
-        <p>Choose your child’s profile on their device. Both games use the Family Games allowance below.</p>
-        <p><a href="${BOOKS_ORIGIN}/play/family-paintball/?profiles=1" target="_top" rel="noreferrer">Family Paintball</a>
-        &nbsp;·&nbsp; <a href="${BOOKS_ORIGIN}/play/tank-battle/?profiles=1" target="_top" rel="noreferrer">Tank Battle</a></p></div>` : "";
+      `<template id="family-browser-games">
+        <section class="family-browser-games" aria-label="Browser games">
+          <h3><i data-lucide="monitor-play" aria-hidden="true"></i> Play in the browser</h3>
+          <p class="cloud-note">Choose a child’s profile on their device. Family Games time and access rules apply.</p>
+          <div class="family-browser-list">
+            ${[
+              ["family-bikes/", "bodee-bikes.jpg", "Bodee Bikes", "BMX racing · 2–4 players"],
+              ["family-paintball/?profiles=1", "paintball.webp", "Family Paintball", "Team paintball"],
+              ["tank-battle/?profiles=1", "tank-battle.webp", "Tank Battle", "Armored team action"],
+            ].map(([path, image, name, detail]) => `
+              <a href="${BOOKS_ORIGIN}/play/${path}" target="_top" rel="noreferrer">
+                <img src="/guard-admin/family-games/v1/${image}" alt="" loading="lazy" width="320" height="144">
+                <span><strong>${name}</strong><small>${detail}</small></span>
+                <i data-lucide="chevron-right" aria-hidden="true"></i>
+              </a>`).join("")}
+          </div>
+        </section>
+      </template>` : "";
     const html = Object.entries(mediaPanels).reduce((html,[id,panel]) => html.replace(new RegExp(`<section class="tab-content" id="tab-${id}"[\\s\\S]*?<\\/section>`),panel),workspace.html)
       .replace('<main class="main-content">', `<main class="main-content cloud-startup-loading" aria-busy="true">${dashboardLoading}`)
       .replace('</head>', `<script src="/guard-admin/parent-diagnostics.js?v=20260927" data-version="${/^[a-f0-9]{7,40}$/.test((process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA)||'')?(process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA):'unknown'}"></script></head>`)
@@ -44,7 +58,7 @@ export async function GET(request: Request) {
       .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-student-preview.css?v=20261007-preview1"><link rel="stylesheet" href="/guard-admin/cloud-economy-controls.css?v=20261223-inline-gift"><link rel="stylesheet" href="/guard-admin/cloud-dashboard-loading.css?v=20260910-loading1"></head>')
       .replace('</head>', '<link id="cloud-subject-editor-style" rel="stylesheet" href="/guard-admin/cloud-school-editor.css?v=20260910-wide1"></head>')
       .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-student-profile.css?v=20260910-photos1"><link rel="stylesheet" href="/guard-admin/cloud-screenshots.css?v=20260911-screenshot1"></head>')
-      .replace('/guard-admin/cloud-games.css"', '/guard-admin/cloud-games.css?v=20260910-tabletop1"')
+      .replace('/guard-admin/cloud-games.css"', '/guard-admin/cloud-games.css?v=20261225-games"')
       .replace('/guard-admin/poems.css"', '/guard-admin/poems.css?v=20261005-photo-picker1"')
       .replace('/guard-admin/cloud-messages.css"', '/guard-admin/cloud-messages.css?v=20261221-chat-back"')
       .replace('/guard-admin/cloud-files.css"', '/guard-admin/cloud-files.css?v=20261007-grade-preview1"')
@@ -54,7 +68,7 @@ export async function GET(request: Request) {
       .replace(/(<div id="admin-badge-name"[^>]*>)[\s\S]*?(<\/div>)/, (_match, start, end) => `${start}${escapeHtml(name)}${end}`)
       .replace(/<section class="tab-content" id="tab-coloring-studio"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-coloring-studio" aria-label="Coloring Studio"><div id="cloud-coloring-studio"></div></section>')
       .replace(/<section class="tab-content" id="tab-math-coach"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-math-coach" aria-label="Math Coach"><div id="cloud-math-coach"></div></section>')
-      .replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/, '<script type="module" src="/guard-admin/cloud-workspace.js?v=20261223-bikes1"></script>')
+      .replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/, '<script type="module" src="/guard-admin/cloud-workspace.js?v=20261225-games"></script>')
       .replace(/href="\/guard-admin\/cloud-reports\.css(?:\?[^"]*)?"/g, 'href="/guard-admin/cloud-reports.css?v=20261221-guardian-recovery"')
       .replace('href="/guard-admin/cloud-abeka-assessments.css"', 'href="/guard-admin/cloud-abeka-assessments.css?v=20261125-report-locks"')
       .replace('src="/guard-admin/cloud-school-schedule.js"', 'src="/guard-admin/cloud-school-schedule.js?v=20261125-term"')

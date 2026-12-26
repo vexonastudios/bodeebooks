@@ -39,6 +39,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   timeCopy.append(timeHeading, timeHelp, timeStatus); timeNotice.append(timeCopy, askTime);
   const content = node('div', '', 'cloud-game-layout');
   const formArea = node('div');
+  const browserGames = parent && document.getElementById('family-browser-games')?.content.firstElementChild?.cloneNode(true);
   const gallery = makeGallery();
   const tabletopRoot=node('section');
   const onlineRoot=node('section');
@@ -461,6 +462,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
       display.append(board, node('p',`Saved online · ${new Date(match.updatedAt).toLocaleTimeString()} · Match expires ${new Date(match.expiresAt).toLocaleString()}`, 'cloud-note'));
     }
     const play = node('main', '', 'cloud-game-play');
+    if (browserGames) play.append(browserGames);
     if(tabletop){
       if (childLibrary) { boardArea.replaceChildren(onlineRoot, tabletopRoot); play.append(boardArea); }
       else play.append(onlineRoot,tabletopRoot);

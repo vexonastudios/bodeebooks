@@ -75,7 +75,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261223-bikes1/);
+  assert.match(html, /cloud-workspace\.js\?v=20261225-games/);
   assert.equal((html.match(/cloud-economy-controls\.css/g) || []).length, 1);
   assert.match(html, /cloud-economy-controls\.css\?v=20261223-inline-gift/);
   assert.match(html, /id="reward-gift"/);
@@ -514,7 +514,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261223-bikes1/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261225-games/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=20261221-guardian-recovery/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
@@ -897,4 +897,19 @@ test('parent dashboard startup imports all resolve to deployed assets', () => {
     }
   }
   assert.ok(visited.size > 80, `Expected dashboard dependency graph, found ${visited.size} modules`);
+});
+
+test('Family Games offers all three managed browser games only for enabled child profiles', async t => {
+  const flag = 'BODEE_GAMES_CHILD_PROFILES_ENABLED', previous = process.env[flag];
+  t.after(() => { if (previous === undefined) delete process.env[flag]; else process.env[flag] = previous; });
+  const render = async () => (await load('workspace/route.ts').GET(new Request(origin+'/guard/dashboard/workspace/'))).text();
+  process.env[flag] = 'false';
+  assert.equal((await render()).includes('family-browser-games'), false);
+  process.env[flag] = 'true';
+  const html = await render();
+  const cards = html.match(/<template id="family-browser-games">([\s\S]+?)<\/template>/)?.[1];
+  assert.ok(cards && html.includes('cloud-games.css?v=20261225-games'));
+  assert.deepEqual([...cards.matchAll(/href="([^"]+)" target="_top" rel="noreferrer"/g)].map(m=>m[1]),
+    ['family-bikes/', 'family-paintball/?profiles=1', 'tank-battle/?profiles=1'].map(route => origin+'/play/'+route));
+  for (const [,image] of cards.matchAll(/<img src="([^"]+)"/g)) assert.ok(fs.statSync('public'+image).size);
 });

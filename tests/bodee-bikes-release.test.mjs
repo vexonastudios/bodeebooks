@@ -13,9 +13,15 @@ test('a deployment archive without Git still rejects a stale race client or a mi
   const site = mkdtempSync(join(tmpdir(), 'bikes-archive-'));
   t.after(() => rmSync(site, { recursive: true, force: true }));
   for (const file of [bundle, 'app/play/family-bikes/page.tsx', 'app/play/FamilyGameProfile.tsx',
+    'app/guard/dashboard/workspace/route.ts', 'public/guard-admin/family-games/v1/bodee-bikes.jpg',
     'app/api/family-game-profile/route.ts', 'public/guard-admin/cloud-games-ui.js']) {
     cpSync(join(root, file), join(site, file), { recursive: true });
   }
+  const route = join(site, 'app/guard/dashboard/workspace/route.ts');
+  const original = readFileSync(route, 'utf8');
+  writeFileSync(route, original.replace('family-bikes/', 'missing/'));
+  assert.throws(() => check({ site }), /family-bikes/);
+  writeFileSync(route, original);
   const net = join(site, bundle, 'guard-net.js');
   const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(net, current);

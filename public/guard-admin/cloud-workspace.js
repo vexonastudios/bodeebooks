@@ -33,7 +33,7 @@ import { setupUpdateProgress } from './cloud-update-progress.js?v=20261221-guard
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
-import { setupCloudGames } from './cloud-games-ui.js?v=20261223-bikes1';
+import { setupCloudGames } from './cloud-games-ui.js?v=20261225-games';
 import { setupCloudLearningVideos } from './cloud-learning-videos-ui.js';
 import { setupCloudAssistant } from './cloud-assistant.js?v=20261125-parent-questions';
 import { setupCloudDailyQuestions } from './cloud-daily-questions.js?v=20261214-reports1';

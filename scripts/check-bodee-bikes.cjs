@@ -52,7 +52,9 @@ function check({ site, source, windows }) {
   requireText(path.join(site, 'app/play/family-bikes/page.tsx'), 'FamilyGameProfile', 'family-bikes');
   requireText(path.join(site, 'app/play/FamilyGameProfile.tsx'), 'launchBikes(', 'bikes-');
   requireText(path.join(site, 'app/api/family-game-profile/route.ts'), 'bodee-bikes', 'bikes-start', 'bikes-renew', 'bikes-finish');
-  requireText(path.join(site, 'public/guard-admin/cloud-games-ui.js'), 'bodee-bikes');
+  requireText(path.join(site, 'public/guard-admin/cloud-games-ui.js'), 'bodee-bikes', 'family-browser-games');
+  requireText(path.join(site, 'app/guard/dashboard/workspace/route.ts'), 'family-browser-games', 'family-bikes/', 'bodee-bikes.jpg');
+  if (!fs.statSync(path.join(site, 'public/guard-admin/family-games/v1/bodee-bikes.jpg')).size) throw Error('Missing Bikes card image');
   const files = inventory(path.join(site, publicDir));
   if (windows) {
     requireText(path.join(windows, 'renderer/js/cloud-games-ui.js'), 'bodee-bikes', 'launchBikes');
