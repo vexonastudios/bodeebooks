@@ -3,16 +3,21 @@ import {createState,step} from './physics.js';
 import {lines,deck,deckExit,inPark} from './park.js';
 import {chooseTrick} from './stunts.js';
 import {moves} from './free-pose.js';
+import {maxRiders,parkLane} from './roster.js';
 
 export const games={
  tag:{name:'Bike Tag',seconds:90,where:'Market district',tip:'Most time free wins. If you’re It, touch a bike or ring your bell within 6 m. The bell recharges in 8s.'},
  jam:{name:'Trick Jam',seconds:60,where:'North Pier BMX Park',tip:'Queue tricks, then pedal up the ramp. Land combos, grinds or manuals. Bikes can cross without bumping. Highest score wins.'}
 };
 export const cityEdge=60;
-export const tagGrid=[
+const corners=[
  {x:0,z:-13,a:0},{x:0,z:13,a:Math.PI},
  {x:13,z:0,a:-Math.PI/2},{x:-13,z:0,a:Math.PI/2}
 ];
+export const tagGrid=Array.from({length:maxRiders},(_,i)=>{
+ const p=corners[i%4],off=[0,-2.7,2.7][Math.floor(i/4)];
+ return {x:p.x+Math.cos(p.a)*off,z:p.z-Math.sin(p.a)*off,a:p.a};
+});
 // Keep all four city blocks in play. The exits turn you back toward the
 // intersection, never through the building at its corner.
 export function cityLimit(s,k={}){
@@ -39,7 +44,7 @@ export function jamInput(keys,action=0){
 }
 export const validInput=n=>Number.isInteger(n)&&n>=0&&n<512*(firstLine+lines.length);
 export function jamStart(seat,line=0,previous=null,exit=null){
- const p=exit||lines[line],offset=!exit&&(line===0||line===4)?[0,1.5,-1.5,2.9][seat]:0;
+ const p=exit||lines[line],offset=!exit&&(line===0||line===4)?parkLane(seat):0;
  return Object.assign(createState(),{x:p.x+offset,z:p.z,a:p.a,y:deck,clock:previous?.clock||0,
    jam:true,competition:true,score:previous?.score||0,longest:previous?.longest||0,line,seat});
 }

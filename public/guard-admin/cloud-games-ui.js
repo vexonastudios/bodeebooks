@@ -49,7 +49,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     for (const [key,card] of featured) {
       const link = card.querySelector('a');
       if (key === 'bodee-bikes') {
-        link.querySelector('small').textContent = windows ? 'BMX racing · 2–4 players · No download' : 'BMX racing · 2–4 players · Play in browser';
+        link.querySelector('small').textContent = windows ? 'BMX racing · 2–12 players · No download' : 'BMX racing · 2–12 players · Play in browser';
         continue;
       }
       const game = FAMILY_GAME_PREVIEWS.find(item => item.id === key);
@@ -400,7 +400,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     };
     field('Enable family games', 'enabled', 'checkbox', child.settings.enabled);
     const gameChoices=node('fieldset','','cloud-game-choices');gameChoices.append(node('legend','Games this child may play'),node('p','Uncheck a game to hide and block it. Changes apply to this child; games stay subject to the time and school rules below.','cloud-note'));
-    const availableGames=[['bodee-bikes','Bodee Bikes','BMX racing · 2–4 players · Private family races'],['tabletop-chess','Chess','Strategy board game'],['tabletop-connect-four','Connect Four','Four-in-a-row board game'],['tabletop-checkers','Checkers','Classic board game'],['tabletop-fleet-battle','Fleet Battle','Battleship-style board game'],...FAMILY_GAME_PREVIEWS.map(game=>[game.id,game.name,game.description])];
+    const availableGames=[['bodee-bikes','Bodee Bikes','BMX racing · 2–12 players · Private family races'],['tabletop-chess','Chess','Strategy board game'],['tabletop-connect-four','Connect Four','Four-in-a-row board game'],['tabletop-checkers','Checkers','Classic board game'],['tabletop-fleet-battle','Fleet Battle','Battleship-style board game'],...FAMILY_GAME_PREVIEWS.map(game=>[game.id,game.name,game.description])];
     // A parent coming from App Launcher should see this game beside the
     // master switch, even on a short phone screen. Use the same saved value.
     let requested = null;

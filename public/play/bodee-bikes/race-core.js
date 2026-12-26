@@ -1,4 +1,5 @@
 import {wildCup,netY} from './wild-cup.js';
+import {descent,descentHint,downhillPilot,stairsAt,streetWidth} from './descent.js';
 import {bikeContact,brace,glance} from './bike-contact.js';
 import {collide} from './physics.js';
 import {cityCourse,startCity,rideCity,scoreCity,grade} from './street-race.js';
@@ -72,7 +73,7 @@ export const COURSES=[
   ob('ramp',480,0,8,9,{rise:1.7,finale:true})
  ],'Race the River Walk. Launch over barricades or take the open lane. Watch the fruit carts and sprint up the finish ramp.')
 ];
-export const RACES=[...COURSES,cityCourse,...wildCup];
+export const RACES=[...COURSES,cityCourse,descent,...wildCup];
 // Keep the original championship intact. A city start uses the opening
 // three league stops for its remaining heats.
 export const cupPlan=course=>{
@@ -129,13 +130,16 @@ export function surfaceY(c,s,l){
  return base;
 }
 function newRider(i){
- return {index:i,s:-1-(i%2)*1.3,l:[0,-2.15,2.25,4.01][i],speed:0,vl:0,y:0,vy:0,air:false,pitch:0,crash:0,tuck:0,spin:0,roll:0,steer:0,wheel:0,crank:0,jumpDown:false,boost:0,slow:0,finishTime:null,airFinish:false,faults:0,jumps:0,clears:0,passed:new Set(),checkpoint:0,splits:[],notice:'',noticeUntil:0,maxSpeed:0};
+ return {index:i,s:-1-(i%2)*1.3,l:[0,-2.15,2.25,4.01][i%4],speed:0,vl:0,y:0,vy:0,air:false,pitch:0,crash:0,tuck:0,spin:0,roll:0,steer:0,wheel:0,crank:0,jumpDown:false,boost:0,slow:0,finishTime:null,airFinish:false,faults:0,jumps:0,clears:0,passed:new Set(),checkpoint:0,splits:[],notice:'',noticeUntil:0,maxSpeed:0};
 }
-export function makeRace(course=COURSES[0],level='club'){
- const state={course,level:Object.hasOwn(DIFFICULTIES,level)?level:'club',clock:-3,phase:'staging',riders:RIDERS.map((_,i)=>newRider(i)),doneAt:null};
+export function makeRace(course=COURSES[0],level='club',size=RIDERS.length){
+ const state={course,level:Object.hasOwn(DIFFICULTIES,level)?level:'club',clock:-3,phase:'staging',riders:Array.from({length:size},(_,i)=>newRider(i)),doneAt:null};
  for(const r of state.riders){
-   if(course.street)startCity(r,[0,-1.55,1.55,3.1][r.index]);
-   else r.y=surfaceY(course,r.s,r.l);
+   if(course.street)startCity(r,[0,-1.55,1.55,3.1][r.index%4]);
+   else{
+     r.y=surfaceY(course,r.s,r.l);
+     if(course.downhill)r.pitch=pointAt(course,r.s).pitch;
+   }
  }
  return state;
 }
@@ -150,6 +154,7 @@ export function nextThreat(c,r,time){
  return c.hazards.find(h=>h.type!=='detour'&&h.type!=='net'&&h.s+h.l/2>=r.s+.15&&h.s-r.s<30&&!r.passed.has(h))??null;
 }
 function steerBot(state,r){
+ if(state.course.downhill)return downhillPilot(state,r);
  const c=state.course, prof=RIDERS[r.index], diff=DIFFICULTIES[state.level], t=state.clock;
  let target=prof.lane*.7+Math.sin(r.s*.028+r.index*2)*1.45;
  let jump=false, brake=false;
@@ -240,26 +245,50 @@ function tickRider(state,r,k,d){
  const turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
  r.beforeS=prevS;
  const wantHop=!!k.jump&&!r.jumpDown;r.jumpDown=!!k.jump;
- const prevGround=surfaceY(c,prevS,prevL), slope=pointAt(c,prevS,prevL).pitch;
+ const prevGround=surfaceY(c,prevS,prevL), road=pointAt(c,prevS,prevL),slope=road.pitch;
  const curve=pointAt(c,prevS+3).a-pointAt(c,prevS-2).a;
+ const hill=c.downhill,half=hill?streetWidth(prevS):c.half;
  r.boost=Math.max(0,r.boost-d);r.slow=Math.max(0,r.slow-d);r.crash=Math.max(0,r.crash-d);
  const human=state.humans?state.humans.includes(r.index):r.index===0;
  const difficulty=human?1:diff.scale*prof.pace;
- const cap=(17.1+(r.boost>0?3.4:0))*difficulty;
+ const cap=hill?29.4*difficulty:(17.1+(r.boost>0?3.4:0))*difficulty;
  const mud=c.hazards.some(h=>h.type==='mud'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
  const detour=c.hazards.some(h=>h.type==='detour'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
- const shoulder=Math.abs(prevL)>c.half-.76;
+ const shoulder=Math.abs(prevL)>half-.76;
  let accel=(k.go&&!k.brake?(r.air?3.3:9.65)*difficulty:0)-(.67+.093*r.speed)-Math.sin(slope)*8.8;
- if(shoulder)accel-=r.speed*.38;if(mud)accel-=r.speed*.72;if(detour)accel-=6.1+Math.max(0,r.speed-12)*2.6;
+ if(hill){
+   // Gravity still works when coasting. Above spin-out speed the legs
+   // contribute very little. A launch preserves the approach velocity.
+   const v=r.speed,steps=stairsAt(prevS);
+   const pedals=k.go&&!k.brake?10.8*difficulty*clamp(1-v*v/660,.06,1):0;
+   accel=r.air?-.22:pedals-.35-.0036*v*v-10.7*Math.sin(slope);
+   if(!r.air&&steps){
+     accel-=.027*v*v;
+     r.compression=.18+.18*Math.sin(prevS*11);
+     if(prevS-steps.s<.28)feedback(r,now,'STAIRS');
+   }
+   if(!r.air&&shoulder)accel-=v*.28;
+   if(!r.air&&Math.abs(curve)>.10)accel-=Math.max(0,v-17)*Math.abs(curve)*2;
+ }else if(shoulder)accel-=r.speed*.38;
+ if(mud)accel-=r.speed*.72;if(detour)accel-=6.1+Math.max(0,r.speed-12)*2.6;
  if(r.crash>0)accel-=7;if(r.slow>0)accel-=2.1;
  if(k.brake)accel-=r.air?3.5:15.5;
  r.speed=clamp(r.speed+accel*d,0,cap);
- const drift=curve*r.speed*.20*(c.theme==='pines'?1.3:1)*(r.air?.62:1);
+ const drift=hill?clamp(curve*r.speed*r.speed*.063,-12,12)*(k.brake?.54:1):curve*r.speed*.20*(c.theme==='pines'?1.3:1)*(r.air?.62:1);
  const lateral=turn*(r.air?3.55:mud?4.55:5.1+Math.min(2.45,r.speed*.15))-drift;
  r.vl=follow(r.vl,stopped?0:lateral,d,r.air?3.5:7.6);
- r.l=clamp(r.l+r.vl*d,-c.half+.22,c.half-.22);
- if(Math.abs(r.l)>=c.half-.221)r.vl*=.64;
- r.s+=r.speed*d/pointAt(c,r.s,r.l).distanceScale;
+ r.s+=r.speed*d/road.distanceScale*(hill?Math.cos(slope)/clamp(1-r.l*curve/(5*road.distanceScale),.82,1.2):1);
+ const edge=hill?streetWidth(r.s)-.4:c.half-.22;
+ r.l=clamp(r.l+r.vl*d,-edge,edge);
+ if(Math.abs(r.l)>=edge-.001){
+   if(hill&&r.vl*r.l>0){
+     if(Math.abs(r.vl)>3.2&&now>(r.wallUntil??0)){
+       r.faults++;r.speed*=.67;r.slow=.32;r.wallUntil=now+.82;
+       r.crash=.13;feedback(r,now,'WALL CLIP');
+     }
+     r.vl*=-.2;
+   }else r.vl*=.64;
+ }
  // Enter only from the flush toe, or from above. Slide along the side
  // instead of snapping from flat road onto an elevated ramp.
  let ground=surfaceY(c,r.s,r.l);
@@ -281,14 +310,24 @@ function tickRider(state,r,k,d){
  const ramp=c.hazards.find(h=>h.type==='ramp'&&prevS<h.s&&r.s>=h.s&&Math.abs(r.l-h.x)<=h.w/2);
  if(!r.air&&(wantHop||ramp)&&r.speed>2.3&&r.crash<=0){
    r.air=true;
-   if(ramp){r.boost=Math.max(.7,r.boost);r.speed=Math.min(20.5,r.speed+1.35)}
-   r.vy=ramp?5.25+r.speed*.095:5.45+r.speed*.047;r.y=prevGround;r.jumps++;r.tuck=.16;
+   if(ramp&&!hill){r.boost=Math.max(.7,r.boost);r.speed=Math.min(20.5,r.speed+1.35)}
+   r.vy=hill?r.speed*Math.sin(slope)+(ramp?4.55+r.speed*.12:5.75):ramp?5.25+r.speed*.095:5.45+r.speed*.047;r.y=prevGround;r.jumps++;r.tuck=.16;
+   if(hill&&ramp)r.takeoff=ramp.s;
    if(ramp&&r.index===0)feedback(r,now,'KICKER');
  }
  if(r.air){
    r.vy-=14.3*d;r.y+=r.vy*d;
    r.pitch=clamp(r.vy*.029,-.25,.27);
-   if(r.vy<=0&&r.y<=ground){r.air=false;r.y=ground;r.vy=0;r.compression=1;}
+   if(r.vy<=0&&r.y<=ground){
+     r.air=false;r.y=ground;r.vy=0;r.compression=1;
+     if(r.takeoff!=null){
+       const flight=c.steps.find(f=>f.s===r.takeoff);
+       if(flight&&r.s>=flight.s+flight.span){
+         r.clears++;feedback(r,now,Math.round(r.s-r.takeoff)+' M  ·  CLEAN LANDING');
+       }
+       r.takeoff=null;
+     }
+   }
  }else{
    r.y=ground;
    r.pitch=follow(r.pitch,clamp(Math.atan2(ground-prevGround,Math.max(.01,r.s-prevS)),-.34,.34),d,10);
@@ -387,7 +426,8 @@ function pushBike(state,r,p,nx,nz,depth,into,closing){
  }else{
    const oldL=r.l,oldS=r.s;
    r.vl+=side*impact;
-   r.l=clamp(oldL+side*depth,-c.half+.22,c.half-.22);
+   const edge=c.downhill?streetWidth(oldS)-.4:c.half-.22;
+   r.l=clamp(oldL+side*depth,-edge,edge);
    r.s+=Math.min(0,forward)*depth/p.distanceScale;
    const floor=surfaceY(c,r.s,r.l);
    if(floor>r.y+.18){
@@ -460,6 +500,7 @@ export function raceFormat(value){
 // Predict where moving obstacles will be at the current speed, not where they
 // were on the last network frame.
 export function wildHint(c,r,h,t){
+ if(c.downhill)return descentHint(r);
  if(!h||!c.wild||r.finishTime!=null)return '';
  const d=h.s-r.s;
  if(d<1||d>Math.max(23,r.speed*1.55))return '';

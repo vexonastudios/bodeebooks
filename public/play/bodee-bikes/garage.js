@@ -15,6 +15,7 @@ export const colors=[
 export const parts=['bike','rim','jersey','helmet'];
 export const names=['Frame','Rims','Jersey','Helmet'];
 export const goals={
+ cerro:'Finish Cerro Drop',
  bridge:'Cross a river bridge',alley:'Ride Mission Alley',jump:'Land the promenade jump',
  trick:'Land a trick',combo:'Land two tricks in one jump',park:'Visit the BMX park',
  rally:'Finish River City Rally',paseo:'Finish Paseo Rush',canal:'Finish Canal Cut',yard:'Finish Switchyard',

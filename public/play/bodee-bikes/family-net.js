@@ -1,11 +1,12 @@
 import {onlineTransport} from './online.js';
+import {maxRiders} from './roster.js';
 import {managed,guardNet} from './guard-net.js';
 const server=()=>globalThis.document?.documentElement?.dataset?.raceServer;
 const tag=server()?'bell-street-online-seat-v1':'curbline-family-seat-v1';
 function restored(){
  try{
    const v=JSON.parse(sessionStorage.getItem(tag)??'null');
-   if(v&&/^[A-Z0-9]{6}$/.test(v.code)&&/^[A-Za-z0-9_-]{32}$/.test(v.token)&&Number.isInteger(v.seat)&&v.seat>=0&&v.seat<=3)return v;
+   if(v&&/^[A-Z0-9]{6}$/.test(v.code)&&/^[A-Za-z0-9_-]{32}$/.test(v.token)&&Number.isInteger(v.seat)&&v.seat>=0&&v.seat<maxRiders)return v;
  }catch{}
  return null;
 }
@@ -53,13 +54,17 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
      const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
      let buffer='';
      while(gen===generation){
-       const {value,done:end}=await reader.read();if(end)break;
-       buffer+=value;if(buffer.length>40000)throw Error('Room update exceeded size limit');
+       const {value,done:end}=await reader.read();if(end||gen!==generation)break;
+       // A single read can contain several full 12-rider snapshots.
+       buffer+=value;
        let index;
        while((index=buffer.indexOf('\n\n'))>=0){
+         if(index>40000)throw Error('Room update exceeded size limit');
          const payload=buffer.slice(0,index);buffer=buffer.slice(index+2);
          if(payload.startsWith('data: '))store(JSON.parse(payload.slice(6)));
+         if(gen!==generation)break;
        }
+       if(buffer.length>40000)throw Error('Room update exceeded size limit');
      }
      await reader.cancel().catch(()=>{});
    }catch{}
@@ -79,11 +84,12 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
  function frame(now){
    if(!newer)return null;
    const latest=newer.value;
-   if(queue.length<2||latest.riders.length!==4)return latest;
+   if(queue.length<2||!latest.riders.length)return latest;
    const presentation=now-83;
    let i=1;
    while(i<queue.length-1&&queue[i].at<presentation)i++;
    const a=queue[i-1],b=queue[i];
+   if(a.value.riders.length!==latest.riders.length||b.value.riders.length!==latest.riders.length)return latest;
    const t=Math.max(0,Math.min(1.22,(presentation-a.at)/Math.max(17,b.at-a.at)));
    const blend=(v,w,f)=>v+(w-v)*f, k=Math.min(1,t);
    const riders=b.value.riders.map((r,i)=>{
@@ -129,6 +135,11 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
    join:async(code,name)=>connect(await call('/api/family/'+encodeURIComponent(code)+'/join','POST',{name},false)),
    resume:connect,
    command:async(action,payload={})=>{if(!ticket)throw Error('You are not in a room.');return call(base('command'),'POST',{action,...payload});},
-   leave:async()=>{if(ticket)try{await call(base('command'),'POST',{action:'leave'});}catch{}disconnect();},
+   leave:async()=>{
+     // Send with the old ticket, then retire the stream before the host closes it.
+     const done=ticket&&call(base('command'),'POST',{action:'leave'});
+     disconnect();
+     if(done)await done.catch(()=>{});
+   },
  };
 }

@@ -1,5 +1,6 @@
 import {tagGrid,cityLimit,cityEdge,jamStart,jamStep,jamInput,firstLine,exitPipe,JamTape,games} from './contest.js';
 import {moves} from './free-pose.js';
+import {parkLane as lane} from './roster.js';
 import {makeChase} from './chase.js';
 import {shared,createCrew,uniform,meetingPoint} from './crew.js';
 import {lines,deck,standings,inPark,currentPocket,deckExit} from './park.js';
@@ -627,7 +628,7 @@ places.forEach((p,i)=>{
    if(p.z>96)line=0;
    closeGuide();const {score,clock,people,cars}=state;reset();
    const seat=shared?crew.seat:0;
-   const x=p.x+((i===0||i===6)?lane(seat):i===7||i===9?[0,1.25,-1.25,2.32][seat]:0);
+   const x=p.x+((i===0||i===6)?lane(seat):i===7||i===9?lane(seat)*.8:0);
    const z=p.z+(i===8?lane(seat):0);
    Object.assign(state,{score,clock,people,cars,x,z,a:p.a,y:groundAt(x,z).h});
  });
@@ -840,7 +841,6 @@ function frame(t){
  if((ui++%3)===0){pierUI();$('speed').textContent=Math.round(s.speed*2.237);$('score').textContent=s.score.toLocaleString();$('best').textContent=(jam?results[0]?.score||0:mode==='roof'?roofBest:best).toLocaleString();$('ground').textContent=s.air?'IN THE AIR':s.grind?'GRIND':mode==='roof'?'ON ROOF':s.skid&&Math.abs(s.skid)>.3?'SKID':s.nose>.25?'NOSE MANUAL':s.lift>.25?(keys.go?'WHEELIE':'MANUAL'):s.stand>.45?'STANDING':locationName(s.x,s.z);if(mode==='roof'){$('timer').textContent=timeFmt(s.elapsed);$('progress').textContent=s.checkpoint+' / 4';$('record').textContent=record?timeFmt(record):'—';}map();}
  gfx.render(scene,cam);measure(active);if(clip&&replayTime>=clip.at(-1).t+.36)endReplay();if(!benchmark)requestAnimationFrame(frame);
 }
-function lane(i){return [0,1.5,-1.5,2.9][i]}
 if(shared){
  $('meetCity').onclick=()=>$('places').children[0].click();
  $('meetPark').onclick=()=>$('places').children[6].click();
@@ -848,7 +848,7 @@ if(shared){
    profileRide=slot!=='local';book=garage(slot);restoreStars();
    start('street');
    selectBike(game?0:saved?.bike??book.bike);state.bike=bikeIndex;
-   state.x=lane(seat);state.z+=seat?2:0;
+   state.x=lane(seat%4);state.z+=2.6*Math.floor(seat/4);
    if(game?.kind==='tag'&&!saved)Object.assign(state,tagGrid[seat]);
    if(saved){
      state.x=saved.x;state.z=saved.z;state.a=saved.a;

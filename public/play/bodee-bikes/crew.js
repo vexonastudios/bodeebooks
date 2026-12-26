@@ -12,9 +12,8 @@ import {RiderTrack,encodePose,moves,decodePose} from './free-pose.js';
 export const shared=window.parent!==window&&new URLSearchParams(location.search).get('crew')==='1';
 const $=id=>document.getElementById(id);
 const post=(type,data={})=>parent.postMessage({type,...data},location.origin);
-const colours=['#ffb13c','#7ee8ff','#e3a2ff','#bbf665'];
-const jerseys=[0xeb5327,0x2072ce,0xa039ad,0x149277];
-export const uniform=(bike,seat)=>({...bikes[bike],jersey:jerseys[seat],helmet:Number('0x'+colours[seat].slice(1)),number:'0'+(seat+1)});
+import {colours,jerseys,maxRiders,plate} from './roster.js';
+export const uniform=(bike,seat)=>({...bikes[bike],jersey:jerseys[seat],helmet:Number('0x'+colours[seat].slice(1)),number:plate(seat)});
 const text=(el,s)=>{if(el.textContent!==s)el.textContent=s};
 // Only travel to hand-authored starts. A peer may be airborne, on a
 // narrow rail or at the bottom of a bowl.
@@ -35,7 +34,7 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
  const hud=matchDisplay(colours,events.cue);
  const group=new T.Group();scene.add(group);
  let frame,lastSent=-Infinity,lastPose,watched=-1,lastUI=0,nextCheck=0;
- const peers=Array.from({length:4},(_,id)=>{
+ const peers=Array.from({length:maxRiders},(_,id)=>{
    const label=document.createElement('div');label.className='riderTag';label.hidden=true;
    label.style.setProperty('--rider',colours[id]);$('game').append(label);
    const row=document.createElement('div'),follow=document.createElement('button'),meet=document.createElement('button');

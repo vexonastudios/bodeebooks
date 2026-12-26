@@ -60,11 +60,16 @@ export function matchDisplay(colours,cue){
    if(revision!==key){
      revision=key;
      const wrap=$('matchScores');
-     for(const [i,r] of m.rows.entries()){
+     // Leave space to ride. Always show the local rank and the chaser,
+     // with full standings on the results screen.
+     const board=m.rows.filter((r,i)=>m.rows.length<=4||i<2||r.id===m.it||r.id===f.seat);
+     while(wrap.children.length>board.length)wrap.lastElementChild.remove();
+     for(const [i,r] of board.entries()){
        let el=wrap.children[i];
        if(!el){el=document.createElement('div');el.append(document.createElement('span'),document.createElement('b'));wrap.append(el)}
        el.style.setProperty('--rider',colours[r.id]);el.classList.toggle('it',r.id===m.it);
-       text(el.firstChild,(r.id===m.it?'IT · ':'')+(r.id===f.seat?'You':r.name));
+       const rank=m.rows.length>4?(m.rows.indexOf(r)+1)+'. ':'';
+       text(el.firstChild,rank+(r.id===m.it?'IT · ':'')+(r.id===f.seat?'You':r.name));
        text(el.lastChild,r.out?'Out':!r.here?'…':amount(tag,r.score));
      }
    }

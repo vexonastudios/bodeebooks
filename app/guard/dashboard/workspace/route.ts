@@ -39,7 +39,7 @@ export async function GET(request: Request) {
           <p class="cloud-note">Choose a child’s profile on their device. Family Games time and access rules apply.</p>
           <div class="family-browser-list">
             ${[
-              ["bodee-bikes", "family-bikes/", "bodee-bikes.jpg", "Bodee Bikes", "BMX racing · 2–4 players"],
+              ["bodee-bikes", "family-bikes/", "bodee-bikes.jpg", "Bodee Bikes", "BMX racing · 2–12 players"],
               ["family-paintball-showdown", "family-paintball/?profiles=1", "paintball.webp", "Family Paintball", "Team paintball"],
               ["tank-battle", "tank-battle/?profiles=1", "tank-battle.webp", "Tank Battle", "Armored team action"],
             ].map(([key, path, image, name, detail]) => `

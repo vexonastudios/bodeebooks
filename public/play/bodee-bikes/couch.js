@@ -13,6 +13,7 @@ import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.j
 import {makePadSeats,padsInBrowser} from './pads.js';
 import {clamp,helmetFraming} from './presentation.js';
 import {makeChase} from './chase.js';
+import {slopeCamera} from './descent-view.js';
 const chase=[makeChase(),makeChase()];
 const $=id=>document.getElementById(id), stage=$('stage');
 const names=[bindName($('aName')),bindName($('bName'),2)];
@@ -144,9 +145,12 @@ function draw(dt){
      const c=helmetFraming(camera.aspect,p.a+clamp(r.vl*.04,-.22,.22),r.pitch,r.steer), v=bikes[i].eye(wanted[i],camera.aspect);
      camera.position.copy(v);
      sight.set(camera.position.x+c.dx*6,camera.position.y+Math.tan(c.lookDown)*6,camera.position.z+c.dz*6);
-     camera.near=.065;camera.fov=c.fov;camera.lookAt(sight);
+     camera.near=.065;camera.fov=c.fov;
+     if(course.downhill)slopeCamera(camera,sight,course,r,p,true);
+     camera.lookAt(sight);
    }else if(screen!=='menu'){
      chase[i](camera,sight,p,r,dt,!viewsReady||switched[i],true);
+     if(course.downhill)slopeCamera(camera,sight,course,r,p);
      if(course.street)clipStreetCamera(r,camera);
      camera.lookAt(sight);
    }else{

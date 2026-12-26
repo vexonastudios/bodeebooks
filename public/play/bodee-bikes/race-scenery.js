@@ -1,4 +1,6 @@
 import {wildThemes,buildWild} from './wild-scenery.js';
+import {buildPort,portTheme} from './descent-view.js';
+import {streetWidth} from './descent.js';
 import {netY} from './wild-cup.js';
 import {kit,lettering,storefront,packCells} from './streetscape.js';
 import * as T from './vendor/three.module.min.js';
@@ -12,6 +14,7 @@ const GEO={
  rock:new T.DodecahedronGeometry(1,0),ball:new T.IcosahedronGeometry(1,1)
 };
 export const THEMES={
+ cerro:portTheme,
  ...wildThemes,
  paseo:{sky:0x94cbe1,fog:0xffddba,sun:0xffe0ad,fill:0xcbe2ed,land:0x928267,road:0x605b58,road2:0x635856,curb:0xf4cc92,mark:0xffdf91,label:0x76f7e5},
  canal:{sky:0xf2ab89,fog:0xf0b295,sun:0xffd49e,fill:0xc6e2de,land:0x7b8e7c,road:0x535e65,road2:0x5c6870,curb:0xb8c6b7,mark:0xffdda0,label:0x77f9dc},
@@ -94,13 +97,15 @@ function sign(g,string,spec={}){
 }
 function landMark(c,root,s,text,color,large){
  const p=pointAt(c,s),g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
- const w=c.half+.18,top=c.wild?6.1:c.id==='paseo'?(s===c.length?7:5.5):3.9;
+ const half=c.downhill?streetWidth(s):c.half;
+ const w=half+.18,top=c.downhill?7.2:c.wild?6.1:c.id==='paseo'?(s===c.length?7:5.5):3.9;
  for(const x of [-w,w]){box(g,0x213638,x,top/2,0,.30,top,.30);box(g,color,x,2.2,-.17,.31,.21,.04);}
  const banner=new T.Group();banner.userData.arch=s;g.add(banner);
  box(banner,color,0,top,0,2*w+.36,.20,.27);sign(banner,text,{y:top,z:-.18,width:large?7.2:4.4,ink:color===0xffc092?'#ffc092':color===0x8be6e5?'#a8f7f3':'#c9ff72'});
  for(let i=0;i<15;i++)for(let j=0;j<2;j++){
    if((i+j)%2===1)continue;
-   box(g,large?0xf8f0d6:color,-c.half+(i+.5)*c.half*2/15,.025,(j-.5)*.47,c.half*2/15,.042,.47);
+   const z=(j-.5)*.47;
+   box(g,large?0xf8f0d6:color,-half+(i+.5)*half*2/15,.025+(c.downhill?z*Math.tan(p.pitch):0),z,half*2/15,.042,.47);
  }
 }
 function makeRamp(c,b,root,h,soil){
@@ -265,8 +270,9 @@ function nextRand(seed){let v=seed;return ()=>{v=(Math.imul(v,1664525)+101390422
 export function buildTrack(c){
  if(c.street)return cityTrack();
  const root=new T.Group(), signs=lettering(root),facades=[], b=batch(root), th=THEMES[c.theme], rnd=nextRand(c.id.length*373), h=c.half;
- if(c.wild){
-   buildWild(c,root,b,signs,strip,rnd);
+ if(c.wild||c.downhill){
+   if(c.downhill)buildPort(c,root,b,signs,rnd);
+   else buildWild(c,root,b,signs,strip,rnd);
    landMark(c,root,0,'START',th.mark,true);
    c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT 0'+(i+1),th.mark,false));
    landMark(c,root,c.length,'FINISH',th.mark,true);

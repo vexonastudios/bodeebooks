@@ -141,10 +141,10 @@ export function makeWater(color, night) {
 export function makeSky() {
   const sky = new T.Mesh(new T.SphereGeometry(155,28,14),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{top:{value:new T.Color()},base:{value:new T.Color()},night:{value:0}},
+    uniforms:{top:{value:new T.Color()},base:{value:new T.Color()},night:{value:0},port:{value:0}},
     vertexShader:'varying vec3 skyV;void main(){skyV=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
     fragmentShader:`
-      varying vec3 skyV; uniform vec3 top,base; uniform float night;
+      varying vec3 skyV; uniform vec3 top,base; uniform float night,port;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float noise(vec2 p){
         vec2 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);
@@ -160,6 +160,23 @@ export function makeSky() {
         float cloud=smoothstep(.55,.80,n)*smoothstep(-.015,.20,d.y);
         rgb=mix(rgb,mix(vec3(.31,.32,.36)+pow(sun,8.)*vec3(.46,.24,.14),vec3(.075,.085,.14),night),cloud*.64);
         rgb+=(1.-night)*(vec3(.30,.15,.062)*pow(sun,16.)+vec3(1.25,.76,.33)*smoothstep(.9989,.9996,sun));
+        if(port>.5){
+          // Layer the headlands behind the working harbor. As altitude
+          // falls, the visible strip of ocean shrinks toward the horizon.
+          float u=atan(d.x,d.z),horizon=-.012-cameraPosition.y*.00036;
+          float ridge=noise(vec2(u*6.,1.5))*.115+noise(vec2(u*27.,4.))*.032;
+          float coast=horizon+ridge-.028;
+          rgb=mix(rgb,vec3(.34,.46,.53)+.28*pow(sun,6.),1.-smoothstep(coast-.005,coast+.003,d.y));
+          float shore=horizon+ridge*.7-.052+noise(vec2(u*81.,1.))*.009;
+          rgb=mix(rgb,vec3(.21,.34,.4)+.15*pow(sun,9.),1.-smoothstep(shore-.002,shore+.002,d.y));
+          if(d.y<horizon){
+            float sparkle=noise(vec2(u*18.,d.y*850.));
+            float glint=pow(max(0.,dot(d,normalize(vec3(-.43,-.14,.9)))),30.);
+            rgb=mix(vec3(.025,.22,.27),vec3(.13,.52,.59),sparkle*.37+.46);
+            rgb+=vec3(.85,.60,.33)*glint*(.2+.9*smoothstep(.56,.76,sparkle));
+            rgb=mix(rgb,vec3(.63,.72,.75),.43*exp((d.y-horizon)*23.));
+          }
+        }
         gl_FragColor=vec4(rgb,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -175,6 +192,7 @@ export function courseLighting(scene, sky, fill, sun, name, theme) {
   sky.material.uniforms.base.value.setHex(theme.sky);
   sky.material.uniforms.top.value.setHex(theme.top??{paseo:0x5896b0,canal:0x567890,yard:0x68798c,pines:0x6b98ad,harbor:0x101725}[name]);
   sky.material.uniforms.night.value=Number(night);
+  sky.material.uniforms.port.value=Number(name==='cerro');
   scene.fog=new T.FogExp2(theme.fog,theme.density??(name==='pines'?.0103:night?.0076:.0068));
   fill.color.setHex(night?theme.fill??0x95b4df:0xb9cddd);
   fill.groundColor.setHex(night?0x4f455b:0x736658);
