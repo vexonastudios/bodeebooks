@@ -1,3 +1,5 @@
+import { describeChannelSync, channelSyncActive } from './media-video-channel-status.js';
+
 // Keep titles as data. The dashboard delegates button actions by ID.
 export function createVideoSources({
   API,
@@ -159,54 +161,13 @@ export function createVideoSources({
       return;
     }
 
-    const hasActiveSync = channels.some(
-      channel =>
-        !_channelSyncPaused.has(channel.id) &&
-        ['pending', 'syncing', 'screening'].includes(channel.sync_status || 'pending')
-    );
+    const hasActiveSync = channels.some(channel => channelSyncActive(channel, _channelSyncPaused));
     if (hasActiveSync) _channelSyncPollTimer = setTimeout(loadApprovedChannels, 2500);
-
-    const describeSync = channel => {
-      if (_channelSyncPaused.has(channel.id))
-        return { color: '#f87171', text: _channelSyncPaused.get(channel.id) + ' Your imported videos are saved.' };
-      const status = channel.sync_status || 'pending';
-      const processed = Number(channel.sync_processed_count || 0);
-      const total = Number(channel.source_video_count || 0);
-      if (status === 'ready') {
-        const playable = Number(channel.catalog_video_count || 0);
-        const unavailable = Number(channel.unavailable_video_count || 0);
-        return {
-          color: '#34d399',
-          text: `${playable.toLocaleString()} playable video${playable === 1 ? '' : 's'}${total ? ` from ${total.toLocaleString()} public uploads` : ''}${unavailable ? ` · ${unavailable.toLocaleString()} unavailable skipped` : ''}${channel.exclude_shorts !== 0 && channel.shorts_video_count ? ` · ${Number(channel.shorts_video_count).toLocaleString()} Shorts hidden` : ''}${channel.exclude_shorts !== 0 && channel.unverified_video_count ? ` · ${Number(channel.unverified_video_count).toLocaleString()} awaiting Shorts verification` : ''}`,
-        };
-      }
-      if (status === 'syncing') {
-        return {
-          color: '#38bdf8',
-          text: `Importing uploads${total ? ` · ${processed.toLocaleString()} of ${total.toLocaleString()}` : processed ? ` · ${processed.toLocaleString()} found` : ''}…`,
-        };
-      }
-      if (status === 'screening') {
-        return {
-          color: '#fbbf24',
-          text: `Screening videos and removing Shorts${total ? ` · ${processed.toLocaleString()} of ${total.toLocaleString()}` : ''}…`,
-        };
-      }
-      if (status === 'error') {
-        return {
-          color: '#f87171',
-          text: `Sync needs attention: ${channel.sync_error || 'Unknown YouTube error'}`,
-        };
-      }
-      return { color: '#a78bfa', text: 'Complete channel sync queued…' };
-    };
 
     list.innerHTML = channels
       .map(ch => {
-        const sync = describeSync(ch);
-        const syncActive =
-          !_channelSyncPaused.has(ch.id) &&
-          ['pending', 'syncing', 'screening'].includes(ch.sync_status || 'pending');
+        const sync = describeChannelSync(ch, _channelSyncPaused);
+        const syncActive = channelSyncActive(ch, _channelSyncPaused);
         return `
     <div style="display:flex; align-items:center; gap:12px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid ${ch.is_global ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.07)'}; border-radius:10px;">
       <div style="width:48px;height:48px;background:rgba(99,102,241,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">

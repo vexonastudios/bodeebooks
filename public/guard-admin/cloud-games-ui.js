@@ -1,8 +1,9 @@
+import { createGameTimeRequest, GAME_TIME_REQUEST_MESSAGE } from './cloud-game-time-request.js';
 import { createGameSettings } from './cloud-game-settings.js';
 import { FAMILY_GAME_PREVIEWS, FAMILY_GAME_DOWNLOADS, familyGameDownloadUrl } from './cloud-games-catalog.js';
 import { setupTabletop } from './cloud-tabletop-ui.js';
 import { setupOnlineTabletop } from './cloud-online-tabletop.js';
-export const GAME_TIME_REQUEST_MESSAGE = "I'm out of game time. Can I have 30 more minutes of Family Games, please?";
+export { GAME_TIME_REQUEST_MESSAGE };
 function gameMessage(value) {
   const message = String(value?.message || value || '').replace(/^Error invoking remote method '[^']+':\s*/, '').replace(/^Error:\s*/, '');
   return message === 'Daily game time used' ? "You've used all of today's game time." : message;
@@ -15,8 +16,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   let unlockVersion=0, refreshAfterUnlock=false;
   const childLibrary = !parent && tabletop;
   let childView = 'adventures';
-  let messaging = null, timeRequest = null, exhaustedByAction = false;
-  const requestStates = new Map();
+  let exhaustedByAction = false;
   let active = false, room = null, selected = null, square = null, timer = null, loading = false, busy = false;
   let generation = 0, failures = 0, fresh = false, pending = null, settingsOpen = false;
   function node(tag, text = '', className = '') { const n = document.createElement(tag); n.textContent = text; n.className = className; return n; }
@@ -31,13 +31,10 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   const header = node('header', '', 'cloud-game-header');
   const currentAccess = node('div', '', 'cloud-game-current-access');
   header.append(title, ...(childLibrary ? [currentAccess] : []), toolbar);
-  const timeNotice = node('section', '', 'cloud-game-time-notice'); timeNotice.hidden = true; timeNotice.setAttribute('aria-label', 'Game time');
-  const timeCopy = node('div', '', 'cloud-game-time-copy');
-  const timeHeading = heading('h3', "You're out of game time", 'alarm-clock');
-  const timeHelp = node('p', "You've used today's game time. Your parent can add 30 more minutes.");
-  const timeStatus = node('p', '', 'cloud-game-request-status'); timeStatus.setAttribute('role', 'status');
-  const askTime = button('Ask for 30 more minutes', askForTime, false, 'message-circle'); askTime.classList.add('btn-primary');
-  timeCopy.append(timeHeading, timeHelp, timeStatus); timeNotice.append(timeCopy, askTime);
+  const { timeNotice, updateTimeNotice, setMessageState, clear: clearTimeRequest } = createGameTimeRequest({
+    parent, requestExtraTime, getRoom: () => room, isActive: () => active,
+    outOfTime, gameMessage, node, heading, button,
+  });
   const content = node('div', '', 'cloud-game-layout');
   const formArea = node('div');
   const browserGames = parent && document.getElementById('family-browser-games')?.content.firstElementChild?.cloneNode(true);
@@ -92,52 +89,12 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   function blockedGames(){return room?.children.find(child=>child.id===room.studentId)?.settings?.blockedGames || [];}
   function canSeeGame(key){return parent || !!room?.studentId && !blockedGames().includes(key);}
   function outOfTime() { const access = ownAccess(); return exhaustedByAction || access?.allowed === false && access.reason === 'Daily game time used'; }
-  function requestKey() { return room?.studentId && room?.date ? room.studentId + ':' + room.date : null; }
-  function messageDate(value) {
-    if (!value) return '';
-    try { return new Intl.DateTimeFormat('en-CA', { timeZone: room.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)); }
-    catch (_) { return ''; }
-  }
-  function requestState() {
-    const key = requestKey();
-    if (key && messaging?.studentId === room.studentId) {
-      const matches = message => message.body === GAME_TIME_REQUEST_MESSAGE && messageDate(message.createdAt) === room.date;
-      if (messaging.messages?.some(message => message.sender === 'child' && matches(message))) requestStates.set(key, 'sent');
-      else if (messaging.pending?.some(matches)) requestStates.set(key, 'queued');
-    }
-    return requestStates.get(key);
-  }
-  function updateTimeNotice() {
-    timeNotice.hidden = parent || !outOfTime();
-    if (timeNotice.hidden) return;
-    const saved = requestState(), sending = timeRequest?.key === requestKey();
-    askTime.hidden = !requestExtraTime;
-    askTime.disabled = !active || sending || !!saved || !requestKey();
-    askTime.textContent = sending ? 'Sending request…' : saved === 'sent' ? 'Request sent' : saved === 'queued' ? 'Request saved' : 'Ask for 30 more minutes';
-    timeStatus.textContent = sending ? 'Sending your parent a message…' : saved === 'sent' ? 'Your parent has your request. Games stay locked until more time is available.' : saved === 'queued' ? 'Your request is saved and will send when connected. You can check it in Messages.' : timeRequest?.error || '';
-  }
-  async function askForTime() {
-    const key = requestKey(), studentId = room?.studentId;
-    if (!requestExtraTime || parent || !active || !outOfTime() || !key || timeRequest?.key === key || requestState()) return;
-    const attempt = {key}; timeRequest = attempt; updateTimeNotice();
-    try {
-      const receipt = await requestExtraTime(studentId, GAME_TIME_REQUEST_MESSAGE);
-      if (timeRequest !== attempt) return;
-      if (!receipt?.id || receipt.queued !== true) throw Error('The request could not be confirmed. Check Messages before trying again.');
-      requestStates.set(key, 'queued'); timeRequest = null;
-    } catch (error) {
-      if (timeRequest !== attempt) return;
-      timeRequest = {error: gameMessage(error) || 'The request could not be sent. Try again.'};
-    }
-    updateTimeNotice();
-  }
   function reportError(error) {
     note(gameMessage(error));
     if (/Daily game time used/.test(String(error?.message || error))) exhaustedByAction = true;
     updateCurrentAccess(); updateTimeNotice(); renderExternalState(); icons();
     void refresh();
   }
-  function setMessageState(value) { messaging = value; updateTimeNotice(); }
   function updateCurrentAccess() {
     if (!childLibrary) return;
     currentAccess.replaceChildren();
@@ -524,7 +481,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   function setActive(value, target) {
     requestedGame = parent && value && target ? target : null;
     active = value; onlineUI.setActive(value); clearTimeout(timer); if (active) refresh(); else { generation++; fresh = false; square = null; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); } }
-  function clear() { requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;messaging = null; timeRequest = null; requestStates.clear(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
+  function clear() { requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;clearTimeRequest(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); fresh = false; if (!document.hidden && active) refresh(); else render(); });
   window.addEventListener('pagehide', () => { active = false; clear(); clearTimeout(timer); });
   return { setActive, clear, refresh, reportError, setMessageState, setExternalState, setLanState:value=>tabletopUI?.setState(value), isEditing: () => settingsOpen };
