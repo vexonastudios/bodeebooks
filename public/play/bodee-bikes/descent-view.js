@@ -1,7 +1,10 @@
 import * as T from './vendor/three.module.min.js';
 import {surface,makeWater} from './race-art.js';
-import {streetWidth,stairsAt,forks,forkAt,median} from './descent.js';
+import {streetWidth as widthAt,stairsAt,forkAt,median} from './descent.js';
 import {pointAt} from './race-core.js';
+import {buildMountain} from './mountain-view.js';
+import {frameChase} from './chase.js';
+import {ease} from './presentation.js';
 import {netY} from './wild-cup.js';
 
 export const portTheme={sky:0x9ed3f6,top:0x2278c1,fog:0xffe5c5,sun:0xffe0b2,density:.0062,mark:0xffbe52};
@@ -18,14 +21,21 @@ export function slopeCamera(cam,look,c,r,p,helmet=false,wide=false){
    look.set(cam.position.x+6*Math.sin(yaw),cam.position.y+6*(-.415+grade*.79+r.pitch*.28),cam.position.z+6*Math.cos(yaw));
    return;
  }
- const back=wide?6:4.1,station=r.s-back/p.distanceScale;
- const edge=streetWidth(station)-.52;
- const rear=pointAt(c,station,Math.min(edge,Math.max(-edge,r.l+(cam.aspect<.85?.13:.67))));
+ const narrow=1-ease(.54,1.16,cam.aspect);
+ const back=wide?6:2.64+.09*rush+.22*narrow,station=r.s-back/p.distanceScale;
+ const edge=widthAt(station,c)-.52;
+ const shoulder=wide?(cam.aspect<.85?.13:.67):.96-.59*narrow;
+ const rear=pointAt(c,station,Math.min(edge,Math.max(-edge,r.l+shoulder)));
  const target=pointAt(c,r.s+3.3,r.l*.93+r.vl*.053);
- const y=wide?3.22:2.09+(cam.aspect<.85?.2:0);
- cam.position.set(rear.x,rear.y+y+lift*.76-(r.compression||0)*.066,rear.z);
- look.set(target.x,target.y+(wide?.97:.84)+lift*.47,target.z);
- cam.fov=(wide?68:60)+(cam.aspect<.85?8:0)+rush*8;
+ const y=wide?3.22:1.86+narrow*.32;
+ cam.position.set(rear.x,rear.y+y+lift*(wide?.76:.87)-(r.compression||0)*.066,rear.z);
+ look.set(target.x,target.y+.97+lift*.47,target.z);
+ if(wide){
+   cam.fov=68+(cam.aspect<.85?8:0)+rush*8;
+   return;
+ }
+ cam.fov=59+narrow*6+rush*3;
+ frameChase(cam,look,p,r.y,.845-.034*narrow,p.pitch);
 }
 const paint=[0xf9bd52,0xd45442,0x55bbc0,0x498cc2,0xfb9364,0x9eb66c,0xed8094,0x34a59b,0xffe2a0];
 const trim=0xfff0cc,iron=0x253544,ink=0x113545;
@@ -35,7 +45,11 @@ const shops=['PAN DEL SOL','EL PUERTO','FLORES','ALMACÉN','BICIS','LA LUNA','CA
 // stations, including the narrowing alleys, split lanes and stairs.
 function pavement(c,root){
  const groups=new Map();
- const net=c.hazards.find(h=>h.type==='net');
+ const streetWidth=t=>widthAt(t,c);
+ const nets=c.hazards.filter(h=>h.type==='net');
+ const hill=c.id!=='cerro',night=c.id==='skyline',snow=c.id==='glacier';
+ const stripe=night?0xff42ad:snow?0x327195:0xbb5c33;
+ const pavementTint=night?0x696387:snow?0x94abb9:0xad9480;
  let cell=0;
  function quad(key,colour,a,b,d,e){
    key=cell+'|'+key;
@@ -51,7 +65,8 @@ function pavement(c,root){
  for(let i=-40;i<(c.length+35)*2;i++){
    const s=i*.5,end=s+.5;
    cell=Math.floor(s/96)*96;
-   const step=stairsAt(s),island=forkAt(s);
+   const step=stairsAt(s,c),island=forkAt(s,c);
+   const net=island&&nets.find(h=>Math.abs(s+.25-h.s)<h.l/2);
    const sample=(t,off,y,v=off,dim=1)=>{
      const p=pointAt(c,t,off);
      const shade=.75+.25*Math.tanh(Math.sin(t*.29+off*.19)*4);
@@ -75,7 +90,7 @@ function pavement(c,root){
      for(const dir of [-1,1]){
        const fast=dir===island.fast;
        const inside=t=>dir*edge(t),colour=fast?0xffc52d:0x65eee6;
-       const overNet=fast&&island.gap&&Math.abs(s+.25-net.s)<net.l/2;
+       const overNet=fast&&net;
        if(overNet){
          const knot=(t,x,h=0)=>sample(t,x,netY(net,t)+h,x);
          quad('',0x3d2830,knot(s,inside(s)),knot(end,inside(end)),
@@ -89,24 +104,25 @@ function pavement(c,root){
          }
        }else band(fast?'asphalt':'stone',fast?0x71513d:0x467d7a,inside,t=>dir*streetWidth(t),0);
        band('concrete',i%6<3?colour:ink,inside,inside,overNet?-1.42:0,.82);
+       if(island.bow)band('',colour,t=>dir*(edge(t)-.09),inside,.82);
        if(!overNet)band('',colour,t=>dir*(edge(t)+.13),t=>dir*(edge(t)+.29),.035);
      }
-     band('',trim,t=>-edge(t),edge,.82);
-   }else band('asphalt',s>1023&&s<1085?0x39475e:s>1320&&s<1485?0x83959c:0xa3a5a5,left,streetWidth,0);
+     if(!island.bow)band('',trim,t=>-edge(t),edge,.82);
+   }else band('asphalt',hill?pavementTint:s>1023&&s<1085?0x39475e:s>1320&&s<1485?0x83959c:0xa3a5a5,left,streetWidth,0);
    for(const side of [-1,1]){
      const edge=gap=>t=>side*(streetWidth(t)+gap);
      const corner=c.turns.find(([at,dir])=>Math.abs(s-at)<11&&dir===-side);
-     const market=s>=365&&s<392, pier=s>2228||s>=1320&&s<1485;
+     const market=s>=365&&s<392, pier=hill?!!island||night:s>2228||s>=1320&&s<1485;
      const barrier=corner?.96:pier?.64:.51;
-     const paint=corner?(Math.floor(s*1.3)%2?0xffbb27:0x192837):pier?0x1e6873:market?0xb13b39:0xd9c398;
-     const overNet=island?.gap&&side===island.fast&&Math.abs(s+.25-net.s)<net.l/2;
+     const paint=corner?(Math.floor(s*1.3)%2?0xffbb27:0x192837):hill?stripe:pier?0x1e6873:market?0xb13b39:0xd9c398;
+     const overNet=net&&side===island.fast;
      if(!step&&!overNet){
        band('asphalt',0x797375,edge(-.74),edge(0),.009,.009,1,.38);
        band('',i%10<6?0xffe5a1:0xf6f2da,edge(-.32),edge(-.22),.02);
      }
      band('concrete',paint,edge(0),edge(0),overNet?-1.42:-.09,barrier,.55,1);
-     band('',corner?0xffcc52:trim,edge(0),edge(.23),barrier);
-     band('concrete',0xbaab93,edge(.21),edge(pier?1.1:8),.15,.15,.84,.52);
+     band('',corner?0xffcc52:night?0x60fde8:snow?0xd7f6ff:trim,edge(0),edge(.23),barrier);
+     band('concrete',hill?(snow?0xf2faff:night?0x25395b:0xb5795d):0xbaab93,edge(.21),edge(pier?1.1:8),.15,.15,.84,.52);
      if(!pier)band('stone',0x78665a,edge(7.8),edge(7.8),.16,-9);
    }
  }
@@ -123,6 +139,7 @@ function pavement(c,root){
 
 export function buildPort(c,root,b,signs,rnd){
  pavement(c,root);
+ const streetWidth=t=>widthAt(t,c),{forks}=c;
  const add=b.add,flags=[],colours=[];
  function post(s,l,y,w,h,d,col,rot=0,finish='',rz=0,lit=false){
    const p=pointAt(c,s,l);
@@ -196,6 +213,9 @@ export function buildPort(c,root,b,signs,rnd){
    add('ball',n%2?iron:0x5c3423,p.x,p.y+y+1.58*stature,p.z,.167,.144,.162,p.a);
    if(n%3===0)post(s,l-side*.095,y+1.64*stature,.4,.075,.34,shirt);
  }
+ if(c.id!=='cerro'){
+   buildMountain(c,b,signs,rnd,post,streetWidth,crowd);
+ }else{
  for(const side of [-1,1]){
    for(let n=0;n<300;n++){
      const s=n*7.6-6;
@@ -243,6 +263,7 @@ export function buildPort(c,root,b,signs,rnd){
    post(s,0,6.25,2*w+2.5,1.62,3.48,0xb49476,0,'stone');
    post(s,0,5.36,1.24,.065,.33,0xffdf9b,0,'',0,true);
  }
+ }
  for(const [s,dir] of c.turns){
    for(let j=-1;j<=1;j++){
      const t=s-6+j*3,l=-dir*(streetWidth(t)+.17),p=pointAt(c,t,l);
@@ -263,7 +284,9 @@ export function buildPort(c,root,b,signs,rnd){
    for(const side of [-1,1]){
      const fast=side===f.fast,p=pointAt(c,s,side*2.14);
      post(s,side*(w+.31),2.5,.22,5,.22,iron);
-     signs.add(fast?(f.gap?'22 M GAP':f.hops.length+' × HOP'):'BYPASS',p.x,p.y+4.83,p.z-.11,3.94,1.02,p.a+Math.PI,
+     const plan=[...f.hops.map(t=>[t,'HOP']),...(f.gaps??(f.gap?[f.gap]:[])).map(g=>[g.lip,g.span+' M'])].sort((a,b)=>a[0]-b[0]);
+     const label=f.hops.length&&plan.length===f.hops.length?f.hops.length+' × HOP':plan.map(a=>a[1]).join(' / ');
+     signs.add(fast?label:'BYPASS',p.x,p.y+4.83,p.z-.11,3.94,1.02,p.a+Math.PI,
        fast?'#ffc342':'#138a8a',fast?'#251a20':'#ffffff');
      for(let i=-4;i<5;i++){
        const st=f.start+i*3;
@@ -273,6 +296,7 @@ export function buildPort(c,root,b,signs,rnd){
    post(s,0,4.86,2*w+.75,.31,.13,ink);
    post(f.start,0,.89,.29,1.73,.34,ink);
    post(f.start,0,1.64,.34,.3,.37,0xff6938,0,'',0,true);
+   if(f.bow)continue;
    for(let x=f.start+12;x<f.end-9;x+=6){
      post(x,0,1.06,1.6,.5,4.95,0x8c4c30,0,'panel');
      for(let i=-1;i<=1;i++){
@@ -282,6 +306,7 @@ export function buildPort(c,root,b,signs,rnd){
      }
    }
  }
+ if(c.id!=='cerro')return;
  // Hillside gardens and the old tram line, above the covered station.
  for(const side of [-1,1]){
    for(let s=735;s<924;s+=6){

@@ -33,14 +33,14 @@
  <div class="panel menuPanel">
   <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><div class="links"><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
   <label class="soloRider">Rider nickname <input id="soloName" maxlength="18" placeholder="Optional" autocomplete="off" spellcheck="false"></label>
-  <div class="series" role="group" aria-label="Course series"><button id="leagueSeries">Race League</button><button id="wildSeries">Wild Cup</button><button id="hillSeries">Downhill <small>New</small></button></div>
+  <div class="series" role="group" aria-label="Course series"><button id="leagueSeries">Race League</button><button id="wildSeries">Wild Cup</button><button id="hillSeries">Downhill Cup</button></div>
   <div id="courseList" class="courseList" role="group" aria-label="Courses"></div>
   <div class="setup"><fieldset><legend>Competition</legend><div class="levels">
      <label><input type="radio" name="level" value="rookie">Rookie</label>
      <label><input type="radio" name="level" value="club" checked>Club</label>
      <label><input type="radio" name="level" value="fast">Fast</label>
    </div></fieldset>
-   <div class="assists"><label class="assist"><input id="first" type="checkbox" checked> First Person</label>
+   <div class="assists"><label class="assist" id="hillChoice" hidden><input id="hillCup" type="checkbox"> All 4 races</label><label class="assist"><input id="first" type="checkbox" checked> First Person</label>
       <label class="assist" title="Keep pedaling automatically. Brake still works."><input id="assist" type="checkbox"> Auto-pedal</label>
       <label class="assist" title="After setting a best time, race a translucent replay of that run."><input id="ghostOn" type="checkbox"> Best-run ghost</label>
    </div>
@@ -55,7 +55,7 @@
 </section>
 <section id="result" class="overlay" hidden>
  <div class="panel compact"><div class="eyebrow" id="resultLabel">RACE COMPLETE</div><h2 id="resultTitle">Finish.</h2>
- <p id="resultStats"></p><p id="mySplits"></p><ol id="standings"></ol>
+ <p id="resultStats"></p><p id="mySplits"></p><ol id="standings"></ol><p id="soloCupBoard" hidden></p>
  <div class="actions"><button id="again" type="button" class="primary">Race again</button><button id="switch" type="button">Change course</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div></div>
 </section>
 </main>
@@ -88,6 +88,7 @@
    <button type="button" id="pickTag" hidden>Bike Tag <span>City chase · 90s</span></button>
    <button type="button" id="pickJam" hidden>Trick Jam <span>BMX park · 60s</span></button>
    <button type="button" id="startRide" hidden>Family Free Ride <span>City + BMX Park  ›</span></button>
+   <button type="button" id="pickHill" hidden>Downhill Cup <span>4 descents · 10.14 km  ›</span></button>
    <button type="button" id="pickWild" hidden>Wild Cup <span>4 challenge races  ›</span></button>
   </div>
   <div id="gamePreview" hidden><strong id="gameName"></strong><p id="gameTip"></p><button id="pickRace" type="button">Back to racing</button></div>

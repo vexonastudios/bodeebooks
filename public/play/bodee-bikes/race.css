@@ -68,7 +68,7 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
 .courseList{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:530px){.courseList{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.courseVisual{height:40px}.courseCopy{padding:7px 8px}}
 /* Keep the bars and front wheel visible in Helmet view on every layout. */
-#game.helmetCam #progressPanel{top:max(88px,calc(env(safe-area-inset-top) + 76px));bottom:auto;left:18px;transform:none;width:min(205px,54vw);padding:6px 9px}
+#game:is(.helmetCam,.chaseCam) #progressPanel{top:max(88px,calc(env(safe-area-inset-top) + 76px));bottom:auto;left:18px;transform:none;width:min(245px,40vw);padding:6px 9px}
 #game.helmetCam #keys{left:18px;transform:none}
 @media(max-width:650px),(pointer:coarse){#game.helmetCam #progressPanel{top:max(70px,calc(env(safe-area-inset-top) + 61px));left:10px;width:min(162px,48vw)}}
 @media(max-height:540px){#game.helmetCam #progressPanel{top:52px}}
@@ -82,13 +82,13 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
 .links{display:flex;gap:.45rem;flex-wrap:wrap}.links button{padding:.52rem .84rem;font:750 .94rem system-ui;background:#13373b;border:1px solid #76adac80;border-radius:9px;color:#d1fff0}.links button:hover,.links button:focus-visible{background:#21545a}.links #records{color:#c9ff72}
 #mySplits{font-size:.95rem;color:#93ebcb}
 #game.helmetCam #progressPanel{width:min(250px,55vw)}
-#game.helmetCam #splits{white-space:normal}
+#game:is(.helmetCam,.chaseCam) #splits{white-space:normal}
 @media(max-width:650px){#quick{display:flex;gap:4px}#quick button{font-size:.8rem;padding:6px 9px}.assists{flex-wrap:wrap}#game.helmetCam #progressPanel{width:min(212px,52vw)}}
 @media(max-height:540px){
  #hud{top:7px;left:10px;right:10px}
  #quick{top:68px;right:10px}
  #quick button{padding:.45em .65em;font-size:.84rem}
- #game #progressPanel,#game.helmetCam #progressPanel{top:54px;left:10px;bottom:auto;width:min(216px,35vw);transform:none}
+ #game #progressPanel,#game:is(.helmetCam,.chaseCam) #progressPanel{top:54px;left:10px;bottom:auto;width:min(216px,35vw);transform:none}
  #keys{visibility:hidden}
  #hint{top:36%}
  .progressFoot{flex-wrap:wrap}
@@ -114,7 +114,7 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
  max-height:min(32dvh,235px);overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#659b90 #13272d
 }
 @media(min-width:760px){
- #familySeats:has(li:nth-child(6)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #familySeats:has(li:nth-child(6)){grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(36dvh,265px)}
  #familyResults .panel:has(#familyStanding li:nth-child(7)){width:min(100%,780px)}
  #familyStanding:has(li:nth-child(7)),#cupStanding:has(li:nth-child(7)){
    grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(6,auto);
@@ -168,11 +168,11 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
 @media(max-height:480px){#routeMap{width:105px;bottom:80px}#routeMap:not([hidden])~#hint{top:18%}}
 /* Keep navigation clear of the lap strip in both camera layouts. */
 @media(min-width:761px) and (min-height:551px){
- #game.helmetCam #routeMap{top:203px}
+ #game:is(.helmetCam,.chaseCam) #routeMap{top:203px}
 }
 @media(max-width:760px) and (min-height:551px){
- #game:not(.helmetCam) #routeMap{bottom:184px}
- #game:not(.helmetCam) #routeMap:not([hidden])~#progressPanel{bottom:max(76px,env(safe-area-inset-bottom))}
+ #game:not(.helmetCam,.chaseCam) #routeMap{bottom:184px}
+ #game:not(.helmetCam,.chaseCam) #routeMap:not([hidden])~#progressPanel{bottom:max(76px,env(safe-area-inset-bottom))}
 }
 @media(max-height:550px){
  #routeMap:not([hidden])~#hint{top:26%;max-width:45vw;font-size:12px}
@@ -197,12 +197,14 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
  #game:not(.helmetCam) #routeMap:not([hidden])~#callout:not(.burst):not(:empty){left:auto;right:14px;transform:none;max-width:calc(100% - 170px)}
 }
 .series{display:flex;gap:6px;margin:12px 0 0}
-.series #hillSeries small{color:#ffc158}
-.series #hillSeries[aria-pressed=true] small{color:#184537}
-#courseList.descent{grid-template-columns:1fr}
-.descent .course{display:flex;align-items:center;gap:10px}
-.descent .courseVisual{width:38%;height:68px}
-.descent .courseCopy{text-align:left}
+#courseList.descent{grid-template-columns:repeat(2,minmax(0,1fr))}
+.descent .courseVisual{height:auto;aspect-ratio:2.5/1}
+@media(min-width:660px){#courseList.descent{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#pickHill{border:1px solid #78e9ec;background:#163750;color:#efffff}
+#pickHill span{color:#90f7f8}
+#soloCupBoard{white-space:pre-line;line-height:1.6;font-weight:680;overflow-wrap:anywhere}
+#soloCupBoard::first-line{color:var(--acid);font-size:1.08em;font-weight:850}
+#hillChoice{background:#163750;color:#90f7f8}
 .series button{font:800 .89rem system-ui;color:#e4fff6;background:#173b3f;padding:7px 12px;border:1px solid #37605e;border-radius:10px}
 .series small{margin-left:4px;font-size:.75rem;opacity:.85}
 .series button[aria-pressed=true]{background:var(--acid);color:#132e2c}
@@ -215,10 +217,17 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
 #wildMap{width:26%;max-width:140px;flex-shrink:0}
 #wildMap svg{height:auto;width:100%}
 @media(max-width:480px){.series button{font-size:.82rem;padding:7px}.series small{display:none}#wildMap{display:none}}
+/* The closer Chase bike needs the lower centre of the frame. */
+#game.chaseCam #callout:not(.burst):not(:empty){left:18px;transform:none;bottom:12%;max-width:34%}
+@media(max-width:760px) and (min-height:551px){
+ #game.chaseCam #progressPanel{top:max(68px,calc(env(safe-area-inset-top) + 61px));left:10px;width:min(210px,45vw)}
+ #game.chaseCam #callout:not(.burst):not(:empty){left:10px;bottom:15%;font-size:12px}
+}
 /* Keep Wild Cup guidance above the approach, including in helmet view. */
-#game.wildRace #hint{top:10%;max-width:44%;border:1px solid #f9eaad77}
+#game:is(.wildRace,.chaseCam) #hint{top:10%;max-width:44%;border:1px solid #f9eaad77}
 @media(max-width:760px){#game.wildRace #hint{top:21%;max-width:64%;font-size:13px}}
-@media(max-height:550px){#game.wildRace #hint{top:4%;max-width:39%;font-size:12px}}
+@media(max-width:760px) and (min-height:551px){#game.chaseCam #hint{top:max(149px,calc(env(safe-area-inset-top) + 142px));max-width:64%;font-size:13px}}
+@media(max-height:550px){#game:is(.wildRace,.chaseCam) #hint{top:4%;max-width:39%;font-size:12px}}
 #familyLobby .panel{width:min(100%,600px)}
 .roomModes{display:flex;gap:8px;flex-wrap:wrap}
 .roomModes #startRide,#pickWild{flex:1 1 135px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;margin:6px 0 12px;border-radius:12px;font-weight:850}

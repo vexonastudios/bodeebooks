@@ -1,5 +1,6 @@
 import {wildThemes,buildWild} from './wild-scenery.js';
 import {buildPort,portTheme} from './descent-view.js';
+import {hillThemes} from './mountain-view.js';
 import {streetWidth} from './descent.js';
 import {netY} from './wild-cup.js';
 import {kit,lettering,storefront,packCells} from './streetscape.js';
@@ -14,7 +15,7 @@ const GEO={
  rock:new T.DodecahedronGeometry(1,0),ball:new T.IcosahedronGeometry(1,1)
 };
 export const THEMES={
- cerro:portTheme,
+ cerro:portTheme,...hillThemes,
  ...wildThemes,
  paseo:{sky:0x94cbe1,fog:0xffddba,sun:0xffe0ad,fill:0xcbe2ed,land:0x928267,road:0x605b58,road2:0x635856,curb:0xf4cc92,mark:0xffdf91,label:0x76f7e5},
  canal:{sky:0xf2ab89,fog:0xf0b295,sun:0xffd49e,fill:0xc6e2de,land:0x7b8e7c,road:0x535e65,road2:0x5c6870,curb:0xb8c6b7,mark:0xffdda0,label:0x77f9dc},
@@ -97,7 +98,7 @@ function sign(g,string,spec={}){
 }
 function landMark(c,root,s,text,color,large){
  const p=pointAt(c,s),g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
- const half=c.downhill?streetWidth(s):c.half;
+ const half=c.downhill?streetWidth(s,c):c.half;
  const w=half+.18,top=c.downhill?7.2:c.wild?6.1:c.id==='paseo'?(s===c.length?7:5.5):3.9;
  for(const x of [-w,w]){box(g,0x213638,x,top/2,0,.30,top,.30);box(g,color,x,2.2,-.17,.31,.21,.04);}
  const banner=new T.Group();banner.userData.arch=s;g.add(banner);
@@ -163,10 +164,10 @@ function layHazards(c,root,b){
    const p=pointAt(c,h.s,h.x), g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
    if(h.type==='boulder'){
      const stone=new T.Group();g.add(stone);stone.position.y=h.w*.5;
-     object(stone,'rock',c.id==='magma'?0x532e37:0x803518,0,0,0,1.08,1.08,1.08);
+     object(stone,'rock',c.id==='glacier'?0x548cc2:c.id==='magma'?0x532e37:0x803518,0,0,0,1.08,1.08,1.08);
      for(let i=0;i<8;i++){
        const t=i*Math.PI/4;
-       object(stone,'rock',i%2?0xba5a29:0xed894a,Math.sin(t)*.66,Math.cos(t)*.66,.23*Math.sin(3*t),.42,.42,.66,t);
+       object(stone,'rock',c.id==='glacier'?(i%2?0xc2edff:0x8ccfe7):i%2?0xba5a29:0xed894a,Math.sin(t)*.66,Math.cos(t)*.66,.23*Math.sin(3*t),.42,.42,.66,t);
      }
      mobile.push({h,g,stone});
    }else if(h.type==='sluice'){
@@ -252,6 +253,10 @@ function layHazards(c,root,b){
      box(g,0xe8aa65,0,.65,0,h.w+.035,.34,h.l*.88);
      if(c.id==='magma'){
        for(let i=-2;i<=2;i++)object(g,'rock',i%2?0xff5c19:0x522a35,i*.415,.89,.1,.37,.31,.73);
+     }else if(c.id==='skyline'){
+       box(g,0x252140,0,.77,0,h.w,.53,h.l*.87);
+       for(let i=-1;i<=1;i++)box(g,0x46fff1,i*.67,.78,-h.l*.44,.58,.34,.04).material=material(0x74ffff,true);
+       box(g,0xff3b99,0,1.04,0,h.w,.09,h.l*.88).material=material(0xff3b99,true);
      }else if(c.id==='paseo'||c.downhill){
        for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++)
          object(g,'ball',[0x93bf36,0xf05029,0xffb923][j+1],i*h.w*.129,.99,j*h.l*.24,.17,.16,.17);
@@ -267,6 +272,35 @@ function layHazards(c,root,b){
  return mobile;
 }
 function nextRand(seed){let v=seed;return ()=>{v=(Math.imul(v,1664525)+1013904223)>>>0;return v/4294967296;};}
+// A descent contains several kilometres of road and a private sign atlas.
+// Retire it when leaving that hill. Shared tile textures, primitives and
+// instance materials continue to serve the next course and the other views.
+export function mountTrack(scene,cache,c){
+ for(const [id,track] of cache){
+   track.root.visible=false;
+   if(!track.downhill||id===c.id)continue;
+   track.root.removeFromParent();
+   const shared=new Set([...Object.values(GEO),...matCache.values()]);
+   track.root.traverse(o=>{
+     if(!o.isMesh)return;
+     if(o.isInstancedMesh)o.dispose();
+     if(!shared.has(o.geometry))o.geometry.dispose();
+     if(!shared.has(o.material)){
+       if(o.material.isMeshBasicMaterial&&o.material.map?.isCanvasTexture)o.material.map.dispose();
+       o.material.dispose();
+     }
+   });
+   cache.delete(id);
+ }
+ if(!cache.has(c.id)){
+   const next=buildTrack(c);
+   next.downhill=c.downhill;
+   cache.set(c.id,next);scene.add(next.root);
+ }
+ const track=cache.get(c.id);
+ track.root.visible=true;
+ return track;
+}
 export function buildTrack(c){
  if(c.street)return cityTrack();
  const root=new T.Group(), signs=lettering(root),facades=[], b=batch(root), th=THEMES[c.theme], rnd=nextRand(c.id.length*373), h=c.half;

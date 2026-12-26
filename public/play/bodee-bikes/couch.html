@@ -11,6 +11,7 @@
  <div class="eyebrow">BODEE BIKES / COUCH RACE</div><h1>Two on the line<span>.</span></h1>
  <p>Two riders, one computer, two cameras. Use one keyboard or up to two controllers.</p>
  <label for="course">Choose a course</label><select id="course"></select>
+ <label id="splitCupChoice" hidden><input id="splitCup" type="checkbox"> Downhill Cup · All four descents</label>
  <div class="keyCards">
   <div class="orange"><strong>Rider 1 · Orange</strong><input id="aName" aria-label="Rider 1 nickname" maxlength="18" placeholder="Nickname (optional)" autocomplete="off"><span><kbd>W</kbd> Pedal · <kbd>A D</kbd> Steer</span><span><kbd>S</kbd> Brake · <kbd>Space</kbd> Hop</span><span><kbd>C</kbd> Chase / First Person</span><span id="aPad" class="padBadge">Keyboard ready</span></div>
   <div class="blue"><strong>Rider 2 · Blue</strong><input id="bName" aria-label="Rider 2 nickname" maxlength="18" placeholder="Nickname (optional)" autocomplete="off"><span><kbd>↑</kbd> Pedal · <kbd>← →</kbd> Steer</span><span><kbd>↓</kbd> Brake · <kbd>/</kbd> Hop</span><span><kbd>P</kbd> Chase / First Person</span><span id="bPad" class="padBadge">Keyboard ready</span></div>
@@ -24,5 +25,5 @@
 <section class="overlay" id="paused" hidden><div class="box compact"><div class="eyebrow">BOTH RIDERS PAUSED</div><h2>Take a breath.</h2>
  <div class="actions"><button id="resume" class="start" type="button">Resume</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><button data-sound>Sound</button><button id="restart" type="button">Restart</button><button id="courses" type="button">Change course</button></div><p class="note">Main menu ends this race for both riders. Press Esc to resume.</p></div></section>
 <section class="overlay" id="results" hidden><div class="box compact"><div class="eyebrow" id="resultLabel">FINISH LINE</div><h2 id="winner"></h2>
- <ol id="times"></ol><div class="actions"><button id="again" class="start" type="button">Rematch</button><button id="choose" type="button">Change course</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div></div></section>
+ <ol id="times"></ol><p id="splitCupBoard" style="white-space:pre-line" hidden></p><div class="actions"><button id="again" class="start" type="button">Rematch</button><button id="choose" type="button">Change course</button><a class="homeLink" href="./">Main menu</a><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div></div></section>
 </main><script type="module" src="couch.js"></script></body></html>

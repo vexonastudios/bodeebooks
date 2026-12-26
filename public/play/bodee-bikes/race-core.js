@@ -1,5 +1,5 @@
 import {wildCup,netY} from './wild-cup.js';
-import {descent,descentHint,downhillPilot,stairsAt,streetWidth,forkAt,keepLane} from './descent.js';
+import {downhillCup,descentHint,downhillPilot,stairsAt,streetWidth,forkAt,keepLane} from './descent.js';
 import {bikeContact,brace,glance} from './bike-contact.js';
 import {collide} from './physics.js';
 import {cityCourse,startCity,rideCity,scoreCity,grade} from './street-race.js';
@@ -73,14 +73,35 @@ export const COURSES=[
   ob('ramp',480,0,8,9,{rise:1.7,finale:true})
  ],'Race the River Walk. Launch over barricades or take the open lane. Watch the fruit carts and sprint up the finish ramp.')
 ];
-export const RACES=[...COURSES,cityCourse,descent,...wildCup];
+export const RACES=[...COURSES,cityCourse,...downhillCup,...wildCup];
 // Keep the original championship intact. A city start uses the opening
 // three league stops for its remaining heats.
 export const cupPlan=course=>{
- const league=course.wild?wildCup:COURSES.filter(c=>c.id!=='paseo');
+ const league=course.downhill?downhillCup:course.wild?wildCup:COURSES.filter(c=>c.id!=='paseo');
  const i=league.indexOf(course);
  return (i<0?[course,...league.slice(0,3)]:[...league.slice(i),...league.slice(0,i)]).map(c=>c.id);
 };
+// Local championships use the room scoring rule and elapsed time tiebreaker.
+// Only completed heats contribute, so restarting a run cannot earn extra points.
+export function localCup(first,size){
+ const plan=cupPlan(first);
+ const rows=Array.from({length:size},(_,id)=>({id,points:0,finishes:0,seconds:0}));
+ return {plan,heat:0,complete:false,finish(state){
+   if(this.complete||state.phase!=='results'||plan[this.heat]!==state.course.id)return;
+   positions(state).forEach(({index,finishTime},place)=>{
+     if(finishTime===null)return;
+     const row=rows[index];
+     row.points+=Math.max(size,4)-place;row.seconds+=finishTime;row.finishes++;
+   });
+   this.complete=++this.heat===plan.length;
+   this.standings=rows.slice().sort((a,b)=>b.points-a.points||b.finishes-a.finishes||a.seconds-b.seconds||a.id-b.id);
+ }};
+}
+export function cupSummary(cup,names){
+ const first=cup.standings[0];
+ const label=cup.complete?(first.finishes?'Cup winner · '+names[first.id]:'No finisher'):'Cup points after '+cup.heat+' / '+cup.plan.length;
+ return label+'\n'+cup.standings.map(r=>names[r.id]+' '+r.points+(r.points===1?' pt':' pts')).join('  /  ');
+}
 export const DIFFICULTIES={
  rookie:{label:'Rookie',scale:.79,reaction:1.08},
  club:{label:'Club',scale:.963,reaction:.99},
@@ -102,7 +123,18 @@ export function center(c,s){
 }
 export function pointAt(c,s,l=0){
  const mid=center(c,s), n=center(c,s+.55), p=center(c,s-.55);
- const dx=(n.x-p.x)/1.1, dy=(n.y-p.y)/1.1, a=Math.atan(dx);
+ let dx=(n.x-p.x)/1.1;
+ // The blue bypass bends away from the shortcut in world space. Its
+ // extra distance affects speed, the camera, rider contact and ghosts.
+ if(c.downhill&&l){
+   const fork=forkAt(s,c);
+   if(fork?.bow&&l*fork.fast<0){
+     const phase=Math.PI*(s-fork.start)/(fork.end-fork.start);
+     mid.x-=fork.fast*fork.bow*Math.sin(phase)**2;
+     dx-=fork.fast*fork.bow*Math.PI*Math.sin(2*phase)/(fork.end-fork.start);
+   }
+ }
+ const dy=(n.y-p.y)/1.1, a=Math.atan(dx);
  return {x:mid.x+Math.cos(a)*l,y:mid.y,z:s-Math.sin(a)*l,a,pitch:Math.atan(dy/Math.hypot(1,dx)),distanceScale:Math.hypot(1,dx)};
 }
 export const hazardLane=(h,time)=>h.x+(h.amp??0)*Math.sin(time*(h.rate??1.95)+(h.phase??0));
@@ -247,8 +279,8 @@ function tickRider(state,r,k,d){
  r.beforeS=prevS;
  const wantHop=!!k.jump&&!r.jumpDown;r.jumpDown=!!k.jump;
  const prevGround=surfaceY(c,prevS,prevL), road=pointAt(c,prevS,prevL),slope=road.pitch;
- const curve=pointAt(c,prevS+3).a-pointAt(c,prevS-2).a;
- const hill=c.downhill,half=hill?streetWidth(prevS):c.half;
+ const curve=pointAt(c,prevS+3,prevL).a-pointAt(c,prevS-2,prevL).a;
+ const hill=c.downhill,half=hill?streetWidth(prevS,c):c.half;
  r.boost=Math.max(0,r.boost-d);r.slow=Math.max(0,r.slow-d);r.crash=Math.max(0,r.crash-d);
  const human=state.humans?state.humans.includes(r.index):r.index===0;
  const difficulty=human?1:diff.scale*prof.pace;
@@ -260,10 +292,10 @@ function tickRider(state,r,k,d){
  if(hill){
    // Gravity still works when coasting. Above spin-out speed the legs
    // contribute very little. A launch preserves the approach velocity.
-   const v=r.speed,steps=stairsAt(prevS),island=forkAt(prevS);
+   const v=r.speed,steps=stairsAt(prevS,c),island=forkAt(prevS,c);
    const pedals=k.go&&!k.brake?10.8*difficulty*clamp(1-v*v/660,.06,1):0;
    accel=r.air?-.22:pedals-.35-.0036*v*v-10.7*Math.sin(slope);
-   if(!r.air&&island&&prevL*island.fast<0)accel-=(island.gap?.008:.010)*v*v;
+   if(!r.air&&island&&prevL*island.fast<0)accel-=(island.bow?.006:island.gap?.008:.010)*v*v;
    if(!r.air&&r.boost>0)accel+=3;
    if(!r.air&&steps){
      accel-=.027*v*v;
@@ -281,12 +313,12 @@ function tickRider(state,r,k,d){
  const lateral=turn*(r.air?3.55:mud?4.55:5.1+Math.min(2.45,r.speed*.15))-drift;
  r.vl=follow(r.vl,stopped?0:lateral,d,r.air?3.5:7.6);
  r.s+=r.speed*d/road.distanceScale*(hill?Math.cos(slope)/clamp(1-r.l*curve/(5*road.distanceScale),.82,1.2):1);
- const edge=hill?streetWidth(r.s)-.4:c.half-.22;
+ const edge=hill?streetWidth(r.s,c)-.4:c.half-.22;
  r.l=clamp(r.l+r.vl*d,-edge,edge);
  if(hill){
-   const locked=keepLane(r.s,r.l,prevL);
+   const locked=keepLane(r.s,r.l,prevL,c);
    if(locked!==r.l){
-     if((!forkAt(prevS)||Math.abs(r.vl)>3.2)&&now>(r.wallUntil??0)){
+     if((!forkAt(prevS,c)||Math.abs(r.vl)>3.2)&&now>(r.wallUntil??0)){
        r.faults++;r.speed*=.72;r.wallUntil=now+.85;
        feedback(r,now,'DIVIDER CLIP');
      }
@@ -324,7 +356,7 @@ function tickRider(state,r,k,d){
  if(!r.air&&(wantHop||ramp)&&r.speed>2.3&&r.crash<=0){
    r.air=true;
    if(ramp&&!hill){r.boost=Math.max(.7,r.boost);r.speed=Math.min(20.5,r.speed+1.35)}
-   r.vy=hill?r.speed*Math.sin(slope)+(ramp?4.55+r.speed*.12:5.75):ramp?5.25+r.speed*.095:5.45+r.speed*.047;r.y=prevGround;r.jumps++;r.tuck=.16;
+   r.vy=hill?r.speed*Math.sin(slope)+(ramp?4.55+r.speed*.12+(ramp.kick??0):5.75):ramp?5.25+r.speed*.095:5.45+r.speed*.047;r.y=prevGround;r.jumps++;r.tuck=.16;
    if(hill&&ramp)r.takeoff=ramp.s;
    if(ramp&&r.index===0)feedback(r,now,'KICKER');
  }
@@ -381,7 +413,7 @@ function tickRider(state,r,k,d){
      }
      r.passed.add(h);r.over=null;
      r.faults++;r.speed*=h.type==='cart'?.40:h.type==='gate'?.53:h.type==='cones'?.68:.48;r.crash=.29;r.slow=.58;
-     if(!r.index||c.wild||hill)feedback(r,now,h.type==='sluice'?'GATE CLIP':h.type==='boulder'?'ROCK HIT':h.type==='cart'?'CART CLIP':h.type==='gate'?'GATE CLIP':h.type==='beam'?'HOP THE BEAM':'CLIPPED OBSTACLE');
+     if(!r.index||c.wild||hill)feedback(r,now,h.type==='sluice'?'GATE CLIP':h.type==='boulder'?(c.id==='glacier'?'ICE HIT':'ROCK HIT'):h.type==='cart'?(c.id==='skyline'?'TRAIN CLIP':'CART CLIP'):h.type==='gate'?'GATE CLIP':h.type==='beam'?'HOP THE BEAM':'CLIPPED OBSTACLE');
    }else if(r.s>end){
      r.passed.add(h);
      if(r.over===h){
@@ -439,10 +471,10 @@ function pushBike(state,r,p,nx,nz,depth,into,closing){
  }else{
    const oldL=r.l,oldS=r.s;
    r.vl+=side*impact;
-   const edge=c.downhill?streetWidth(oldS)-.4:c.half-.22;
+   const edge=c.downhill?streetWidth(oldS,c)-.4:c.half-.22;
    r.l=clamp(oldL+side*depth,-edge,edge);
    r.s+=Math.min(0,forward)*depth/p.distanceScale;
-   if(c.downhill)r.l=keepLane(r.s,r.l,oldL);
+   if(c.downhill)r.l=keepLane(r.s,r.l,oldL,c);
    const floor=surfaceY(c,r.s,r.l);
    if(floor>r.y+.18){
      r.l=oldL;r.s=oldS;r.vl=0;
@@ -515,7 +547,7 @@ export function raceFormat(value){
 // Predict where moving obstacles will be at the current speed, not where they
 // were on the last network frame.
 export function wildHint(c,r,h,t){
- if(c.downhill)return descentHint(r,t);
+ if(c.downhill)return descentHint(r,t,c);
  if(!h||!c.wild||r.finishTime!=null)return '';
  const d=h.s-r.s;
  if(d<1||d>Math.max(23,r.speed*1.55))return '';

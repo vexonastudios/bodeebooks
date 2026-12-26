@@ -1,3 +1,4 @@
+import {mountains} from './downhill-cup.js';
 import {clamp,ease} from './presentation.js';
 
 // Station along the harbor axis. Positive lateral values are rider left.
@@ -33,7 +34,8 @@ const widths=[[0,4.7],[24,4.7],[46,3.85],[105,3.85],[129,2.68],[148,2.68],
  [1574,3.55],[1607,2.35],[1621,2.35],[1644,3.85],[1700,3.85],[1734,2.83],
  [1760,4.7],[1880,4.7],[1917,2.75],[1940,2.75],[1972,3.82],[2034,3.82],
  [2050,3.1],[2077,2.5],[2095,2.5],[2130,3.8],[2202,3.8],[2229,4.65],[2280,4.65]];
-export function streetWidth(s){
+export function streetWidth(s,c=descent){
+ const widths=c.widths;
  let lo=0,hi=widths.length-1;
  while(hi-lo>1){const mid=(lo+hi)>>1;if(s>widths[mid][0])lo=mid;else hi=mid}
  const [a,x]=widths[lo],[b,y]=widths[hi];
@@ -57,10 +59,10 @@ export const forks=[
  {start:1122,end:1224,fast:1,name:'Estación Norte',hops:[1143,1175,1207]},
  {start:1768,end:1872,fast:-1,name:'Astillero',hops:[],gap:{lip:1812,span:22}}
 ];
-export const forkAt=s=>forks.find(f=>s>=f.start&&s<f.end);
+export const forkAt=(s,c=descent)=>c.forks.find(f=>s>=f.start&&s<f.end);
 export const median=(f,s)=>.14+.90*Math.min(ease(f.start,f.start+10,s),1-ease(f.end-12,f.end,s));
-export function keepLane(s,l,prev){
- const f=forkAt(s);
+export function keepLane(s,l,prev,c=descent){
+ const f=forkAt(s,c);
  if(!f)return l;
  const dir=Math.sign(prev)||Math.sign(l)||-f.fast;
  return dir*Math.max(median(f,s)+.38,l*dir);
@@ -74,13 +76,15 @@ const cart=(s,phase)=>hazard('cart',s,0,2.2,1.55,{amp:2.35,phase,rate:1.24});
 const target=(s,side)=>hazard('boost',s,side*1.65,2.1,6,{target:true});
 function forkHazards(f){
  const x=f.fast*2.87,w=3.66;
- if(!f.gap)return f.hops.map(s=>hazard('beam',s,x,w,.76,{island:true}));
- const {lip,span}=f.gap;
- return [hazard('ramp',lip,x,w,9,{rise:1.82,vault:true}),
-   hazard('net',lip+span/2,x,w,span)];
+ const gaps=f.gaps??(f.gap?[f.gap]:[]);
+ return [...f.hops.map(s=>hazard('beam',s,x,w,.76,{island:true})),
+   ...gaps.flatMap(({lip,span,kick=0})=>[
+    hazard('ramp',lip,x,w,9,{rise:1.82+kick*.19,vault:true,kick}),
+    hazard('net',lip+span/2,x,w,span)
+   ])];
 }
 export const descent={
- id:'cerro',theme:'cerro',title:'Cerro Drop',grade:'Downhill',downhill:true,half:4.7,length:points.at(-1)[0],
+ widths,forks,zones,id:'cerro',theme:'cerro',title:'Cerro Drop',grade:'Downhill',downhill:true,half:4.7,length:points.at(-1)[0],
  background:'#12384a',accent:'#ffb345',checkpoints:[160,324,600,928,1110,1325,1484,1740,1890,2135],
  info:'390 m down to the harbor. Take the gold hurdles and dock jump or the turquoise bypasses. Follow green gaps and land on mint arrows for speed.',
  lines:points.map(([s,x,y])=>({s,x,y})),steps:stepRuns,
@@ -107,17 +111,45 @@ export const descent={
   hazard('ramp',2266,0,7.5,8,{rise:1.68,finale:true,vault:true})
  ].sort((a,b)=>a.s-b.s)
 };
-export const section=s=>zones.findLast(([start])=>start<=s)?.[1]??zones[0][1];
-export const stairsAt=s=>stepRuns.find(f=>s>=f.s&&s<f.s+f.span);
+function buildHill(layout){
+ const {id,title,grade,info,background,accent,points,zones,flights,forks,obstacles,pinches}=layout;
+ const length=points.at(-1)[0],lines=points.map(([s,x,y])=>({s,x,y}));
+ const steps=flights.map(([s,side,span,name])=>({s,side,span,name}));
+ const widths=[[0,4.7],[23,4.7],[50,3.95],[length-50,3.95],[length-28,4.7],[length,4.7]];
+ for(const [s,w] of pinches)widths.push([s-26,3.95],[s-5,w],[s+5,w],[s+26,3.95]);
+ for(const f of forks)widths.push([f.start-22,3.95],[f.start-4,4.7],[f.end+4,4.7],[f.end+21,3.95]);
+ widths.sort((a,b)=>a[0]-b[0]);
+ const turns=[];
+ for(let i=1;i<lines.length-1;i++){
+   const {s,x}=lines[i],a=lines[i-1],b=lines[i+1];
+   const incoming=(x-a.x)/(s-a.s),outgoing=(b.x-x)/(b.s-s);
+   const change=outgoing-incoming;
+   if(incoming*outgoing<=0&&Math.abs(change)>.52)turns.push([s,Math.sign(change),Math.max(14,Math.round(23-5*Math.abs(change)))]);
+ }
+ const hazards=[...obstacles,...forks.flatMap(forkHazards),
+  ...steps.map(({s,side})=>hazard('ramp',s,side*1.7,3.66,8,{rise:1.72,vault:true})),
+  hazard('ramp',length-14,0,7.5,8,{rise:1.78,finale:true,vault:true})].sort((a,b)=>a.s-b.s);
+ return {id,title,grade,theme:id,info,background,accent,length,lines,zones,steps,forks,widths,turns,hazards,
+   downhill:true,half:4.7,checkpoints:zones.slice(1).map(z=>z[0])};
+}
+export const downhillCup=[descent,...mountains.map(buildHill)];
+export const section=(s,c=descent)=>c.zones.findLast(([start])=>start<=s)?.[1]??c.zones[0][1];
+export const stairsAt=(s,c=descent)=>c.steps.find(f=>s>=f.s&&s<f.s+f.span);
 const side=x=>x>0?'left':'right';
 const arriving=(h,r,clock)=>h.x+h.amp*Math.sin((clock+Math.max(0,h.s-r.s)/Math.max(10,r.speed))*h.rate+h.phase);
-export function descentHint(r,clock=0){
+export function descentHint(r,clock=0,c=descent){
+ const {forks}=c;
  if(r.finishTime!=null)return '';
  const range=Math.max(29,r.speed*1.92);
  const f=forks.find(f=>r.s>=f.start-range&&r.s<f.end);
  if(f){
    if(r.s<f.start){
-     const label=f.gap?'Dock jump':f.hops.length+' hops';
+     let label=f.hops.length+' hops';
+     if(f.gap)label='Dock jump';
+     else if(f.gaps?.length){
+       if(f.hops.length)label=f.hops[0]<f.gaps[0].lip?'Hop + gap':'Gap + hop';
+       else label=f.gaps.length>1?f.gaps.length+' jumps':f.gaps[0].span+' m gap';
+     }
      return f.fast>0?label+' left · Bypass right':'Bypass left · '+label+' right';
    }
    if(f.end-r.s<15)return 'Merge ahead';
@@ -127,25 +159,31 @@ export function descentHint(r,clock=0){
      return r.speed<20?'Pedal hard · 22 m gap':'Dock jump · Hold your line';
    }
    const at=f.hops.find(s=>s>r.s);
+   const gap=f.gaps?.find(g=>r.s<g.lip+g.span);
+   if(gap&&(!at||gap.lip<at)){
+     const n=f.gaps.length>1?(f.gaps.indexOf(gap)+1)+'/'+f.gaps.length+' · ':'';
+     const action=r.s>=gap.lip?'Hold your line':r.speed<(gap.span>=27?22:20)?'Pedal hard':'Stay on gold';
+     return n+gap.span+' m · '+action;
+   }
    if(!at)return 'Merge ahead';
    if(!r.air&&at-r.s<r.speed*.54)return 'HOP NOW';
    return 'Hop '+(f.hops.indexOf(at)+1)+'/'+f.hops.length+' · '+Math.ceil(at-r.s)+' m';
  }
- const bend=descent.turns.find(([s])=>s>r.s+2);
- const next=descent.hazards.find(h=>h.s>r.s+1);
+ const bend=c.turns.find(([s])=>s>r.s+2);
+ const next=c.hazards.find(h=>h.s>r.s+1);
  if(bend&&bend[0]-r.s<=range&&(!next||bend[0]<next.s)){
    const [s,dir,limit]=bend;
    return (r.speed>limit+1?'BRAKE  ·  ':'Lean ')+side(dir)+'  '+(dir>0?'◀':'▶')+'  '+Math.ceil(s-r.s)+' m';
  }
  if(next&&next.s-r.s<range){
    const h=next,d=Math.ceil(h.s-r.s);
-   if(h.finale)return 'Pier jump  ·  '+d+' m';
+   if(h.finale)return (c===descent?'Pier jump':'Finish jump')+'  ·  '+d+' m';
    if(h.type==='ramp')return 'Jump '+side(h.x)+'  ·  Steps '+side(-h.x);
    if(h.target)return 'Boost '+side(h.x)+' · '+d+' m';
    if(h.amp){
-     const aim=arriving(h,r,clock)*(h.type==='cart'?-1:1);
-     const lane=h.type!=='cart'&&Math.abs(aim)<.65?'center':side(aim);
-     return (h.type==='cart'?'Pass cart ':'Green gap ')+lane+' · '+d+' m';
+     const aim=arriving(h,r,clock)*(h.type==='sluice'?1:-1);
+     const lane=h.type==='sluice'&&Math.abs(aim)<.65?'center':side(aim);
+     return (h.type==='cart'?c.id==='skyline'?'Pass train ':'Pass cart ':h.type==='boulder'?'Dodge ice ':'Green gap ')+lane+' · '+d+' m';
    }
    if(h.type==='beam'&&!r.air&&Math.abs(r.l-h.x)<h.w/2+.45){
      if(d<r.speed*.54)return 'HOP NOW';
@@ -158,10 +196,11 @@ export function descentHint(r,clock=0){
 // Build a line from upcoming turns and obstacles. Club and Rookie riders
 // sometimes take the stairs. Every rider uses the same controls and contact.
 export function downhillPilot(state,r,level=state.level){
+ const c=state.course??descent,{forks}=c;
  const expert=level==='fast',easy=level==='rookie',i=r.index;
- const horizon=Math.max(26,r.speed*1.7),edge=streetWidth(r.s)-.62;
- const bend=descent.turns.find(([s])=>s>r.s-3);
- const h=descent.hazards.find(o=>o.s>r.s-(o.type==='ramp'?0:1.4));
+ const horizon=Math.max(26,r.speed*1.7),edge=streetWidth(r.s,c)-.62;
+ const bend=c.turns.find(([s])=>s>r.s-3);
+ const h=c.hazards.find(o=>o.s>r.s-(o.type==='ramp'?0:1.4));
  const offset=[.13,-.47,.44,-.14][i%4];
  let aim=offset,jump=false,brake=false;
  if(bend&&bend[0]-r.s<horizon){
@@ -182,7 +221,7 @@ export function downhillPilot(state,r,level=state.level){
    const d=h.s-r.s;
    if(h.amp){
      const x=arriving(h,r,state.clock??0);
-     aim=h.type==='cart'?(x>0?-1.97:1.97):x+offset*.5;
+     aim=h.type!=='sluice'?(x>0?-1.97:1.97):x+offset*.5;
    }else if(h.target){
      aim=h.x+offset;
    }else if(h.type==='ramp'){

@@ -7,8 +7,8 @@ import * as T from './vendor/three.module.min.js';
 import {makeBike} from './bmx-model.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,startCity} from './street-race.js';
-import {RACES as COURSES,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,wildHint,nextThreat,raceFormat,surfaceY} from './race-core.js';
-import {buildTrack,trackView,moveProps,THEMES} from './race-scenery.js';
+import {RACES as COURSES,localCup,cupSummary,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,wildHint,nextThreat,raceFormat,surfaceY} from './race-core.js';
+import {mountTrack,trackView,moveProps,THEMES} from './race-scenery.js';
 import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.js';
 import {makePadSeats,padsInBrowser} from './pads.js';
 import {clamp,helmetFraming} from './presentation.js';
@@ -50,10 +50,19 @@ function cameraToggle(i){
 cameraLabel(0);cameraLabel(1);
 $('aCamera').addEventListener('click',()=>cameraToggle(0));
 $('bCamera').addEventListener('click',()=>cameraToggle(1));
-for(const q of COURSES){const o=document.createElement('option');o.value=q.id;o.textContent=(q.wild?'Wild Cup / ':'')+q.title+' · '+q.length+' m';$('course').append(o);}
+for(const q of COURSES){const o=document.createElement('option');o.value=q.id;o.textContent=(q.wild?'Wild Cup / ':q.downhill?'Downhill Cup / ':'')+q.title+' · '+q.length+' m';$('course').append(o);}
+let splitCup=null;
 $('course').value=course.id;
+$('course').onchange=()=>{$('splitCupChoice').hidden=!courseById($('course').value).downhill;};
+$('course').onchange();
 for(const b of ['courses','choose'])$(b).addEventListener('click',()=>{clear();show('menu');});
-$('start').addEventListener('click',begin);$('again').addEventListener('click',begin);$('restart').addEventListener('click',begin);
+$('start').addEventListener('click',begin);$('again').addEventListener('click',()=>{
+ if(splitCup){
+   if(splitCup.complete)splitCup=localCup(courseById(splitCup.plan[0]),2);
+   $('course').value=splitCup.plan[splitCup.heat];
+ }
+ begin();
+});$('restart').addEventListener('click',begin);
 $('pause').addEventListener('click',pause);$('resume').addEventListener('click',pause);
 function clear(){down.clear();taps.fill(false);}
 function show(s){
@@ -64,9 +73,7 @@ function pause(){
  else if(screen==='pause'){clear();show('go');document.activeElement?.blur();}
 }
 function prepare(c){
- if(track)track.root.visible=false;
- if(!cached.has(c.id)){const t=buildTrack(c);cached.set(c.id,t);scene.add(t.root);}
- track=cached.get(c.id);track.root.visible=true;
+ track=mountTrack(scene,cached,c);
  courseLighting(scene,sky,hemi,sun,c.theme,THEMES[c.theme]);
  state=makeRace(c);state.humans=[0,1];state.entries=[0,1];
  for(let i=0;i<2;i++){const r=state.riders[i];r.s=-1.1;r.l=i ? .92 : -.92;if(c.street)startCity(r,r.l);else r.y=surfaceY(c,r.s,r.l);}
@@ -82,9 +89,11 @@ function begin(){
    }
    $('error').textContent='';
  }
- course=courseById($('course').value);prepare(course);clear();show('go');
+ course=courseById($('course').value);
+ if(screen==='menu')splitCup=course.downhill&&$('splitCup').checked?localCup(course,2):null;
+ prepare(course);clear();show('go');
  $('aRider').textContent=labels[0];$('bRider').textContent=labels[1];
- $('courseName').textContent=course.title;document.activeElement?.blur();renderUI();
+ $('courseName').textContent=(splitCup?(splitCup.heat+1)+'/4 · ':'')+course.title;document.activeElement?.blur();renderUI();
 }
 function resize(){
  if(!gfx)return;w=Math.max(1,stage.clientWidth);h=Math.max(1,stage.clientHeight);stack=w<660&&h>w;
@@ -128,6 +137,13 @@ function results(){
  $('resultLabel').textContent=course.title.toUpperCase()+' / SPLIT SCREEN';
  $('winner').textContent=first.finishTime===null?'Race ended':gap<.01?'Photo finish tie!':labels[first.index]+' wins!';
  $('times').replaceChildren(...ranks.map(r=>{const li=document.createElement('li');li.textContent=labels[r.index]+' · '+(r.finishTime===null?'Did not finish':raceFormat(r.finishTime)+(r.airFinish?' · Airborne finish':''));return li;}));
+ $('splitCupBoard').hidden=!splitCup;
+ $('again').textContent='Rematch';
+ if(splitCup){
+   splitCup.finish(state);
+   $('splitCupBoard').textContent=cupSummary(splitCup,labels);
+   $('again').textContent=splitCup.complete?'Race Cup again':'Next · '+courseById(splitCup.plan[splitCup.heat]).title;
+ }
  clear();show('results');$('again').focus();
 }
 function draw(dt){
