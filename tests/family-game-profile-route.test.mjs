@@ -67,6 +67,11 @@ test("browser profile route exposes only scoped game passes and only to the inte
     assert.equal(request.redirect, "error");
     const body = JSON.parse(request.body);
     childCalls.push(body);
+    if (body.action === "switch-unlock") {
+      if (body.value === "9999") return Response.json({ error: "Sign in as a parent." }, { status: 429 });
+      return Response.json({ token: "a".repeat(64), profiles: [{ id, name: "Sam", usage: 200 }], credential });
+    }
+    if (body.action === "switch-player") return Response.json({ credential: "rotated", expiresIn: 321 });
     return Response.json(body.action === "status" ? { profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
       body.action === "lan-prepare" ? { invitation: id + "." + "b".repeat(64) } :
       body.action === "finish" ? { finished: true } : { id, availableSeconds: 59, remainingSeconds: 45 });
@@ -83,7 +88,34 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.deepEqual(await pairing.json(), { paired: true });
   assert.match(pairing.headers.get("set-cookie"), /__Host-bodee-game-profile=[^;]+; Path=\/;.*Secure; HttpOnly; SameSite=lax/i);
   assert.deepEqual(parentCalls[1], ["/games/browser-pair", { studentId: id }]);
+  assert.equal((await post({ action: "pair", studentId: id, pin: "123" })).status, 400);
+  assert.equal((await post({ action: "pair", studentId: id, pin: "0123" })).status, 200);
+  assert.deepEqual(parentCalls.at(-1)[1], { studentId: id, pin: "0123" });
   parentSignedIn = false;
+  assert.equal((await post({ action: "pair", studentId: id, pin: null }, site, true)).status, 401);
+  const unlock = { action: "switch-unlock", value: "0123" };
+  const change = { action: "switch-player", studentId: id, token: "a".repeat(64) };
+  for (const action of [unlock, change]) {
+    assert.equal((await post(action, play, true)).status, 403);
+    assert.equal((await post(action, "https://other.invalid", true)).status, 403);
+    assert.equal((await post(action, site, false)).status, 401);
+  }
+  assert.equal((await post({ ...unlock, value: 1234 }, site, true)).status, 400);
+  assert.equal((await post({ ...change, token: "" }, site, true)).status, 400);
+  const limited = await post({ ...unlock, value: "9999" }, site, true);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.has("set-cookie"), false);
+  for (const value of ["0123", "fixture-password"]) {
+    const response = await post({ ...unlock, value, pin: null, studentId: id }, site, true);
+    assert.deepEqual(childCalls.at(-1), { action: "switch-unlock", value });
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.equal(response.headers.has("set-cookie"), false);
+    assert.deepEqual(await response.json(), { token: change.token, profiles: [{ id, name: "Sam" }] });
+  }
+  const switched = await post({ ...change, pin: "0000", previous: "other" }, site, true);
+  assert.deepEqual(childCalls.at(-1), change);
+  assert.deepEqual(await switched.json(), { paired: true });
+  assert.match(switched.headers.get("set-cookie"), /^__Host-bodee-game-profile=rotated; Path=\/;.*Max-Age=321;.*Secure; HttpOnly; SameSite=lax/i);
   assert.equal((await post({ action: "profiles" }, site, true)).status, 401);
   assert.equal((await post({ action: "pair", studentId: id }, site, true)).status, 401);
   assert.equal((await post({ action: "start", game: "tank-battle" })).status, 401);

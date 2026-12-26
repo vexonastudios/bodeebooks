@@ -13,6 +13,7 @@ const GAMES = {
   "tank-battle": { ledger: "tank-battle", secret: "TANK_BATTLE_LAUNCH_KEY", origin: "TANK_BATTLE_GAME_ORIGIN" },
 } as const;
 type Grant = { id: string; availableSeconds: number; remainingSeconds: number };
+type Pairing = { credential: string; expiresIn: number };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const cookie = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
 const isEnabled = () => process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true";
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     if (raw.length > 1024) return send({ error: "Invalid request." }, 400);
     const input = JSON.parse(raw);
     action = input?.action;
-    if (!action || !["status", "profiles", "pair", "forget", "start", "renew", "finish", "lan-find", "lan-prepare", "bikes-start", "bikes-renew", "bikes-finish"].includes(action))
+    if (!action || !["status", "profiles", "pair", "switch-unlock", "switch-player", "forget", "start", "renew", "finish", "lan-find", "lan-prepare", "bikes-start", "bikes-renew", "bikes-finish"].includes(action))
       return send({ error: "Choose a supported action." }, 400);
     if ((origin === PLAY) !== (action === "renew" || action === "finish"))
       return send({ error: "Open Family Games to continue." }, 403);
@@ -79,12 +80,28 @@ export async function POST(request: NextRequest) {
       await parent();
       return send(await cloudApi<object>("/games/browser-profiles", { method: "POST", body: "{}" }));
     }
-    if (action === "pair") {
+    if (action === "switch-unlock") {
+      if (typeof input.value !== "string" || !(/^[0-9]{4}$/.test(input.value) || (input.value.length >= 6 && input.value.length <= 64)))
+        return send({ error: "Enter your Family Games PIN or BodeeGuard parent password." }, 400);
+      const result = await child<{ token: string; profiles: { id: string; name: string }[] }>(paired, { action, value: input.value });
+      return send({ token: result.token, profiles: result.profiles.map(({ id, name }) => ({ id, name })) });
+    }
+    if (action === "pair" || action === "switch-player") {
       if (typeof input.studentId !== "string" || !uuid.test(input.studentId)) return send({ error: "Choose a child profile." }, 400);
-      await parent();
-      const result = await cloudApi<{ credential: string; expiresIn: number }>("/games/browser-pair", {
-        method: "POST", body: JSON.stringify({ studentId: input.studentId, previous: paired }),
-      });
+      let result: Pairing;
+      if (action === "pair") {
+        await parent();
+        if (input.pin !== undefined && input.pin !== null && (typeof input.pin !== "string" || !/^[0-9]{4}$/.test(input.pin)))
+          return send({ error: "Choose a four-digit Family Games PIN." }, 400);
+        result = await cloudApi<Pairing>("/games/browser-pair", {
+          method: "POST", body: JSON.stringify({ studentId: input.studentId, previous: paired, pin: input.pin }),
+        });
+      } else {
+        if (typeof input.token !== "string" || !/^[a-f0-9]{64}$/.test(input.token))
+          return send({ error: "Confirm again to switch players." }, 400);
+        result = await child<Pairing>(paired, { action, token: input.token, studentId: input.studentId });
+      }
+      if (!result.credential || !Number.isInteger(result.expiresIn) || result.expiresIn < 1) throw new Error();
       const response = send({ paired: true });
       response.cookies.set(COOKIE, result.credential, { ...cookie, maxAge: result.expiresIn });
       return response;

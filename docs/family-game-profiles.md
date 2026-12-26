@@ -1,12 +1,20 @@
 # Family Games browser profile preview
 
-An invited parent with a cloud BodeeGuard household signs in, chooses one of their existing children, then signs out of the adult session. The selected profile works on that browser for seven days across both Paintball and Tank Battle. A different child can be paired on another device; switching on a shared device requires the parent again.
+An invited parent verifies their account with an email code or password and chooses an existing child. The site signs the parent out before play. The browser remembers that child for up to seven days across Family Paintball, Tank Battle and Bodee Bikes.
 
-BodeeGuard owns the daily schedule, limit, bonus time, and usage history. The web gateway never stores minutes. Browser game time is charged from launch to close, including loading and the in-game menu. Browser grants renew every 12 seconds and last up to 45 seconds; a lost connection or device sleep cannot extend the grant. The same child cannot open two metered games at once.
+Choose **Play** for the current player. On a paired browser, choose **Change player** and enter the BodeeGuard parent password used to exit the Windows child app. If you set a Family Games PIN, you can use those four digits instead. Neither option signs you into the parent account. Tap the next player’s name within one minute. **Cancel** leaves the current player in place. Switching preserves the browser’s original seven-day deadline.
 
-The currently live beta covers browser solo and bot practice, the BodeeGuard parent dashboard, and the same ledger used by existing supervised Windows games. Game saves still stay in the browser. Bikes, billing, and new family enrollments are not part of this change.
+To create or change a PIN, sign in as a parent and choose **Switching players** on the child selection screen. Choose **Set a four-digit PIN** or **Change four-digit PIN**, enter it twice and save the profile. The PIN applies to this family’s paired browsers across all three games. You can remove it on the same screen. Changing the BodeeGuard parent password disables the old PIN.
 
-## Timed LAN — implemented locally, not released
+After five unsuccessful attempts across the family, sign in as a parent and choose a child again. The current player can keep using their own time. If sign-out fails after choosing a child, **Finish signing out** retries just that step.
+
+If another game is open for the same player, close it in the other tab or on the other device. An abandoned browser game can take up to 45 seconds to clear. Try Play again with the same player.
+
+BodeeGuard owns the daily schedule, limit, bonus time, and usage history. The web gateway never stores minutes. Browser game time is charged from launch to close, including loading and the in-game menu. Paintball and Tank Battle renew their grants every 12 seconds. Bikes renews within 15 seconds. Each grant lasts up to 45 seconds. A lost connection or device sleep cannot extend the grant. The same child cannot open two metered games at once.
+
+The browser profiles use the same game time as supervised Windows games. Player changes apply to this browser. They leave the family’s usual schedule and time limits in place.
+
+## Timed LAN
 
 1. On an updated Windows host, create a LAN lobby and turn on **Browser Play**.
 2. In the child’s paired browser on the same home network, open Paintball or Tank Battle and choose **Join LAN with BodeeGuard**. Select the Windows lobby.
@@ -19,6 +27,8 @@ Timed play needs an internet connection for discovery and allowances, and the sa
 Before enabling `BODEE_GAMES_TIMED_LAN_ENABLED`, apply the scoped API migration, release both paired Windows hosts and their embedded browser builds, and update both discovery Workers. Then check a live handoff, an expired session, an offline QR join and iPhone discovery. Keep the site flag disabled until those components are coordinated.
 
 ## Staged rollout
+
+For quick switching, apply the additive browser game switch migration and deploy the BodeeGuard API before publishing the website. Check that PIN setup is available and that a signed-out browser can change players only after parent approval. Older APIs without switching options continue to use full parent sign-in.
 
 Keep `BODEE_GAMES_CHILD_PROFILES_ENABLED` off until all three components are ready:
 
