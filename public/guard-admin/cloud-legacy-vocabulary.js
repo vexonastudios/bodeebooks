@@ -1,12 +1,12 @@
+import { createTransferControls } from './cloud-legacy-controls.js';
+
 export function setupCloudLegacyVocabulary({root,request,onApplied=()=>{}}){
   const node=(tag,text='')=>{const value=document.createElement(tag);value.textContent=text;return value;};
   const status=node('p'),summary=node('div'),review=node('div'),history=node('div');status.setAttribute('role','status');
-  let busy=false,archiveId=null,pending=null,plan=null;
-  const button=(label,action)=>{const value=node('button',label);value.type='button';value.className='btn btn-secondary';value.onclick=()=>void run(action);return value;};
+  let archiveId=null,pending=null,plan=null;
+  const { button, isBusy, run } = createTransferControls(root, status);
   const refresh=button('Refresh Vocabulary comparison',load),prepare=button('Review family Vocabulary history',createReview);
   root.append(node('h3','Transfer original Vocabulary Mastery'),status,refresh,summary,prepare,review,history);
-  function freeze(){root.querySelectorAll('button').forEach(control=>{control.disabled=busy||control.dataset.permanentDisabled==='true';});}
-  async function run(action){if(busy)return;busy=true;freeze();try{await action();}catch(error){status.textContent=error.message;}finally{busy=false;freeze();}}
   function totals(detail){
     summary.replaceChildren();for(const[table,label]of [['vocabulary_lists','curriculum lists'],['vocabulary_terms','exact terms'],['vocabulary_progress','mastery records'],['vocabulary_sessions','reviews'],['vocabulary_activities','issued activities'],['vocabulary_skill_evidence','skill evidence records']])summary.append(node('p',`${detail.counts[table]} original ${label}`));
     for(const child of detail.students)summary.append(node('p',`${child.name} → ${child.cloud?.name||'Original profile mapping is required'}`));
@@ -34,6 +34,6 @@ export function setupCloudLegacyVocabulary({root,request,onApplied=()=>{}}){
     review.append(apply);status.textContent='Review the child mappings, exact curriculum and retained mastery before applying.';
   }
   async function load(){pending=plan=null;review.replaceChildren();totals(await request('inspectVocabularyTransfer',{id:archiveId}));await loadHistory();status.textContent='Original Vocabulary records are ready for review.';}
-  async function open(id){if(busy)return;archiveId=id;await run(load);}
+  async function open(id){if (isBusy())return;archiveId=id;await run(load);}
   return{open};
 }

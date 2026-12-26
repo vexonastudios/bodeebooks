@@ -1,13 +1,13 @@
+import { createTransferControls } from './cloud-legacy-controls.js';
+
 export function setupCloudLegacySchool({ root, request, onApplied = () => {} }) {
   root.classList.add('cloud-panel'); root.style.marginBlock = '24px'; root.style.scrollMarginTop = '24px';
   const node = (tag, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; };
   const status = node('p'), summary = node('div'), review = node('div'), history = node('div'); status.setAttribute('role', 'status');
-  let busy = false, archiveId = null, pending = null, plan = null;
-  const button = (label, action) => { const e = node('button', label); e.type = 'button'; e.className = 'btn btn-secondary'; e.onclick = () => void run(action); return e; };
+  let archiveId = null, pending = null, plan = null;
+  const { button, isBusy, run } = createTransferControls(root, status);
   const prepare = button('Review family School transfer', createReview);
   root.append(node('h3', 'Transfer original School'), status, button('Refresh School comparison', load), summary, prepare, review, history);
-  function freeze() { root.querySelectorAll('button').forEach(e => { e.disabled = busy || e.dataset.permanentDisabled === 'true'; }); }
-  async function run(action) { if (busy) return; busy = true; freeze(); try { await action(); } catch (error) { status.textContent = error.message; } finally { busy = false; freeze(); } }
   function definitions(detail) {
     const list = node('details'); list.append(node('summary', 'Review original subjects and every child assignment'));
     for (const subject of detail.subjects) {
@@ -68,5 +68,5 @@ export function setupCloudLegacySchool({ root, request, onApplied = () => {} }) 
     review.append(apply); status.textContent = 'Review the original subjects, child assignments and retained cloud settings before applying.';
   }
   async function load() { pending = plan = null; review.replaceChildren(); totals(await request('inspectSchoolTransfer', { id: archiveId })); await loadHistory(); status.textContent = 'Original School is ready for review.'; }
-  return { async open(id) { if (busy) return; archiveId = id; await run(load); } };
+  return { async open(id) { if (isBusy()) return; archiveId = id; await run(load); } };
 }
