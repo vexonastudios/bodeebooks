@@ -45,8 +45,8 @@ test('chores forwards the selected date and scope without caller-controlled refu
     calls.push({path, body: JSON.parse(init.body)});
     return {items: [], history: [{id: deviceId, date: '2026-11-04', penaltyAmount: 10, penaltyRefunded: true}]};
   }});
-  for (const operation of ['excuse', 'excuse-through-today', 'refund']) {
-    const input = {operation, id: deviceId, date: '2026-11-04', requestId: crypto.randomUUID(), ...(operation === 'refund' ? {} : {revision: 7})};
+  for (const operation of ['excuse', 'excuse-before-today', 'excuse-through-today', 'refund']) {
+    const input = {operation, id: deviceId, date: '2026-11-04', requestId: crypto.randomUUID(), ...(operation === 'refund' ? {} : {revision: 7, reviewedDate: '2026-12-12'})};
     const result = await route.POST(request({action: 'chores', ...input, householdId: 'ignored', penaltyAmount: 1000}));
     assert.equal(result.status, 200);
     assert.deepEqual(calls.at(-1), {path: '/chores', body: input});
@@ -75,7 +75,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261226-game-terms/);
+  assert.match(html, /cloud-workspace\.js\?v=20261226-checkoffs/);
   assert.equal((html.match(/cloud-economy-controls\.css/g) || []).length, 1);
   assert.match(html, /cloud-economy-controls\.css\?v=20261223-inline-gift/);
   assert.match(html, /id="reward-gift"/);
@@ -514,7 +514,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261226-game-terms/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261226-checkoffs/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=20261221-guardian-recovery/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
