@@ -12,7 +12,7 @@ import {makeBike} from './bmx-model.js';
 import {section} from './descent.js';
 import {maxRiders,hasSpace,colours,jerseys,plate} from './roster.js';
 import {slopeCamera} from './descent-view.js';
-import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming} from './presentation.js';
+import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming,startingView} from './presentation.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,route} from './street-race.js';
 import {RACES as COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,wildHint,nextThreat,hazardLane,hopCue} from './race-core.js';
@@ -28,7 +28,7 @@ const familyMenu=$('familyMenu');
 let leaving=false,connecting=false;
 const get=(k,f)=>{try{return localStorage.getItem(k)??f;}catch{return f;}};
 const set=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
-const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.street?'rally-gold':course.id)+':'+level;
+const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.street?'rally-gold':course.downhill?'cerro-2280':course.id)+':'+level;
 const personal=(c,l)=>Number(get(keyFor(c,l),0))||0;
 const ghostKey=(c,l)=>keyFor(c,l)+':ghost';
 let trace=null, ghostOn=get('curbline-ghost','1')==='1';$('ghostOn').checked=ghostOn;
@@ -90,7 +90,7 @@ const tags=racers.map((r,i)=>{
 const shadows=racers.map(()=>{const s=contactShadow();s.visible=false;scene.add(s);return s;});
 const tracks=new Map();
 let track, state=makeRace(chosen,level), screen='menu', last=0, acc=0, ui=0, camReady=false, resultReady=false, standingSig='';
-let view=new URLSearchParams(location.search).get('view')==='helmet'?helmetViewIndex:Math.max(0,viewNames.indexOf(get('curbline-race-camera','Chase')));
+let view=startingView(new URLSearchParams(location.search).get('view'),get('curbline-race-camera'),managed);
 const chase=makeChase();
 const target=new T.Vector3(), camPos=new T.Vector3();
 let keyState=new Set(), pointerState=new Map(), hopQueued=false;
@@ -124,14 +124,14 @@ function viewButton(){
  const el=$('view');el.textContent=viewLabel(switchView(view));$('familyFirst').checked=$('first').checked=view===helmetViewIndex;
  el.setAttribute('aria-label','Switch to '+el.textContent);
 }
-function cycle(extra=false){const old=view;view=switchView(view,extra===true);if(old!==view)camReady=false;set('curbline-race-camera',viewNames[view]);viewButton();}
+function cycle(extra=false){const old=view;view=switchView(view,extra===true);if(old!==view)camReady=false;if(!managed)set('curbline-race-camera',viewNames[view]);viewButton();}
 viewButton();
 function miniRoute(c){
  const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','courseVisual');
  svg.setAttribute('viewBox','0 0 160 64');svg.setAttribute('aria-hidden','true');
  const points=[];
  if(c.street)for(const p of route)points.push([105-p.x*.64,25-p.z*.42]);
- else for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,c.downhill?53-p.y*.28:32+p.x*.65]);}
+ else for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,c.downhill?53-p.y*42/c.lines[0].y:32+p.x*.65]);}
  const d=points.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
  const bg=document.createElementNS(NS,'rect');bg.setAttribute('width','160');bg.setAttribute('height','64');
  bg.setAttribute('fill',c.background??(c.id==='paseo'?'#593434':c.id==='yard'?'#43373a':c.id==='pines'?'#294935':c.id==='harbor'?'#283359':'#224748'));svg.appendChild(bg);
@@ -182,7 +182,7 @@ function menuLabels(){
  $('courseList').classList.toggle('descent',!!chosen.downhill);
  $('courseList').classList.toggle('wild',!!chosen.wild);
  $('help').textContent=chosen.wild?'Race against the computer here. For a family Cup, choose a Wild Cup track and the four-race format in your room.':chosen.street?'The map stays north up. Green shows the route. Gold shows Freight Court and Clock Garden shortcuts. Land inside the gold stripes for a boost. Auto-pedal leaves steering to you.':leagueHelp;
- if(chosen.downhill)$('help').textContent='Use the brake on the approach, then steer toward the inside of the bend. The bike turns with the road. Watch for barrels on the exits.';
+ if(chosen.downhill)$('help').textContent='Choose your lane before the divider. Hop twice on gold or take the clear turquoise lane. Brake before striped bends.';
  for(const {b,c,pb} of courseButtons){
    b.hidden=!!c.wild!==!!chosen.wild||!!c.downhill!==!!chosen.downhill;
    b.setAttribute('aria-pressed',String(c.id===chosen.id));
@@ -509,7 +509,7 @@ function openWorld(){
    world=document.createElement('iframe');world.id='rideWorld';world.title=games[familySnapshot.mode]?.name||'Family Free Ride';
    notice=document.createElement('div');notice.id='rideNotice';notice.setAttribute('role','status');
    notice.textContent='Meeting your family…';
-   world.src='index.html?crew=1'+(view===helmetViewIndex?'&view=helmet':'');
+   world.src='index.html?crew=1&view='+viewNames[view].toLowerCase();
    document.body.append(world,notice);
    loadTimer=setTimeout(()=>{
      if(!world||rideReady)return;

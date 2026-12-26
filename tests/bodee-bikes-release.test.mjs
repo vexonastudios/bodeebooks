@@ -36,6 +36,11 @@ test('the archive includes twelve-rider rooms, downhill, contests and Wild Cup a
   assert.match(lobby, /id="pickJam"[^>]*>Trick Jam/);
   const tracks = await import(new URL('../' + bundle + '/race-core.js', import.meta.url));
   assert.equal(tracks.courseById('cerro').downhill, true);
+  assert.equal(tracks.courseById('cerro').length, 2280);
+  assert.equal(tracks.courseById('cerro').checkpoints.length, 10);
+  const camera = await import(new URL('../' + bundle + '/presentation.js', import.meta.url));
+  assert.equal(camera.viewLabel(camera.startingView()), 'First Person');
+  assert.equal(camera.viewLabel(camera.startingView(null, 'Chase', true)), 'First Person');
   assert.deepEqual(tracks.cupPlan(tracks.courseById('canyon')), ['canyon', 'crane', 'reef', 'magma']);
   writeFileSync(net, 'export function guardNet() {}');
   assert.throws(() => check({ site }), /Unreviewed Bodee Bikes/);

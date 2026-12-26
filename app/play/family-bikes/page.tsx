@@ -13,7 +13,7 @@ export default function FamilyBikesPage() {
     <div className={styles.content}>
       <p className={styles.badge}>Family Game Room · 2–12 players</p>
       <h1><Image unoptimized src="/play/bodee-bikes/bodee-bikes.svg" alt="Bodee Bikes" width={426} height={82} /></h1>
-      <p className={styles.intro}>Race down Cerro Drop, chase your siblings in Bike Tag or land tricks together at the BMX park.</p>
+      <p className={styles.intro}>Race down 2.28 km of twists and jumps on Cerro Drop. Start in First Person and switch to Chase whenever you like.</p>
       {process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true" ? <FamilyGameProfile game="family-bikes" /> :
         <p>Browser profiles are currently unavailable. Open Bodee Bikes in the Windows Family Game Room.</p>}
     </div>

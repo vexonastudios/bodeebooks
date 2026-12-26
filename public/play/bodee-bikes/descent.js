@@ -1,55 +1,136 @@
 import {clamp,ease} from './presentation.js';
 
-// A fictional hillside port. S is station along the harbor axis. X is
-// positive to the rider's left. The start and runout are both level.
+// Station along the harbor axis. Positive lateral values are rider left.
+// Quiet straights bracket the islands so both sides have a clear merge.
 const points=[
- [0,0,148],[9,0,148],[34,0,142],[64,0,132],[95,0,121],[116,5,116],
- [137,21,113],[154,26,111],[177,10,107],[196,-1,104],
- [224,-1,94],[254,-1,82],[276,-6,79],[301,-26,76],[320,-29,74],
- [346,-8,70],[366,0,67],[398,0,59],[432,0,46],[458,2,41],
- [482,20,37],[497,26,36],[518,9,32],[540,-10,26],
- [570,-10,16],[598,-10,9],[624,0,5],[646,0,2],[675,0,2]
+ [0,0,392],[9,0,392],[34,0,386],[64,0,376],[95,0,365],[116,5,360],
+ [137,21,357],[154,26,355],[177,10,351],[196,-1,348],
+ [224,-1,338],[254,-1,326],[276,-6,323],[301,-26,320],[320,-29,318],
+ [346,-8,314],[366,0,311],[398,0,303],[432,0,290],[458,2,285],
+ [482,20,281],[497,26,280],[518,9,276],[540,-10,270],
+ [564,-10,263],[595,-10,254],[620,-5,251],[655,-5,248],[700,-5,244],
+ [721,-5,242],[744,-15,239],[762,-32,236],[780,-37,234],[805,-11,229],
+ [821,0,227],[846,-15,224],[866,-19,221],[894,-19,212],[922,-19,204],
+ [951,-6,201],[976,12,196],[1000,12,192],[1020,10,189],[1047,-11,186],
+ [1063,-15,185],[1095,5,181],[1120,8,179],[1160,8,175],[1193,8,172],
+ [1225,8,167],[1250,0,164],[1273,-22,160],[1290,-26,158],[1316,-9,155],
+ [1340,-4,152],[1375,-4,142],[1405,-4,133],[1440,-4,130],[1470,-4,127],
+ [1494,-16,124],[1510,-32,121],[1530,-35,119],[1557,-6,114],[1575,7,112],
+ [1594,-4,110],[1620,-24,106],[1645,-24,102],[1678,-24,91],[1705,-24,84],
+ [1735,-11,81],[1760,4,78],[1790,4,75],[1825,4,71],[1860,4,68],
+ [1884,3,65],[1905,-13,63],[1926,-21,60],[1954,-2,57],[1970,1,55],
+ [1996,1,48],[2025,1,39],[2055,10,36],[2072,22,33],[2091,23,32],
+ [2124,-5,28],[2145,-10,26],[2175,-10,16],[2203,-10,9],[2229,0,5],
+ [2251,0,2],[2280,0,2]
 ];
-// The painted side stripe, wall faces and rider limits all use this profile.
 const widths=[[0,4.7],[24,4.7],[46,3.85],[105,3.85],[129,2.68],[148,2.68],
  [177,3.7],[248,3.7],[275,2.34],[298,2.34],[320,3.8],[368,3.8],
- [390,3.65],[444,3.65],[465,2.56],[489,2.56],[518,3.8],[597,3.8],
- [624,4.65],[675,4.65]];
+ [390,3.65],[444,3.65],[465,2.56],[489,2.56],[518,3.8],[579,3.8],
+ [613,4.7],[726,4.7],[747,3.3],[773,2.64],[808,3.8],[822,3.8],[846,2.6],
+ [865,3.9],[916,3.9],[940,2.8],[972,3.9],[1021,3.9],[1054,2.45],
+ [1071,2.45],[1108,4.7],[1235,4.7],[1265,2.65],[1289,2.65],[1322,3.85],
+ [1407,3.85],[1427,4.5],[1470,4.5],[1511,2.57],[1532,2.57],[1552,3.55],
+ [1574,3.55],[1607,2.35],[1621,2.35],[1644,3.85],[1700,3.85],[1734,2.83],
+ [1760,4.7],[1880,4.7],[1917,2.75],[1940,2.75],[1972,3.82],[2034,3.82],
+ [2050,3.1],[2077,2.5],[2095,2.5],[2130,3.8],[2202,3.8],[2229,4.65],[2280,4.65]];
 export function streetWidth(s){
- let i=1;
- while(i<widths.length-1&&s>widths[i][0])i++;
- const [a,x]=widths[i-1],[b,y]=widths[i];
+ let lo=0,hi=widths.length-1;
+ while(hi-lo>1){const mid=(lo+hi)>>1;if(s>widths[mid][0])lo=mid;else hi=mid}
+ const [a,x]=widths[lo],[b,y]=widths[hi];
  return x+(y-x)*ease(a,b,s);
 }
 const stepRuns=[
  {s:65,side:1,span:16,name:'Escalera del Sol'},
  {s:214,side:-1,span:19,name:'Las Flores'},
  {s:397,side:1,span:22,name:'La Cascada'},
- {s:554,side:-1,span:18,name:'El Muelle'}
+ {s:554,side:-1,span:18,name:'La Feria'},
+ {s:882,side:1,span:18,name:'Jardín Alto'},
+ {s:1360,side:-1,span:20,name:'El Salto'},
+ {s:1658,side:1,span:21,name:'Las Campanas'},
+ {s:1984,side:-1,span:17,name:'La Aduana'},
+ {s:2159,side:1,span:18,name:'El Muelle'}
 ];
+// Hurdles, rhythm section, then the long loading-dock jump.
+// The central island widens behind its nose. Side choice lasts until the merge.
+export const forks=[
+ {start:616,end:715,fast:-1,name:'Plaza del Sol',hops:[646,687]},
+ {start:1122,end:1224,fast:1,name:'Estación Norte',hops:[1143,1175,1207]},
+ {start:1768,end:1872,fast:-1,name:'Astillero',hops:[],gap:{lip:1812,span:22}}
+];
+export const forkAt=s=>forks.find(f=>s>=f.start&&s<f.end);
+export const median=(f,s)=>.14+.90*Math.min(ease(f.start,f.start+10,s),1-ease(f.end-12,f.end,s));
+export function keepLane(s,l,prev){
+ const f=forkAt(s);
+ if(!f)return l;
+ const dir=Math.sign(prev)||Math.sign(l)||-f.fast;
+ return dir*Math.max(median(f,s)+.38,l*dir);
+}
+const zones=[[0,'Cerro del Sol'],[160,'Las Flores'],[324,'Mercado'],[600,'La Plaza'],
+ [739,'Jardines'],[928,'El Tranvía'],[1110,'Estación Norte'],[1325,'Viaducto'],
+ [1484,'Campanario'],[1740,'Astillero'],[1890,'La Aduana'],[2135,'Puerto Azul']];
 const hazard=(type,s,x,w,l,extra)=>({type,s,x,w,l,...extra});
+const gate=(s,amp,phase,rate=1.08)=>hazard('sluice',s,0,3.65,.80,{amp,phase,rate});
+const cart=(s,phase)=>hazard('cart',s,0,2.2,1.55,{amp:2.35,phase,rate:1.24});
+const target=(s,side)=>hazard('boost',s,side*1.65,2.1,6,{target:true});
+function forkHazards(f){
+ const x=f.fast*2.87,w=3.66;
+ if(!f.gap)return f.hops.map(s=>hazard('beam',s,x,w,.76,{island:true}));
+ const {lip,span}=f.gap;
+ return [hazard('ramp',lip,x,w,9,{rise:1.82,vault:true}),
+   hazard('net',lip+span/2,x,w,span)];
+}
 export const descent={
- id:'cerro',theme:'cerro',title:'Cerro Drop',grade:'Downhill',downhill:true,half:4.7,length:675,
- background:'#12384a',accent:'#ffb345',checkpoints:[160,324,510],
- info:'146 m down to the harbor. Take the gold jumps or roll down the steps. Brake before the striped bends. Hold an inside line to keep your speed.',
+ id:'cerro',theme:'cerro',title:'Cerro Drop',grade:'Downhill',downhill:true,half:4.7,length:points.at(-1)[0],
+ background:'#12384a',accent:'#ffb345',checkpoints:[160,324,600,928,1110,1325,1484,1740,1890,2135],
+ info:'390 m down to the harbor. Take the gold hurdles and dock jump or the turquoise bypasses. Follow green gaps and land on mint arrows for speed.',
  lines:points.map(([s,x,y])=>({s,x,y})),steps:stepRuns,
- // Arc apex, direction and comfortable entry speed in m/s.
- turns:[[151,-1,18],[193,1,21],[313,1,17],[363,-1,21],[496,-1,16],[539,1,21]],
+ // Apex station, inside direction and comfortable entry speed in m/s.
+ turns:[[151,-1,18],[193,1,21],[313,1,17],[363,-1,21],[496,-1,16],[539,1,21],
+   [776,1,15],[821,-1,16],[862,1,20],[982,-1,19],[1059,1,15],[1110,-1,20],
+   [1286,1,15],[1332,-1,20],[1524,1,15],[1575,-1,14],[1619,1,17],[1760,-1,19],
+   [1922,1,16],[1968,-1,19],[2082,-1,15],[2140,1,20]],
  hazards:[
   ...stepRuns.map(({s,side})=>hazard('ramp',s,side*1.7,3.66,8,{rise:1.64,vault:true})),
+  ...forks.flatMap(forkHazards),
   hazard('barrel',113,-1.74,2.25,1),hazard('cones',171,1.62,2.7,1),
   hazard('beam',266,-1.06,3.04,1),hazard('barrel',338,-1.76,2.74,1),
   hazard('beam',451,1.16,3.4,1),hazard('cones',525,1.66,2.85,1),
-  hazard('barrel',607,-1.85,2.8,1),
-  hazard('ramp',661,0,7.5,8,{rise:1.68,finale:true,vault:true})
+  target(591,-1),hazard('barrel',747,1.47,2.55,1),hazard('cones',800,-1.8,2.8,1),
+  target(918,1),cart(958,0),gate(1006,1.92,.35),hazard('beam',1041,-.9,3,.76),
+  hazard('barrel',1087,-1.65,2.7,1),cart(1250,2),hazard('beam',1305,1.18,3.2,.76),
+  target(1397,-1),gate(1429,2.24,2.75),gate(1471,2.24,3.85),
+  hazard('cones',1505,1.24,2.25,1),hazard('barrel',1554,-1.3,2.6,1),
+  hazard('beam',1600,-.95,2.86,.76),target(1695,1),cart(1721,1),
+  hazard('barrel',1901,-1.55,2.45,1),hazard('cones',1947,1.3,2.48,1),
+  target(2020,-1),gate(2048,1.35,.8,1.4),hazard('beam',2114,1.07,3,.76),
+  target(2196,1),hazard('barrel',2212,-1.85,2.8,1),
+  hazard('ramp',2266,0,7.5,8,{rise:1.68,finale:true,vault:true})
  ].sort((a,b)=>a.s-b.s)
 };
-export const section=s=>s<160?'Cerro del Sol':s<324?'Las Flores':s<510?'Mercado':'Puerto Azul';
+export const section=s=>zones.findLast(([start])=>start<=s)?.[1]??zones[0][1];
 export const stairsAt=s=>stepRuns.find(f=>s>=f.s&&s<f.s+f.span);
 const side=x=>x>0?'left':'right';
-export function descentHint(r){
+const arriving=(h,r,clock)=>h.x+h.amp*Math.sin((clock+Math.max(0,h.s-r.s)/Math.max(10,r.speed))*h.rate+h.phase);
+export function descentHint(r,clock=0){
  if(r.finishTime!=null)return '';
- const range=Math.max(26,r.speed*1.8);
+ const range=Math.max(29,r.speed*1.92);
+ const f=forks.find(f=>r.s>=f.start-range&&r.s<f.end);
+ if(f){
+   if(r.s<f.start){
+     const label=f.gap?'Dock jump':f.hops.length+' hops';
+     return f.fast>0?label+' left · Bypass right':'Bypass left · '+label+' right';
+   }
+   if(f.end-r.s<15)return 'Merge ahead';
+   if(r.l*f.fast<0)return 'Bypass · Keep pedaling';
+   if(f.gap){
+     if(r.s>=f.gap.lip)return r.air?'22 m gap · Hold your line':'Merge ahead';
+     return r.speed<20?'Pedal hard · 22 m gap':'Dock jump · Hold your line';
+   }
+   const at=f.hops.find(s=>s>r.s);
+   if(!at)return 'Merge ahead';
+   if(!r.air&&at-r.s<r.speed*.54)return 'HOP NOW';
+   return 'Hop '+(f.hops.indexOf(at)+1)+'/'+f.hops.length+' · '+Math.ceil(at-r.s)+' m';
+ }
  const bend=descent.turns.find(([s])=>s>r.s+2);
  const next=descent.hazards.find(h=>h.s>r.s+1);
  if(bend&&bend[0]-r.s<=range&&(!next||bend[0]<next.s)){
@@ -60,6 +141,12 @@ export function descentHint(r){
    const h=next,d=Math.ceil(h.s-r.s);
    if(h.finale)return 'Pier jump  ·  '+d+' m';
    if(h.type==='ramp')return 'Jump '+side(h.x)+'  ·  Steps '+side(-h.x);
+   if(h.target)return 'Boost '+side(h.x)+' · '+d+' m';
+   if(h.amp){
+     const aim=arriving(h,r,clock)*(h.type==='cart'?-1:1);
+     const lane=h.type!=='cart'&&Math.abs(aim)<.65?'center':side(aim);
+     return (h.type==='cart'?'Pass cart ':'Green gap ')+lane+' · '+d+' m';
+   }
    if(h.type==='beam'&&!r.air&&Math.abs(r.l-h.x)<h.w/2+.45){
      if(d<r.speed*.54)return 'HOP NOW';
      return 'Hop or pass '+side(-h.x)+'  ·  '+d+' m';
@@ -84,9 +171,21 @@ export function downhillPilot(state,r,level=state.level){
    brake=d>3&&r.speed>speed&&d<10+(r.speed*r.speed-speed*speed)/29;
    aim=dir*(d<20?1.48:.4)+offset;
  }
- if(h&&h.s-r.s<horizon&&(!bend||h.s<bend[0]+10||bend[0]-r.s<7)){
+ const fork=forks.find(f=>r.s>=f.start-horizon&&r.s<f.end);
+ if(fork){
+   const risk=expert||(!easy&&(i+forks.indexOf(fork))%3!==0);
+   const dir=r.s>=fork.start?Math.sign(r.l):risk?fork.fast:-fork.fast;
+   aim=dir*2.84+offset;
+   jump=dir===fork.fast&&!r.air&&fork.hops.some(s=>s-r.s>0&&s-r.s<r.speed*.32);
+   brake=false;
+ }else if(h&&h.s-r.s<horizon&&(!bend||h.s<bend[0]+10||bend[0]-r.s<7)){
    const d=h.s-r.s;
-   if(h.type==='ramp'){
+   if(h.amp){
+     const x=arriving(h,r,state.clock??0);
+     aim=h.type==='cart'?(x>0?-1.97:1.97):x+offset*.5;
+   }else if(h.target){
+     aim=h.x+offset;
+   }else if(h.type==='ramp'){
      const skip=!expert&&((easy&&i===1)||(i===3&&(h.s===214||h.s===554)));
      aim=skip?-h.x:h.x+offset;
    }else if(h.type==='beam'&&(!easy||i===2)){
@@ -97,7 +196,7 @@ export function downhillPilot(state,r,level=state.level){
  for(const other of state.riders){
    if(other===r||other.finishTime!=null||state.entries&&!state.entries.includes(other.index))continue;
    const gap=other.s-r.s;
-   if(gap>0&&gap<7&&Math.abs(aim-other.l)<.9&&r.speed>other.speed-.1){
+   if(!fork&&!h?.amp&&gap>0&&gap<7&&Math.abs(aim-other.l)<.9&&r.speed>other.speed-.1){
      aim+=other.l>0?-1.28:1.28;
    }
  }

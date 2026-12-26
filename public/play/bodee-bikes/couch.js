@@ -37,13 +37,17 @@ const allKeys=new Set(keys.flatMap(k=>Object.values(k)));
 let course=courseById(new URLSearchParams(location.search).get('course')), track, state, screen='menu', last=0, acc=0, viewsReady=false, ui=0;
 let w=1,h=1,stack=false;
 const wanted=[new T.Vector3(),new T.Vector3()], sight=new T.Vector3();
-const helmet=[false,false], switched=[false,false];
-function cameraToggle(i){
- helmet[i]=!helmet[i];switched[i]=true;
+const helmet=[true,true], switched=[false,false];
+function cameraLabel(i){
  const el=$(i?'bCamera':'aCamera'), mode=helmet[i]?'Chase':'First Person';
  el.textContent='P'+(i+1)+' '+mode;el.setAttribute('aria-label','Rider '+(i+1)+' camera: Switch to '+mode);
- el.setAttribute('aria-pressed',String(helmet[i]));el.blur();
+ el.setAttribute('aria-pressed',String(helmet[i]));
 }
+function cameraToggle(i){
+ helmet[i]=!helmet[i];switched[i]=true;cameraLabel(i);
+ $(i?'bCamera':'aCamera').blur();
+}
+cameraLabel(0);cameraLabel(1);
 $('aCamera').addEventListener('click',()=>cameraToggle(0));
 $('bCamera').addEventListener('click',()=>cameraToggle(1));
 for(const q of COURSES){const o=document.createElement('option');o.value=q.id;o.textContent=(q.wild?'Wild Cup / ':'')+q.title+' · '+q.length+' m';$('course').append(o);}
@@ -206,7 +210,7 @@ function frame(t){
 }
 if(gfx){stage.append(gfx.domElement);gfx.domElement.setAttribute('aria-label','Two split-screen racing views');resize();prepare(course);
  if(benchmark){
-   $('auto').checked=true;cameraToggle(1);
+   $('auto').checked=true;cameraToggle(0);
    runBenchmark(gfx,frame,()=>{last=0;begin();state.clock=0},'Split '+course.title,()=>state.clock);
  }else requestAnimationFrame(frame);
 }

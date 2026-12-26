@@ -23,7 +23,7 @@ import {surface,contactShadow,placeBikeShadow,makeSky,courseLighting} from './ra
 import * as T from './vendor/three.module.min.js';
 import {ramps,createState,step,groundAt,recoveryTime} from './physics.js';
 import {roofs,vents,finish,roofAt,makeRoof,roofStep} from './rooftop.js';
-import {JumpTape, cameraSettings, clamp, ease, follow, replaySpeed, samplePose, viewNames, helmetViewIndex, helmetFraming} from './presentation.js';
+import {JumpTape, cameraSettings, clamp, ease, follow, replaySpeed, samplePose, viewNames, helmetViewIndex, helmetFraming, startingView} from './presentation.js';
 const $=id=>document.getElementById(id), stage=$('stage'), play=$('play');
 let crew,match,runTape,ringTag=false;
 const actions=[];
@@ -238,21 +238,25 @@ if(!shared)try{best=Number(localStorage.getItem('curbline-best'))||0;roofBest=Nu
 $('best').textContent=best.toLocaleString();
 const timeFmt=n=>{const c=Math.floor(n*100+.00001);return Math.floor(c/6000)+':'+String(Math.floor(c/100)%60).padStart(2,'0')+'.'+String(c%100).padStart(2,'0');};
 let jumpTap=false;
-let view=0, replayTime=null, replayFromFinish=false, wasAir=false, compression=0, tuck=0, roll=0, steer=0, wheel=0, crank=0, landing=0, displayedClip=null;
+let view=helmetViewIndex, replayTime=null, replayFromFinish=false, wasAir=false, compression=0, tuck=0, roll=0, steer=0, wheel=0, crank=0, landing=0, displayedClip=null;
 const chase=makeChase();
 let gazePitch=0,eyeHeight=0;
 let settledSpin=0,flipCam=false;
 const tape=new JumpTape(), desired=newV(0,0,0), target=newV(0,0,0), origin=newV(0,0,0);
-if(!shared)try{const index=viewNames.indexOf(localStorage.getItem('curbline-view'));if(index>=0)view=index;}catch{}
-const helmetRequested=new URLSearchParams(location.search).get('view')==='helmet';
-if(helmetRequested)view=helmetViewIndex;
-function setView(i){
+// Previous releases wrote Chase even if the rider never chose a camera.
+// Preserve non-default choices and only save explicit switches from now on.
+let savedView;
+if(!shared)try{
+ const old=localStorage.getItem('curbline-view');
+ savedView=localStorage.getItem('curbline-view-choice')??(old==='Chase'?null:old);
+}catch{}
+function setView(i,remember=true){
  if(i!==view)camReady=false;
  $('game').classList.toggle('helmet',i===helmetViewIndex);
  view=i;const b=$('view');b.textContent=viewLabel(switchView(i));b.setAttribute('aria-label','Switch to '+b.textContent);$('first').checked=i===helmetViewIndex;
- if(!benchmark&&!shared)try{localStorage.setItem('curbline-view',viewNames[i]);}catch{}
+ if(remember&&!benchmark&&!shared)try{localStorage.setItem('curbline-view-choice',viewNames[i]);}catch{}
 }
-setView(view);
+setView(startingView(new URLSearchParams(location.search).get('view'),savedView,shared),false);
 function refreshReplay(){
  if(displayedClip===tape.clip)return;
  displayedClip=tape.clip;$('replay').disabled=$('finishReplay').disabled=!displayedClip;

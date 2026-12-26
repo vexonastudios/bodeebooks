@@ -183,14 +183,14 @@ function layHazards(c,root,b){
      strip(root,c,h.s-h.l/2,h.s+h.l/2,h.x,h.w,.025,0x347d69,0x369683);
      for(let d=-h.l/2+.75;d<h.l/2;d+=1.03)for(const side of [-1,1]){
        const q=pointAt(c,h.s+d,h.x+side*.365);
-       b.add('box',0xb0ffe2,q.x,q.y+.048,q.z,.11,.044,.83,q.a+(c.wild?-1:1)*side*.84,true);
+       b.add('box',0xb0ffe2,q.x,q.y+.048,q.z,.11,.044,.83,q.a+(c.wild||c.downhill?-1:1)*side*.84,true);
      }
    }else if(h.type==='detour'){
      strip(root,c,h.s-h.l/2,h.s+h.l/2,h.x,h.w,.030,0x438869,0x55977b);
      for(let d=-h.l/2+1;d<h.l/2;d+=2.15){
        for(const x of [-.31,.31]){
          const q=pointAt(c,h.s+d,h.x+x);
-         b.add('box',0xc1efd2,q.x,q.y+.053,q.z,.13,.037,.74,q.a+(c.wild?-1:1)*Math.sign(x)*.86,true);
+         b.add('box',0xc1efd2,q.x,q.y+.053,q.z,.13,.037,.74,q.a+(c.wild||c.downhill?-1:1)*Math.sign(x)*.86,true);
        }
      }
    }else if(h.type==='mud'){
@@ -252,7 +252,7 @@ function layHazards(c,root,b){
      box(g,0xe8aa65,0,.65,0,h.w+.035,.34,h.l*.88);
      if(c.id==='magma'){
        for(let i=-2;i<=2;i++)object(g,'rock',i%2?0xff5c19:0x522a35,i*.415,.89,.1,.37,.31,.73);
-     }else if(c.id==='paseo'){
+     }else if(c.id==='paseo'||c.downhill){
        for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++)
          object(g,'ball',[0x93bf36,0xf05029,0xffb923][j+1],i*h.w*.129,.99,j*h.l*.24,.17,.16,.17);
      }else box(g,0xb65b47,0,.99,.12,h.w*.67,.14,h.l*.58);
@@ -274,7 +274,7 @@ export function buildTrack(c){
    if(c.downhill)buildPort(c,root,b,signs,rnd);
    else buildWild(c,root,b,signs,strip,rnd);
    landMark(c,root,0,'START',th.mark,true);
-   c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT 0'+(i+1),th.mark,false));
+   c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT '+String(i+1).padStart(2,'0'),th.mark,false));
    landMark(c,root,c.length,'FINISH',th.mark,true);
    return finishTrack(c,root,b,signs,facades);
  }
@@ -494,7 +494,7 @@ export function buildTrack(c){
  const welcome=pointAt(c,11,-h-1.8), signRoot=new T.Group();
  signRoot.position.set(welcome.x,welcome.y,welcome.z);signRoot.rotation.y=welcome.a;root.add(signRoot);
  box(signRoot,0x273b36,0,1.15,0,.14,2.8,.16);sign(signRoot,c.title.toUpperCase(),{y:2.35,z:-.12,width:3.5,ink:'#c9ff72'});
- c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT 0'+(i+1),c.theme==='yard'?0xffc092:0x8be6e5,false));
+ c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT '+String(i+1).padStart(2,'0'),c.theme==='yard'?0xffc092:0x8be6e5,false));
  landMark(c,root,c.length,'FINISH',0xc9ff72,true);
  if(c.theme==='harbor'){
    for(let s=c.length-24;s<c.length+1;s+=2.2){
