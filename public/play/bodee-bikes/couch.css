@@ -46,3 +46,7 @@ header{position:absolute;inset:10px 12px auto;z-index:2;display:flex;align-items
 #winner,#times{overflow-wrap:anywhere}
 @media(max-width:520px){header>a{display:none}.keyCards div{padding:6px}header button{font-size:.78rem;padding:8px 6px}}
 @media(max-width:650px){#courseName{display:none}}
+.cameraHUD canvas{display:block;width:114px;border:1px solid #eafdcb88;border-radius:8px;margin:5px 0}
+.cameraHUD canvas[hidden]{display:none}
+.cameraHUD small{overflow:visible;white-space:normal;height:auto}
+@media(max-height:600px),(max-width:660px){.cameraHUD canvas{width:87px}}

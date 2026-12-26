@@ -3,6 +3,7 @@ import {nearby, createWalkers, walk, traffic, trafficX, moveTraffic, pavement, g
 export {groundAt, ramps, lots} from './district.js';
 import {clamp, follow} from './presentation.js';
 import {awardLine,dropLine,clearStunts,launchTricks,advanceTricks,landTricks} from './stunts.js';
+import {freeContact} from './bike-contact.js';
 const TAU=Math.PI*2;
 export function createState(){
  return {x:0,z:-69,a:0,speed:0,y:0,vy:0,air:false,timeAir:0,peak:0,spin:0,score:0,trick:'',pitch:0,crash:0,jumpWas:false,jumps:0,
@@ -45,7 +46,7 @@ function resolve(s,hit,person=false){
 // The bars extend beyond the frame. Wheel-to-wheel gaps are smaller than
 // the combined radii, even on a narrow diagonal approach.
 const probes=[[.63,.32],[.42,.42],[0,.33],[-.61,.32]];
-function collide(s){
+export function collide(s){
  // One fixed step moves the rider at most 17 cm. Recheck after a
  // correction so a second surface or a steering change can't leave a
  // wheel inside the first wall. Never reuse an already displaced probe.
@@ -64,7 +65,11 @@ function collide(s){
        hit=contact(s,p,x,z,radius);
        if(hit){person=true;break}
      }
-     if(!hit)for(let i=0;i<traffic.length;i++){
+     if(!hit&&s.streetRace)for(const o of s.streetRace){
+       hit=contact(s,o,x,z,radius);
+       if(hit)break;
+     }
+     if(!hit&&!s.streetRace)for(let i=0;i<traffic.length;i++){
        const o=traffic[i];
        if(Math.abs(z-o.z)>o.d/2+radius)continue;
        hit=contact(s,o,x,z,radius,s.cars[i].x);
@@ -135,7 +140,7 @@ function landingTime(s){
  }
  return Infinity;
 }
-function advance(s,k,d){
+function advance(s,k,d,peers){
  if(s.linkTime>0){
    if(!s.air&&!s.grind)s.linkTime-=d;
    if(s.linkTime<=0||!inPark(s))dropLine(s);
@@ -143,14 +148,16 @@ function advance(s,k,d){
  if(s.fakie)s.fakie=Math.max(0,s.fakie-d);
  balance(s,k,d);
  s.clock+=d;s.bell=Math.max(0,s.bell-d);
- moveTraffic(s,d);
- walk(s.people,s,d);
+ if(!s.streetRace){
+   moveTraffic(s,d);
+   walk(s.people,s,d);
+ }
  // Short buffer for a tap just before touchdown. Holding never repeats.
  s.buffer=k.jump&&!s.jumpWas&&!s.bail ? .105:Math.max(0,s.buffer-d);
  s.jumpWas=!!k.jump;
  const jump=s.buffer>0&&!s.air&&!s.bail;
  if(jump)s.buffer=0;
- const spec=bikes[s.bike],turn=+!!k.left-+!!k.right;
+ const spec=bikes[s.bike],turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
  const speed=s.speed;
  s.turn=follow(s.turn,turn,d,turn?17:23);
  s.braking=!!k.brake&&speed>.15&&!s.air;
@@ -180,7 +187,7 @@ function advance(s,k,d){
    const power=driving?s.drive*(10.2+2.55*s.stand)*spec.drive*stroke*(1-.35*(speed/20)**2):0;
    const drag=.33+.031*speed+.005*speed*speed+.9*s.lift;
    const brake=k.brake&&k.wheelie&&s.speed>2?4.3:k.brake?13.7+2.5*s.load-3.6*Math.abs(s.skid):0;
-   const yaw=(s.turn*(2.46-.063*speed)*spec.agility*(1-.43*s.lift)+s.skid*.92);
+   const yaw=(s.turn*(s.streetRace?2.73-.041*speed:2.46-.063*speed)*spec.agility*(1-.43*s.lift)+s.skid*.92);
    const scrub=Math.abs(yaw)*speed*(.021+.066*Math.abs(s.skid));
    // The gear limits drive. Momentum earned on a descent bleeds off
    // through drag rather than vanishing as soon as the rider sits down.
@@ -203,6 +210,7 @@ function advance(s,k,d){
  if(s.vert)returnArc(s);
  else{s.x+=Math.sin(path)*s.speed*d;s.z+=Math.cos(path)*s.speed*d;}
  const impacts=s.impacts;
+ freeContact(s,peers);
  collide(s);
  if(s.air&&s.impacts!==impacts)s.stuntHit=true;
  const g=groundAt(s.x,s.z);
@@ -233,6 +241,7 @@ function advance(s,k,d){
    s.airBase=inPark(s)?Math.min(s.y,deck):0;
    s.vy=parkLaunch?parkLaunch.vy:launch?4+s.speed*.25+old.r.h*.35+s.stand*.36+(jump?.75:0):jump?(5.3+s.speed*.055+s.stand*.34)*spec.hop:0;
    s.trick='';s.jumps++;
+   s.promenadeLaunch=launch&&old.r.promenade;
    if(parkLaunch?.vert)s.vert={pocket:parkLaunch.pocket,x:s.x,z:s.z,a:s.a,duration:2*s.vy/15-d};
    s.endAir=landingTime(s);
    launchTricks(s,15,parkLaunch?parkLaunch.base:launch?0:null);
@@ -260,6 +269,7 @@ function advance(s,k,d){
        else{
          if(park&&spins%1){s.fakie=.63;s.spinDir=Math.sign(s.spin);}
          s.lastMoves=stunt.ids;
+         if(s.promenadeLaunch)s.promenade=true;
          s.lastSpin=spins;
          awardLine(s,stunt.label||'Clean landing',p,stunt.count,'air');
        }
@@ -283,7 +293,7 @@ function advance(s,k,d){
    s.y=(s.grind||s.z>96?Math.max(g.h,(leading+rear.h)*.5):(leading+rear.h)*.5)+Math.sin(s.lift*.48+s.nose*.38)*.61;
  }
 }
-export function step(s,k,dt){
+export function step(s,k,dt,peers){
  const n=Math.ceil(dt*120);
- for(let i=0;i<n;i++)advance(s,k,dt/n);
+ for(let i=0;i<n;i++)advance(s,k,dt/n,peers);
 }

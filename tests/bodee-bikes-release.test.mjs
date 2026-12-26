@@ -36,16 +36,16 @@ test('a deployment archive without Git still rejects a stale race client or a mi
 // Exercise the actual website export without a browser, child account or network.
 for (const action of ['create', 'join', 'resume']) {
   test('managed race automatically sends ' + action + ' after the signed directory responds', async t => {
-    const js = readFileSync(join(root, bundle, 'guard-net.js')).toString('base64');
-    const { guardNet } = await import('data:text/javascript;base64,' + js);
+    // Use the exported file URL so relative imports resolve as in the browser.
+    const client = await import(new URL('../' + bundle + '/guard-net.js', import.meta.url));
     const sent = [], notices = [], frame = new EventTarget();
     frame.document = { getElementById: () => ({}) };
     frame.parent = { postMessage: msg => notices.push(msg.type) };
     const socket = { readyState: 1, send: msg => sent.push(JSON.parse(msg)), close() {} };
-    const net = guardNet('wss://fixture.invalid', { reset() {} }, () => socket, frame);
+    const net = client.guardNet('wss://fixture.invalid', { reset() {}, joined() {}, status() {} }, () => socket, frame);
     t.after(() => net.disconnect());
     assert.deepEqual(notices, ['bikes-ready']);
-    const pass = Buffer.from(JSON.stringify({ family: 'a'.repeat(32) })).toString('base64url') + '.fixture';
+    const pass = Buffer.from(JSON.stringify({ family: 'a'.repeat(32), player: 'b'.repeat(32) })).toString('base64url') + '.fixture';
     const grant = source => frame.dispatchEvent(Object.assign(new Event('message'), { source, data: { type: 'bikes-pass', pass } }));
     grant({});
     assert.equal(socket.onopen, undefined);
@@ -57,5 +57,7 @@ for (const action of ['create', 'join', 'resume']) {
     directory(action);
     directory(action);
     assert.deepEqual(sent.slice(1), [{ type: action }]);
+    socket.onmessage({ data: JSON.stringify({ type: 'joined', ticket: { seat: 1 } }) });
+    assert.match(await client.garageReady, /^family-[a-f0-9]{32}$/);
   });
 }

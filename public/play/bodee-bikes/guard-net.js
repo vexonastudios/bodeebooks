@@ -1,4 +1,6 @@
 // A managed race is entered only through the parent frame. Keep all credentials in memory.
+import {familySlot} from './garage.js';
+export let garageReady=Promise.resolve(null);
 export const managed=typeof window!=='undefined'&&window.parent!==window&&new URLSearchParams(location.search).get('guard')==='1';
 export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url,protocol)=>new WebSocket(url,protocol),frame=window){
   const byId=id=>frame.document.getElementById(id);
@@ -69,6 +71,8 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
       }else if(m.type==='invited'){
         invite.textContent='✓ Invited · waiting for family';invite.disabled=true;
       }else if(m.type==='joined'){
+        const {family,player}=JSON.parse(atob(pass.split('.')[0].replaceAll('-','+').replaceAll('_','/')));
+        garageReady=familySlot(family,player);
         entering='';tries=0;seat=m.ticket;joined(seat);status('connected','');
       }else if(m.type==='state'){
         state(m.state);

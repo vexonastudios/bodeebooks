@@ -42,7 +42,7 @@ function spray(){
  for(let i=-1;i<=1;i++)twig(253,503,-pi*.5+i*.28,133+Math.abs(i)*-10,4);
  return texture(c);
 }
-function trees(parent,rows){
+export function trees(parent,rows){
  const wood=[],foliage=[],rot=new T.Object3D(),rand=randomSequence(72);
  const stand=new T.Group();parent.add(stand);
  const bark=surface({roughness:.93},'oak'),branches=new T.CylinderGeometry(.64,1,1,6,1,true);
@@ -57,7 +57,7 @@ function trees(parent,rows){
    rot.updateMatrix();wood.push([rot.matrix.clone(),0xe8d6ba]);
  }
  for(const o of rows){
-   const {x,z}=o, right=Math.sign(x),root=new T.Vector3(x,0,z);
+   const {x,z,y=0}=o, right=o.side??Math.sign(x),root=new T.Vector3(x,y,z);
    const joint=root.clone().add(new T.Vector3(.09,2.45+rand()*.52,.06));
    const fork=root.clone().add(new T.Vector3(-right*.04,1.65,.08));
    branch(root,fork,o.w*.57);branch(fork,joint,o.w*.42);
@@ -82,9 +82,9 @@ function trees(parent,rows){
        foliage.push([rot.matrix.clone(),color]);
      }
    }
-   instances(branches,bark,wood);
-   instances(card,leaves,foliage.filter((_,i)=>i%2===0));
-   optional.push({x,z,canopy:instances(card,leaves,foliage.filter((_,i)=>i%2===1))});
+   const limbs=instances(branches,bark,wood);
+   const crown=instances(card,leaves,foliage.filter((_,i)=>i%2===0));
+   optional.push({x,z,range:o.range??(x<96?Infinity:94),limbs,crown,canopy:instances(card,leaves,foliage.filter((_,i)=>i%2===1))});
    foliage.length=wood.length=0;
  }
  function instances(geo,material,items){
@@ -96,7 +96,11 @@ function trees(parent,rows){
  return (cam,night,bake)=>{
    const eye=cam.position;
    const reach=cam.aspect<.8?32:52;
-   for(const o of optional)o.canopy.visible=bake||(eye.x-o.x)**2+(eye.z-o.z)**2<reach*reach;
+   for(const o of optional){
+     const d=(eye.x-o.x)**2+(eye.z-o.z)**2;
+     o.limbs.visible=o.crown.visible=d<o.range*o.range;
+     o.canopy.visible=o.limbs.visible&&(bake||d<reach*reach);
+   }
    leaves.color.setHex(night?0x666b92:0xffffff);
    pack(cam);
  };
@@ -348,7 +352,7 @@ export function gardenTower(parent,b,{x,z,w,d}){
 export function marketBlock(parent,solids,load=requestModel){
  const group=new T.Group();group.name="Juniper architecture";parent.add(group);
  const rows=solids.filter(o=>o.kind==='tree'&&onJuniper(o.x,o.z));
- const drawTrees=trees(group,rows);
+ const drawTrees=trees(group,[...rows,...solids.filter(o=>o.kind==='oak').map(o=>({...o,w:.42}))]);
  const cars=solids.filter(o=>o.kind==='car'&&onJuniper(o.x,o.z));
  const probe={value:null},darkness={value:0};
  group.userData.probe=probe;

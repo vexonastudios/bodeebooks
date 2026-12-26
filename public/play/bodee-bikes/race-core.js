@@ -1,3 +1,6 @@
+import {bikeContact,brace,glance} from './bike-contact.js';
+import {collide} from './physics.js';
+import {cityCourse,startCity,rideCity,scoreCity,grade} from './street-race.js';
 import {clamp, follow} from './presentation.js';
 export const RIDERS=[
  {id:'you',name:'You',number:'07',jersey:0xff7146,helmet:0xffdc67,bike:0x4ce3b6,skin:0xc68f66},
@@ -46,14 +49,42 @@ export const COURSES=[
   ob('gate',273,0,4.3,1.16,{amp:2.7,phase:1.2,rate:1.38}),
   ob('cones',309,2.5,3.3),ob('boost',345,.1,4.0,10),
   ob('ramp',373,0,8.6,10,{finale:true,rise:1.72})
- ],'Slip past sliding gates. Hop the beam or go right, then fly over the finish.')
+ ],'Slip past sliding gates. Hop the beam or go right, then fly over the finish.'),
+ map('paseo','Paseo Rush','paseo','City',12.4,[
+  line(0,0,.5),line(37,0,.5),line(78,18,1.2),line(117,12,2.6),
+  line(159,-13,.15),line(202,-18,.25),line(242,3,1),line(282,23,2.4),
+  line(325,8,.28),line(361,-14,.1),line(398,-8,1.2),line(442,16,.5),line(486,16,.5)
+ ],[
+  ob('cones',30,-2.6,3.8),ob('boost',49,2.25,2.8,8),
+  ob('barrel',69,2.55,3.8),ob('ramp',96,-1.85,4.9,9,{rise:1.42}),
+  ob('beam',105,-2.6,6.8,1,{vault:true}),ob('cart',139,0,2.3,2.2,{amp:3.75,rate:1.27,phase:2}),
+  ob('boost',162,-2.8,2.2,8),ob('cones',184,2.5,4.7),
+  ob('detour',207,-4.35,3.7,17),ob('beam',207,1.85,8.7,1,{fork:true}),
+  ob('gate',231,.1,4.35,1.1,{amp:3.2,phase:.85,rate:1.43}),
+  ob('boost',249,2.8,2.7,7),ob('ramp',267,2.75,4.3,8,{rise:1.48}),
+  ob('barrel',277,2.8,4.4),ob('cones',301,-2.6,3.5),
+  ob('cart',329,-.15,2.4,2.2,{amp:3.55,rate:1.08,phase:1.7}),
+  ob('boost',348,-3.1,2.8,8),ob('gate',369,0,3.4,1.1,{amp:3.7,rate:1.37,phase:1.21}),
+  ob('detour',391,-4.4,3.6,15),ob('beam',391,1.8,8.8,1,{fork:true}),
+  ob('ramp',420,-2.7,4.7,9),ob('cones',431,-2.7,4.7),
+  ob('barrel',450,2.6,3.2),ob('boost',464,-1.25,3.4,7),
+  ob('ramp',480,0,8,9,{rise:1.7,finale:true})
+ ],'Race the River Walk. Launch over barricades or take the open lane. Watch the fruit carts and sprint up the finish ramp.')
 ];
+export const RACES=[...COURSES,cityCourse];
+// Keep the original championship intact. A city start uses the opening
+// three league stops for its remaining heats.
+export const cupPlan=course=>{
+ const league=COURSES.filter(c=>c.id!=='paseo');
+ const i=league.indexOf(course);
+ return (i<0?[course,...league.slice(0,3)]:[...league.slice(i),...league.slice(0,i)]).map(c=>c.id);
+};
 export const DIFFICULTIES={
  rookie:{label:'Rookie',scale:.79,reaction:1.08},
  club:{label:'Club',scale:.963,reaction:.99},
  fast:{label:'Fast',scale:1.025,reaction:.94}
 };
-export function courseById(id){return COURSES.find(c=>c.id===id)??COURSES[0];}
+export function courseById(id){return RACES.find(c=>c.id===id)??COURSES[0];}
 const mix=(a,b,t)=>a+(b-a)*t;
 function loc(c,s){
  const points=c.lines;
@@ -96,7 +127,10 @@ function newRider(i){
 }
 export function makeRace(course=COURSES[0],level='club'){
  const state={course,level:Object.hasOwn(DIFFICULTIES,level)?level:'club',clock:-3,phase:'staging',riders:RIDERS.map((_,i)=>newRider(i)),doneAt:null};
- for(const r of state.riders)r.y=surfaceY(course,r.s,r.l);
+ for(const r of state.riders){
+   if(course.street)startCity(r,[0,-1.55,1.55,3.1][r.index]);
+   else r.y=surfaceY(course,r.s,r.l);
+ }
  return state;
 }
 export function positions(state){
@@ -148,7 +182,7 @@ function steerBot(state,r){
  if(state.level==='rookie'&&curvature>.42&&r.speed>13.5)brake=true;
  return {go:true,turn,jump,brake};
 }
-function tickRider(state,r,k,d,oldT){
+function tickRider(state,r,k,d){
  const c=state.course, now=state.clock, prof=RIDERS[r.index], diff=DIFFICULTIES[state.level];
  if(r.finishTime!==null){
    r.speed=follow(r.speed,0,d,1.9);r.s=Math.min(c.length+13,r.s+r.speed*d);
@@ -162,6 +196,7 @@ function tickRider(state,r,k,d,oldT){
  }
  const stopped=r.speed<.01, prevS=r.s, prevL=r.l, prevAir=r.air;
  const turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
+ r.beforeS=prevS;
  const wantHop=!!k.jump&&!r.jumpDown;r.jumpDown=!!k.jump;
  const prevGround=surfaceY(c,prevS,prevL), slope=pointAt(c,prevS,prevL).pitch;
  const curve=pointAt(c,prevS+3).a-pointAt(c,prevS-2).a;
@@ -242,6 +277,9 @@ function tickRider(state,r,k,d,oldT){
      }
    }
  }
+}
+function scoreCourse(state,r,oldT){
+ const c=state.course,now=state.clock,prevS=r.beforeS;
  while(r.checkpoint<c.checkpoints.length&&r.s>=c.checkpoints[r.checkpoint]){
    r.splits.push(mix(oldT,now,clamp((c.checkpoints[r.checkpoint]-prevS)/Math.max(.00001,r.s-prevS),0,1)));
    r.checkpoint++;
@@ -253,6 +291,71 @@ function tickRider(state,r,k,d,oldT){
    if(!state.humans&&!r.index)state.doneAt=r.finishTime;
  }
 }
+// Only live entries have solid bikes. Never race against an empty
+// multiplayer seat, a recorded ghost or a rider already past the line.
+function body(c,r){
+ if(c.street){
+   const s=r.sim;
+   return {x:s.x,y:r.y,z:s.z,a:s.a+.22*s.skid,path:s.a-s.slip,speed:s.speed};
+ }
+ const p=pointAt(c,r.s,r.l);
+ return {...p,y:r.y,path:p.a,a:p.a+clamp(r.vl*.061,-.34,.34),speed:r.speed,vl:r.vl};
+}
+function pushBike(state,r,p,nx,nz,depth,into,closing){
+ const c=state.course;
+ const forward=nx*Math.sin(p.path)+nz*Math.cos(p.path);
+ const side=nx*Math.cos(p.path)-nz*Math.sin(p.path);
+ const impact=Math.min(Math.max(0,into),closing);
+ r.roll=brace(r.roll,side);
+ // Remove the inward component, keeping tangential motion and steering.
+ // Don't accelerate a leader into a hazard when someone rear-ends them.
+ r.speed=clamp(r.speed+impact*Math.min(0,forward),0,r.speed);
+ if(impact>2.4&&state.clock>=(r.bumpUntil??0)){
+   r.bumpUntil=state.clock+.48;
+   r.crash=Math.max(r.crash,.12);r.compression=Math.max(r.compression??0,.48);
+   r.notice='RIDER BUMP';r.noticeUntil=state.clock+.48;
+ }
+ if(c.street){
+   const s=r.sim;
+   s.bank=r.roll;
+   if(impact>0)glance(s,nx,nz);
+   s.x+=nx*depth;s.z+=nz*depth;s.speed=r.speed;
+   s.shock=Math.max(s.shock,r.compression);s.crash=Math.max(s.crash,r.crash);
+   collide(s);
+   r.x=s.x;r.z=s.z;r.y=s.y+s.z*grade;r.heading=s.a;r.speed=s.speed;
+ }else{
+   const oldL=r.l,oldS=r.s;
+   r.vl+=side*impact;
+   r.l=clamp(oldL+side*depth,-c.half+.22,c.half-.22);
+   r.s+=Math.min(0,forward)*depth/p.distanceScale;
+   const floor=surfaceY(c,r.s,r.l);
+   if(floor>r.y+.18){
+     r.l=oldL;r.s=oldS;r.vl=0;
+   }else if(!r.air)r.y=floor;
+ }
+}
+function separateRiders(state,pack){
+ const c=state.course;
+ // The simulator substeps at 120 Hz. Even oncoming bikes move less
+ // than 34 cm relative to one another per step. Iterate for clusters.
+ for(let pass=0;pass<4;pass++){
+   let touched=false;
+   for(let i=0;i<pack.length;i++)for(let j=i+1;j<pack.length;j++){
+     const a=pack[i],b=pack[j];
+     if(a.finishTime!==null||b.finishTime!==null)continue;
+     if(!c.street&&(Math.abs(a.s-b.s)>4||Math.abs(a.l-b.l)>3))continue;
+     if(c.street&&(Math.abs(a.x-b.x)>2||Math.abs(a.z-b.z)>2))continue;
+     const pa=body(c,a),pb=body(c,b),hit=bikeContact(pa,pb);
+     if(!hit)continue;
+     const {nx,nz,depth,va,vb,closing}=hit;
+     const ma=Math.max(0,va),mb=Math.max(0,vb),share=ma+mb>.01?ma/(ma+mb):.5;
+     if(share>0)pushBike(state,a,pa,nx,nz,depth*share,va,closing);
+     if(share<1)pushBike(state,b,pb,-nx,-nz,depth*(1-share),vb,closing);
+     touched=true;
+   }
+   if(!touched)break;
+ }
+}
 export function tickRace(s,input,d){
  if(s.phase==='results')return;
  if(d>1/120){const n=Math.ceil(d*120);for(let i=0;i<n;i++)tickRace(s,input,d/n);return}
@@ -262,14 +365,23 @@ export function tickRace(s,input,d){
  const dt=Math.min(d,s.clock);
  if(dt<=0)return;
  const t=Math.max(0,old);
+ const participating=s.entries?s.entries.map(i=>s.riders[i]):s.riders;
+ for(const r of participating){
+   const human=s.humans?s.humans.includes(r.index):!r.index;
+   const keys=s.humans?(input[r.index]??{brake:true,paused:true}):input;
+   if(s.course.street)rideCity(s,r,keys,dt);
+   else tickRider(s,r,human?keys:steerBot(s,r),dt);
+ }
+ separateRiders(s,participating);
+ for(const r of participating)if(r.finishTime===null){
+   if(s.course.street)scoreCity(s,r);
+   else scoreCourse(s,r,t);
+ }
  if(s.humans){
-   const participating=(s.entries??[0,1,2,3]).map(i=>s.riders[i]);
-   for(const r of participating)tickRider(s,r,s.humans.includes(r.index)?input[r.index]??{brake:true}:steerBot(s,r),dt,t);
    if(s.doneAt===null&&s.humans.every(i=>s.riders[i].finishTime!==null))s.doneAt=s.clock;
    const first=Math.min(...s.humans.map(i=>s.riders[i].finishTime??Infinity));
-   if(s.clock>=120||s.clock-first>=16||(s.doneAt!==null&&(participating.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=5)))s.phase='results';
+   if(s.clock>=(s.course.street?210:120)||s.clock-first>=(s.course.street?50:16)||(s.doneAt!==null&&(participating.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=5)))s.phase='results';
  }else{
-   for(const r of s.riders)tickRider(s,r,r.index?steerBot(s,r):input,dt,t);
    if(s.doneAt!==null&&(s.riders.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=8))s.phase='results';
  }
 }

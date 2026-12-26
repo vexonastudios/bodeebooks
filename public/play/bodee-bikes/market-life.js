@@ -19,8 +19,8 @@ export function crowd(parent,load=requestModel){
  const rigs=[];
  const keys=['linen','bucket','varsity','green','ochre','flatcap'];
  // Prioritize the two walkers near the intersection.
- for(const j of [2,4,0,3,5,1])load(keys[j],source=>{
-   const rig=pedestrian(keys[j],source);
+ for(const j of [2,4,0,3,5,1,6,7,8])load(keys[j%keys.length],source=>{
+   const rig=pedestrian(keys[j%keys.length],source);
    rig.mesh.visible=false;parent.add(rig.mesh);rigs[j]=rig;
  });
  const list=footpaths.map((_,i)=>i).filter(marketWalker);
@@ -67,9 +67,9 @@ export function crowd(parent,load=requestModel){
        if(rig)rig.mesh.visible=false;
        continue;
      }
-     const [hair,skin,shirt,trousers]=residents[j],shoe=0x332c27;
+     const [hair,skin,shirt,trousers]=residents[j%residents.length],shoe=0x332c27;
      const step=Math.sin(stride),bounce=.021*Math.cos(stride*2),hip=.873+bounce;
-     const scale=[.97,1.02,1,.95,.98,1.03][j];
+     const scale=[.97,1.02,1,.95,.98,1.03][j%residents.length];
      const height=pavement(x,z);
      shade.rotation.z=0;shade.position.set(x+.12,height+.047,z-.085);shade.scale.set(.64,.48,1);shade.updateMatrix();
      shadows.setMatrixAt(shadows.count++,shade.matrix);

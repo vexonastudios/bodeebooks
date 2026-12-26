@@ -3,6 +3,7 @@ import {marketWalker,crowd} from './market-life.js';
 import {plaster} from './mercado.js';
 import {gardenTower,marketBlock,onJuniper,buildKicker} from './juniper.js';
 import * as T from './vendor/three.module.min.js';
+import {riverWalk} from './paseo.js';
 import {lots,blocks,centers,solids,ramps,streets,avenues,roads,pavement,traffic,trafficX,crossingPhase,finds,footpaths,skyline} from './district.js';
 import {contactShadow,dockLamp,makeWater} from './race-art.js';
 import {kit,lettering,storefront,crown,packCells} from './streetscape.js';
@@ -12,17 +13,17 @@ const paints=[0x397a9c,0xdd7843,0xe7e6db,0x799d88,0x993e47,0x365171];
 // Bake building silhouettes, footings and tree shade once. Map the same atlas
 // onto the street and raised pavement to avoid a live shadow pass on mobile.
 function streetShade(parent){
- const c=document.createElement('canvas');c.width=c.height=1536;
+ const c=document.createElement('canvas');c.width=2048;c.height=1536;
  const ctx=c.getContext('2d');ctx.scale(8,8);ctx.translate(96,96);
  ctx.fillStyle='#102039';
  for(const {x,z,w,d,h,kind} of solids){
    const u=x-w/2,v=z-d/2;
-   if((kind==='shop'||kind==='clock')&&!onJuniper(x,z)){
+   if((kind==='shop'||kind==='clock'||kind==='casa'||kind==='mission'||kind==='abutment')&&!onJuniper(x,z)){
      const l=h*.44;
      ctx.globalAlpha=.32;ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(u+l,v-l*.72);
      ctx.lineTo(u+w+l,v-l*.72);ctx.lineTo(u+w+l,v+d-l*.72);ctx.lineTo(u+w,v+d);ctx.lineTo(u,v+d);ctx.fill();
    }
-   if(kind==='tree'&&!onJuniper(x,z)){
+   if((kind==='tree'||kind==='oak')&&!onJuniper(x,z)){
      ctx.globalAlpha=.24;
      for(let n=0;n<13;n++){
        ctx.beginPath();ctx.arc(x+1.5+Math.cos(n*2.4)*1.4,z-1+Math.sin(n*2.4)*1.3,.8,0,PI*2);ctx.fill();
@@ -36,10 +37,12 @@ function streetShade(parent){
  function patch(x,z,w,h){
    const k=p.length/3;
    for(const [dx,dz] of [[-1,-1],[-1,1],[1,1],[1,-1]]){
-     const a=x+dx*w/2,b=z+dz*w/2;p.push(a,h,b);u.push(a/192+.5,b/192+.5);
+     const a=x+dx*w/2,b=z+dz*w/2;p.push(a,h,b);u.push((a+96)/256,b/192+.5);
    }
    id.push(k,k+1,k+2,k,k+2,k+3);
  }
+ patch(137.5,0,41,.038);
+ for(const z of streets)patch(106.5,z,21,.029);
  patch(0,0,192,.028);for(const b of blocks)if(!b.court)patch(b.x,b.z,35,.146);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
  geo.setAttribute('uv',new T.Float32BufferAttribute(u,2));geo.setIndex(id);
@@ -78,7 +81,7 @@ function walker(parent,i){
    legs[0].rotation.x=Math.sin(stride+i)*.49;legs[1].rotation.x=-legs[0].rotation.x;
  };
 }
-export function buildCity(scene,loadModel){
+export function buildCity(scene,loadModel,closed=false){
  const district=new T.Group(),life=new T.Group(),lamps=new T.Group();
  district.name='Static streets';scene.add(district,life);district.add(lamps);
  const {add:b,flush}=kit(district,true),signs=lettering(district),label=signs.add;
@@ -265,9 +268,17 @@ export function buildCity(scene,loadModel){
    }
    strip(0,v-.09,.05,r.w,.19,cream);
  }
- flush();signs.flush();market.flush();
+ flush();
+ const riverStart=district.children.length,riverKit=kit(district,true);
+ riverWalk(riverKit.add,label,solids);riverKit.flush();
+ const quayCells=district.children.slice(riverStart).map(mesh=>{
+   mesh.computeBoundingBox();return {mesh,bounds:mesh.boundingBox};
+ });
+ const river=new T.Mesh(new T.PlaneGeometry(21,192),makeWater(0x218a85,false));
+ river.rotation.x=-PI/2;river.position.set(106.5,-.86,0);river.renderOrder=40;scene.add(river);
+ signs.flush();market.flush();
  const shade=streetShade(district),pack=packCells(district);
- const cars=traffic.map((o,i)=>{
+ const cars=closed?[]:traffic.map((o,i)=>{
    const g=new T.Group(),shell=new T.Group(),k=kit(shell),slot={g,shell};
    life.add(g);g.add(shell);car(k.add,0,0,PI/2*o.s,i+1);k.flush();
    const key=o.market?'suv':i===0?'suv':'sedan';
@@ -277,8 +288,8 @@ export function buildCity(scene,loadModel){
    });
    const sh=contactShadow();sh.scale.set(3.45,1.74,1);sh.position.y=.042;g.add(sh);return slot;
  });
- const people=footpaths.map((_,i)=>marketWalker(i)?null:walker(life,i)),walkMarket=crowd(life,loadModel);
- const stars=finds.map(p=>{
+ const people=closed?[]:footpaths.map((_,i)=>marketWalker(i)?null:walker(life,i)),walkMarket=closed?null:crowd(life,loadModel);
+ const stars=closed?[]:finds.map(p=>{
    const g=new T.Group();life.add(g);g.position.set(p.x,1.2,p.z);
    const ring=new T.Mesh(new T.TorusGeometry(.58,.046,6,24),new T.MeshBasicMaterial({color:0xffc24c}));
    const shape=new T.Shape();for(let i=0;i<10;i++){const r=i%2?.18:.43;shape[i?'lineTo':'moveTo'](Math.sin(i*PI/5)*r,Math.cos(i*PI/5)*r)}
@@ -314,10 +325,13 @@ export function buildCity(scene,loadModel){
    }
    // Leave headroom along the time trial's outer edges.
    district.scale.y=roof?.71:1;
+   for(const {mesh,bounds} of quayCells)mesh.visible=eye.x>1&&bounds.distanceToPoint(eye)<94;
+   river.visible=eye.x>1;
    pack(cam);
    if(bake)return;
    life.visible=!roof;lamps.visible=night||dusk;shade.opacity=night?.56:1;
    if(roof)return;
+   if(closed){signalPhase(0);return}
    const t=state.clock;
    signalPhase(crossingPhase(state.cars?.[cars.length-1]?.time??t));
    cars.forEach(({g,model,geometry},i)=>{

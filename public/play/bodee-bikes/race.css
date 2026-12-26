@@ -137,3 +137,36 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
 #startRide[hidden]{display:none}
 #rideWorld{position:fixed;inset:0;border:0;width:100%;height:100%;background:#102631;z-index:200}
 #rideNotice{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:#102631ef;color:#fff9db;text-align:center;padding:1em;z-index:201;border-radius:14px}
+@media(min-width:910px){.courseList{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(min-width:540px) and (max-width:909px){.courseList{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:539px){.courseList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.course[data-track=rally]:not([aria-pressed=true]){border-color:#ffa767;color:#ffdaaa}
+@media(max-width:680px){
+ .launch{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .launch p{grid-column:1/-1;font-size:.85rem;line-height:1.34}
+ .launch button{height:100%;padding:8px}
+ .launch button:only-of-type,.launch:has(#familyOpen[hidden]) #run{grid-column:1/-1}
+}
+#routeMap{position:absolute;top:92px;left:18px;width:clamp(172px,16vw,228px);border-radius:12px;border:2px solid #d0ffdc80;pointer-events:none;box-shadow:0 3px 12px #00192966}
+#routeMap:not([hidden])~#hint{top:15%;background:#09252df5;color:#efffc7;border:1px solid #c0fa8770;font-size:1rem}
+#routeMap:not([hidden])~#hint.jumpNow{background:#c9ff72;color:#143535}
+@media(max-width:760px),(max-height:550px){
+ #routeMap{top:auto;bottom:104px;left:10px;width:134px}
+ #routeMap:not([hidden])~#hint{font-size:.82rem;top:27%}
+}
+@media(max-height:480px){#routeMap{width:105px;bottom:80px}#routeMap:not([hidden])~#hint{top:18%}}
+/* Keep navigation clear of the lap strip in both camera layouts. */
+@media(min-width:761px) and (min-height:551px){
+ #game.helmetCam #routeMap{top:203px}
+}
+@media(max-width:760px) and (min-height:551px){
+ #game:not(.helmetCam) #routeMap{bottom:184px}
+ #game:not(.helmetCam) #routeMap:not([hidden])~#progressPanel{bottom:max(76px,env(safe-area-inset-bottom))}
+}
+@media(max-height:550px){
+ #routeMap:not([hidden])~#hint{top:26%;max-width:45vw;font-size:12px}
+ #game #routeMap:not([hidden])~#progressPanel{top:60px;bottom:auto;left:10px;transform:none;width:min(182px,35vw)}
+}
+@media(max-width:760px),(max-height:550px){
+ #routeMap:not([hidden])~#callout:not(.burst){top:36%;font-size:clamp(16px,4vw,23px)}
+}

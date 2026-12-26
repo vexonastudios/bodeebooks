@@ -17,9 +17,20 @@ export function drawPark(ctx){
 }
 import {blocks,pavilion,onMap,ramps,docks,places} from './district.js';
 
+import {solids} from './district.js';
+export function drawRiver(ctx){
+ ctx.fillStyle='#0d8285';ctx.fillRect(-17,4,21,192);
+ ctx.fillStyle='#d2aa74';ctx.fillRect(-58,14,41,172);
+ ctx.fillStyle='#a05342';ctx.fillRect(-29,14,10,172);
+ for(const z of [-51,0,51])ctx.fillRect(-29,94-z,33,12);
+ ctx.fillStyle='#503943';
+ for(const o of solids)if(o.kind==='casa'||o.kind==='mission'){
+   ctx.fillRect(100-o.x-o.w/2,100-o.z-o.d/2,o.w,o.d);
+ }
+}
 export function drawPlan(ctx,state){
- ctx.setTransform(1.76,0,0,1.76,104,179);ctx.fillStyle='#164858';ctx.fillRect(-60,-102,320,320);
- drawPark(ctx);
+ ctx.setTransform(1.68,0,0,1.68,145,176);ctx.fillStyle='#164858';ctx.fillRect(-90,-110,350,350);
+ drawPark(ctx);drawRiver(ctx);
  ctx.fillStyle='#526570';ctx.fillRect(4,4,192,192);
  for(const block of blocks){
    const {x,y}=onMap(block.x,block.z);

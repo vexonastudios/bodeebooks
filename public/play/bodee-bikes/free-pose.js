@@ -1,13 +1,13 @@
 // Only these numeric animation channels cross a family room. No identities,
 // messages, earned points or physics inputs come from a free-ride packet.
 const channels=[
- ['x',-103,103],['y',-1,35],['z',-103,198],['a',-3.15,3.15],
+ ['x',-103,160],['y',-1,35],['z',-103,198],['a',-3.15,3.15],
  ['speed',0,23],['pitch',-2,2],['roll',-2,2],['steer',-2,2],
  ['crank',-3.15,3.15],['wheel',-3.15,3.15],['stand'],['tuck'],['compression'],
  ['load',-1,1],['lift'],['nose'],['sway',-.1,.1],['fall',-1,1],
  ['airSpin',-3.15,3.15],['flip',-3.15,3.15],['barTurn',-3.15,3.15],
  ['whip',-3.15,3.15],['release'],['noHands'],['kickOut'],['superman'],
- ['feet'],['tabletop'],['curl'],['bike',0,2,1],['move',0,8,1],['rest',0,2,1]
+ ['feet'],['tabletop'],['curl'],['bike',0,2,1],['move',0,8,1],['rest',0,2,1],['look',0,4095,1]
 ];
 const angles=new Set(['a','crank','wheel','airSpin','flip','barTurn','whip']);
 export const moves=['','back','front','bars','hands','whip','superman','feet','table'];
@@ -19,12 +19,12 @@ export function encodePose(p){
  });
 }
 export function validPose(v){
- return Array.isArray(v)&&v.length===channels.length&&channels.every(([,min=0,max=1,scale=1000],i)=>
+ return Array.isArray(v)&&(v.length===channels.length||v.length===channels.length-1)&&channels.slice(0,v.length).every(([,min=0,max=1,scale=1000],i)=>
    Number.isSafeInteger(v[i])&&v[i]>=min*scale&&v[i]<=max*scale);
 }
 export function decodePose(v){
  const p={};
- channels.forEach(([name,,,scale=1000],i)=>{p[name]=v[i]/scale});
+ channels.forEach(([name,,,scale=1000],i)=>{p[name]=(v[i]??0)/scale});
  return p;
 }
 // Render one update behind to hide packet jitter. Never extrapolate a

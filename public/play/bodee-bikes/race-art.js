@@ -68,6 +68,39 @@ function gradients() {
   return shades;
 }
 const plane = new T.PlaneGeometry(2,2);
+// Bake the soft body shadow and both tyre patches into one small map.
+// The plane has local +Y pointing to the rear, so +Z is toward the top.
+let bikeShade;
+function bikeFootprint(){
+  if(bikeShade)return bikeShade;
+  const c=document.createElement('canvas');c.width=128;c.height=256;
+  const ctx=c.getContext('2d');
+  function spot(x,z,w,h,alpha){
+    ctx.save();ctx.translate(64+x*100,128-z*100);ctx.scale(w*100,h*100);
+    const g=ctx.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,'rgba(9,11,17,'+alpha+')');
+    g.addColorStop(.5,'rgba(9,11,17,'+alpha*.49+')');
+    g.addColorStop(1,'rgba(9,11,17,0)');
+    ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  }
+  spot(-.066,-.09,.562,1.16,.59);
+  spot(0,0,.28,.94,.38);
+  for(const z of [-.61,.63]){
+    spot(0,z,.155,.395,.65);
+    spot(0,z,.068,.186,.98);
+  }
+  bikeShade=new T.CanvasTexture(c);bikeShade.colorSpace=colorspace;
+  return bikeShade;
+}
+export function placeBikeShadow(mesh,p,ground,heading,pitch,height=p.y){
+  const rise=Math.max(0,height-ground);
+  const settled=rise<.08;
+  mesh.material.map=settled?bikeFootprint():gradients().contact;
+  mesh.material.opacity=Math.max(.12,.84-rise*.24);
+  mesh.position.set(p.x-rise*.24,ground+.034,p.z-rise*.33);
+  mesh.rotation.set(-Math.PI/2-(settled?pitch:0),heading,0,'YXZ');
+  mesh.scale.set(.64+rise*.21,1.28+rise*.22,1);
+}
 export function contactShadow() {
   const mesh=new T.Mesh(plane,new T.MeshBasicMaterial({
     map:gradients().contact, transparent:true, depthWrite:false, polygonOffset:true,polygonOffsetFactor:-2
@@ -140,7 +173,7 @@ export function makeSky() {
 export function courseLighting(scene, sky, fill, sun, name, theme) {
   const night=name==='harbor', sunCoords=night?[-30,43,64]:[-34,30,71];
   sky.material.uniforms.base.value.setHex(theme.sky);
-  sky.material.uniforms.top.value.setHex({canal:0x567890,yard:0x68798c,pines:0x6b98ad,harbor:0x101725}[name]);
+  sky.material.uniforms.top.value.setHex({paseo:0x5896b0,canal:0x567890,yard:0x68798c,pines:0x6b98ad,harbor:0x101725}[name]);
   sky.material.uniforms.night.value=Number(night);
   scene.fog=new T.FogExp2(theme.fog,name==='pines'?.0103:night?.0076:.0068);
   fill.color.setHex(night?0x95b4df:0xb9cddd);

@@ -32,7 +32,10 @@ b5166c818f8ff83b9165964fb76976bc16e8c33262f8869715dd2885e0f27e7e
 
 North Pier rider · Original Bodee Bikes artwork
 The Pier team racing kit, goggle lens, full-face helmet, guards and shoes
-were made for this game with Blender 4.5. The editable source is
+were made for this game in Blender 4.5 and refitted for adult proportions
+in Blender 5.2.1. The editable source is
 art/North-Pier-Rider.blend. tools/build-rider.py exports pier-rider.bin.
 The in-game team colours and printed numbers are added in Three.js.
+The BMX frame, wheels, drivetrain, pegs and saddle are original procedural
+geometry in bmx-model.mjs. The cockpit hardware is in cockpit.mjs.
 No external model, trademark or reference-game assets are included in this kit.
