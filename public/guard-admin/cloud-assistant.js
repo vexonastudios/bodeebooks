@@ -241,6 +241,7 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
   const phoneLayout = () => document.body.classList.contains('cloud-mobile') || window.matchMedia('(max-width: 900px), (pointer: coarse) and (max-width: 1180px)').matches;
   let welcome = null, busy = false, generation = 0, topicId = null, retry = null, controller = null;
   let history = [], returnFocus = null, clarification = null;
+  let linkFocusFrame = null;
   const voice = setupAssistantDictation({
     input, form: byId('parent-assistant-form'), send: byId('parent-assistant-send'), help,
   });
@@ -421,7 +422,8 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
         const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Open '+label;
         button.addEventListener('click', () => {
           close(); navigate(source.tab);
-          requestAnimationFrame(() => {
+          linkFocusFrame = requestAnimationFrame(() => {
+            linkFocusFrame = null;
             // A fixed, read-only shortcut: never accept model selectors or setting values.
             const search = source.id === 'workflow-learning-video-access' && source.tab === 'daily-plan' ? target.querySelector('input[type="search"]') : null;
             if (search) { search.value = 'Learning Videos'; search.dispatchEvent(new Event('input', {bubbles:true})); search.focus({preventScroll:true}); search.scrollIntoView({block:'center'}); }
@@ -594,6 +596,11 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
   }
   launcher.hidden = false; ai.disabled = true;
   launcher.addEventListener('click', () => {
+    // A previous guide link may still be waiting for its destination to render.
+    if (linkFocusFrame !== null) {
+      cancelAnimationFrame(linkFocusFrame);
+      linkFocusFrame = null;
+    }
     returnFocus = launcher;
     drawer.inert = false; drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
     background.inert = true; launcher.setAttribute('aria-expanded', 'true'); byId('parent-assistant-backdrop').hidden = false;
