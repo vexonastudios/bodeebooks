@@ -68,6 +68,151 @@ function assistantReplyModel(text, {sources=[],mode=''} = {}) {
   return {area,blocks,state};
 }
 
+// Browser dictation only edits the draft. Never attach audio or submit a result.
+function setupAssistantDictation({ input, form, send, help }) {
+  const mic = document.createElement('button');
+  mic.id = 'parent-assistant-mic';
+  mic.type = 'button';
+  mic.setAttribute('aria-controls', input.id);
+  mic.innerHTML = '<i data-lucide="mic" aria-hidden="true"></i><i data-lucide="square" aria-hidden="true"></i>';
+  send.before(mic);
+
+  const bar = document.createElement('div');
+  bar.className = 'assistant-dictation';
+  const status = document.createElement('span');
+  status.setAttribute('role', 'status');
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.textContent = 'Cancel';
+  bar.append(status, cancel);
+  form.before(bar);
+  const privacy = document.createElement('p');
+  privacy.className = 'assistant-dictation-privacy';
+  privacy.textContent = 'Dictation uses your browser’s speech service, which may process audio online. BodeeGuard only receives the text you send.';
+  help.append(privacy);
+
+  let active = null;
+  function display(message = '') {
+    const label = active ? 'Stop dictation' : 'Dictate a question';
+    mic.title = label;
+    mic.setAttribute('aria-label', label);
+    mic.setAttribute('aria-pressed', String(Boolean(active)));
+    bar.hidden = !message;
+    cancel.hidden = !active;
+    status.textContent = message;
+  }
+  display();
+
+  function finish(session, message, discard = false) {
+    if (session !== active) return;
+    active = null;
+    clearTimeout(session.timer);
+    if (discard || !session.heard) {
+      input.value = session.draft;
+      input.setSelectionRange(session.start, session.end);
+    }
+    input.readOnly = false;
+    send.disabled = false;
+    mic.disabled = false;
+    display(message);
+  }
+  function abort(message = '', discard = true) {
+    const session = active;
+    if (!session) { display(message); return; }
+    // Invalidate first. Some browsers emit errors and late results after abort.
+    finish(session, message, discard);
+    try { session.recognition.abort(); } catch { /* Already ended. */ }
+  }
+  function stop() {
+    const session = active;
+    if (!session || session.stopping) return;
+    session.stopping = true;
+    mic.disabled = true;
+    display('Finishing dictation…');
+    clearTimeout(session.timer);
+    session.timer = setTimeout(() => abort('Dictation stopped. Check the text before sending.', false), 4000);
+    try { session.recognition.stop(); }
+    catch { abort('Dictation stopped. Check the text before sending.', false); }
+  }
+
+  function start() {
+    if (input.readOnly || send.disabled) return;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const fallback = 'Use the microphone on your keyboard or your device’s dictation tool.';
+    if (!Recognition) {
+      input.focus({ preventScroll: true });
+      display(fallback);
+      return;
+    }
+    const draft = input.value;
+    const start = input.selectionStart, end = input.selectionEnd;
+    const left = draft.slice(0, start), right = draft.slice(end);
+    const room = input.maxLength - left.length - right.length;
+    if (room <= 0) { display('Shorten your question before dictating more.'); return; }
+
+    try {
+      const recognition = new Recognition();
+      const session = { recognition, draft, start, end };
+      active = session;
+      input.readOnly = true;
+      send.disabled = true;
+      display('Starting microphone…');
+      recognition.lang = navigator.language || 'en-US';
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.onstart = () => {
+        if (active === session && !session.stopping) display('Listening… Tap stop when you’re done.');
+      };
+      recognition.onresult = event => {
+        if (active !== session) return;
+        // An interim phrase can be revised. Rebuild from the original selection
+        // each time so repeated partial results never duplicate earlier words.
+        const words = Array.from(event.results, result => result[0].transcript.trim()).filter(Boolean).join(' ');
+        if (!words) return;
+        const before = /\S$/.test(left) && !/^[.,!?)]/.test(words) ? ' ' : '';
+        const after = /^[^\s.,!?)]/.test(right) ? ' ' : '';
+        const insert = before + words + after;
+        session.heard = true;
+        session.clipped = insert.length > room;
+        const text = insert.slice(0, room).replace(/[\uD800-\uDBFF]$/, '');
+        input.value = left + text + right;
+        input.setSelectionRange(start + text.length, start + text.length);
+        input.scrollTop = input.scrollHeight;
+        if (session.clipped) stop();
+      };
+      recognition.onerror = event => {
+        if (active !== session) return;
+        const errors = {
+          'not-allowed': 'Allow microphone access in your browser, then try again.',
+          'service-not-allowed': fallback,
+          'audio-capture': 'Check your microphone and close any other app using it.',
+          'no-speech': 'No speech detected. Tap the microphone to try again.',
+          network: 'Dictation lost its connection. Check your connection and try again.',
+        };
+        finish(session, errors[event.error] || fallback);
+      };
+      recognition.onend = () => {
+        if (active !== session) return;
+        finish(session, session.clipped ? 'Question limit reached. Check the last words before sending.'
+          : session.heard ? 'Review your question, then tap Send.' : 'No speech detected. Tap the microphone to try again.');
+      };
+      session.timer = setTimeout(stop, 60000);
+      recognition.start();
+    } catch {
+      abort(fallback);
+    }
+  }
+  mic.addEventListener('click', () => active ? stop() : start());
+  cancel.addEventListener('click', () => { abort(); mic.focus(); });
+  input.addEventListener('input', () => { if (!active) display(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && active) abort(); });
+  return {
+    get active() { return Boolean(active); },
+    cancel: () => abort(),
+    setBusy(busy) { mic.disabled = busy; if (busy) display(); },
+  };
+}
+
 // The cloud adapter reuses the desktop presentation, not its LAN endpoints,
 // settings, mutations or credentials. Conversation text lives only in this tab.
 export function setupCloudAssistant({ endpoint, navigate, onChange }) {
@@ -96,6 +241,13 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
   const phoneLayout = () => document.body.classList.contains('cloud-mobile') || window.matchMedia('(max-width: 900px), (pointer: coarse) and (max-width: 1180px)').matches;
   let welcome = null, busy = false, generation = 0, topicId = null, retry = null, controller = null;
   let history = [], returnFocus = null, clarification = null;
+  const voice = setupAssistantDictation({
+    input, form: byId('parent-assistant-form'), send: byId('parent-assistant-send'), help,
+  });
+  function setBusy(value) {
+    busy = value;
+    voice.setBusy(value);
+  }
   const catalogPanel=document.createElement('details');catalogPanel.className='assistant-settings-catalog';
   const catalogSummary=document.createElement('summary');catalogSummary.textContent='Browse settings manually';
   const catalogBody=document.createElement('div');catalogBody.className='assistant-settings-body';
@@ -158,13 +310,13 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
       target.addEventListener('change',filter);search.addEventListener('input',filter);fieldSelect.addEventListener('change',valueControl);
       form.append(label('Change settings for',target),search,label('Setting',fieldSelect),valueRoot,note,review,status);filter();
       form.addEventListener('submit',async event=>{
-        event.preventDefault();if(busy)return;cancelReview();busy=true;review.disabled=true;status.textContent='Checking the current value…';
+        event.preventDefault();if(busy || voice.active)return;cancelReview();setBusy(true);review.disabled=true;status.textContent='Checking the current value…';
         try {
           const response=await request('assistant-settings-review',{fieldId:fieldSelect.value,studentIds:target.value==='family'?[]:target.value==='all'?data.students.map(s=>s.id):[target.value],allChildren:target.value==='all',value:getValue()});
           if(current!==generation||version!==catalogVersion||!catalogPanel.open)return;
           const reply=message('assistant',response.message,'',response);sources(reply,response.sources);actionReview(reply,response.settingsReview,'settings');closeOptions();
         }catch(error){if(current===generation)status.textContent=error.message;}
-        finally{if(current===generation){busy=false;review.disabled=false;}}
+        finally{if(current===generation){setBusy(false);review.disabled=false;}}
       });
       const manual=element('details'),heading=element('summary','Other settings pages');manual.append(heading,element('p','These tasks use their own forms and confirmation steps.'));
       for(const item of data.manual||[]) {const row=element('div');sources(row,[{id:'manual-'+item.tab,title:item.label,tab:item.tab,navigation:{label:item.label}}]);manual.append(row);}
@@ -238,11 +390,12 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
     root.classList.toggle('assistant-quick-choices',Boolean(clarification));
     for (const text of (items || []).slice(0, clarification?51:4)) {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = text;
-      button.addEventListener('click', () => { if (!busy) { input.value = text; submit(); } }); root.append(button);
+      button.addEventListener('click', () => { if (!busy && !voice.active) { input.value = text; submit(); } }); root.append(button);
     }
     if(clarification&&root.childElementCount)root.scrollIntoView({block:'nearest'});
   }
   function close() {
+    voice.cancel();
     closeOptions();cancelReview();
     drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); drawer.inert = true;
     background.inert = false; launcher.setAttribute('aria-expanded', 'false'); byId('parent-assistant-backdrop').hidden = true;
@@ -296,10 +449,10 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
       const status = document.createElement('p'); status.className = 'assistant-music-status'; status.setAttribute('aria-live', 'polite');
       buttons.push(approve);
       approve.addEventListener('click', async () => {
-        if (busy || saved) return;
+        if (busy || voice.active || saved) return;
         const current = generation;
         if (selected !== candidate.youtubeId) { selected = candidate.youtubeId; approvalId = crypto.randomUUID(); }
-        busy = true; input.readOnly = true; byId('parent-assistant-send').disabled = true;
+        setBusy(true); input.readOnly = true; byId('parent-assistant-send').disabled = true;
         for (const button of buttons) button.disabled = true;
         status.textContent = 'Adding this song for your children…';
         try {
@@ -315,7 +468,7 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
           if (current === generation) { status.textContent = error.message; approve.textContent = 'Retry approval'; }
         } finally {
           if (current === generation) {
-            busy = false; input.readOnly = false; byId('parent-assistant-send').disabled = false;
+            setBusy(false); input.readOnly = false; byId('parent-assistant-send').disabled = false;
             for (const button of buttons) button.disabled = saved;
           }
         }
@@ -357,10 +510,10 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
     token.cancel=()=>{approve.disabled=true;cancel.disabled=true;status.textContent='Review dismissed. Ask again to prepare a new change.';};
     cancel.addEventListener('click',()=>{if(pendingReview===token)cancelReview();});
     async function confirm() {
-      if(busy || pendingReview!==token)return;
+      if(busy || voice.active || pendingReview!==token)return;
       if(Date.now()>token.expires){cancelReview();status.textContent='This review expired. Ask again to confirm current recipients and settings.';return;}
       const current=generation;
-      busy=true;approve.disabled=true;cancel.disabled=true;input.readOnly=true;byId('parent-assistant-send').disabled=true;
+      setBusy(true);approve.disabled=true;cancel.disabled=true;input.readOnly=true;byId('parent-assistant-send').disabled=true;
       status.textContent='Saving your confirmed change…';
       try {
         const result=await request(game?'assistant-game-time-approve':'assistant-settings-approve',{...approval,approved:true});
@@ -369,7 +522,7 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
         if(pendingReview===token)pendingReview=null;
         if(result.change?.changedCount>0)onChange?.(result.change.feature);
       } catch(error){if(current===generation){status.textContent=error.message;approve.textContent='Retry confirmation';}}
-      finally{if(current===generation){busy=false;input.readOnly=false;byId('parent-assistant-send').disabled=false;approve.disabled=pendingReview!==token;cancel.disabled=pendingReview!==token;}}
+      finally{if(current===generation){setBusy(false);input.readOnly=false;byId('parent-assistant-send').disabled=false;approve.disabled=pendingReview!==token;cancel.disabled=pendingReview!==token;}}
     }
     approve.addEventListener('click',confirm);token.confirm=confirm;
     actions.append(approve,cancel,status);item.append(actions);
@@ -391,14 +544,14 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
     return welcome;
   }
   async function submit() {
-    if (busy || !input.value.trim()) return;
+    if (busy || voice.active || !input.value.trim()) return;
     if (pendingReview && /^(?:yes|yes please|confirm|approve)[.!]?$/i.test(input.value.trim())) {
       input.value = '';
       await pendingReview.confirm();
       return;
     }
     cancelReview();
-    busy = true; byId('parent-assistant-send').disabled = true;
+    setBusy(true); byId('parent-assistant-send').disabled = true;
     const current = generation;
     await loadWelcome();
     if (current !== generation) return;
@@ -436,7 +589,7 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
       if (!response.notice) { input.value = ''; retry = null; }
     } catch (error) { if (current === generation) { pending.remove(); message('assistant', error.message, 'error'); } }
     finally {
-      if (current === generation) { busy = false; input.readOnly = false; byId('parent-assistant-send').disabled = false; if (drawer.classList.contains('open')) input.focus({ preventScroll: true }); }
+      if (current === generation) { setBusy(false); input.readOnly = false; byId('parent-assistant-send').disabled = false; if (drawer.classList.contains('open')) input.focus({ preventScroll: true }); }
     }
   }
   launcher.hidden = false; ai.disabled = true;
@@ -460,10 +613,11 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
   input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); submit(); } });
   const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'cloud-assistant-reset'; reset.textContent = 'Clear conversation';
   reset.addEventListener('click', () => {
-    closeOptions();cancelReview(); generation++; controller?.abort(); welcome = null; history = []; clarification = null; retry = null; topicId = null; pendingReview = null; busy = false;
+    voice.cancel();
+    closeOptions();cancelReview(); generation++; controller?.abort(); welcome = null; history = []; clarification = null; retry = null; topicId = null; pendingReview = null; setBusy(false);
     input.value = ''; input.readOnly = false; byId('parent-assistant-send').disabled = false; thread.replaceChildren(); loadWelcome();
   });
   help.append(reset);
   window.lucide?.createIcons?.();
-  window.addEventListener('pagehide', () => { cancelReview(); generation++; controller?.abort(); history = []; clarification = null; retry = null; thread.replaceChildren(); });
+  window.addEventListener('pagehide', () => { voice.cancel(); cancelReview(); generation++; controller?.abort(); history = []; clarification = null; retry = null; thread.replaceChildren(); });
 }

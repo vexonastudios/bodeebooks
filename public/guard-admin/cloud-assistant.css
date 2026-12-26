@@ -149,3 +149,27 @@
 .assistant-setting-review h4 { margin: 0 0 8px; }
 .assistant-setting-review p { margin: 4px 0; }
 .cloud-assistant-content .assistant-quick-choices button { flex: 0 1 auto; min-width: 72px; text-align: center; }
+
+/* Voice input shares the existing composer and the same review/send flow. */
+.cloud-assistant-composer #parent-assistant-mic {
+  background: #142b41; color: #8ddcff; border: 1px solid #39617e;
+}
+.cloud-assistant-composer #parent-assistant-mic svg { width: 22px; height: 22px; }
+.cloud-assistant-composer #parent-assistant-mic[aria-pressed="true"] {
+  background: #633044; border-color: #fb93ab; color: #ffd6df;
+}
+#parent-assistant-mic[aria-pressed="false"] > :last-child,
+#parent-assistant-mic[aria-pressed="true"] > :first-child { display: none; }
+#parent-assistant-mic[aria-pressed="true"] svg { fill: currentColor; }
+.assistant-dictation:not([hidden]) {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 14px 0; color: #bce6ff; font-size: 14px; line-height: 1.4;
+}
+.assistant-dictation button {
+  min-height: 44px; padding: 0 10px; border: 1px solid #425470; border-radius: 10px;
+  color: #e0ebfa; background: #16253b; font: inherit; cursor: pointer;
+}
+.assistant-dictation-privacy { margin: 4px 12px 12px; font-size: 13px; line-height: 1.5; color: #b9c9de; }
+@media (max-width: 360px) {
+  .cloud-assistant-composer .parent-assistant-form { gap: 6px; padding-inline: 10px; }
+}

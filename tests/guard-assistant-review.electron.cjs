@@ -48,7 +48,41 @@ async function run(){
  assert.equal(calls.filter(c=>c.action==='assistant-settings-catalog').length,1);
  fs.mkdirSync(path.join(root,'.tmp/assistant-review'),{recursive:true});
  await delay(150);fs.writeFileSync(path.join(root,'.tmp/assistant-review/ask-first-phone.png'),(await win.webContents.capturePage()).toPNG());
- await js('document.getElementById("parent-assistant-input").value="Give Mia 20 extra minutes of game time";document.getElementById("parent-assistant-form").requestSubmit()');await wait('document.querySelector(".assistant-confirmation")!==null');assert.equal(saves,0);
+ // Exercise real composer controls with deterministic speech events, never a live microphone.
+ const beforeSpeech=calls.length;
+ await js(`
+   window.mic=document.querySelector('#parent-assistant-mic');
+   window.draft=document.querySelector('#parent-assistant-input');
+   window.sendQuestion=document.querySelector('#parent-assistant-send');
+   void Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:class {
+     start(){window.sessionVoice=this; this.onstart();}
+     speak(words){this.onresult({results:[[{transcript:words}]]});}
+     stop(){this.stopped=true;}
+     abort(){this.aborted=true;this.onend();}
+   }});
+ `);
+ for(const width of [1200,320,390]) {
+   win.setSize(width,844);await delay(80);
+   await js('mic.click();sessionVoice.speak("Give Mia");sessionVoice.speak("Give Mia 20 extra minutes of game time")');
+   const state=await js(`({
+     overflow:draft.form.scrollWidth>draft.form.clientWidth+1 || document.querySelector('.cloud-assistant-composer').scrollWidth>draft.form.clientWidth+1,
+     icons:[...mic.querySelectorAll("svg")].filter(icon=>icon.checkVisibility()).length,
+     tap:[mic,sendQuestion].every(b=>b.offsetWidth>=44 && b.offsetHeight>=44),
+     label:mic.getAttribute("aria-label"), value:draft.value, disabled:sendQuestion.disabled
+   })`);
+   assert.deepEqual(state,{overflow:false,icons:1,tap:true,label:'Stop dictation',value:'Give Mia 20 extra minutes of game time',disabled:true});
+   await js('draft.form.requestSubmit()');
+   assert.equal(calls.length,beforeSpeech);
+   if(width!==390) {
+     await js('document.querySelector(".assistant-dictation button").click()');
+     assert.ok(await js('sessionVoice.aborted && !draft.value && !sendQuestion.disabled'));
+   }
+ }
+ await delay(100);fs.writeFileSync(path.join(root,'.tmp/assistant-review/ask-voice-phone.png'),(await win.webContents.capturePage()).toPNG());
+ await js('mic.click();sessionVoice.onend()');
+ assert.ok(await js('sessionVoice.stopped && !draft.readOnly && !sendQuestion.disabled && mic.getAttribute("aria-label")==="Dictate a question"'));
+ assert.equal(calls.length,beforeSpeech);
+ await js('sendQuestion.click()');await wait('document.querySelector(".assistant-confirmation")!==null');assert.equal(saves,0);
  for(const width of [1200,390,320]){win.setSize(width,920);await delay(70);const geometry=await js('({overflow:document.querySelector(".cloud-assistant-content").scrollWidth>document.querySelector(".cloud-assistant-content").clientWidth+1,heights:[...document.querySelectorAll(".assistant-confirmation button")].map(b=>b.getBoundingClientRect().height)})');assert.equal(geometry.overflow,false,'overflow '+width);assert.ok(geometry.heights.every(h=>h>=44));}
  await js('document.querySelector(".assistant-confirmation button").click();document.querySelector(".assistant-confirmation button").click()');await wait('document.querySelector(".assistant-confirmation").textContent.includes("Retry confirmation")');assert.equal(saves,1);assert.equal(calls.filter(c=>c.action==='assistant-game-time-approve').length,1);
  const id=calls.at(-1).requestId;await js('document.getElementById("parent-assistant-input").value="yes";document.getElementById("parent-assistant-form").requestSubmit()');await wait('document.querySelector(".assistant-confirmation").textContent.includes("already saved")');assert.equal(saves,1);assert.equal(calls.at(-1).requestId,id);assert.equal(calls.at(-1).studentId,'11111111-1111-4111-8111-111111111111');
