@@ -1,9 +1,9 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BodeeBooks website and BodeeGuard parent dashboard
 
-For the current website/BodeeGuard source, preserved historical branches and the
-explicit deployment procedure, read [source baselines](docs/source-baselines.md).
-`main` and `codex/release-310` are reconciled; pushing either is a source backup,
-while production publication uses the verified Vercel release procedure.
+Start new development from `origin/main`. Use a short-lived feature branch
+and merge verified work back into `main`. Keep private pilot code out of
+this public repository. Follow [source and deployment notes](docs/source-baselines.md)
+to compare production with development before a release.
 
 ## Getting Started
 

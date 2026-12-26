@@ -27,6 +27,7 @@ test('dashboard refuses insecure API addresses before requesting or transmitting
 test('parent workspace delegates microphone access only to its own authenticated frame',async()=>{
   let authenticated=true;
   const route=load('app/guard/dashboard/workspace/route.ts',{
+    '@/shared/guard-domain': load('shared/guard-domain.ts'),
     '@clerk/nextjs/server':{auth:async()=>({isAuthenticated:authenticated}),currentUser:async()=>({firstName:'Test parent'})},
     '../cloud-api':{cloudApi:async()=>({}),CloudApiError:class extends Error{}},
     '../generated/workspace.json':{default:{html:'<head></head><main class="main-content"></main>'}},'../generated/media.json':{default:{}},
