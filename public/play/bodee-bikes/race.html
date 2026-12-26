@@ -2,7 +2,7 @@
 <html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Race four kid riders through four original BMX courses in Bodee Bikes.">
+<meta name="description" content="Race four kid riders through six original BMX courses in Bodee Bikes.">
 <title>Bodee Bikes | BMX Race League</title>
 <link rel="stylesheet" href="race.css">
 <link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"></head><body>
@@ -16,6 +16,7 @@
  <button id="view" title="Change camera (C)" type="button">Chase</button>
  <button id="pause" title="Pause and exit options (Esc)" type="button">Pause</button>
 </nav>
+<canvas id="routeMap" hidden width="360" height="238" aria-label="City route"></canvas>
 <div id="callout" role="status"></div>
 <div id="hint" hidden></div><div id="netBanner" role="status" hidden></div>
 <aside id="progressPanel" hidden aria-label="Course progress">

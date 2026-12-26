@@ -1,5 +1,7 @@
 import {kit,lettering,storefront,packCells} from './streetscape.js';
 import * as T from './vendor/three.module.min.js';
+import {cityTrack} from './street-race-view.js';
+import {racePaseo} from './paseo.js';
 import {pointAt,hazardLane} from './race-core.js';
 import {surface,surfaceMeters,dockLamp,makeWater} from './race-art.js';
 const GEO={
@@ -8,6 +10,7 @@ const GEO={
  rock:new T.DodecahedronGeometry(1,0),ball:new T.IcosahedronGeometry(1,1)
 };
 export const THEMES={
+ paseo:{sky:0x94cbe1,fog:0xffddba,sun:0xffe0ad,fill:0xcbe2ed,land:0x928267,road:0x605b58,road2:0x635856,curb:0xf4cc92,mark:0xffdf91,label:0x76f7e5},
  canal:{sky:0xf2ab89,fog:0xf0b295,sun:0xffd49e,fill:0xc6e2de,land:0x7b8e7c,road:0x535e65,road2:0x5c6870,curb:0xb8c6b7,mark:0xffdda0,label:0x77f9dc},
  yard:{sky:0xd5a986,fog:0xd5af91,sun:0xffd4a2,fill:0xaebed6,land:0x7c7167,road:0x574f58,road2:0x685f61,curb:0xa3947b,mark:0xffdc83,label:0xffb479},
  pines:{sky:0xb3dcd9,fog:0xa9c7bf,sun:0xffe4ab,fill:0xc1d8aa,land:0x65775b,road:0x9d7552,road2:0xaa835d,curb:0x857751,mark:0xf3d49a,label:0xc7f682},
@@ -87,10 +90,10 @@ function sign(g,string,spec={}){
 }
 function landMark(c,root,s,text,color,large){
  const p=pointAt(c,s),g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
- const w=c.half+.18;
- for(const x of [-w,w]){box(g,0x213638,x,1.95,0,.30,3.9,.30);box(g,color,x,2.2,-.17,.31,.21,.04);}
+ const w=c.half+.18,top=c.id==='paseo'?(s===c.length?7:5.5):3.9;
+ for(const x of [-w,w]){box(g,0x213638,x,top/2,0,.30,top,.30);box(g,color,x,2.2,-.17,.31,.21,.04);}
  const banner=new T.Group();banner.userData.arch=s;g.add(banner);
- box(banner,color,0,3.9,0,2*w+.36,.20,.27);sign(banner,text,{y:3.9,z:-.18,width:large?7.2:4.4,ink:color===0xffc092?'#ffc092':color===0x8be6e5?'#a8f7f3':'#c9ff72'});
+ box(banner,color,0,top,0,2*w+.36,.20,.27);sign(banner,text,{y:top,z:-.18,width:large?7.2:4.4,ink:color===0xffc092?'#ffc092':color===0x8be6e5?'#a8f7f3':'#c9ff72'});
  for(let i=0;i<15;i++)for(let j=0;j<2;j++){
    if((i+j)%2===1)continue;
    box(g,large?0xf8f0d6:color,-c.half+(i+.5)*c.half*2/15,.025,(j-.5)*.47,c.half*2/15,.042,.47);
@@ -194,7 +197,10 @@ function layHazards(c,root,b){
    }else if(h.type==='cart'){
      box(g,0x59333c,0,.56,0,h.w,.77,h.l*.83);
      box(g,0xe8aa65,0,.65,0,h.w+.035,.34,h.l*.88);
-     box(g,0xb65b47,0,.99,.12,h.w*.67,.14,h.l*.58);
+     if(c.id==='paseo'){
+       for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++)
+         object(g,'ball',[0x93bf36,0xf05029,0xffb923][j+1],i*h.w*.129,.99,j*h.l*.24,.17,.16,.17);
+     }else box(g,0xb65b47,0,.99,.12,h.w*.67,.14,h.l*.58);
      for(const x of [-h.w*.45,h.w*.45])for(const z of [-h.l*.29,h.l*.29]){
        const wheel=object(g,'cyl',0x252930,x,.26,z,.25,.18,.25);wheel.rotation.z=Math.PI/2;
      }
@@ -207,6 +213,7 @@ function layHazards(c,root,b){
 }
 function nextRand(seed){let v=seed;return ()=>{v=(Math.imul(v,1664525)+1013904223)>>>0;return v/4294967296;};}
 export function buildTrack(c){
+ if(c.street)return cityTrack();
  const root=new T.Group(), signs=lettering(root),facades=[], b=batch(root), th=THEMES[c.theme], rnd=nextRand(c.id.length*373), h=c.half;
  // Keep the mouldings and projecting sills. A pane only needs its outward
  // face. Group details by building face so the far wall is never submitted.
@@ -231,7 +238,7 @@ export function buildTrack(c){
  }
  strip(root,c,-28,c.length+27,0,h*2+.52,-.02,0xb7afa3,0xd4c4b2,'concrete');
  const finish=c.theme==='pines'?'trail':c.theme==='harbor'?'concrete':'asphalt';
- const tint={canal:[0x999ea4,0xb7b3ac],yard:[0xb4a699,0xa19a9a],pines:[0xca9a6b,0xe2b990],harbor:[0x9a9aae,0xa9a4b5]}[c.theme];
+ const tint={paseo:[0x958678,0xba9477],canal:[0x999ea4,0xb7b3ac],yard:[0xb4a699,0xa19a9a],pines:[0xca9a6b,0xe2b990],harbor:[0x9a9aae,0xa9a4b5]}[c.theme];
  strip(root,c,-28,c.length+27,0,h*2,.015,...tint,finish);
  if(c.theme==='harbor'){
    for(let s=-11;s<c.length+18;s+=4.7){
@@ -259,7 +266,22 @@ export function buildTrack(c){
    }
  }
 
- for(const side of [-1,1]){
+ let drawTrees;
+ if(c.theme==='paseo'){
+   const band=(x,w,y,color,finish)=>strip(root,c,-28,c.length+27,x,w,y,color,color,finish);
+   for(const side of [-1,1])band(side*(h-.18),.13,.042,th.mark);
+   band(-16.2,20,.009,0xf3c995,'stone');
+   band(7.06,1.72,.009,0xf3c995,'stone');
+   band(26,13,.009,0xe7c799,'stone');
+   const channel=band(13.7,12.8,-.36,0x2f9588);
+   channel.material.dispose();channel.material=makeWater(0x29938b,false);
+   const start=root.children.length;
+   drawTrees=racePaseo(root,c,signs);
+   for(const mesh of root.children.slice(start)){
+     if(!mesh.isInstancedMesh)continue;
+     mesh.computeBoundingBox();mesh.userData.bank=true;
+   }
+ }else for(const side of [-1,1]){
    verge(root,c,side,th);
    strip(root,c,-28,c.length+27,side*(h+.48),.64,-.075,0xb7b6ac,0xa3a198,c.theme==='pines'?'trail':'concrete');
    strip(root,c,-20,c.length+18,side*(h-.17),.11,.044,th.mark,th.mark);
@@ -420,7 +442,7 @@ export function buildTrack(c){
    }
  }
  // Approach boards stand outside the playable lane on every course.
- const accent={pines:0xd8f17c,harbor:0x74ffe5,yard:0xffbc4e,canal:0xff904d}[c.id];
+ const accent={paseo:0xff9f25,pines:0xd8f17c,harbor:0x74ffe5,yard:0xffbc4e,canal:0xff904d}[c.id];
  // Course colours and spectators at the approach to each timing arch.
  for(const arch of [0,c.length])for(const side of [-1,1]){
    const post=pointAt(c,arch,side*(h+.18));
@@ -509,7 +531,7 @@ export function buildTrack(c){
        b.add('cyl',0xffc857,p.x+side*5,14.5,p.z,1.3,1.85,1.3,0,true);
        b.add('cone',0x95403c,p.x+side*5,16.32,p.z,2.05,2.1,2.05);
      }
-   }else{
+   }else if(c.id!=='paseo'){
      const p=pointAt(c,s,h+6.1);
      b.add('box',i%2?0xb55542:0x1c4d58,p.x,y-.39,p.z,2.31,.76,6.05,p.a);
      b.add('box',0xffe5bd,p.x,y+.43,p.z,1.75,1.12,3.2,p.a);
@@ -542,6 +564,7 @@ export function buildTrack(c){
  const banners=[];
  root.traverse(o=>{if(o.userData.arch!==undefined)banners.push(o)});
  const chunks=root.children.filter(o=>o.userData.meters!==undefined);
+ const banks=root.children.filter(m=>m.userData.bank);
  const submit=packCells(root);
  function pack(camera){
    for(const f of facades){
@@ -549,6 +572,8 @@ export function buildTrack(c){
      const visible=dx*f.nx+dz*f.nz>-.25;
      for(const mesh of f.meshes)mesh.visible=visible;
    }
+   for(const m of banks)m.visible=m.boundingBox.distanceToPoint(camera.position)<110;
+   drawTrees?.(camera,false,false);
    submit(camera);
  }
  return {root,move,banners,chunks,pack};

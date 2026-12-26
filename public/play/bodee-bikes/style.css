@@ -225,3 +225,34 @@
 #crewList .meetPeer{background:#215764;border-left:0}
 #crewList button{font-size:14px;overflow-wrap:anywhere}
 @media(max-width:520px){#backToBike{font-size:12px;white-space:normal;width:max-content}}
+#intro .rideChoices #parkPlay{grid-column:auto;grid-row:auto}
+#intro .rideChoices #garagePlay,#openGarage,#paintBike{background:#19514c;color:#b1ffdf;border-color:#3b9386}
+#places{grid-template-columns:repeat(2,1fr)}
+#places button{padding:9px;font-size:.92rem}
+#places small{font-size:.75rem;margin-top:3px}
+#studio p{margin:0 0 5px}
+#studio small{display:block;font-size:.83rem;font-weight:500;color:#bddad4;line-height:1.35}
+#studio h3 small{display:inline}
+.showroom{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.showroom svg{width:100%;background:linear-gradient(135deg,#285363,#214145);border-radius:12px;margin:12px 0 4px}
+#frames{display:grid;gap:5px}
+#frames button{padding:9px;text-align:left}
+#frames button[aria-pressed=true]{background:#c9ff72;color:#142d24}
+#tints>div{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:5px 0 9px}
+#tints button{padding:0;min-width:0;min-height:32px;background:var(--swatch);color:#102d31;border:2px solid #0c252a;border-radius:50%;aspect-ratio:1;font-size:.85rem}
+#tints button[aria-pressed=true]{box-shadow:0 0 0 2px #fff}
+#tints button[aria-disabled=true]{opacity:.57;border-style:dashed}
+#equip{background:#c9ff72;color:#142d24;width:100%;margin:3px 0 7px}
+#meter{accent-color:#c9ff72;width:100%}
+#level,#paintName{font-weight:800;color:#c9ff72}
+#badges{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:.86rem;color:#d1e2e8}
+#badges .earned{color:#c9ff72}
+@media(max-width:650px){
+ .showroom{grid-template-columns:1fr;gap:12px}
+ .showroom svg{max-height:116px}
+ #frames{grid-template-columns:repeat(3,1fr)}
+ #frames button{font-size:.78rem;padding:6px}
+ #tints button{min-height:29px}
+ #tints>div{margin:4px 0}
+ #badges{grid-template-columns:1fr}
+}

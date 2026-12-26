@@ -9,16 +9,22 @@ export const places = [
  {name:'Waterworks',x:51,z:57,a:Math.PI,caption:'Tank tower • southbound ramp'},
  {name:'Bell Street',x:-8,z:0,a:-Math.PI/2,caption:'Alley shops • east jump'},
  {name:'Freight Court',x:25.5,z:10,a:0,caption:'Pump ramps • bike dock'},
- {name:'North Pier',x:0,z:78,a:0,caption:'Marina • bike dock'},entrance
+ {name:'North Pier',x:0,z:78,a:0,caption:'Marina • bike dock'},entrance,
+ {name:'River Walk',x:124,z:-58,a:0,caption:'Sun bridge • promenade jump'},
+ {name:'Río Cycles',x:126,z:-21,a:Math.PI/2,caption:'Garage • café balconies'},
+ {name:'Mission Plaza',x:124,z:57,a:Math.PI,caption:'Bell tower • north garage'}
 ];
 export const finds = [
  {x:25.5,z:-76,name:'The baker’s star'},
  {x:-25.5,z:25.5,name:'Blue alley star'},
  {x:-36,z:-25.5,name:'Garden star'},
  {x:76,z:25.5,name:'Tank crew star'},
- {x:35,z:35,name:'Freight star'}
+ {x:35,z:35,name:'Freight star'},
+ {x:119.5,z:70,name:'Boat captain’s star'},
+ {x:150,z:-64,name:'Mission alley star'},
+ {x:106,z:0,name:'Bell bridge star'}
 ];
-export const docks=[{x:-6.9,z:-69},{x:-28,z:-38},{x:22.8,z:10},{x:-6.9,z:78}];
+export const docks=[{x:-6.9,z:-69},{x:-28,z:-38},{x:22.8,z:10},{x:-6.9,z:78},{x:130,z:-21},{x:130,z:68}];
 export const bikes=[
  {name:'Mint BMX',bike:0x3ef7bd,jersey:0xe9532d,helmet:0xffce53,number:'07',drive:1,hop:1,agility:1,max:19},
  {name:'Comet • sprint',bike:0xff5431,jersey:0x3c86db,helmet:0xfff3db,number:'22',drive:1.15,hop:.93,agility:.88,max:19.75},
@@ -33,7 +39,9 @@ export const ramps=[
  {x:-51,z:-29,w:8,l:9,h:2.3,a:0},
  {x:25.5,z:19,w:6,l:6,h:1.5,a:0},
  {x:32,z:29,w:5,l:6,h:1.25,a:Math.PI},
- {x:76,z:-51,w:5,l:7,h:1.8,a:Math.PI/2}
+ {x:76,z:-51,w:5,l:7,h:1.8,a:Math.PI/2},
+ {x:124,z:-36,w:5,l:7,h:1.65,a:0,promenade:true},
+ {x:150,z:25,w:6,l:8,h:2,a:Math.PI}
 ];
 export const blocks=[], lots=[], solids=[];
 // The garden's tiled pump house faces the first ramp.
@@ -79,11 +87,35 @@ for(const x of [17,-17,68,-68])put('bollard',x,-25.5,.24,.24,.84);
 for(const p of docks)put('dock',p.x,p.z,.68,3.2,1.36);
 export const quayEdge=96;
 for(const s of [-1,1]){
- put('rail',s*quayEdge,0,.35,2*quayEdge,1.1);
+ if(s<0)put('rail',s*quayEdge,0,.35,2*quayEdge,1.1);
  put('rail',s*51.5,quayEdge,89,.35,1.1);
 }
 put('rail',0,-quayEdge,2*quayEdge,.35,1.1);
 for(const [x,z,w,d] of fences)put('rail',x,z,w,d,4.7,{pier:true});
+// Bridge cutouts are gaps in the collision wall, not portals. The rail
+// continues along each deck, including at the two arches' abutments.
+for(const [lo,hi] of [[-96,-57],[-45,-6],[6,45],[57,96]]){
+ put('rail',96,(lo+hi)/2,.35,hi-lo,1.1);
+ const a=Math.max(-86,lo),b=Math.min(86,hi);
+ put('rail',117,(a+b)/2,.35,b-a,1.1);
+}
+for(const s of [-1,1]){
+ put('rail',137.5,s*86,41,.35,1.1);
+ for(const z of streets){
+   put('rail',106.5,z+6*s,21,.35,1.1);
+   put('abutment',106.5,z+6.73*s,3.5,1.46,7);
+ }
+}
+put('rail',158,0,.35,172,1.1);
+for(const [shop,z] of [-21,-36,-69,20,35,68].entries()){
+ put('casa',137.82,z,10.36,14,8.8+3*(shop%3),{shop,garage:z===-21||z===68});
+}
+put('mission',138,79,5,5,27);
+for(const z of [-76,-60,-40,-13,14,32,62,78]){
+ put('oak',131,z,1.6,1.6,5);
+ put('lantern',118.25,z,.32,.32,4);
+ put('oak',156,z,1.6,1.6,5);
+}
 // The quay is square. A circular skyline needs extra setback at the corners
 // or a distant tower can land across an alley inside the guard rail.
 export const skyline=[];
@@ -92,7 +124,7 @@ for(let n=0;n<64;n++){
  const x=Math.cos(a)*r,z=Math.sin(a)*r,w=12,d=14;
  if(z>90&&Math.abs(x)<47)continue;
  const scale=Math.max(1,(quayEdge+Math.max(w,d)/2+3)/Math.max(Math.abs(x),Math.abs(z)));
- skyline.push({x:x*scale,z:z*scale,w,d,h,n});
+ skyline.push({x:x*scale+(x>80&&Math.abs(z)<105?76:0),z:z*scale,w,d,h,n});
 }
 
 // Pedestrians share a simulation clock with the bike. Keep each route on
@@ -107,7 +139,10 @@ footpaths.push(
  {x:8.26,center:-61.86,phase:0,span:1.36,pace:.65},
  {x:-8.26,center:-40.1,phase:0,span:1.6,pace:.69},
  {x:-8.26,center:-61.48,phase:0,span:1.14,pace:.79},
- {x:8.26,center:-37.9,phase:0,span:3.55,pace:.35}
+ {x:8.26,center:-37.9,phase:0,span:3.55,pace:.35},
+ {x:128.44,center:-24,phase:1.6,span:7,pace:.18},
+ {x:129,center:24,phase:1.5,span:13,pace:.11},
+ {x:121,center:65,phase:1.45,span:8,pace:.16},
 );
 export function createWalkers(){
  return footpaths.map(p=>({...p,kind:'person',w:.60,d:.58,h:1.75,
@@ -193,7 +228,8 @@ export const buildings=solids.filter(o=>o.kind==='shop'||o.kind==='clock').map(o
  {...o,x:o.x+o.i*shopFront/2,z:o.z+o.j*shopFront/2,w:o.w+shopFront,d:o.d+shopFront});
 
 // The bike fits under awnings but a raised chase camera can cross them.
-const cameraWalls=[pavilion,...buildings,...lots.flatMap(b=>[
+const cameraWalls=[pavilion,...solids.filter(o=>['casa','mission','abutment'].includes(o.kind)),
+ ...solids.filter(o=>o.kind==='casa').map(o=>({x:132.33,z:o.z,w:1.34,d:14,base:2.4,h:o.h})),...buildings,...lots.flatMap(b=>[
  {x:b.x+b.i*(b.w/2+.67),z:b.z,w:1.34,d:13.46,base:2.53,h:3.14},
  {x:b.x,z:b.z+b.j*(b.d/2+.67),w:13.46,d:1.34,base:2.53,h:3.14}
 ])];
@@ -237,6 +273,7 @@ const empty=[];
 export function nearby(x,z){return cells.get(key(x,z))??empty}
 export function onMap(x,z){return {x:100-x,y:100-z}}
 export function locationName(x,z){
+ if(x>96)return x<117?'RIVER BRIDGE':x>143?'MISSION ALLEY':z>50?'MISSION PLAZA':Math.abs(z+21)<7?'RÍO CYCLES':'RIVER WALK';
  if(z>=114)return 'BMX PARK';
  if(z>96)return 'PARK BRIDGE';
  const near=n=>streets.findIndex(v=>Math.abs(v-n)<8.4);

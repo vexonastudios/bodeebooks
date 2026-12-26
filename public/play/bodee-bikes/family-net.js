@@ -88,9 +88,11 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
    const blend=(v,w,f)=>v+(w-v)*f, k=Math.min(1,t);
    const riders=b.value.riders.map((r,i)=>{
      const prev=a.value.riders[i];
+     if(r.resetCount!==prev.resetCount)return r;
      const u={...r};
+     if(r.heading!==undefined)for(const key of ['x','z','heading'])u[key]=blend(prev[key],r[key],k);
      for(const key of ['s','l','y','pitch','roll','steer','crank','wheel','tuck','compression','speed','vl']){
-       u[key]=blend(prev[key],r[key],['s','l','crank','wheel'].includes(key)&&r.finishTime===null?t:k);
+       u[key]=blend(prev[key],r[key],['crank','wheel'].includes(key)&&r.finishTime===null?t:k);
      }
      return u;
    });
@@ -101,13 +103,13 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
    queuedHop=queuedHop||hop;
    if(pending||!force&&now-sent<(online&&queuedHop?34:64))return;
    if(online){
-     online.input({seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,jump:queuedHop});
+     online.input({seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,paused:input.paused||undefined,jump:queuedHop});
      sent=now;queuedHop=false;return;
    }
    sent=now;pending=true;
    const wasHop=queuedHop;queuedHop=false;
    const gen=generation;
-   call(base('input'),'POST',{seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,jump:wasHop}).catch(()=>{
+   call(base('input'),'POST',{seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,paused:input.paused||undefined,jump:wasHop}).catch(()=>{
      if(gen===generation&&wasHop&&performance.now()-sent<170)queuedHop=true;
    }).finally(()=>{pending=false;});
  }

@@ -5,11 +5,15 @@ import {adaptiveResolution,stats,previewLimiter,rendererOptions} from './renderi
 const audio=makeSound();
 import * as T from './vendor/three.module.min.js';
 import {makeBike} from './bmx-model.js';
-import {COURSES,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,nextThreat,raceFormat,surfaceY} from './race-core.js';
+import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
+import {directions,startCity} from './street-race.js';
+import {RACES as COURSES,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,nextThreat,raceFormat,surfaceY} from './race-core.js';
 import {buildTrack,trackView,moveProps,THEMES} from './race-scenery.js';
-import {contactShadow,makeSky,courseLighting} from './race-art.js';
+import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.js';
 import {makePadSeats,padsInBrowser} from './pads.js';
 import {clamp,helmetFraming} from './presentation.js';
+import {makeChase} from './chase.js';
+const chase=[makeChase(),makeChase()];
 const $=id=>document.getElementById(id), stage=$('stage');
 const names=[bindName($('aName')),bindName($('bName'),2)];
 let labels=['Rider 1','Rider 2'];
@@ -60,7 +64,7 @@ function prepare(c){
  track=cached.get(c.id);track.root.visible=true;
  courseLighting(scene,sky,hemi,sun,c.theme,THEMES[c.theme]);
  state=makeRace(c);state.humans=[0,1];state.entries=[0,1];
- for(let i=0;i<2;i++){const r=state.riders[i];r.s=-1.1;r.l=i ? .92 : -.92;r.y=surfaceY(c,r.s,r.l);}
+ for(let i=0;i<2;i++){const r=state.riders[i];r.s=-1.1;r.l=i ? .92 : -.92;if(c.street)startCity(r,r.l);else r.y=surfaceY(c,r.s,r.l);}
  viewsReady=false;acc=0;
 }
 function begin(){
@@ -105,6 +109,11 @@ function renderUI(){
    $(key+'Place').textContent=r.finishTime!==null?raceFormat(r.finishTime):place+' / 2';
    $(key+'Speed').textContent=Math.round(r.speed*2.237)+' MPH';
    $(key+'Progress').style.width=clamp(r.s/course.length,0,1)*100+'%';
+   const map=$(key+'Map');map.hidden=!course.street;
+   if(course.street){
+     drawRoute(map,r,state.riders,state.entries);
+     $(key+'Hint').textContent=r.notice==='RIDER BUMP'&&r.noticeUntil>state.clock?r.notice:directions(r);continue;
+   }
    const threat=nextThreat(course,r,state.clock), cue=hopCue(course,r,threat,state.clock);
    $(key+'Hint').textContent=r.finishTime!==null?'FINISHED':cue?'HOP NOW':r.noticeUntil>state.clock?r.notice:r.splits.length?'Split '+r.checkpoint+' · '+raceFormat(r.splits.at(-1)):'';
  }
@@ -119,34 +128,38 @@ function results(){
 function draw(dt){
  moveProps(track,course,state.clock);
  for(let i=0;i<2;i++){
-   const r=state.riders[i], p=pointAt(course,r.s,r.l);
+   const r=state.riders[i], p=course.street?cityPoint(r):pointAt(course,r.s,r.l);
    const a=p.a+clamp(r.vl*.054,-.34,.34);
    bikes[i].model({x:p.x,y:r.y,z:p.z,a,airSpin:0,wheel:r.wheel,crank:r.crank,speed:r.speed,tuck:r.tuck,compression:r.compression??0,roll:r.roll,steer:r.steer,pitch:r.pitch});
-   const ground=surfaceY(course,r.s,r.l), altitude=Math.max(0,r.y-ground);
-   shades[i].position.set(p.x-.13-altitude*.24,ground+.049,p.z-.23-altitude*.33);
-   shades[i].rotation.set(-Math.PI/2+p.pitch,a,0,'YXZ');
-   shades[i].material.opacity=clamp(.79-altitude*.23,.12,.79);shades[i].scale.set(.68+altitude*.21,1.31+altitude*.22,1);
+   const ground=course.street?p.y:surfaceY(course,r.s,r.l);
+   placeBikeShadow(shades[i],p,ground,a,p.pitch,r.y);
  }
  gfx.setScissorTest(true);
  for(let i=0;i<2;i++){
    const x=stack?0:i===0?0:Math.floor(w/2), y=stack?(i===0?Math.floor(h/2):0):0;
    const width=stack?w:i===0?Math.floor(w/2):w-Math.floor(w/2), height=stack?(i===0?h-Math.floor(h/2):Math.floor(h/2)):h;
-   const camera=cams[i],r=state.riders[i], p=pointAt(course,r.s,r.l), isHelmet=helmet[i]&&screen!=='menu';
+   const camera=cams[i],r=state.riders[i], p=course.street?cityPoint(r):pointAt(course,r.s,r.l), isHelmet=helmet[i]&&screen!=='menu';
    camera.aspect=width/height;
    if(isHelmet){
      const c=helmetFraming(camera.aspect,p.a+clamp(r.vl*.04,-.22,.22),r.pitch,r.steer), v=bikes[i].eye(wanted[i],camera.aspect);
      camera.position.copy(v);
      sight.set(camera.position.x+c.dx*6,camera.position.y+Math.tan(c.lookDown)*6,camera.position.z+c.dz*6);
      camera.near=.065;camera.fov=c.fov;camera.lookAt(sight);
+   }else if(screen!=='menu'){
+     chase[i](camera,sight,p,r,dt,!viewsReady||switched[i],true);
+     if(course.street)clipStreetCamera(r,camera);
+     camera.lookAt(sight);
    }else{
      const v=wanted[i],back=7.25+r.speed*.08;
      v.set(p.x-Math.sin(p.a)*back,r.y+3.05,p.z-Math.cos(p.a)*back);
      if(viewsReady&&!switched[i])camera.position.lerp(v,1-Math.exp(-dt*7));else camera.position.copy(v);
-     const q=pointAt(course,r.s+4,r.l);camera.near=.18;camera.fov=66;camera.lookAt(q.x,r.y+1.15,q.z);
+     const q=course.street?{x:p.x+4*Math.sin(p.a),z:p.z+4*Math.cos(p.a)}:pointAt(course,r.s+4,r.l);
+     if(course.street)clipStreetCamera(r,camera);
+     camera.near=.18;camera.fov=66;camera.lookAt(q.x,r.y+1.15,q.z);
    }
    switched[i]=false;camera.updateProjectionMatrix();
    trackView(track,r.s);bikes[i].setHelmetView(isHelmet);
-   sky.position.copy(camera.position);gfx.setViewport(x,y,width,height);gfx.setScissor(x,y,width,height);track.pack(camera);gfx.render(scene,camera);
+   sky.position.copy(camera.position);gfx.setViewport(x,y,width,height);gfx.setScissor(x,y,width,height);track.pack(camera,r);gfx.render(scene,camera);
    bikes[i].setHelmetView(false);
  }
  viewsReady=true;gfx.setScissorTest(false);

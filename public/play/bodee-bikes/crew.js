@@ -1,10 +1,11 @@
 import * as T from './vendor/three.module.min.js';
+import {styled} from './garage.js';
 import {makeBike} from './bmx-model.js';
 import {bikes,places} from './district.js';
 import {groundAt} from './physics.js';
 import {lines,practiceLine} from './park.js';
 import {tricks} from './stunts.js';
-import {contactShadow} from './race-art.js';
+import {contactShadow,placeBikeShadow} from './race-art.js';
 import {RiderTrack,encodePose,moves,decodePose} from './free-pose.js';
 
 export const shared=window.parent!==window&&new URLSearchParams(location.search).get('crew')==='1';
@@ -67,7 +68,7 @@ export function createCrew(scene,launch,onWatch,onMeet){
    const first=!frame;frame=m;
    if(first){
      const save=m.poses[m.seat];
-     launch(m.seat,save?decodePose(save):null,m.cityTime);
+     launch(m.seat,save?decodePose(save):null,m.cityTime,m.managed?m.slot??null:'local');
      $('changeRide').textContent=m.managed?'Back to Family Game Room':'Leave family ride';
    }
    $('endRide').hidden=m.owner!==m.seat;
@@ -87,11 +88,11 @@ export function createCrew(scene,launch,onWatch,onMeet){
    }
  });
  post('crew-ready');
- function update(now,pose,bike,move,rest,replay){
+ function update(now,pose,bike,move,rest,replay,look){
    if(!frame)return;
    if(frame.connected&&!replay&&now>=nextCheck){
      nextCheck=now+75;
-     const packed=encodePose({...pose,bike,move:Math.max(0,moves.indexOf(move)),rest});
+     const packed=encodePose({...pose,bike,move:Math.max(0,moves.indexOf(move)),rest,look});
      if(!lastPose||packed.some((v,i)=>v!==lastPose[i])||now-lastSent>=1200){
        lastSent=now;lastPose=packed;post('crew-pose',{serial:frame.serial,pose:packed});
      }
@@ -123,20 +124,23 @@ export function createCrew(scene,launch,onWatch,onMeet){
        if(watched===r.id)text($('backToBike'),'Watching '+r.name+highlight+'   ·   Back to bike');
      }
      const range=centre===pose?dist:Math.hypot(centre.x-p.x,centre.z-p.z);
-     const visible=!replay&&(watched===r.id||range<68&&range>.72);
+     const visible=!replay&&(watched===r.id||range<68);
      if(r.model)r.model.bike.visible=visible;
      if(r.shadow)r.shadow.visible=visible;
      if(!visible){r.label.hidden=true;continue;}
+     if(r.look!==p.look){
+       for(const m of r.models)m?.dispose();
+       r.models=[];r.model=null;r.look=p.look;
+     }
      if(r.model!==r.models[p.bike]||!r.model){
        if(r.model)r.model.bike.visible=false;
-       r.model=r.models[p.bike]??=makeBike(group,uniform(p.bike,r.id));
-       if(!r.shadow){r.shadow=contactShadow();group.add(r.shadow);r.shadow.material=r.shadow.material.clone();}
+       r.model=r.models[p.bike]??=makeBike(group,styled(uniform(p.bike,r.id),p.look));
+       if(!r.shadow){r.shadow=contactShadow();group.add(r.shadow);}
      }
      r.model.bike.visible=true;r.model.body.visible=p.rest!==2;
      r.model.model(p);
      const h=groundAt(p.x,p.z).h;
-     r.shadow.position.set(p.x,h+.04,p.z);r.shadow.rotation.set(-Math.PI/2,p.a,0,'YXZ');
-     r.shadow.scale.set(.63,1.1,1);r.shadow.material.opacity=Math.max(.12,.7-(p.y-h)*.2);
+     placeBikeShadow(r.shadow,p,h,p.a,p.lift||p.nose?0:p.pitch);
    }
    return peers[watched]?.p;
  }
@@ -150,17 +154,28 @@ export function createCrew(scene,launch,onWatch,onMeet){
      if(!r.label.hidden)r.label.style.transform='translate('+Math.round(innerWidth*(1+v.x)/2)+'px,'+Math.round(innerHeight*(1-v.y)/2)+'px) translate(-50%,-100%)';
    }
  }
- function markers(ctx,park){
+ function markers(ctx,park,shift=0){
    ctx.save();
    for(const r of peers)if(r.p){
      const p=r.p;
-     const x=park?100-p.x:70-.7*p.x,y=park?100-p.z:70-.7*p.z;
+     const x=park?100-p.x:70+.7*(shift-p.x),y=park?100-p.z:70-.7*p.z;
      ctx.fillStyle=colours[r.id];ctx.strokeStyle='#112133';ctx.lineWidth=1.5;
      ctx.beginPath();ctx.arc(x,y,4,0,2*Math.PI);ctx.fill();ctx.stroke();
    }
    ctx.restore();
  }
- return {update,labels,markers,stop:()=>watch(-1),get watching(){return watched>=0},
+ // The simulation samples each remote at the same delayed time used
+ // for rendering. Interpolate across long display frames at 120 Hz.
+ const bodies=[];
+ function ridersAt(t){
+   bodies.length=0;
+   for(const r of peers)if(r.online){
+     const pose=r.track.sample(t);
+     if(pose)bodies.push(pose);
+   }
+   return bodies;
+ }
+ return {update,labels,markers,ridersAt,stop:()=>watch(-1),get watching(){return watched>=0},
    get paused(){return !frame?.connected||document.hidden||watched>=0},
    get seat(){return frame?.seat??0},get name(){return frame?.seats[frame.seat]?.name||''}};
 }

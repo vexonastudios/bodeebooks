@@ -1,3 +1,4 @@
+import {makeChase} from './chase.js';
 import {bindName,rememberName} from './rider-name.js';
 import {benchmark,runBenchmark} from './benchmark.js';
 import {viewLabel,switchView} from './presentation.js';
@@ -8,12 +9,15 @@ import * as T from './vendor/three.module.min.js';
 import {makePadSeats,padsInBrowser} from './pads.js';
 import {makeBike} from './bmx-model.js';
 import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming} from './presentation.js';
-import {COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,nextThreat,hazardLane,hopCue} from './race-core.js';
+import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
+import {directions,route} from './street-race.js';
+import {RACES as COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,nextThreat,hazardLane,hopCue} from './race-core.js';
 import {familyAvailable,makeFamilyNet} from './family-net.js';
-import {managed} from './guard-net.js';
+import {garage,styled} from './garage.js';
+import {managed,garageReady} from './guard-net.js';
 import {GhostTape,ghostAt,parseGhost} from './ghost.js';
 import {THEMES,buildTrack,trackView,moveProps} from './race-scenery.js';
-import {contactShadow,makeSky,courseLighting} from './race-art.js';
+import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.js';
 const $=id=>document.getElementById(id), stage=$('stage');
 const soloName=managed?()=>'':bindName($('soloName')),familyName=managed?()=>'':bindName($('riderName'));
 const familyMenu=$('familyMenu');
@@ -33,6 +37,7 @@ let assist=get('curbline-auto',touchLayout.matches?'1':'0')==='1';
 if(touchLayout.matches)$('help').textContent='Hold Pedal or turn on Auto-pedal. Use the arrows to change your line, Brake to slow down, and Hop for beams. Opponents are computer-controlled.';
 $('familyAssist').checked=$('assist').checked=assist;
 document.querySelector('input[name=level][value='+level+']').checked=true;
+const soloGarage=managed?null:garage();
 const racers=RIDERS.map(r=>({...r,color:'#'+r.jersey.toString(16).padStart(6,'0')}));
 const placeText=['','First place!','Second place','Third place','Fourth place'];
 const NS='http://www.w3.org/2000/svg';
@@ -52,7 +57,7 @@ const scene=new T.Scene(), cam=new T.PerspectiveCamera(62,1,.16,240);
 const light=new T.HemisphereLight(0xffebd6,0x425f57,2.50), sun=new T.DirectionalLight(0xffd4a1,2.25);
 sun.position.set(-35,38,-60);scene.add(light,sun);
 const sky=makeSky();scene.add(sky);
-const bikeModels=racers.map(r=>makeBike(scene,r));
+const bikeModels=racers.map((r,i)=>makeBike(scene,!i&&soloGarage?styled(r,soloGarage.look):r));
 let ghostModel;
 function prepareGhost(){
  if(ghostModel)return;
@@ -79,6 +84,7 @@ const shadows=racers.map(()=>{const s=contactShadow();scene.add(s);return s;});
 const tracks=new Map();
 let track, state=makeRace(chosen,level), screen='menu', last=0, acc=0, ui=0, camReady=false, resultReady=false, standingSig='';
 let view=new URLSearchParams(location.search).get('view')==='helmet'?helmetViewIndex:Math.max(0,viewNames.indexOf(get('curbline-race-camera','Chase')));
+const chase=makeChase();
 const target=new T.Vector3(), camPos=new T.Vector3();
 let keyState=new Set(), pointerState=new Map(), hopQueued=false;
 const padSeats=makePadSeats(1);
@@ -89,6 +95,7 @@ function clearInput(){hopQueued=false;keyState.clear();pointerState.clear();docu
 function show(name){
  if(screen!==name&&familyMenu.open)familyMenu.close();
  screen=name;
+ $('routeMap').hidden=!chosen.street||!['ride','familyRace','pause'].includes(name);
  for(const [id,condition] of Object.entries({menu:name==='menu',paused:name==='pause',result:name==='result',
   familyCreate:name==='familyCreate',familyLobby:name==='familyLobby',familyResults:name==='familyResults',
   hud:['ride','result','familyRace','familyResults'].includes(name),quick:['ride','familyRace'].includes(name),
@@ -109,20 +116,21 @@ function viewButton(){
  const el=$('view');el.textContent=viewLabel(switchView(view));$('familyFirst').checked=$('first').checked=view===helmetViewIndex;
  el.setAttribute('aria-label','Switch to '+el.textContent);
 }
-function cycle(extra=false){const old=view;view=switchView(view,extra===true);if((old===helmetViewIndex)!==(view===helmetViewIndex))camReady=false;set('curbline-race-camera',viewNames[view]);viewButton();}
+function cycle(extra=false){const old=view;view=switchView(view,extra===true);if(old!==view)camReady=false;set('curbline-race-camera',viewNames[view]);viewButton();}
 viewButton();
 function miniRoute(c){
  const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','courseVisual');
  svg.setAttribute('viewBox','0 0 160 64');svg.setAttribute('aria-hidden','true');
  const points=[];
- for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,32+p.x*.65]);}
+ if(c.street)for(const p of route)points.push([105-p.x*.64,25-p.z*.42]);
+ else for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,32+p.x*.65]);}
  const d=points.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
  const bg=document.createElementNS(NS,'rect');bg.setAttribute('width','160');bg.setAttribute('height','64');
- bg.setAttribute('fill',c.id==='yard'?'#43373a':c.id==='pines'?'#294935':c.id==='harbor'?'#283359':'#224748');svg.appendChild(bg);
- for(const [width,color] of [[12,'#102625'],[5,c.id==='yard'?'#f5bd86':c.id==='pines'?'#c9ff72':c.id==='harbor'?'#b4b2ff':'#6bffe0']]){
+ bg.setAttribute('fill',c.id==='paseo'?'#593434':c.id==='yard'?'#43373a':c.id==='pines'?'#294935':c.id==='harbor'?'#283359':'#224748');svg.appendChild(bg);
+ for(const [width,color] of [[12,'#102625'],[5,c.id==='paseo'?'#ffc170':c.id==='yard'?'#f5bd86':c.id==='pines'?'#c9ff72':c.id==='harbor'?'#b4b2ff':'#6bffe0']]){
    const path=document.createElementNS(NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-linecap','round');svg.appendChild(path);
  }
- for(const i of [0,36]){
+ for(const i of [0,points.length-1]){
    const dot=document.createElementNS(NS,'circle');dot.setAttribute('cx',points[i][0]);dot.setAttribute('cy',points[i][1]);
    dot.setAttribute('r','4');dot.setAttribute('fill','#fff5df');svg.appendChild(dot);
  }
@@ -143,7 +151,7 @@ $('records').onclick=()=>{
  $('history').showModal();
 };
 const courseButtons=COURSES.map(c=>{
- const b=document.createElement('button');b.type='button';b.className='course';
+ const b=document.createElement('button');b.type='button';b.className='course';b.dataset.track=c.id;
  b.appendChild(miniRoute(c));
  const copy=document.createElement('span');copy.className='courseCopy';
  const name=document.createElement('b');name.textContent=c.title;
@@ -153,7 +161,9 @@ const courseButtons=COURSES.map(c=>{
  b.addEventListener('click',()=>choose(c));
  return {b,c,pb};
 });
+const leagueHelp=$('help').textContent;
 function menuLabels(){
+ $('help').textContent=chosen.street?'The map stays north up. Green shows the route. Gold cuts across Freight Court. Auto-pedal leaves steering to you.':leagueHelp;
  for(const {b,c,pb} of courseButtons){
    b.setAttribute('aria-pressed',String(c.id===chosen.id));
    const best=personal(c,level);pb.textContent=best?'Best '+raceFormat(best):' ';
@@ -242,10 +252,10 @@ addEventListener('keydown',e=>{
  e.preventDefault();if(e.code==='Space'&&!e.repeat)hopQueued=true;keyState.add(e.code);
 });
 addEventListener('keyup',e=>keyState.delete(e.code));
-addEventListener('blur',()=>{clearInput();if(screen==='familyRace'){holdNetwork=true;net.send(performance.now(),{brake:true},false,true);}});
+addEventListener('blur',()=>{clearInput();if(screen==='familyRace'){holdNetwork=true;net.send(performance.now(),{brake:true,paused:true},false,true);}});
 addEventListener('focus',()=>{holdNetwork=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='ride')togglePause();
- if(screen==='familyRace'){holdNetwork=document.hidden;clearInput();if(holdNetwork)net.send(performance.now(),{brake:true},false,true);}});
+ if(screen==='familyRace'){holdNetwork=document.hidden;clearInput();if(holdNetwork)net.send(performance.now(),{brake:true,paused:true},false,true);}});
 function resize(){
  if(!gfx)return;
  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
@@ -266,6 +276,10 @@ function showFinish(){
  const winner=positions(state)[0], behind=winner.finishTime===null?0:r.finishTime-winner.finishTime;
  $('resultStats').textContent=raceFormat(r.finishTime)+' · '+(pb?'New personal best · ':'')+(r.airFinish?'Airborne finish · ':'')+(behind>0&&behind<.5?behind.toFixed(2)+' s off first · ':'')+r.clears+' clean '+(r.clears===1?'hop':'hops')+' · '+r.faults+' '+(r.faults===1?'clip':'clips');
  $('mySplits').textContent='Splits  ·  '+r.splits.map(raceFormat).join('  /  ');
+ if(soloGarage&&r.finishTime!=null){
+   const xp=soloGarage.finish(chosen.id,place);
+   if(xp)$('resultStats').textContent+=' · +'+xp+' Garage XP';
+ }
  show('result');$('again').focus({preventScroll:true});
 }
 function renderStandings(){
@@ -295,6 +309,7 @@ function renderUI(){
    dots[i].classList.toggle('player',i===(familyActive?familySeat:0));
    dots[i].style.left=clamp(x.s/chosen.length*100,0,100)+'%';
  });
+ if(chosen.street)drawRoute($('routeMap'),r,state.riders,familyActive?familyRank:null);
  $('mph').textContent=Math.round(r.speed*2.237);
  $('remaining').textContent=Math.min(chosen.length,Math.max(0,Math.ceil(chosen.length-r.s)))+' m to go';
  $('splits').textContent='Split '+r.checkpoint+' / '+chosen.checkpoints.length+(r.splits?.length?' · '+raceFormat(r.splits.at(-1)):'');
@@ -313,10 +328,15 @@ function renderUI(){
  $('hint').hidden=!headingPrompt;$('hint').classList.toggle('jumpNow',hop);
  if(screen==='familyRace'&&r.finishTime!==null){
    $('hint').hidden=false;$('hint').classList.remove('jumpNow');$('hint').textContent='Waiting for the other riders…';
+ }else if(chosen.street){
+   const prompt=directions(r);
+   $('hint').hidden=state.clock<.64;
+   $('hint').textContent=prompt;
+   $('hint').classList.toggle('jumpNow',prompt.endsWith('NOW'));
  }else if(headingPrompt){
    const lane=hazardLane(h,state.clock);
    const side=h.w>chosen.half*1.52?'':Math.abs(lane)<1?' · Center':lane>0?' · Left':' · Right';
-   $('hint').textContent=hop?'HOP NOW':h.fork?'HOP LEFT / GO AROUND RIGHT · '+Math.round(dist)+' m':h.type==='ramp'&&h.finale?'FINISH RAMP · '+Math.round(dist)+' m':humanNames[h.type]+side+' · '+Math.round(dist)+' m';
+   $('hint').textContent=hop?'HOP NOW':h.fork?'HOP LEFT / GO AROUND RIGHT · '+Math.round(dist)+' m':h.type==='ramp'&&h.finale?'FINISH RAMP · '+Math.round(dist)+' m':(chosen.id==='paseo'&&h.type==='cart'?'FRUIT CART':humanNames[h.type])+side+' · '+Math.round(dist)+' m';
  }
 }
 function renderScene(d){
@@ -332,15 +352,12 @@ function renderScene(d){
    bikeModels[r.index].setHelmetView(helmet&&r.index===main);
    if(Math.abs(r.s-riders[main].s)>115)bikeModels[r.index].bike.visible=shadows[r.index].visible=false;
    if(!bikeModels[r.index].bike.visible){tags[r.index].o.visible=false;continue;}
-   const p=pointAt(chosen,r.s,r.l);
+   const p=chosen.street?cityPoint(r):pointAt(chosen,r.s,r.l);
    const theta=p.a+clamp(r.vl*.061,-.34,.34);
    bikeModels[r.index].model({x:p.x,y:r.y,z:p.z,a:theta,airSpin:0,pitch:r.pitch,roll:r.roll,steer:r.steer,
     wheel:r.wheel,crank:r.crank,speed:r.speed,tuck:r.tuck,compression:r.compression??0});
-   const b=surfaceY(chosen,r.s,r.l);
-   const shadow=shadows[r.index], altitude=Math.max(0,r.y-b);
-   shadow.position.set(p.x-.13-altitude*.24,b+.049,p.z-.23-altitude*.33);
-   shadow.rotation.set(-Math.PI/2+p.pitch,theta,0,'YXZ');
-   shadow.material.opacity=clamp(.79-altitude*.23,.12,.79);shadow.scale.set(.68+altitude*.21,1.31+altitude*.22,1);
+   const b=chosen.street?p.y:surfaceY(chosen,r.s,r.l);
+   placeBikeShadow(shadows[r.index],p,b,theta,p.pitch,r.y);
    const {o:tag}=tags[r.index], gap=r.s-riders[main].s;
    tag.position.set(p.x,r.y+2.05,p.z);tag.visible=r.index!==main&&['ride','familyRace'].includes(screen)&&gap>-2.9&&gap<24;
    if(r.index===main)a=p.a;
@@ -348,10 +365,10 @@ function renderScene(d){
  const ghost=screen==='ride'?ghostAt(trace,state.clock):null;
  if(ghostModel)ghostModel.bike.visible=!!ghost&&(Math.abs(riders[0].s-ghost.s)>.9||Math.abs(riders[0].l-ghost.l)>.62);
  if(ghostModel?.bike.visible){
-   const q=pointAt(chosen,ghost.s,ghost.l);
+   const q=chosen.street?cityPoint(ghost):pointAt(chosen,ghost.s,ghost.l);
    ghostModel.model({...ghost,x:q.x,z:q.z,a:q.a+clamp(ghost.vl*.061,-.34,.34),airSpin:0,wheel:ghost.s/.319,crank:ghost.s*.48});
  }
- const r=riders[main], p=pointAt(chosen,r.s,r.l), narrow=cam.aspect<.8;
+ const r=riders[main], p=chosen.street?cityPoint(r):pointAt(chosen,r.s,r.l), narrow=cam.aspect<.8;
  $('game').classList.toggle('helmetCam',helmet);
  if(helmet){
    const c=helmetFraming(cam.aspect,p.a+clamp(r.vl*.045,-.26,.26),r.pitch,r.steer);
@@ -359,19 +376,26 @@ function renderScene(d){
    cam.position.copy(camPos);camReady=true;
    target.set(cam.position.x+c.dx*6,cam.position.y+Math.tan(c.lookDown)*6,cam.position.z+c.dz*6);
    cam.near=.065;cam.fov=c.fov;cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
-   track.pack(cam);gfx.render(scene,cam);return;
+   track.pack(cam,r);gfx.render(scene,cam);return;
  }
- cam.near=.16;
- const c=cameraSettings(view,narrow,r.speed);
- const side=screen==='menu'?(narrow?-4.5:-7.3):c.side, back=screen==='menu'?8.9:c.back+(narrow?1.2:2.1);
- const heading=pointAt(chosen,r.s+5,r.l), dx=Math.sin(a), dz=Math.cos(a);
- const y=Math.max(r.y,pointAt(chosen,r.s-back,r.l).y+.44);
- camPos.set(p.x-dx*back+dz*side,y+c.up,p.z-dz*back-dx*side);
- target.set(heading.x+.17*(p.x-heading.x),r.y+c.target-(r.air?.30:0),heading.z);
- if(!camReady){cam.position.copy(camPos);cam.fov=c.fov;camReady=true;}
- else{cam.position.lerp(camPos,1-Math.exp(-d*7));cam.fov=follow(cam.fov,c.fov,d,8);}
+ if(view===0&&screen!=='menu'){
+   chase(cam,target,p,r,d,!camReady);
+   camReady=true;
+ }else{
+   cam.near=.16;
+   const c=cameraSettings(view,narrow,r.speed);
+   const side=screen==='menu'?(narrow?-4.5:-7.3):c.side, back=screen==='menu'?8.9:c.back+(narrow?1.2:2.1);
+   const dx=Math.sin(a),dz=Math.cos(a);
+   const heading=chosen.street?{x:p.x+dx*4,z:p.z+dz*4}:pointAt(chosen,r.s+5,r.l);
+   const y=chosen.street?r.y+.26:Math.max(r.y,pointAt(chosen,r.s-back,r.l).y+.44);
+   camPos.set(p.x-dx*back+dz*side,y+c.up,p.z-dz*back-dx*side);
+   target.set(heading.x+.17*(p.x-heading.x),r.y+c.target-(r.air?.30:0),heading.z);
+   if(!camReady){cam.position.copy(camPos);cam.fov=c.fov;camReady=true;}
+   else{cam.position.lerp(camPos,1-Math.exp(-d*7));cam.fov=follow(cam.fov,c.fov,d,8);}
+ }
+ if(chosen.street)clipStreetCamera(r,cam);
  cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
- track.pack(cam);gfx.render(scene,cam);
+ track.pack(cam,r);gfx.render(scene,cam);
 }
 function frame(ts){
  if(screen==='free'){last=ts;requestAnimationFrame(frame);return;}
@@ -400,7 +424,7 @@ function frame(ts){
  }
  if(screen==='familyRace'){
    const f=net.frame(ts);if(f&&f.riders.length===4)setNetworkFrame(f);
-   const input=holdNetwork||familyMenu.open||leaving?{brake:true}:{go:assist||nowKeys('go')||(driving&&pad.go),left:nowKeys('left'),right:nowKeys('right'),turn:(+nowKeys('left')-+nowKeys('right'))||(driving?pad.turn:0),brake:nowKeys('brake')||(driving&&pad.brake)};
+   const input=holdNetwork||familyMenu.open||leaving?{brake:true,paused:true}:{go:assist||nowKeys('go')||(driving&&pad.go),left:nowKeys('left'),right:nowKeys('right'),turn:(+nowKeys('left')-+nowKeys('right'))||(driving?pad.turn:0),brake:nowKeys('brake')||(driving&&pad.brake)};
    net.send(ts,input,hopQueued);hopQueued=false;
    const delayed=ts-net.received()>1300;
    if(delayed&&$('netBanner').hidden)$('netBanner').textContent='Waiting for the host…';
@@ -422,11 +446,12 @@ const net=makeFamilyNet(handleRoom,handleConnection);
 function closeWorld(){
  clearTimeout(loadTimer);world?.remove();notice?.remove();world=notice=null;rideReady=false;
 }
-function shareWorld(){
+async function shareWorld(){
+ const slot=managed?await garageReady:'local';
  if(!world||!rideReady||familySnapshot?.phase!=='free')return;
  const {seats,poses,cityTime,owner,serial}=familySnapshot;
  world.contentWindow.postMessage({type:'crew-frame',seats,poses,cityTime,owner,serial,
-   seat:familySeat,connected:rideConnected,managed},location.origin);
+   seat:familySeat,connected:rideConnected,managed,slot},location.origin);
 }
 function openWorld(){
  if(!world){
@@ -551,6 +576,11 @@ function handleRoom(snap,ticket){
    if(snap.cup)$('cupBoardTitle').textContent=snap.cup.complete?'Cup winner: '+(snap.cup.standings[0]?.points?snap.cup.standings[0].name:'No finisher'):'Cup points · Heat '+(snap.cup.heat+1)+' of '+snap.cup.plan.length;
    const sig=key+':'+snap.riders.map(r=>r.finishTime).join(',');
    if(famUIKey===sig)return;
+   if(own.finishTime!=null){
+     const id=chosen.id;
+     if(managed)garageReady.then(slot=>garage(slot).finish(id,rank));
+     else soloGarage.finish(id,rank);
+   }
    copyStyleList('familyStanding',snap.order.map(i=>({id:i,name:players[i]+(snap.seats[i]?'':' · CPU'),info:snap.riders[i].finishTime===null?'DNF':raceFormat(snap.riders[i].finishTime)})),familySeat,true);
    if(snap.cup)copyStyleList('cupStanding',snap.cup.standings.map(row=>({id:row.id,name:row.name,info:row.points+' pts'})),familySeat,true);
    famUIKey=sig;
@@ -591,7 +621,7 @@ function openExit(){
  if(!familySnapshot||familyMenu.open||leaving)return;
  const racing=screen==='familyRace';
  clearInput();
- if(racing)net.send(performance.now(),{brake:true},false,true);
+ if(racing)net.send(performance.now(),{brake:true,paused:true},false,true);
  $('leaveTitle').textContent=racing?'Race menu':'Leave room?';
  $('menuRider').textContent=familySnapshot.seats[familySeat].name+(managed?' · Family race':' · Room '+familySnapshot.code);
  $('leaveHint').textContent=(racing?'Your bike will brake while the race continues. ':'')+

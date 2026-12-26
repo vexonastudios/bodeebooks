@@ -6,8 +6,9 @@ export function makeSound(){
  try{const pref=JSON.parse(localStorage.getItem('curbline-mix'));if(Array.isArray(pref)&&pref.length===3&&pref.slice(0,2).every(n=>Number.isFinite(n)&&n>=0&&n<=1)&&typeof pref[2]==='boolean')[musicLevel,effectsLevel,muted]=pref}catch{}
  const dialog=document.createElement('dialog');
  dialog.className='mixer';
- dialog.innerHTML='<form method="dialog"><h2>Sound</h2><label>Music <input type="range" min="0" max="100"></label><label>Effects <input type="range" min="0" max="100"></label><label><input type="checkbox"> Mute all</label><button>Done</button></form>';
+ dialog.innerHTML='<form method="dialog"><h2>Sound</h2><label>Music <input type="range" min="0" max="100"></label><label>Effects <input type="range" min="0" max="100"></label><label><input type="checkbox"> Mute all</label><button type="button">Done</button></form>';
  document.body.append(dialog);
+ dialog.querySelector('button').onclick=()=>dialog.close();
  const [song,sfx,off]=dialog.querySelectorAll('input');
  song.value=musicLevel*100;sfx.value=effectsLevel*100;off.checked=muted;
  const css=document.createElement('style');

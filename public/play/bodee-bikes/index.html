@@ -22,7 +22,7 @@
 <button id="backToBike" type="button" hidden>Back to bike</button>
 <button id="dock" hidden>Bike dock</button>
 <dialog id="guide" class="ridePanel">
- <form method="dialog"><h2 id="area">Sunset District</h2><button class="close">Resume</button></form>
+ <form method="dialog"><h2 id="area">Sunset District</h2><button id="resumeRide" type="button" class="close">Resume</button></form>
  <section id="travel">
    <canvas id="plan" width="560" height="560" aria-label="North up. Amber marks are ramps. Turquoise squares are bike docks."></canvas>
    <div><p id="findCount"></p><b>Fast travel</b><div id="places"></div></div>
@@ -45,7 +45,41 @@
      <ol id="leaders"></ol>
    </div>
  </section>
- <section id="rack" hidden><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
+ <section id="studio" hidden>
+   <div class="showroom">
+     <div>
+       <p id="level"></p><progress id="meter" aria-label="Progress to next color"></progress><small id="reward"></small>
+       <svg viewBox="0 0 320 178" role="img" aria-label="Your bike, helmet and jersey colors">
+        <defs>
+         <g id="tire" fill="none">
+          <circle r="44" stroke="#08151f" stroke-width="10"/>
+          <circle r="38" stroke="var(--rim)" stroke-width="4"/>
+          <path stroke="#adb7b9" stroke-width=".9" d="M0-36V36M-36 0H36M-26-26L26 26M-26 26L26-26M14-33L-14 33M-14-33L14 33M-33-14L33 14M-33 14L33-14"/>
+         </g>
+        </defs>
+        <ellipse cx="156" cy="166" rx="145" ry="7" fill="#08151f"/>
+        <use href="#tire" x="68" y="116"/><use href="#tire" x="245" y="116"/>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+         <path d="M68 116L149 120 211 62 120 76 68 116M149 120L116 67M206 46L245 116" stroke="var(--bike)" stroke-width="9"/>
+         <path d="M68 112L149 107A13 13 0 0 1 149 133L68 120Z" stroke="#becece" stroke-width="2"/>
+         <path d="M206 45L208 18H187M105 65L132 66" stroke="#081522" stroke-width="9"/>
+         <circle cx="149" cy="120" r="11" stroke="#0d202d" stroke-width="6"/>
+         <path d="M149 120L164 141" stroke="#c4dddd" stroke-width="6"/>
+         <path d="M156 141H173" stroke="#061725" stroke-width="6"/>
+        </g>
+        <path fill="var(--helmet)" d="M18 42A24 24 0 1 1 66 42L74 47H45L36 54H23Z"/>
+        <path fill="var(--jersey)" d="M96 12Q107 26 118 12L140 22 134 36 124 33V55H90V33L80 36 75 22Z"/>
+        <path d="M31 28L36 24M42 27L47 23M96 33H118M96 41H118" stroke="#14242f" stroke-width="4"/>
+       </svg>
+       <div id="frames"></div>
+     </div>
+     <div><div id="tints"></div><p id="paintName" aria-live="polite"></p>
+     <button id="equip">Save &amp; ride</button><small id="savedWhere"></small></div>
+   </div>
+   <h3>Rider passport <small>+25 XP each</small></h3>
+   <div id="badges"></div>
+ </section>
+ <section id="rack" hidden><button id="paintBike">Open garage</button><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
  <section id="actions" hidden>
    <div id="crewPanel">
      <strong id="crewInfo">Connecting…</strong>
@@ -53,6 +87,7 @@
      <div class="meet"><button id="meetCity">Market Square</button><button id="meetPark">BMX Park</button></div>
      <button id="endRide" hidden>Everyone back to race lobby</button>
    </div>
+   <button id="openGarage" class="streetOnly">Garage &amp; progress</button>
    <button id="openPark" class="streetOnly">BMX Park · Practice &amp; Jam</button>
    <button id="changeRide" class="homeLink">Main menu</button><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a>
    <button id="restartRide">Restart ride</button>
@@ -80,11 +115,14 @@
    <small id="nameHint">Use a nickname. Riders in your room will see it.</small>
   </div>
   <nav class="rideChoices" aria-label="Play modes">
-   <a class="raceLaunch" href="race.html"><b>BMX Race League</b><span>Solo · Four courses · Three computer rivals</span></a>
+   <a class="raceLaunch" href="race.html?course=rally"><b>River City Rally</b><span>NEW CITY RACE &nbsp; / &nbsp; Turn down streets. Find the shortcut.</span></a>
+   <a href="race.html"><b>Race League</b><span>Solo · Six courses</span></a>
+   <button id="riverPlay" type="button"><b>River Walk</b><span>Bridges · Secret stars</span></button>
    <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Online · 2–4 riders</span></a>
    <a href="couch.html"><b>Split-screen</b><span>2 riders · One computer</span></a>
-   <button id="parkPlay" type="button"><b>BMX Park</b><span>Big jumps · Bowls · Grinds · 60-second Jam</span></button>
-   <button id="play" type="button"><b>Street Ride</b><span>Tricks · Nine ramps</span></button>
+   <button id="parkPlay" type="button"><b>BMX Park</b><span>Bowls · Rails · Jam</span></button>
+   <button id="garagePlay" type="button"><b>Bike Garage</b><span id="rank">Paint · Gear · Progress</span></button>
+   <button id="play" type="button"><b>Street Ride</b><span>Tricks · 11 ramps</span></button>
    <button id="roofPlay" type="button"><b>Rooftop Run</b><span>Time trial · Four gaps</span></button>
   </nav>
   <div class="options"><label><input type="checkbox" id="first"> First Person</label><button data-sound>Sound</button></div>

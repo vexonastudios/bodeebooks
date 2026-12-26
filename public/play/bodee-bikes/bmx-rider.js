@@ -114,6 +114,8 @@ function jerseyArt(fill,accent,num,pants){
 }
 const jerseyCache=new Map();
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+// Bind lengths and socket positions match the tailored Blender armature.
+const upperArm=.278*1.14,forearm=.257*1.14,femur=.381*1.16,tibia=.353*1.16;
 const X=V(1,0,0);
 const direction=V(),axisX=V(),axisZ=V(),basis=new T.Matrix4();
 // Keep the flexion plane stable when the knee comes above the hip. A bare
@@ -143,26 +145,29 @@ export function createRider(parent,palette){
  const suit=bindSuit(parent,wear,jerseyCache.get(k));
  const {hips,lumbar,chest,neck}=suit.bones;
  const head=wear(parent,'helmet');
- head.scale.set(.963,1.045,1.02);
+ head.scale.set(.87,.926,.917);
  const limbs=[-1,1].map(x=>{
    const glove=new T.Group();parent.add(glove);wear(glove,'glove');finishGlove(glove);
    const bone=name=>suit.bones[name+(x<0?'.R':'.L')];
-   return {x,glove,shoe:wear(parent,'boot'),pad:wear(parent,'guard'),
+   const shoe=wear(parent,'boot'),pad=wear(parent,'guard');
+   shoe.scale.set(1.04,1,1.118);pad.scale.setScalar(1.085);
+   return {x,glove,shoe,pad,
      upper:bone('upper'),elbow:bone('elbow'),fore:bone('fore'),
      thigh:bone('thigh'),knee:bone('knee'),shin:bone('shin'),
      wrist:V(),ankle:V(),armAxis:V(),legAxis:V()};
  });
+ const footPitch=[0,0];
  let helmetView=false;
  const shoulder=V(),legPole=V(),armPole=V(),ankleOffset=V(),contact=V();
  function updateWrist(l){
    const {fore,wrist,elbow,x}=l;
    if(helmetView){
      fore.position.set(x*.54,.83,-.29);
-     aim(fore,wrist,fore.position,.257);
-     fore.scale.x=fore.scale.z=.88;
+     aim(fore,wrist,fore.position,forearm);
+     fore.scale.x=fore.scale.z=.88/1.13;
    }else{
      fore.position.copy(elbow.position);
-     aim(fore,wrist,fore.position,.257,l.armAxis);
+     aim(fore,wrist,fore.position,forearm,l.armAxis);
      fore.scale.x=fore.scale.z=1;
    }
  }
@@ -171,7 +176,7 @@ export function createRider(parent,palette){
      superman=0,kickOut=0,tabletop=0,feet=0,curl=0,noHands=0,release=0}=p;
    const stand=p.stand??clamp(.24+.54*(p.speed??6)/18+Math.abs(steer)*.7);
    const speed=clamp((p.speed??6)/7);
-   const pressure=Math.sin(crank),sweep=Math.cos(crank);
+   const pressure=-Math.sin(crank),sweep=Math.cos(crank);
    const brake=clamp(load),push=clamp(-load);
    const pedal=(1-tuck)*(1-Math.max(lift,nose,superman,feet,kickOut))*speed;
    const weight=pressure*pedal, sway=(p.sway||0);
@@ -180,22 +185,22 @@ export function createRider(parent,palette){
    // the rider stays balanced while the bike moves laterally underneath.
    const pelvis=hips.position;
    pelvis.set(.013*weight-.042*lean-.57*sway-.19*tabletop,
-     .926+.127*stand+.012*Math.cos(2*crank)*pedal-.119*tuck-.083*compression
+     Math.max(.947,.962+.163*stand+.016*Math.cos(2*crank)*pedal-.128*tuck-.089*compression)
        +.138*kickOut+.1*feet+.082*nose,
-     -.264+.098*stand+.059*tuck-.097*brake-.053*compression-.086*lift+.163*nose-.045*kickOut-.073*tabletop);
+     -.256+.126*stand+.045*tuck-.097*brake-.053*compression-.086*lift+.163*nose-.045*kickOut-.073*tabletop);
    pelvis.lerp(contact.set(0,1.125,-.507),superman);
    hips.rotation.set(.19+.18*stand+.27*bend-.18*lift+superman, .073*sweep*pedal-.15*tabletop,
      .048*weight-.108*lean,'YXZ');
    const turn=steer*.36+lean*.11;
-   const hinge=.552-.037*stand+.135*speed+.14*push+.23*bend-.13*lift+.096*brake;
+   const hinge=.569+.031*stand+.117*speed+.121*push+.23*bend-.13*lift+.096*brake;
    const tilt=hinge*(1-superman)+1.19*superman;
    const reach=(hinge+.205+.133*bend-.145*tabletop+.09*nose)*(1-superman)+1.416*superman;
    lumbar.position.copy(pelvis);
    lumbar.rotation.set(tilt,.3*turn+.033*weight,.108*lean-.105*tabletop,'YXZ');
-   chest.position.set(0,.202,0).applyQuaternion(lumbar.quaternion).add(pelvis);
+   chest.position.set(0,.202*1.2,0).applyQuaternion(lumbar.quaternion).add(pelvis);
    chest.rotation.set(reach,turn-.117*sweep*pedal-.49*tabletop,
      -.085*weight+.165*lean-.355*tabletop,'YXZ');
-   shoulder.set(0,.236,0).applyQuaternion(chest.quaternion).add(chest.position);
+   shoulder.set(0,.236*1.2,0).applyQuaternion(chest.quaternion).add(chest.position);
    shoulder.x-=sway*.58;
    shoulder.y-=.053*tabletop;
    shoulder.z+=.052*nose+.066*tabletop;
@@ -214,21 +219,22 @@ export function createRider(parent,palette){
      // planted, including through a tabletop and a compressed landing.
      const foot=.02+(.166*x*pressure-.117*x*sweep)*pedal+.105*tuck-.166*brake
        +.43*superman+.19*feet+.21*kickOut;
+     footPitch[i]=foot;
      shoe.rotation.set(foot,x*(.048+.65*feet+.19*kickOut),x*.024-tabletop*.69,'YXZ');
      shoe.position.copy(ped).add(contact.set(0,.061,-.047).applyQuaternion(shoe.quaternion));
      ankle.copy(shoe.position).add(ankleOffset.set(0,.045,-.041).applyQuaternion(shoe.quaternion));
-     thigh.position.set(x*.096,-.02,0).applyQuaternion(hips.quaternion).add(pelvis);
+     thigh.position.set(x*.103,-.02,0).applyQuaternion(hips.quaternion).add(pelvis);
      legPole.set(x*(.19+.14*bend+.24*feet+.37*kickOut),-.89*superman,1-.86*superman);
-     bendJoint(thigh.position,ankle,legPole,.381,.353,knee.position);
+     bendJoint(thigh.position,ankle,legPole,femur,tibia,knee.position);
      l.legAxis.subVectors(thigh.position,ankle).cross(legPole);
      if(l.legAxis.lengthSq()<.00001)l.legAxis.copy(X);
      else l.legAxis.normalize();
-     aim(thigh,knee.position,thigh.position,.381,l.legAxis);
-     shin.position.copy(knee.position);aim(shin,ankle,shin.position,.353,l.legAxis);
+     aim(thigh,knee.position,thigh.position,femur,l.legAxis);
+     shin.position.copy(knee.position);aim(shin,ankle,shin.position,tibia,l.legAxis);
      joint(knee,thigh,shin);
      pad.position.copy(knee.position);pad.quaternion.copy(knee.quaternion);
      // Shoulder blades follow the reach to each grip independently.
-     upper.position.set(x*.167,.211,0).applyQuaternion(chest.quaternion).add(chest.position);
+     upper.position.set(x*.207,.211*1.2,0).applyQuaternion(chest.quaternion).add(chest.position);
      const hand=release+noHands;
      glove.position.copy(grip);
      glove.rotation.set(-.15+.19*load+.36*hand,steer+x*(.12+.38*hand),
@@ -241,13 +247,13 @@ export function createRider(parent,palette){
      wrist.set(x*.003,.023,-.081).applyQuaternion(glove.quaternion).add(grip);
      armPole.set(x*(.96+.63*bend),-.69+.43*bend,-.68-.18*stand-.62*tabletop);
      if(x<0)armPole.lerp(contact.set(-2.5,-1,.43),tabletop);
-     bendJoint(upper.position,wrist,armPole,.278,.257,elbow.position);
+     bendJoint(upper.position,wrist,armPole,upperArm,forearm,elbow.position);
      // One hinge axis for both bones prevents a half-turn at deep elbow
      // flexion when the handlebars sweep past the right shoulder.
      l.armAxis.subVectors(wrist,upper.position).cross(armPole);
      if(l.armAxis.lengthSq()<.00001)l.armAxis.copy(X);
      else l.armAxis.normalize();
-     aim(upper,elbow.position,upper.position,.278,l.armAxis);
+     aim(upper,elbow.position,upper.position,upperArm,l.armAxis);
      updateWrist(l);joint(elbow,upper,l.fore);
    }
  }
@@ -256,5 +262,5 @@ export function createRider(parent,palette){
    helmetView=on;suit.view(on);head.visible=!on;
    for(const l of limbs){l.shoe.visible=l.pad.visible=!on;updateWrist(l);}
  }
- return {model,setHelmetView};
+ return {model,setHelmetView,footPitch};
 }
