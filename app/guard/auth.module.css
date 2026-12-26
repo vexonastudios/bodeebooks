@@ -153,6 +153,69 @@
 .formHeading h2 { margin-top: 5px; font-size: 1.55rem; line-height: 1.25; letter-spacing: -.025em; }
 .formHeading p { margin-top: 8px; color: #66798a; font-size: .83rem; line-height: 1.55; }
 
+.signInPanel { min-width: 0; }
+.backToPlayer { min-height: 44px; color: #075f9d; font-size: .88rem; font-weight: 700; overflow-wrap: anywhere; }
+.backToPlayer + .signInMethods { margin-top: 6px; }
+.signInMethods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 18px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #edf3f7;
+}
+.signInMethods button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: #30536d;
+  font-size: .86rem;
+  font-weight: 750;
+}
+.signInMethods button[aria-pressed="true"] {
+  border-color: #b3ded7;
+  color: #06655e;
+  background: white;
+  box-shadow: 0 2px 5px rgba(15, 57, 76, .08);
+}
+.signInMethods button:hover { color: #005aa8; }
+.emailSignIn { display: grid; gap: 10px; margin-top: 24px; }
+.emailSignIn label { font-size: .87rem; font-weight: 700; }
+.emailSignIn input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  font: inherit;
+  font-size: 1rem;
+  color: inherit;
+  border: 1px solid #9aafbf;
+  border-radius: 10px;
+  background: white;
+}
+.emailSignIn input[inputmode="numeric"] { font-size: 1.4rem; text-align: center; letter-spacing: .25em; }
+.emailSignIn p,
+.lockHelp p { font-size: .84rem; line-height: 1.5; color: #50647a; overflow-wrap: anywhere; }
+.emailSignIn p[role="alert"] { padding: 12px; border-radius: 10px; color: #9d2e28; background: #fff2ef; }
+.emailSignIn button { min-height: 44px; font-size: .86rem; font-weight: 700; color: #0667ae; }
+.emailSignIn button[type="submit"] {
+  margin-top: 5px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #086bb9, #087977);
+  color: white;
+  font-size: .96rem;
+}
+.emailSignIn button:disabled { opacity: .65; cursor: default; }
+.codeOptions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.lockHelp { margin-top: 12px; }
+.lockHelp summary { cursor: pointer; font-weight: 700; font-size: .84rem; color: #0764a8; padding-block: 10px; }
+.signInPanel :is(button, input, summary):focus-visible { outline: 3px solid #087f77; outline-offset: 2px; }
+
 .firstWebAccountNote {
   display: grid;
   grid-template-columns: 24px 1fr;
@@ -192,6 +255,7 @@
 @media (max-width: 940px) {
   .authGrid { grid-template-columns: 1fr; max-width: 720px; }
   .formPanel { width: 100%; }
+  .signInPanel { grid-row: 1; }
   .progressSteps { max-width: 690px; }
 }
 

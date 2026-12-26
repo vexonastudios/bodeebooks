@@ -98,12 +98,192 @@ test('marketing account links are usable in the initial HTML without the identit
   assert.doesNotMatch(html, /Sign out/);
 });
 
-test('bookstore analytics are never mounted on parent domains or old parent paths', () => {
+// Exercise the real form handlers with an in-memory Clerk attempt. No client,
+// account, outbound requests or credentials are needed for these tests.
+function parentEmailForm({ base = '', path = '/sign-in/', status = 'complete', error, task = null, gamePath, onBack } = {}) {
+  const sent = [], verified = [], navigated = [], tasks = [], state = [];
+  let cursor, finalized = 0, resets = 0;
+  const signIn = {
+    status: 'needs_first_factor',
+    emailCode: {
+      sendCode: async details => { sent.push(details); return {}; },
+      verifyCode: async details => { verified.push(details); signIn.status = status; return { error }; },
+    },
+    reset: () => { resets++; },
+    finalize: async ({navigate}) => {
+      finalized++;
+      await navigate({session: { currentTask: task }, decorateUrl: url => url + '#decorated'});
+      return {};
+    },
+  };
+  const Component = loadComponent('components/GuardParentSignIn.tsx', {
+    react: {
+      useState(initial) {
+        const index = cursor++;
+        if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial;
+        return [state[index], value => { state[index] = value; }];
+      },
+      useEffect() {},
+    },
+    '@clerk/nextjs': {
+      SignIn: props => React.createElement('section', { 'data-game': props.forceRedirectUrl }, 'Clerk form'),
+      useSignIn: () => ({ signIn, fetchStatus: 'idle' }),
+      useClerk: () => ({ loaded: true, redirectToTasks: options => tasks.push(options) }),
+    },
+    'next/navigation': { usePathname: () => path },
+    '@/shared/guard-domain': compiled.exports,
+  });
+  function render() {
+    cursor = 0;
+    return Component(gamePath ? { gamePath, currentPlayer: 'Sample', onBack } : { base });
+  }
+  function find(type, label) {
+    function visit(child) {
+      if (!React.isValidElement(child)) return;
+      if (child.type === type && (!label || renderToStaticMarkup(child).includes(label))) return child.props;
+      for (const item of React.Children.toArray(child.props.children)) {
+        const result = visit(item);
+        if (result) return result;
+      }
+    }
+    return visit(render());
+  }
+  const type = value => find('input').onChange({target: {value}});
+  const click = label => find('button', label).onClick();
+  const submit = () => find('form').onSubmit({preventDefault() {}});
+  return {
+    click, type, submit, sent, verified, navigated, tasks,
+    html: () => renderToStaticMarkup(render()), finalized: () => finalized, resets: () => resets,
+    async start() {
+      click('Email code');
+      type('parent@example.test');
+      assert.equal(sent.length, 0, 'choosing email never sends a code automatically');
+      await submit();
+      assert.deepEqual(sent, [{ emailAddress: 'parent@example.test' }]);
+    },
+    async verify(target) {
+      const previous = globalThis.window;
+      globalThis.window = { location: { search: '?redirect_url=' + encodeURIComponent(target), assign: url => navigated.push(url) } };
+      try { type('123 456'); await submit(); }
+      finally { globalThis.window = previous; }
+    },
+  };
+}
+
+test('email code sign-in verifies before finalizing and preserves safe parent destinations on both hosts', async () => {
+  for (const [base, target, destination] of [
+    ['', '/guard/activate/?code=TEST', '/activate/?code=TEST'],
+    ['/guard', '/dashboard/?tab=messages', '/guard/dashboard/?tab=messages'],
+    ['', 'https://other.example/account/', '/dashboard/'],
+  ]) {
+    const form = parentEmailForm({base});
+    await form.start();
+    assert.match(form.html(), /autoComplete="one-time-code"/i);
+    assert.match(form.html(), /Resend in 30s/);
+    form.type('12');
+    await form.submit();
+    assert.equal(form.verified.length, 0);
+    await form.verify(target);
+    assert.deepEqual(form.verified, [{code: '123456'}]);
+    assert.equal(form.finalized(), 1);
+    assert.deepEqual(form.navigated, [destination + '#decorated']);
+  }
+});
+
+test('browser game verification starts with email and returns only to the game that requested it', async t => {
+  const previous = globalThis.window;
+  globalThis.window = { location: { hash: '' } };
+  t.after(() => { globalThis.window = previous; });
+  for (const game of ['family-paintball', 'tank-battle', 'family-bikes']) {
+    const gamePath = '/play/' + game + '/?profiles=1';
+    const form = parentEmailForm({path: gamePath.split('?')[0], gamePath});
+    assert.match(form.html(), /Email me a code/);
+    assert.deepEqual(form.sent, []);
+    await form.start();
+    await form.verify('https://elsewhere.example/account/');
+    assert.deepEqual(form.navigated, [gamePath + '#decorated']);
+    const fallback = parentEmailForm({path: gamePath, gamePath});
+    fallback.click('Password');
+    assert.ok(fallback.html().includes('data-game="' + gamePath + '"'));
+  }
+});
+
+test('back to the selected player cancels email verification without signing in', async () => {
+  const previous = globalThis.window;
+  globalThis.window = { location: { hash: '' } };
+  try {
+    let cancelled = false;
+    const gamePath = '/play/family-paintball/?profiles=1';
+    const form = parentEmailForm({path:gamePath, gamePath, onBack: () => { cancelled = true; }});
+    await form.start();
+    form.click('Back to Sample');
+    assert.ok(cancelled);
+    assert.equal(form.resets(), 1);
+    assert.equal(form.finalized(), 0);
+    assert.deepEqual(form.navigated, []);
+  } finally { globalThis.window = previous; }
+});
+
+test('email codes cannot skip a second factor, session task, trust or reset challenge', async () => {
+  for (const status of ['needs_second_factor', 'needs_client_trust', 'needs_new_password', 'needs_protect_check']) {
+    const form = parentEmailForm({status});
+    await form.start();
+    await form.verify('/dashboard/');
+    assert.equal(form.finalized(), 0);
+    assert.deepEqual(form.navigated, []);
+    assert.match(form.html(), /Clerk form/);
+  }
+  const pending = parentEmailForm({task: {key:'setup-mfa'}});
+  await pending.start();
+  await pending.verify('/account/');
+  assert.deepEqual(pending.tasks, [{redirectUrl:'/account/'}]);
+  assert.deepEqual(pending.navigated, []);
+  assert.doesNotMatch(parentEmailForm({path:'/sign-in/factor-two/'}).html(), /Email code/);
+});
+
+test('changing the address or returning to password abandons a pending code', async () => {
+  for (const label of ['Change email', 'Password']) {
+    const form = parentEmailForm();
+    await form.start();
+    form.type('111111');
+    form.click(label);
+    assert.equal(form.resets(), 1);
+    assert.doesNotMatch(form.html(), /111111|one-time-code/);
+    assert.equal(form.sent.length, 1);
+  }
+});
+
+test('invalid, expired, limited and locked attempts never create a session or print raw errors', async () => {
+  const {ClerkAPIResponseError} = createRequire(import.meta.url)('@clerk/nextjs/errors');
+  for (const [code, expected] of [
+    ['form_code_incorrect', /didn’t match/], ['verification_expired', /expired/],
+    ['too_many_requests', /Too many attempts/], ['user_locked', /59 minutes.*pauses both/],
+    ['account_lockout_warning', /Avoid guessing/], ['other_error', /couldn’t verify/],
+  ]) {
+    const error = new ClerkAPIResponseError('private detail', {
+      data: [{ code, message: 'private detail', long_message: code === 'user_locked' ? 'Try again in 59 minutes.' : undefined }],
+      status: code === 'too_many_requests' ? 429 : 403,
+    });
+    const form = parentEmailForm({error});
+    await form.start();
+    await form.verify('/dashboard/');
+    assert.equal(form.finalized(), 0);
+    assert.match(form.html(), expected);
+    assert.doesNotMatch(form.html(), /private detail/);
+    await form.submit();
+    assert.equal(form.verified.length, 1, 'a second tap cannot reuse the rejected code');
+    assert.equal(form.sent.length, 1);
+  }
+});
+
+test('bookstore analytics are never mounted on parent sign-in or Family Games profile pages', () => {
   const previous = globalThis.window;
   try {
     for (const [hostname, pathname, enabled] of [
       ['guard.bodeebooks.com', '/', false], ['guard.bodeebooks.com', '/account/', false],
       ['www.bodeebooks.com', '/guard/sign-in/', false], ['www.bodeebooks.com', '/guard/account/', false],
+      ['www.bodeebooks.com', '/play/family-paintball/', false], ['www.bodeebooks.com', '/play/tank-battle/', false],
+      ['www.bodeebooks.com', '/play/family-bikes/', false],
       ['www.bodeebooks.com', '/listen/book/', true], ['bodeebooks.com', '/', true],
     ]) {
       globalThis.window = { location: { hostname } };
