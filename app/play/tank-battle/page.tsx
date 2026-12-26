@@ -24,9 +24,9 @@ export default async function TankBattlePage({ searchParams }: { searchParams: P
         <p className={styles.badge}>Private browser preview</p>
         {enabled && profilesEnabled && !familyProfiles && <p className={styles.home}><a href="?profiles=1">Play with a BodeeGuard profile · Private beta</a></p>}
         {enabled ? (familyProfiles ? <FamilyGameProfile game="tank-battle" timedLan={process.env.BODEE_GAMES_TIMED_LAN_ENABLED === "true"} /> : <Launch />) : <p>The browser preview is closed right now.</p>}
-        <p className={styles.note}>Play the Family Campaign, explore four maps or practice against bots. The first load is about 103 MiB. Settings stay in this browser.</p>
+        <p className={styles.note}>Choose from 17 vehicles, play the Family Campaign or practice against bots on four maps. The first load is about 150 MiB. Settings stay in this browser.</p>
         {familyProfiles ? <p className={styles.note}>The child-profile options use Family Games time. Regular LAN and offline QR joins are separate.</p> :
-          <p className={styles.note}>To host, use <strong>Browser Play</strong> in a Windows LAN lobby (1.5.0 or newer). Join on the same home network. The QR code works offline.</p>}
+          <p className={styles.note}>To host, use <strong>Browser Play</strong> in a Windows LAN lobby. Update all players to the same version and join on the same home network. The QR code works offline.</p>}
       </div>
     </section>
   );
