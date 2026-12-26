@@ -1,3 +1,6 @@
+import { createFamilyRoster } from './cloud-workspace-family.js';
+import { createSchoolSchedulePanel } from './cloud-workspace-schedule.js';
+import { createWorkspaceEditor } from './cloud-workspace-editor.js';
 import { setupParentExitControls } from './cloud-parent-exit-controls.js?v=20261103-overview1';
 import {setupAbekaAssessments} from './cloud-abeka-assessments.js?v=20261125-report-locks';
 import { setupQuizletReview } from './cloud-quizlet-review.js?v=20261103-overview1';
@@ -6,7 +9,6 @@ import { setupWhiteNoise } from './cloud-white-noise.js?v=20261109-white-noise1'
 import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-preview1';
 import './cloud-push-client.js?v=20261220-updates1';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
-import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { setupRecoveryBackups } from './cloud-retention.js';
 import { parentActionFeedback } from './cloud-action-feedback.js';
 import { createControlQueue, isIndependentControl, applyControlResult } from './cloud-control-queue.js?v=20261223-hosted-games';
@@ -17,12 +19,12 @@ import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dia
 import { setupMainSchool } from './cloud-school-setup.js';
 import { setupApprovedApps } from './cloud-approved-apps.js?v=20261215-access1';
 import { setupCloudChores } from './cloud-chores.js?v=20261225-checkoffs';
-import { studentAvatar, editStudentProfile, profileIcon, confirmStudentDeletion } from './cloud-student-profile.js?v=20261007-avatar1';
+import { editStudentProfile } from './cloud-student-profile.js?v=20261007-avatar1';
 import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
 import { setupActivityLibrary } from './cloud-activity-library.js?v=20261030-sites1';
 import { setupCloudSchoolReview } from './cloud-school-review.js?v=20261007-abeka-day1';
 import { setupSidebarGroups, activateSidebarGroupForItem } from './navigation-groups.js';
-import { connectionState, applyConnectionStatus, deliveryState, editSchedule } from './cloud-workspace-model.js?v=20261007-abeka-day1';
+import { connectionState, applyConnectionStatus, editSchedule } from './cloud-workspace-model.js?v=20261007-abeka-day1';
 import { setupCloudMessages } from './cloud-messages.js?v=20261221-mobile-back';
 import { setupSongRequests } from './cloud-song-requests.js?v=20261223-song-review';
 import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
@@ -65,10 +67,8 @@ let timer = null;
 let failures = 0;
 let usable = false;
 let mutating = false;
-let editorSave = null;
 let recoveryGeneration = 0;
 let mobile = null, mobileBack = null;
-const computerRows = new Map();
 const updateProgress = setupUpdateProgress({
   async sendCommand(data) {
     if (!usable) throw Error('Wait for the dashboard to reconnect.');
@@ -264,164 +264,22 @@ async function mutate(action, data, { notify = true } = {}) {
     throw new Error(message);
   } finally { mutating = false; setControls(); }
 }
-function renderComputers() {
-  const setup = byId('cloud-computer-settings');
-  const clients = byId('clients-panel');
-  clients.replaceChildren();
-  let created = false;
-  for (const [id, item] of computerRows) if (!snapshot.devices.some(device => device.id === id)) { item.row.remove(); computerRows.delete(id); }
-  setup.querySelector('.cloud-computers-empty')?.remove();
-  if (!snapshot.devices.length) {
-    setup.append(node('p', 'cloud-note cloud-computers-empty', 'No child computers paired yet. Approve a computer to assign it to a child.'));
-    clients.append(node('p', 'clients-empty', 'No cloud computers yet'));
-  }
-  for (const device of snapshot.devices) {
-    const student = snapshot.students.find(item => item.id === device.student_id);
-    const connected = connectionState(device, monitoring.connectionNow());
-    let item = computerRows.get(device.id);
-    if (!item) {
-      created = true;
-      const row = node('div', 'cloud-computer-setting'), info = node('div'), title = node('strong'), status = node('p'), recoveryStatus = node('p');
-      info.append(title, status, recoveryStatus);
-      const assignment = createStudentAssignment({ device, students: snapshot.students, mutate: (action, data) => mutate(action, data, { notify: false }),
-        canEdit: () => usable && !mutating, setControls, onSaved: () => assignmentConfirmation.start() });
-      const actions = node('div', 'cloud-actions');
-      const recovery = button('Offline recovery', () => showRecovery(computerRows.get(device.id).device)); recovery.dataset.cloudMutation = 'true';
-      const pause = button('', () => { const current = computerRows.get(device.id).device; void mutate('set-school-pause', { deviceId: current.id, locked: !current.locked }).catch(() => {}); });
-      pause.dataset.cloudMutation = 'true'; actions.append(pause, recovery);
-      const controls = node('div', 'cloud-computer-controls'); controls.append(assignment.element, actions);
-      row.append(info, controls); setup.append(row);
-      item = { row, title, status, recoveryStatus, assignment, pause, device }; computerRows.set(device.id, item);
-    }
-    item.device = device; item.title.textContent = device.computer_name;
-    item.status.textContent = `${connected} · ${updateProgress.model(device)?.running || device.app_version || 'Version unavailable'} · ${deliveryState(device)}`;
-    item.recoveryStatus.textContent = device.recovery_configured ? 'Recovery code configured' : 'Recovery code required before study';
-    item.pause.textContent = device.locked ? 'Resume cloud school' : 'Pause cloud school';
-    item.assignment.update(device, snapshot.students);
-    clients.append(button(`${student?.name || device.computer_name} · ${connected}`, () => {
-      selectTab('overview');
-      const card = student && [...byId('overview-grid').children].find(element => element.dataset.studentId === student.id);
-      if (!card) setup.closest('details').open = true;
-      (card || item.row).scrollIntoView({ block: 'nearest' });
-    }, 'nav-item'));
-  }
-  window.lucide?.createIcons();
-  if (created) queueMicrotask(() => assignmentConfirmation.start());
-}
+const { field, selectField, editor } = createWorkspaceEditor({
+  byId, node, canEdit: () => usable && !mutating, isSaving: () => mutating,
+});
+const { renderComputers, renderStudents } = createFamilyRoster({
+  byId, node, button, updateProgress, selectTab, setControls, mutate, showRecovery, refresh, field, editor,
+  getSnapshot: () => snapshot, connectionNow: () => monitoring.connectionNow(),
+  canEdit: () => usable && !mutating,
+});
 
-function renderStudents() {
-  const list = byId('students-list');
-  list.replaceChildren();
-  for (const student of snapshot.students) {
-    const row = button('', () => editStudent(student), 'student-row');
-    row.dataset.cloudMutation = 'true';
-    row.setAttribute('aria-label', `Edit ${student.name}`);
-    const info = node('div', 'student-row-info');
-    info.append(node('div', 'student-row-name', `${student.name}${student.archived_at ? ' · Archived' : ''}`), node('div', 'student-row-pin', student.grade ? `Grade ${student.grade}` : 'Grade not specified'));
-    const editLabel = node('span', 'cloud-student-edit-label', 'Edit profile'); editLabel.prepend(profileIcon('pencil'));
-    row.append(studentAvatar(student, 'student-row-avatar'), info, editLabel);
-    const wrapper = node('article', 'cloud-student-management'); wrapper.dataset.archived = String(!!student.archived_at);
-    const archive = button(student.archived_at ? 'Restore student' : 'Archive student', async () => {
-      const archived = !student.archived_at;
-      if (!confirm(archived ? `Archive ${student.name}? Their records and subject settings stay saved. Connected cloud computers will be unassigned when they reconnect. Offline computers may use their cached rules until reconnection or expiry.` : `Restore ${student.name}? Reassign their cloud computer in Overview when ready.`)) return;
-      try { await mutate('archive-student', { studentId: student.id, archived }); } catch { /* Existing feedback retains the error. */ }
-    }); archive.dataset.cloudMutation = 'true'; archive.classList.add('cloud-student-archive'); archive.prepend(profileIcon(student.archived_at ? 'archive-restore' : 'archive')); archive.setAttribute('aria-label', `${student.archived_at ? 'Restore' : 'Archive'} ${student.name}`);
-    const footer = node('div', 'cloud-student-card-footer'), state = node('span', 'cloud-student-state', student.archived_at ? 'Archived' : 'Active student'); state.prepend(profileIcon(student.archived_at ? 'archive' : 'user-round-check'));
-    const remove = button('Delete student', () => confirmStudentDeletion({ student, remove: data => mutate('delete-student', data) }), 'btn cloud-student-delete');
-    remove.dataset.cloudMutation = 'true'; remove.setAttribute('aria-label', `Delete ${student.name}`); remove.prepend(profileIcon('trash-2'));
-    const actions = node('div', 'cloud-student-card-actions'); actions.append(archive, remove);
-    footer.append(state, actions); wrapper.append(row, footer); list.append(wrapper);
-  }
-  if (!snapshot.students.length) list.append(node('p', 'cloud-panel', 'Add your first student to set up their profile and school.'));
-}
-function editStudent(student) {
-  editStudentProfile({ student, editor, field, mutate });
-}
 function renderSubjects() { activityLibrary.render(); }
 
-function renderSchedule() {
-  const output = byId('cloud-school-schedule-summary');
-  if (!output) return;
-  const schedule = snapshot.rules.schedule;
-  if (!schedule?.enabled) { output.textContent = 'No weekly school window is enforced yet. Approved school links remain available whenever the account and computer are active.'; return; }
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  output.textContent = `${schedule.days.map(day => dayNames[day]).join(', ')} · ${schedule.start}–${schedule.end} · ${schedule.timeZone}`;
-}
-function scheduleValue(value) {
-  return { enabled: false, timeZone: 'America/Chicago', days: [1, 2, 3, 4, 5], start: '08:00', end: '15:00',
-    termStart: null, termEnd: null, breaks: [], exceptions: [], ...(value || {}),
-    breaks: [...(value?.breaks || [])], exceptions: [...(value?.exceptions || [])] };
-}
-function renderSchoolCalendar() {
-  const items = byId('cloud-school-calendar-items');
-  if (!items) return;
-  const schedule = scheduleValue(snapshot.rules.schedule);
-  items.replaceChildren();
-  const addRow = (title, detail, edit, remove) => {
-    const row = node('div', 'cloud-calendar-row');
-    const copy = node('div'); copy.append(node('strong', '', title), node('span', '', detail));
-    const actions = node('div', 'cloud-actions');
-    for (const [label, callback] of [['Edit', edit], ['Remove', remove]]) {
-      const action = button(label, callback); action.dataset.cloudMutation = 'true'; action.setAttribute('aria-label', `${label} ${title}, ${detail}`); actions.append(action);
-    }
-    row.append(copy, actions); items.append(row);
-  };
-  for (const schoolBreak of [...schedule.breaks].sort((a, b) => a.start.localeCompare(b.start))) addRow(schoolBreak.label, `${schoolBreak.start} through ${schoolBreak.end}`, () => addSchoolBreak(schoolBreak), async () => {
-    if (!confirm(`Remove ${schoolBreak.label} from the school calendar?`)) return;
-    const captured = structuredClone(snapshot); const current = scheduleValue(captured.rules.schedule);
-    await mutate('save-subjects', editSchedule(captured, { ...current, breaks: current.breaks.filter(item => item.id !== schoolBreak.id) })).catch(() => {});
-  });
-  for (const exception of schedule.exceptions) addRow(exception.school ? 'School open' : 'No school', exception.date, () => addDayException(exception.date, exception), async () => {
-    if (!confirm(`Remove the one-day exception for ${exception.date}?`)) return;
-    const captured = structuredClone(snapshot); const current = scheduleValue(captured.rules.schedule);
-    await mutate('save-subjects', editSchedule(captured, { ...current, exceptions: current.exceptions.filter(item => item.date !== exception.date) })).catch(() => {});
-  });
-  if (!schedule.breaks.length && !schedule.exceptions.length) items.append(node('p', 'cloud-note', 'No vacations, holidays, or one-day exceptions added.'));
-  calendar.render();
-}
-function field(label, name, value = '', { type = 'text', required = true, maxLength = 80 } = {}) {
-  const wrapper = node('label', '', label);
-  const input = node('input', 'admin-input');
-  input.name = name; input.value = value; input.type = type; input.required = required; input.maxLength = maxLength;
-  wrapper.append(input);
-  return wrapper;
-}
-function selectField(label, name, choices, value) {
-  const wrapper = node('label', '', label); const select = node('select', 'admin-input'); select.name = name;
-  for (const choice of choices) { const option = node('option', '', choice.label); option.value = choice.value; select.append(option); }
-  select.value = value; wrapper.append(select); return wrapper;
-}
-function addSchoolBreak(existing = null) {
-  const captured = structuredClone(snapshot); const current = scheduleValue(captured.rules.schedule);
-  editor(existing ? 'Edit Vacation or Holiday' : 'Add Vacation or Holiday', [field('Name', 'label', existing?.label || ''),
-    field('First day', 'start', existing?.start || '', { type: 'date' }), field('Last day', 'end', existing?.end || '', { type: 'date' })],
-    form => mutate('save-subjects', editSchedule(captured, { ...current, breaks: [...current.breaks.filter(item => item.id !== existing?.id), {
-      id: existing?.id || crypto.randomUUID(), label: form.get('label'), start: form.get('start'), end: form.get('end')
-    }] })));
-}
-function addDayException(date = '', existing = null) {
-  const captured = structuredClone(snapshot); const current = scheduleValue(captured.rules.schedule);
-  editor(existing ? 'Edit One-Day Exception' : 'Add One-Day Exception', [field('Date', 'date', date, { type: 'date' }), selectField('That day should be', 'mode', [
-    { value: 'closed', label: 'No school' }, { value: 'open', label: 'School open during normal hours' }
-  ], existing?.school ? 'open' : 'closed')], form => {
-    if (current.exceptions.some(item => item.date === form.get('date') && item.date !== existing?.date)) {
-      throw new Error('That day already has an exception. Edit it from the calendar.');
-    }
-    return mutate('save-subjects', editSchedule(captured, { ...current,
-      exceptions: [...current.exceptions.filter(item => item.date !== existing?.date), { date: form.get('date'), school: form.get('mode') === 'open' }]
-    }));
-  });
-}
-function editor(title, fields, save) {
-  if (!usable || mutating) return;
-  byId('cloud-editor').classList.remove('cloud-hours-editor', 'cloud-profile-photo-editor');
-  byId('cloud-editor-title').textContent = title;
-  byId('cloud-editor-fields').replaceChildren(...fields);
-  byId('cloud-editor-error').textContent = '';
-  editorSave = save;
-  byId('cloud-editor').showModal();
-  byId('cloud-editor').scrollTop = 0;
-}
+const { renderSchedule, renderSchoolCalendar, addSchoolBreak, addDayException } = createSchoolSchedulePanel({
+  byId, node, button, getSnapshot: () => snapshot, field, selectField, editor, mutate,
+  renderCalendar: () => calendar.render(), showTerm: false,
+});
+
 function editSubject(subject = null, options = {}) {
   editCloudSubject({ snapshot, editor, field, selectField, node, button, mutate,
     close: () => byId('cloud-editor').close(), showError: message => { byId('cloud-editor-error').textContent = message; } }, subject, options);
@@ -528,7 +386,6 @@ document.querySelectorAll('.nav-item[data-tab]').forEach(item => {
   item.addEventListener('click', () => selectTab(item.dataset.tab));
 });
 document.querySelectorAll('[data-open-tab]').forEach(item => item.addEventListener('click', () => selectTab(item.dataset.openTab)));
-const assignmentConfirmation = createAssignmentConfirmation({ refresh, hasPending: () => [...computerRows.values()].some(item => item.assignment.hasPending()) });
 function refreshDashboard() {
   if (usable && livePush.isConnected()) void coloringStudio.refreshPending();
   return refresh();
@@ -538,16 +395,6 @@ byId('add-student-btn').addEventListener('click', () => editor('Add Student', [f
 
 byId('add-school-break').addEventListener('click', () => addSchoolBreak());
 byId('add-day-exception').addEventListener('click', () => addDayException());
-byId('cloud-editor-cancel').addEventListener('click', () => byId('cloud-editor').close());
-byId('cloud-editor-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  if (!editorSave || mutating) return;
-  const submit = event.currentTarget.querySelector('[type="submit"]');
-  submit.disabled = true;
-  try { await editorSave(new FormData(event.currentTarget)); byId('cloud-editor').close(); }
-  catch (error) { byId('cloud-editor-error').textContent = error.message; }
-  finally { submit.disabled = false; }
-});
 byId('cloud-recovery-close').addEventListener('click', () => byId('cloud-recovery').close());
 byId('cloud-recovery').addEventListener('close', clearRecovery);
 const connectionRefresh = createConnectionRefresh({

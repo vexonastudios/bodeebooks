@@ -22,7 +22,7 @@ const server=http.createServer(async(req,res)=>{
  else if(body.action==='assistant-settings-approve'){result=await assistant.approveSettings(principal,body);if(loseLockReply){loseLockReply=false;throw Error('Synthetic lost lock reply');}}
  else throw Error('Unexpected fixture request');res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));
  }catch(error){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));}return;}
- const name=req.url.slice(1);if(['base.css','assistant.css','cloud-assistant.css','cloud-assistant.js','lucide.min.js'].includes(name)){res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(fs.readFileSync(path.join(root,'public/guard-admin',name)));return;}res.writeHead(404);res.end();
+ const name=req.url.slice(1);if(['base.css','assistant.css','cloud-assistant.css','cloud-assistant.js','cloud-assistant-dictation.js','cloud-assistant-reply.js','lucide.min.js'].includes(name)){res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(fs.readFileSync(path.join(root,'public/guard-admin',name)));return;}res.writeHead(404);res.end();
 });
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function run(){
