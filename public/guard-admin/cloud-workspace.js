@@ -16,7 +16,7 @@ import { setupDailyPlan } from './cloud-daily-plan.js';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
 import { setupApprovedApps } from './cloud-approved-apps.js?v=20261215-access1';
-import { setupCloudChores } from './cloud-chores.js?v=20261212-refunds';
+import { setupCloudChores } from './cloud-chores.js?v=20261225-checkoffs';
 import { studentAvatar, editStudentProfile, profileIcon, confirmStudentDeletion } from './cloud-student-profile.js?v=20261007-avatar1';
 import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
 import { setupActivityLibrary } from './cloud-activity-library.js?v=20261030-sites1';
