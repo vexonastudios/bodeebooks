@@ -81,7 +81,7 @@ function walker(parent,i){
    legs[0].rotation.x=Math.sin(stride+i)*.49;legs[1].rotation.x=-legs[0].rotation.x;
  };
 }
-export function buildCity(scene,loadModel,closed=false){
+export function buildCity(scene,loadModel,closed=false,layout=ramps){
  const district=new T.Group(),life=new T.Group(),lamps=new T.Group();
  district.name='Static streets';scene.add(district,life);district.add(lamps);
  const {add:b,flush}=kit(district,true),signs=lettering(district),label=signs.add;
@@ -251,7 +251,7 @@ export function buildCity(scene,loadModel,closed=false){
    for(let j=2;j<h-4;j+=3)b(x,j,z,w+.16,.98,d+.16,0x465467);
    if(n%3===0)b(x,h+1,z,.27,9,.27,steel);
  }
- for(const r of ramps){
+ for(const r of layout){
    const s=Math.sin(r.a),c=Math.cos(r.a),u=r.w/2,v=r.l/2,h=r.h;
    const geom=new T.BufferGeometry();
    geom.setAttribute('position',new T.Float32BufferAttribute([-u,0,-v,u,0,-v,-u,h,v,u,h,v,-u,0,v,u,0,v],3));
@@ -261,10 +261,10 @@ export function buildCity(scene,loadModel,closed=false){
    if(r.x===0&&r.z===-40){buildKicker(district,r);continue}
    const pitch=-Math.atan2(h,r.l),length=Math.hypot(h,r.l);
    const strip=(x,t,y,w,len,col)=>b(r.x+x*c+t*s,h*(t/r.l+.5)+y,r.z-x*s+t*c,w,.022,len,col,r.a,'box','',pitch);
-   strip(0,0,.017,r.w,length,0xcf6935);
+   strip(0,0,.017,r.w,length,r.rally?0x133747:0xcf6935);
    for(const side of [-1,1]){
-     strip((u-.18)*side,0,.045,.24,length,cream);
-     for(let i=0;i<3;i++)for(let n=0;n<6;n++)strip(side*(.11+n*.19),v-1.1-i*1.62-.17*n,.05,.23,.44,0xffef8a);
+     strip((u-.18)*side,0,.045,.24,length,r.rally?0xffb121:cream);
+     for(let i=0;i<3;i++)for(let n=0;n<6;n++)strip(side*(.11+n*.19),v-1.1-i*1.62-.17*n,.05,.23,.44,r.rally?0xffbf18:0xffef8a);
    }
    strip(0,v-.09,.05,r.w,.19,cream);
  }

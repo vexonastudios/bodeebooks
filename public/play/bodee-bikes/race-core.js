@@ -1,3 +1,4 @@
+import {wildCup,netY} from './wild-cup.js';
 import {bikeContact,brace,glance} from './bike-contact.js';
 import {collide} from './physics.js';
 import {cityCourse,startCity,rideCity,scoreCity,grade} from './street-race.js';
@@ -71,11 +72,11 @@ export const COURSES=[
   ob('ramp',480,0,8,9,{rise:1.7,finale:true})
  ],'Race the River Walk. Launch over barricades or take the open lane. Watch the fruit carts and sprint up the finish ramp.')
 ];
-export const RACES=[...COURSES,cityCourse];
+export const RACES=[...COURSES,cityCourse,...wildCup];
 // Keep the original championship intact. A city start uses the opening
 // three league stops for its remaining heats.
 export const cupPlan=course=>{
- const league=COURSES.filter(c=>c.id!=='paseo');
+ const league=course.wild?wildCup:COURSES.filter(c=>c.id!=='paseo');
  const i=league.indexOf(course);
  return (i<0?[course,...league.slice(0,3)]:[...league.slice(i),...league.slice(0,i)]).map(c=>c.id);
 };
@@ -103,13 +104,17 @@ export function pointAt(c,s,l=0){
  return {x:mid.x+Math.cos(a)*l,y:mid.y,z:s-Math.sin(a)*l,a,pitch:Math.atan(dy/Math.hypot(1,dx)),distanceScale:Math.hypot(1,dx)};
 }
 export const hazardLane=(h,time)=>h.x+(h.amp??0)*Math.sin(time*(h.rate??1.95)+(h.phase??0));
-export const clearHeight={cones:.62,beam:.38,barrel:.86,cart:1.06,rock:1,gate:.80};
+export const clearHeight={cones:.62,beam:.38,barrel:.86,cart:1.06,rock:1,gate:.80,boulder:2.16,sluice:1.85};
 // Mesh lengths in metres, separate from the advance warning distance.
 const depth={cones:.47,beam:.76,barrel:.66,rock:1.34,gate:.67};
 export function obstacleAt(h,s,l,t){
  const half=(depth[h.type]??h.l*.9)/2;
  const x=l-hazardLane(h,t);
- if(Math.abs(s-h.s)>half+.38||Math.abs(x)>=h.w/2+.23)return false;
+ if(h.type==='net')return Math.abs(s-h.s)<h.l/2&&Math.abs(x)<h.w/2;
+ if(h.type==='boulder')return Math.hypot(x,s-h.s)<h.w/2+.36;
+ if(Math.abs(s-h.s)>half+.38)return false;
+ if(h.type==='sluice')return Math.abs(x)>h.w/2-.34;
+ if(Math.abs(x)>=h.w/2+.23)return false;
  if(h.type==='barrel')return Math.min(Math.abs(x),Math.abs(Math.abs(x)-(h.w-.60)/2))<.55;
  if(h.type==='rock')return Math.min(Math.abs(x),Math.abs(Math.abs(x)-(h.w-.55)/2))<.68;
  return true;
@@ -117,6 +122,7 @@ export function obstacleAt(h,s,l,t){
 export function surfaceY(c,s,l){
  const base=center(c,s).y;
  for(const h of c.hazards){
+   if(h.type==='net'&&obstacleAt(h,s,l,0))return base+netY(h,s);
    if(h.type!=='ramp'||s<h.s-h.l||s>h.s||Math.abs(l-h.x)>h.w/2)continue;
    return base+(s-(h.s-h.l))/h.l*(h.rise??1.16);
  }
@@ -141,7 +147,7 @@ export function positions(state){
 export function raceEnded(s){return s.phase==='results';}
 function feedback(r,clock,label){r.notice=label;r.noticeUntil=clock+1.2;}
 export function nextThreat(c,r,time){
- return c.hazards.find(h=>h.type!=='detour'&&h.s+h.l/2>=r.s+.15&&h.s-r.s<30&&!r.passed.has(h))??null;
+ return c.hazards.find(h=>h.type!=='detour'&&h.type!=='net'&&h.s+h.l/2>=r.s+.15&&h.s-r.s<30&&!r.passed.has(h))??null;
 }
 function steerBot(state,r){
  const c=state.course, prof=RIDERS[r.index], diff=DIFFICULTIES[state.level], t=state.clock;
@@ -149,16 +155,42 @@ function steerBot(state,r){
  let jump=false, brake=false;
  const h=nextThreat(c,r,t), dist=h?h.s-r.s:Infinity;
  if(h && t>.25){
-   const lane=hazardLane(h,t+Math.max(0,dist)/Math.max(4,r.speed));
+   // Plan for both ends of a moving obstacle, especially long carts.
+   const eta=t+Math.max(0,dist)/Math.max(4,r.speed);
+   const reach=h.amp?((depth[h.type]??h.l*.9)/2+.38)/Math.max(5,r.speed):0;
+   const entry=hazardLane(h,eta-reach),exit=hazardLane(h,eta+reach);
+   const lane=(entry+exit)*.5,span=h.w/2+Math.abs(exit-entry)*.5;
    // Different lines: Max favors clean ground, Ava takes kickers, Eli cuts late.
-   if((h.type==='boost'||(h.type==='ramp'&&r.index===2))&&dist<22){
+   if(h.type==='sluice'){
+     // Aim through the moving aperture at wheel arrival, leaving room for
+     // two bikes to pass without both targeting the exact centre.
+     target=clamp(lane+prof.lane*.21,-c.half+.8,c.half-.8);
+   }else if(h.type==='boulder'||h.type==='cart'&&c.wild){
+     const pad=span+.94,edge=c.half-.75;
+     if(dist<23){
+       if(!r.dodge||r.dodge.h!==h){
+         const side=lane>0?-1:1;
+         r.dodge={h,side};
+       }
+       const side=Math.abs(lane)>edge-pad? -Math.sign(lane):r.dodge.side;
+       target=clamp(lane+side*pad,-edge,edge);
+     }
+   }else if(h.type==='ramp'&&h.vault){
+     target=r.index===1&&state.level!=='fast'?-Math.sign(h.x)*3.68:h.x+prof.lane*.22;
+     // At the second furnace jump a rider may still be in the air on the
+     // opposite side. Commit to the green deck if there isn't time to cross.
+     if(h.precision&&dist<16&&Math.sign(h.x)*r.l<-.6)target=-Math.sign(h.x)*3.68;
+   }else if((h.type==='boost'||(h.type==='ramp'&&r.index===2))&&dist<22){
      target=mix(target,lane,clamp((24-dist)/11,0,1));
    }else if(h.type==='mud'||h.type==='cart'||h.type==='gate'||h.type==='rock'||h.type==='barrel'||h.type==='cones'||h.type==='beam'){
-     const risky=Math.abs(target-lane)<h.w/2+.85||Math.abs(r.l-lane)<h.w/2+.6;
-     const left=lane-h.w/2-.83,right=lane+h.w/2+.83;
+     const risky=Math.abs(target-lane)<span+.85||Math.abs(r.l-lane)<span+.6;
+     const left=lane-span-.83,right=lane+span+.83;
      const edge=c.half-.68;
      const approach=19*prof.skill/diff.reaction;
-     if(risky&&dist<approach){
+     // A committed hop avoids cutting across the bypass lane at the last moment.
+     const vault=h.type==='beam'&&(!h.fork||r.index===2||state.level==='fast'&&r.index===3);
+     if(vault&&dist<approach)target=clamp(lane,-edge+.3,edge-.3);
+     else if(risky&&dist<approach){
        if(left < -edge && right > edge){
          target=clamp(target,-edge,edge);
        }else{
@@ -167,13 +199,23 @@ function steerBot(state,r){
          else target=Math.abs(left-r.l)<Math.abs(right-r.l)?left:right;
        }
      }
-     const lead=r.speed*(h.type==='beam'?.30:.34)+h.l*.42;
+     const lead=r.speed*(h.type==='beam'?.34:.39)+(depth[h.type]??h.l)*.18;
      if(clearHeight[h.type]!==undefined && !r.air && Math.abs(r.l-lane)<h.w/2+.45 && dist<lead && dist>1.6)
-       jump=Math.sin(h.s*1.21+r.index*4.91)<prof.skill*1.5-.47;
+       jump=vault||state.level==='fast'||Math.sin(h.s*1.21+r.index*4.91)<prof.skill*1.5-.47;
    }
  }
+ // Set up an overtake while there is still space. Never follow the
+ // passing line into an obstacle or dodge an empty multiplayer seat.
+ const clear=dist>14&&!r.air;
+ if(clear&&r.passUntil>t)target=r.passLine;
  for(const other of state.riders){
-   if(other===r||other.finishTime!==null||Math.abs(other.s-r.s)>2.1||Math.abs(other.l-r.l)>.72)continue;
+   if(other===r||other.finishTime!==null||state.entries&&!state.entries.includes(other.index))continue;
+   const gap=other.s-r.s;
+   if(clear&&!(r.passUntil>t)&&gap>1.6&&gap<7&&r.speed>other.speed+.55&&Math.abs(other.l-r.l)<1.3){
+     const side=other.l>0?-1:1;
+     r.passUntil=t+.78;target=r.passLine=clamp(other.l+side*1.9,-c.half+1,c.half-1);
+   }
+   if(Math.abs(gap)>2.1||Math.abs(other.l-r.l)>.72)continue;
    const side=Math.abs(other.l-r.l)<.06?(r.index%2?1:-1):Math.sign(r.l-other.l);
    target=clamp(target+side*.74,-c.half+.59,c.half-.59);
  }
@@ -223,7 +265,12 @@ function tickRider(state,r,k,d){
  let ground=surfaceY(c,r.s,r.l);
  if(ground>r.y+.18){
    const face=c.hazards.find(h=>h.type==='ramp'&&prevS>=h.s-h.l&&r.s<=h.s&&Math.abs(prevL-h.x)>h.w/2);
-   if(face){
+   // The sides of a sagging net meet a raised side deck. Stay inside
+   // until the exit is level instead of popping up through the edge.
+   const net=c.wild&&c.hazards.find(h=>h.type==='net'&&obstacleAt(h,prevS,prevL,0)&&!obstacleAt(h,r.s,r.l,0));
+   if(net){
+     r.l=prevL;r.vl=0;ground=surfaceY(c,r.s,r.l);
+   }else if(face){
      r.l=face.x+Math.sign(prevL-face.x)*(face.w/2+.005);
      r.vl=0;ground=surfaceY(c,r.s,r.l);
    }
@@ -260,6 +307,20 @@ function tickRider(state,r,k,d){
      }
      continue;
    }
+   if(h.type==='net'){
+     if(obstacleAt(h,r.s,r.l,now)&&!r.air){
+       r.passed.add(h);r.speed*=.40;r.slow=1;r.faults++;
+       feedback(r,now,'CAUGHT BY NET');
+     }else if(r.s>=h.s+h.l/2){
+       r.passed.add(h);
+       if(r.net===h&&r.air&&Math.abs(r.l-h.x)<h.w/2){
+         r.clears++;r.boost=Math.max(1.15,r.boost);r.speed=Math.min(20.5,r.speed+2.1);
+         feedback(r,now,'GAP CLEARED');
+       }
+       r.net=null;
+     }else if(r.air&&prevS<=h.s-h.l/2&&r.s>=h.s-h.l/2&&Math.abs(r.l-h.x)<h.w/2)r.net=h;
+     continue;
+   }
    const end=h.s+(depth[h.type]??h.l*.9)/2+.38;
    if(prevS>end||r.s<h.s-h.l-1)continue;
    if(obstacleAt(h,r.s,r.l,now)){
@@ -268,7 +329,7 @@ function tickRider(state,r,k,d){
      }
      r.passed.add(h);r.over=null;
      r.faults++;r.speed*=h.type==='cart'?.40:h.type==='gate'?.53:h.type==='cones'?.68:.48;r.crash=.29;r.slow=.58;
-     if(!r.index)feedback(r,now,h.type==='cart'?'CART CLIP':h.type==='gate'?'GATE CLIP':h.type==='beam'?'HOP THE BEAM':'CLIPPED OBSTACLE');
+     if(!r.index||c.wild)feedback(r,now,h.type==='sluice'?'GATE CLIP':h.type==='boulder'?'ROCK HIT':h.type==='cart'?'CART CLIP':h.type==='gate'?'GATE CLIP':h.type==='beam'?'HOP THE BEAM':'CLIPPED OBSTACLE');
    }else if(r.s>end){
      r.passed.add(h);
      if(r.over===h){
@@ -380,9 +441,9 @@ export function tickRace(s,input,d){
  if(s.humans){
    if(s.doneAt===null&&s.humans.every(i=>s.riders[i].finishTime!==null))s.doneAt=s.clock;
    const first=Math.min(...s.humans.map(i=>s.riders[i].finishTime??Infinity));
-   if(s.clock>=(s.course.street?210:120)||s.clock-first>=(s.course.street?50:16)||(s.doneAt!==null&&(participating.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=5)))s.phase='results';
+   if(s.clock>=(s.course.street?210:120)||s.clock-first>=(s.course.street?50:s.course.wild?26:16)||(s.doneAt!==null&&(participating.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=5)))s.phase='results';
  }else{
-   if(s.doneAt!==null&&(s.riders.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=8))s.phase='results';
+   if(s.doneAt!==null&&(s.riders.every(r=>r.finishTime!==null)||s.clock-s.doneAt>=(s.course.wild?16:8)))s.phase='results';
  }
 }
 export function hopCue(c,r,h,t){
@@ -394,4 +455,28 @@ export function raceFormat(value){
  if(value===null||!Number.isFinite(value))return '—';
  const cs=Math.floor(Math.max(0,value)*100+.0000001);
  return Math.floor(cs/6000)+':'+String(Math.floor(cs/100)%60).padStart(2,'0')+'.'+String(cs%100).padStart(2,'0');
+}
+// Shared sight-reading for the solo HUD, family clients and both split views.
+// Predict where moving obstacles will be at the current speed, not where they
+// were on the last network frame.
+export function wildHint(c,r,h,t){
+ if(!h||!c.wild||r.finishTime!=null)return '';
+ const d=h.s-r.s;
+ if(d<1||d>Math.max(23,r.speed*1.55))return '';
+ const lane=hazardLane(h,t+d/Math.max(6,r.speed));
+ const where=x=>x>1?'Left':x< -1?'Right':'Center';
+ const mark=' · '+Math.ceil(d)+' m';
+ if(h.type==='beam'){
+   if(r.air)return '';
+   if(hopCue(c,r,h,t))return 'HOP NOW';
+   if(h.fork)return 'Hop left or roll right'+mark;
+   return 'Hop the bar'+mark;
+ }
+ if(h.type==='sluice')return 'Opening · '+where(lane)+mark;
+ if(h.type==='net')return '';
+ if(h.type==='ramp'&&h.vault)return 'Jump '+where(lane).toLowerCase()+' or roll '+where(-lane).toLowerCase();
+ if(h.type==='boost')return 'Boost · '+where(lane)+mark;
+ if(h.type==='ramp')return (h.finale?'Finish jump':'Jump')+' · '+where(lane)+mark;
+ const name={gate:'Gate',rock:'Rocks',boulder:'Boulder',mud:'Mud',cart:c.id==='magma'?'Ore cart':'Freight',cones:'Cones'}[h.type];
+ return name+' · '+(lane>0?'Pass right':'Pass left')+mark;
 }

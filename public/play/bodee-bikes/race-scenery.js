@@ -1,3 +1,5 @@
+import {wildThemes,buildWild} from './wild-scenery.js';
+import {netY} from './wild-cup.js';
 import {kit,lettering,storefront,packCells} from './streetscape.js';
 import * as T from './vendor/three.module.min.js';
 import {cityTrack} from './street-race-view.js';
@@ -10,6 +12,7 @@ const GEO={
  rock:new T.DodecahedronGeometry(1,0),ball:new T.IcosahedronGeometry(1,1)
 };
 export const THEMES={
+ ...wildThemes,
  paseo:{sky:0x94cbe1,fog:0xffddba,sun:0xffe0ad,fill:0xcbe2ed,land:0x928267,road:0x605b58,road2:0x635856,curb:0xf4cc92,mark:0xffdf91,label:0x76f7e5},
  canal:{sky:0xf2ab89,fog:0xf0b295,sun:0xffd49e,fill:0xc6e2de,land:0x7b8e7c,road:0x535e65,road2:0x5c6870,curb:0xb8c6b7,mark:0xffdda0,label:0x77f9dc},
  yard:{sky:0xd5a986,fog:0xd5af91,sun:0xffd4a2,fill:0xaebed6,land:0x7c7167,road:0x574f58,road2:0x685f61,curb:0xa3947b,mark:0xffdc83,label:0xffb479},
@@ -40,12 +43,13 @@ function batch(g,spatial=true){
   }
  };
 }
-function strip(g,c,a,b,off,width,h,color,variation,finish){
+function strip(g,c,a,b,off,width,h,color,variation,finish,net){
  const positions=[], indices=[], colors=[], uvs=[], lc=new T.Color(), tile=surfaceMeters(finish);
- const count=Math.ceil((b-a)/1.3), accent=new T.Color(variation??color);
+ const count=net?24:Math.ceil((b-a)/1.3), accent=new T.Color(variation??color);
  for(let i=0;i<=count;i++){
    const s=a+(b-a)*i/count,p=pointAt(c,s,off-width/2),q=pointAt(c,s,off+width/2);
-   positions.push(p.x,p.y+h,p.z,q.x,q.y+h,q.z);
+   const y=h+(net?netY(net,s):0);
+   positions.push(p.x,p.y+y,p.z,q.x,q.y+y,q.z);
    uvs.push((off-width/2)/tile,s/tile,(off+width/2)/tile,s/tile);
    if(i<count){const j=2*i;indices.push(j,j+2,j+1,j+1,j+2,j+3);}
    lc.setHex(color).lerp(accent,(.5+.5*Math.sin(s*.31))*.62);
@@ -90,7 +94,7 @@ function sign(g,string,spec={}){
 }
 function landMark(c,root,s,text,color,large){
  const p=pointAt(c,s),g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
- const w=c.half+.18,top=c.id==='paseo'?(s===c.length?7:5.5):3.9;
+ const w=c.half+.18,top=c.wild?6.1:c.id==='paseo'?(s===c.length?7:5.5):3.9;
  for(const x of [-w,w]){box(g,0x213638,x,top/2,0,.30,top,.30);box(g,color,x,2.2,-.17,.31,.21,.04);}
  const banner=new T.Group();banner.userData.arch=s;g.add(banner);
  box(banner,color,0,top,0,2*w+.36,.20,.27);sign(banner,text,{y:top,z:-.18,width:large?7.2:4.4,ink:color===0xffc092?'#ffc092':color===0x8be6e5?'#a8f7f3':'#c9ff72'});
@@ -115,7 +119,32 @@ function makeRamp(c,b,root,h,soil){
  indices.push(48,49,50,50,49,51);
  const gg=new T.BufferGeometry();
  gg.setAttribute('position',new T.Float32BufferAttribute(points,3));gg.setIndex(indices);gg.computeVertexNormals();
- root.add(new T.Mesh(gg,new T.MeshStandardMaterial({color:h.finale?0x429f9d:soil?0xb48854:0xd99147,roughness:.9,side:T.DoubleSide})));
+ root.add(new T.Mesh(gg,new T.MeshStandardMaterial({color:h.vault?0x243143:h.finale?0x429f9d:soil?0xb48854:0xd99147,roughness:.9,side:T.DoubleSide})));
+ if(h.vault){
+   // Paint on the curved deck itself, including pitch and the local crown.
+   const pos=[],colors=[],faces=[];
+   function mark(x1,x2,t1,t2,rise,col){
+     const id=pos.length/3,color=new T.Color(col);
+     for(const [x,t] of [[x1,t1],[x1,t2],[x2,t1+rise],[x2,t2+rise]]){
+       const p=pointAt(c,h.s-h.l+t,h.x+x);
+       pos.push(p.x,p.y+y0*t/h.l+.058,p.z);colors.push(color.r,color.g,color.b);
+     }
+     faces.push(id,id+1,id+2,id+2,id+1,id+3);
+   }
+   for(const side of [-1,1]){
+     for(let n=0;n<12;n++){
+       const d=h.l/12;
+       mark(side*(w-.32),side*w,n*d,(n+1)*d,0,n%2?0xffbe3d:0x101823);
+     }
+     for(let t=1.8;t<h.l;t+=2.22)mark(0,side*1.66,t,t+.49,-1.04,0xffd15b);
+   }
+   mark(-w+.32,w-.32,h.l-.18,h.l,0,0xffdf70);
+   const paint=new T.BufferGeometry();
+   paint.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   paint.setAttribute('color',new T.Float32BufferAttribute(colors,3));paint.setIndex(faces);
+   root.add(new T.Mesh(paint,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false})));
+   return;
+ }
  for(let i=1;i<=4;i++){
    const t=i/4.2,p=pointAt(c,h.s-h.l*(1-t),h.x);
    b.add('box',h.finale?0xb8fff6:i===4?0xffdda0:0xf8bf74,p.x,p.y+y0*t+.035,p.z,h.w*.84,.042,.087,p.a);
@@ -124,20 +153,39 @@ function makeRamp(c,b,root,h,soil){
 function layHazards(c,root,b){
  const mobile=[];
  for(const h of c.hazards){
+   if(h.type==='net')continue;
    if(h.type==='ramp'){makeRamp(c,b,root,h,c.theme==='pines');continue;}
    const p=pointAt(c,h.s,h.x), g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
-   if(h.type==='boost'){
+   if(h.type==='boulder'){
+     const stone=new T.Group();g.add(stone);stone.position.y=h.w*.5;
+     object(stone,'rock',c.id==='magma'?0x532e37:0x803518,0,0,0,1.08,1.08,1.08);
+     for(let i=0;i<8;i++){
+       const t=i*Math.PI/4;
+       object(stone,'rock',i%2?0xba5a29:0xed894a,Math.sin(t)*.66,Math.cos(t)*.66,.23*Math.sin(3*t),.42,.42,.66,t);
+     }
+     mobile.push({h,g,stone});
+   }else if(h.type==='sluice'){
+     for(const side of [-1,1]){
+       const edge=side*h.w/2;
+       box(g,0x12304a,edge+side*3.65,.91,0,7.3,1.82,.72);
+       for(let i=0;i<6;i++)box(g,0x285370,edge+side*(.65+i*1.23),.91,-.38,.93,1.46,.09);
+       for(const y of [.15,1.65])box(g,0xff5e38,edge+side*3.65,y,-.44,7.3,.11,.05).material=material(0xff5327,true);
+       box(g,0x44ffc7,edge+side*.13,.95,-.46,.23,1.9,.16).material=material(0x44ffc7,true);
+       for(let i=0;i<3;i++)box(g,0xffb245,edge+side*(.75+i*.91),.92,-.49,.24,1.12,.07).rotation.z=side*.45;
+     }
+     mobile.push({h,g});
+   }else if(h.type==='boost'){
      strip(root,c,h.s-h.l/2,h.s+h.l/2,h.x,h.w,.025,0x347d69,0x369683);
      for(let d=-h.l/2+.75;d<h.l/2;d+=1.03)for(const side of [-1,1]){
        const q=pointAt(c,h.s+d,h.x+side*.365);
-       b.add('box',0xb0ffe2,q.x,q.y+.048,q.z,.11,.044,.83,q.a+side*.84,true);
+       b.add('box',0xb0ffe2,q.x,q.y+.048,q.z,.11,.044,.83,q.a+(c.wild?-1:1)*side*.84,true);
      }
    }else if(h.type==='detour'){
      strip(root,c,h.s-h.l/2,h.s+h.l/2,h.x,h.w,.030,0x438869,0x55977b);
      for(let d=-h.l/2+1;d<h.l/2;d+=2.15){
        for(const x of [-.31,.31]){
          const q=pointAt(c,h.s+d,h.x+x);
-         b.add('box',0xc1efd2,q.x,q.y+.053,q.z,.13,.037,.74,q.a+Math.sign(x)*.86,true);
+         b.add('box',0xc1efd2,q.x,q.y+.053,q.z,.13,.037,.74,q.a+(c.wild?-1:1)*Math.sign(x)*.86,true);
        }
      }
    }else if(h.type==='mud'){
@@ -197,7 +245,9 @@ function layHazards(c,root,b){
    }else if(h.type==='cart'){
      box(g,0x59333c,0,.56,0,h.w,.77,h.l*.83);
      box(g,0xe8aa65,0,.65,0,h.w+.035,.34,h.l*.88);
-     if(c.id==='paseo'){
+     if(c.id==='magma'){
+       for(let i=-2;i<=2;i++)object(g,'rock',i%2?0xff5c19:0x522a35,i*.415,.89,.1,.37,.31,.73);
+     }else if(c.id==='paseo'){
        for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++)
          object(g,'ball',[0x93bf36,0xf05029,0xffb923][j+1],i*h.w*.129,.99,j*h.l*.24,.17,.16,.17);
      }else box(g,0xb65b47,0,.99,.12,h.w*.67,.14,h.l*.58);
@@ -215,6 +265,13 @@ function nextRand(seed){let v=seed;return ()=>{v=(Math.imul(v,1664525)+101390422
 export function buildTrack(c){
  if(c.street)return cityTrack();
  const root=new T.Group(), signs=lettering(root),facades=[], b=batch(root), th=THEMES[c.theme], rnd=nextRand(c.id.length*373), h=c.half;
+ if(c.wild){
+   buildWild(c,root,b,signs,strip,rnd);
+   landMark(c,root,0,'START',th.mark,true);
+   c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT 0'+(i+1),th.mark,false));
+   landMark(c,root,c.length,'FINISH',th.mark,true);
+   return finishTrack(c,root,b,signs,facades);
+ }
  // Keep the mouldings and projecting sills. A pane only needs its outward
  // face. Group details by building face so the far wall is never submitted.
  function facade(x,z,nx,nz,draw){
@@ -539,6 +596,9 @@ export function buildTrack(c){
      b.add('box',0xf7e1c1,p.x,y+1.15,p.z,2,.15,3.61,p.a);
    }
  }
+ return finishTrack(c,root,b,signs,facades,drawTrees);
+}
+function finishTrack(c,root,b,signs,facades,drawTrees){
  signs.flush();
  const move=layHazards(c,root,b);
  // Flatten fixed arch and obstacle pieces into the existing batches.
@@ -588,7 +648,8 @@ export function trackView(track,s){
  }
 }
 export function moveProps(track,course,t){
- for(const {h,g} of track.move){
+ for(const {h,g,stone} of track.move){
+   if(stone)stone.rotation.z=-hazardLane(h,Math.max(0,t))/(h.w*.5);
    const q=pointAt(course,h.s,hazardLane(h,Math.max(0,t)));
    g.position.set(q.x,q.y,q.z);g.rotation.y=q.a;
  }

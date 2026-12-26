@@ -211,9 +211,9 @@ export function pavement(x,z){
  const gap=q=>Math.abs(Math.abs(q)-(Math.abs(q)>50.75?76:25.5));
  return Math.max(gap(x),gap(z))<=17.5?.12:0;
 }
-export function groundAt(x,z){
+export function groundAt(x,z,layout=ramps){
  if(z>96)return parkGround(x,z);
- for(const r of ramps){
+ for(const r of layout){
    if(Math.abs(x-r.x)>6||Math.abs(z-r.z)>6)continue;
    const {u,v}=rampLocal(r,x,z);
    if(Math.abs(u)<=r.w/2&&v>=0&&v<=r.l)return {h:pavement(r.x,r.z)+r.h*v/r.l,r};

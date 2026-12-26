@@ -76,7 +76,7 @@ export function collide(s){
        if(hit)break;
      }
      // Allow the low entry face, reject crossing the raised sides or back.
-     if(!hit)for(const r of ramps){
+     if(!hit)for(const r of s.raceRamps??ramps){
        if(Math.abs(x-r.x)>6||Math.abs(z-r.z)>6)continue;
        const {u,v}=rampLocal(r,x,z);
        const edge=r.w/2+.19-Math.abs(u),back=r.l+.19-v;
@@ -97,8 +97,8 @@ export function collide(s){
 }
 // A rolling tyre bridges the last part of a 12 cm kerb before the axle
 // crosses it. Use a short contact patch instead of snapping both wheels.
-function axle(x,z,dx,dz){
- const mid=groundAt(x,z);
+function axle(x,z,dx,dz,layout){
+ const mid=groundAt(x,z,layout);
  if(mid.r||z>96)return mid;
  const fore=pavement(x+.34*dx,z+.34*dz),aft=pavement(x-.34*dx,z-.34*dz);
  if(fore===aft)return mid;
@@ -136,7 +136,7 @@ function landingTime(s){
  const t0=Math.max(0,s.vy/15);
  for(let t=t0;t<3;t+=1/60){
    const y=s.y+t*(s.vy-7.5*(t+1/120));
-   if(y<=groundAt(s.x+dx*t,s.z+dz*t).h)return t-1/60;
+   if(y<=groundAt(s.x+dx*t,s.z+dz*t,s.raceRamps).h)return t-1/60;
  }
  return Infinity;
 }
@@ -175,7 +175,7 @@ function advance(s,k,d,peers){
  s.shock=clamp(s.shock+s.rebound*d,-.16,1);
  s.crash=Math.max(0,s.crash-d);
  if(!s.crash)s.bail=null;
- const oldX=s.x,oldZ=s.z,old=groundAt(s.x,s.z);
+ const oldX=s.x,oldZ=s.z,old=groundAt(s.x,s.z,s.raceRamps);
  // Roll back along the contact normal in small, collision-checked steps.
  // The player can turn the bars during recovery.
  if(s.bail&&!s.air&&s.crash<.40&&s.crash>.04){
@@ -213,7 +213,7 @@ function advance(s,k,d,peers){
  freeContact(s,peers);
  collide(s);
  if(s.air&&s.impacts!==impacts)s.stuntHit=true;
- const g=groundAt(s.x,s.z);
+ const g=groundAt(s.x,s.z,s.raceRamps);
  const offRail=jump&&!!s.grind;
  rideRail(s,oldZ,jump);
  if(s.grind)g.h=railHeight(s.grind,s.z);
@@ -240,6 +240,10 @@ function advance(s,k,d,peers){
    s.fakie=0;s.air=true;s.timeAir=0;s.spin=0;s.y=offRail?s.y:parkLaunch?.vert?parkLaunch.base:old.h;s.peak=s.y;
    s.airBase=inPark(s)?Math.min(s.y,deck):0;
    s.vy=parkLaunch?parkLaunch.vy:launch?4+s.speed*.25+old.r.h*.35+s.stand*.36+(jump?.75:0):jump?(5.3+s.speed*.055+s.stand*.34)*spec.hop:0;
+   // The Rally's shallow kickers send a flat-out rider into the far end
+   // of the landing zone. A deliberate lip hop still gives extra airtime.
+   if(s.streetRace)s.launchedFrom=launch?old.r:null;
+   if(launch&&old.r.rally&&!jump)s.vy=Math.min(8,s.vy);
    s.trick='';s.jumps++;
    s.promenadeLaunch=launch&&old.r.promenade;
    if(parkLaunch?.vert)s.vert={pocket:parkLaunch.pocket,x:s.x,z:s.z,a:s.a,duration:2*s.vy/15-d};
@@ -283,7 +287,7 @@ function advance(s,k,d,peers){
    }
  }else{
    const dx=.62*Math.sin(s.a),dz=.62*Math.cos(s.a);
-   const front=axle(s.x+dx,s.z+dz,dx,dz),rear=axle(s.x-dx,s.z-dz,dx,dz);
+   const front=axle(s.x+dx,s.z+dz,dx,dz,s.raceRamps),rear=axle(s.x-dx,s.z-dz,dx,dz,s.raceRamps);
    const leading=g.r&&!front.r&&rampLocal(g.r,s.x+dx,s.z+dz).v>g.r.l?g.h+(g.h-rear.h):front.h;
    if(!g.r&&!s.grind&&s.z<96&&Math.abs(g.h-old.h)>.07)s.rebound+=2.5;
    // Small kerbs load one tyre at a time. Neither axle should pop up a

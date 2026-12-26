@@ -18,6 +18,7 @@ export const goals={
  bridge:'Cross a river bridge',alley:'Ride Mission Alley',jump:'Land the promenade jump',
  trick:'Land a trick',combo:'Land two tricks in one jump',park:'Visit the BMX park',
  rally:'Finish River City Rally',paseo:'Finish Paseo Rush',canal:'Finish Canal Cut',yard:'Finish Switchyard',
+ canyon:'Finish Coyote Canyon',crane:'Finish Crane Alley',reef:'Finish Reef Rush',magma:'Finish Magma Mine',
  pines:'Finish Pine Ridge',harbor:'Finish Harbor Lights',podium:'Place in the top three on Paseo Rush'
 };
 const stamps=[...Array.from({length:8},(_,i)=>'star'+i),...Object.keys(goals)];

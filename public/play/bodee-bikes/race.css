@@ -167,6 +167,46 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
  #routeMap:not([hidden])~#hint{top:26%;max-width:45vw;font-size:12px}
  #game #routeMap:not([hidden])~#progressPanel{top:60px;bottom:auto;left:10px;transform:none;width:min(182px,35vw)}
 }
-@media(max-width:760px),(max-height:550px){
- #routeMap:not([hidden])~#callout:not(.burst){top:36%;font-size:clamp(16px,4vw,23px)}
+/* Leave the vanishing point and upcoming gates visible in a pack. */
+#game #callout:not(.burst):not(:empty){
+ top:auto;bottom:14%;width:max-content;max-width:60%;font-size:clamp(13px,1.6vw,20px);
+ line-height:1.14;padding:7px 14px;border-radius:7px;background:#0b282eea;
+ letter-spacing:.04em;border-bottom:3px solid currentColor;
 }
+@media(min-height:551px){
+ #game:not(.helmetCam) #callout:not(.burst):not(:empty){bottom:148px}
+}
+@media(max-width:760px),(max-height:550px){
+ #game #callout:not(.burst):not(:empty){font-size:12px;padding:5px 8px;max-width:45%}
+}
+@media(max-width:760px) and (min-height:551px),(pointer:coarse) and (min-height:551px){
+ #game:not(.helmetCam) #callout:not(.burst):not(:empty){bottom:max(172px,calc(env(safe-area-inset-bottom) + 166px))}
+}
+@media(max-width:520px) and (min-height:551px){
+ #game:not(.helmetCam) #routeMap:not([hidden])~#callout:not(.burst):not(:empty){left:auto;right:14px;transform:none;max-width:calc(100% - 170px)}
+}
+.series{display:flex;gap:6px;margin:12px 0 0}
+.series button{font:800 .89rem system-ui;color:#e4fff6;background:#173b3f;padding:7px 12px;border:1px solid #37605e;border-radius:10px}
+.series small{margin-left:4px;font-size:.75rem;opacity:.85}
+.series button[aria-pressed=true]{background:var(--acid);color:#132e2c}
+.course[hidden],#wildPreview[hidden]{display:none}
+@media(min-width:660px){.courseList.wild{grid-template-columns:repeat(4,minmax(0,1fr))}.wild .courseVisual{height:65px}}
+#wildPreview{display:flex;gap:14px;align-items:center;background:#112e31;padding:11px;border:1px solid #426563;border-radius:10px}
+#wildPreview p{font-size:.89rem;margin:3px 0}
+#wildPreview strong{color:#ffda90}
+#wildPreview small{color:#8ce5ce}
+#wildMap{width:26%;max-width:140px;flex-shrink:0}
+#wildMap svg{height:auto;width:100%}
+@media(max-width:480px){.series button{font-size:.82rem;padding:7px}.series small{display:none}#wildMap{display:none}}
+/* Keep Wild Cup guidance above the approach, including in helmet view. */
+#game.wildRace #hint{top:10%;max-width:44%;border:1px solid #f9eaad77}
+@media(max-width:760px){#game.wildRace #hint{top:21%;max-width:64%;font-size:13px}}
+@media(max-height:550px){#game.wildRace #hint{top:4%;max-width:39%;font-size:12px}}
+#familyLobby .panel{width:min(100%,600px)}
+.roomModes{display:flex;gap:8px;flex-wrap:wrap}
+.roomModes #startRide,#pickWild{flex:1 1 135px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;margin:6px 0 12px;border-radius:12px;font-weight:850}
+#pickWild{border:1px solid #ffbf65;background:#42291d;color:#fff3e6}
+#pickWild span{font-size:.86em;color:#ffcb75}
+#hostSetup label{min-width:0}
+#wildPreview{margin:8px 0 12px}
+@media(max-width:565px){#hostSetup{flex-wrap:wrap}#hostSetup label{flex:1 0 43%}#hostSetup label:last-child{flex-basis:100%}}

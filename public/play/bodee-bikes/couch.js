@@ -7,7 +7,7 @@ import * as T from './vendor/three.module.min.js';
 import {makeBike} from './bmx-model.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,startCity} from './street-race.js';
-import {RACES as COURSES,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,nextThreat,raceFormat,surfaceY} from './race-core.js';
+import {RACES as COURSES,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,wildHint,nextThreat,raceFormat,surfaceY} from './race-core.js';
 import {buildTrack,trackView,moveProps,THEMES} from './race-scenery.js';
 import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.js';
 import {makePadSeats,padsInBrowser} from './pads.js';
@@ -45,7 +45,7 @@ function cameraToggle(i){
 }
 $('aCamera').addEventListener('click',()=>cameraToggle(0));
 $('bCamera').addEventListener('click',()=>cameraToggle(1));
-for(const q of COURSES){const o=document.createElement('option');o.value=q.id;o.textContent=q.title+' · '+q.length+' m';$('course').append(o);}
+for(const q of COURSES){const o=document.createElement('option');o.value=q.id;o.textContent=(q.wild?'Wild Cup / ':'')+q.title+' · '+q.length+' m';$('course').append(o);}
 $('course').value=course.id;
 for(const b of ['courses','choose'])$(b).addEventListener('click',()=>{clear();show('menu');});
 $('start').addEventListener('click',begin);$('again').addEventListener('click',begin);$('restart').addEventListener('click',begin);
@@ -112,10 +112,10 @@ function renderUI(){
    const map=$(key+'Map');map.hidden=!course.street;
    if(course.street){
      drawRoute(map,r,state.riders,state.entries);
-     $(key+'Hint').textContent=r.notice==='RIDER BUMP'&&r.noticeUntil>state.clock?r.notice:directions(r);continue;
+     $(key+'Hint').textContent=(r.notice==='RIDER BUMP'||r.notice?.includes('BOOST'))&&r.noticeUntil>state.clock?r.notice:directions(r);continue;
    }
    const threat=nextThreat(course,r,state.clock), cue=hopCue(course,r,threat,state.clock);
-   $(key+'Hint').textContent=r.finishTime!==null?'FINISHED':cue?'HOP NOW':r.noticeUntil>state.clock?r.notice:r.splits.length?'Split '+r.checkpoint+' · '+raceFormat(r.splits.at(-1)):'';
+   $(key+'Hint').textContent=r.finishTime!==null?'FINISHED':cue?'HOP NOW':wildHint(course,r,threat,state.clock)||(r.noticeUntil>state.clock?r.notice:r.splits.length?'Split '+r.checkpoint+' · '+raceFormat(r.splits.at(-1)):'');
  }
 }
 function results(){
@@ -159,7 +159,7 @@ function draw(dt){
    }
    switched[i]=false;camera.updateProjectionMatrix();
    trackView(track,r.s);bikes[i].setHelmetView(isHelmet);
-   sky.position.copy(camera.position);gfx.setViewport(x,y,width,height);gfx.setScissor(x,y,width,height);track.pack(camera,r);gfx.render(scene,camera);
+   sky.position.copy(camera.position);gfx.setViewport(x,y,width,height);gfx.setScissor(x,y,width,height);track.pack(camera,r,state.clock);gfx.render(scene,camera);
    bikes[i].setHelmetView(false);
  }
  viewsReady=true;gfx.setScissorTest(false);
@@ -192,7 +192,7 @@ function frame(t){
    if(state.phase==='results')results();
  }
  const r=state.riders[0],other=state.riders[1];
- audio.update(r,{second:other,active:screen==='go'||screen==='results',dirt:course.id==='pines',clock:state.clock,finish:r.finishTime!=null||other.finishTime!=null,
+ audio.update(r,{second:other,active:screen==='go'||screen==='results',dirt:course.id==='pines'||course.id==='canyon',clock:state.clock,finish:r.finishTime!=null||other.finishTime!=null,
    pedal:$('auto').checked||down.has(keys[0].go)||pads[0].go||pads[1].go||down.has(keys[1].go),braking:keys.some((k,i)=>down.has(k.brake)||pads[i].brake)});
  const active=screen==='go';
  if(!active)ui++;

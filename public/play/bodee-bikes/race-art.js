@@ -171,15 +171,15 @@ export function makeSky() {
   return sky;
 }
 export function courseLighting(scene, sky, fill, sun, name, theme) {
-  const night=name==='harbor', sunCoords=night?[-30,43,64]:[-34,30,71];
+  const night=name==='harbor'||!!theme.night, sunCoords=night?[-30,43,64]:[-34,30,71];
   sky.material.uniforms.base.value.setHex(theme.sky);
-  sky.material.uniforms.top.value.setHex({paseo:0x5896b0,canal:0x567890,yard:0x68798c,pines:0x6b98ad,harbor:0x101725}[name]);
+  sky.material.uniforms.top.value.setHex(theme.top??{paseo:0x5896b0,canal:0x567890,yard:0x68798c,pines:0x6b98ad,harbor:0x101725}[name]);
   sky.material.uniforms.night.value=Number(night);
-  scene.fog=new T.FogExp2(theme.fog,name==='pines'?.0103:night?.0076:.0068);
-  fill.color.setHex(night?0x95b4df:0xb9cddd);
+  scene.fog=new T.FogExp2(theme.fog,theme.density??(name==='pines'?.0103:night?.0076:.0068));
+  fill.color.setHex(night?theme.fill??0x95b4df:0xb9cddd);
   fill.groundColor.setHex(night?0x4f455b:0x736658);
   fill.intensity=night?1.56:1.85;
-  sun.color.setHex(night?0xb4caff:theme.sun);
+  sun.color.setHex(theme.night?theme.sun:night?0xb4caff:theme.sun);
   sun.intensity=night?1.06:2.45;
   sun.position.set(...sunCoords);
 }

@@ -9,7 +9,7 @@ import { check } from '../scripts/check-bodee-bikes.cjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bundle = 'public/play/bodee-bikes';
 
-test('a deployment archive without Git still rejects a stale race client or a missing profile route', t => {
+test('the deployment archive includes Wild Cup and rejects a stale race client or a missing profile route', async t => {
   const site = mkdtempSync(join(tmpdir(), 'bikes-archive-'));
   t.after(() => rmSync(site, { recursive: true, force: true }));
   for (const file of [bundle, 'app/play/family-bikes/page.tsx', 'app/play/FamilyGameProfile.tsx',
@@ -25,7 +25,9 @@ test('a deployment archive without Git still rejects a stale race client or a mi
   const net = join(site, bundle, 'guard-net.js');
   const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(net, current);
-  assert.ok(check({ site }) > 0);
+  assert.equal(check({ site }), 91);
+  const tracks = await import(new URL('../' + bundle + '/race-core.js', import.meta.url));
+  assert.deepEqual(tracks.cupPlan(tracks.courseById('canyon')), ['canyon', 'crane', 'reef', 'magma']);
   writeFileSync(net, 'export function guardNet() {}');
   assert.throws(() => check({ site }), /Unreviewed Bodee Bikes/);
   writeFileSync(net, current);

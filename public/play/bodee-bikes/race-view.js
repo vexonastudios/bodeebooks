@@ -11,7 +11,7 @@ import {makeBike} from './bmx-model.js';
 import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming} from './presentation.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,route} from './street-race.js';
-import {RACES as COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,nextThreat,hazardLane,hopCue} from './race-core.js';
+import {RACES as COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,wildHint,nextThreat,hazardLane,hopCue} from './race-core.js';
 import {familyAvailable,makeFamilyNet} from './family-net.js';
 import {garage,styled} from './garage.js';
 import {managed,garageReady} from './guard-net.js';
@@ -24,7 +24,7 @@ const familyMenu=$('familyMenu');
 let leaving=false,connecting=false;
 const get=(k,f)=>{try{return localStorage.getItem(k)??f;}catch{return f;}};
 const set=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
-const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.id)+':'+level;
+const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.street?'rally-gold':course.id)+':'+level;
 const personal=(c,l)=>Number(get(keyFor(c,l),0))||0;
 const ghostKey=(c,l)=>keyFor(c,l)+':ghost';
 let trace=null, ghostOn=get('curbline-ghost','1')==='1';$('ghostOn').checked=ghostOn;
@@ -77,8 +77,8 @@ const tags=racers.map((r,i)=>{
  }
  draw(r.name);
 
- const o=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false}));
- o.scale.set(1.03,.463,1);scene.add(o);return {o,draw};
+ const o=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false,sizeAttenuation:false}));
+ o.scale.set(.114,.051,1);scene.add(o);return {o,draw};
 });
 const shadows=racers.map(()=>{const s=contactShadow();scene.add(s);return s;});
 const tracks=new Map();
@@ -106,6 +106,7 @@ function show(name){
  if(name!=='familyRace')$('netBanner').hidden=true;
 }
 function mount(c){
+ $('game').classList.toggle('wildRace',!!c.wild);
  if(track)track.root.visible=false;
  if(!tracks.has(c.id)){const t=buildTrack(c);tracks.set(c.id,t);scene.add(t.root);}
  track=tracks.get(c.id);track.root.visible=true;
@@ -126,8 +127,8 @@ function miniRoute(c){
  else for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,32+p.x*.65]);}
  const d=points.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
  const bg=document.createElementNS(NS,'rect');bg.setAttribute('width','160');bg.setAttribute('height','64');
- bg.setAttribute('fill',c.id==='paseo'?'#593434':c.id==='yard'?'#43373a':c.id==='pines'?'#294935':c.id==='harbor'?'#283359':'#224748');svg.appendChild(bg);
- for(const [width,color] of [[12,'#102625'],[5,c.id==='paseo'?'#ffc170':c.id==='yard'?'#f5bd86':c.id==='pines'?'#c9ff72':c.id==='harbor'?'#b4b2ff':'#6bffe0']]){
+ bg.setAttribute('fill',c.background??(c.id==='paseo'?'#593434':c.id==='yard'?'#43373a':c.id==='pines'?'#294935':c.id==='harbor'?'#283359':'#224748'));svg.appendChild(bg);
+ for(const [width,color] of [[12,'#102625'],[5,c.accent??(c.id==='paseo'?'#ffc170':c.id==='yard'?'#f5bd86':c.id==='pines'?'#c9ff72':c.id==='harbor'?'#b4b2ff':'#6bffe0')]]){
    const path=document.createElementNS(NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-linecap','round');svg.appendChild(path);
  }
  for(const i of [0,points.length-1]){
@@ -142,7 +143,9 @@ $('records').onclick=()=>{
  for(const value of ['Course','Rookie','Club','Fast']){
     const el=document.createElement('b');el.textContent=value;table.append(el);
  }
- for(const c of COURSES){
+ const original={id:'rally',title:'Original Rally'};
+ const history=Object.keys(DIFFICULTIES).some(l=>personal(original,l))?[...COURSES,original]:COURSES;
+ for(const c of history){
    const label=document.createElement('strong');label.textContent=c.title;table.append(label);
    for(const l of Object.keys(DIFFICULTIES)){
      const el=document.createElement('span');el.textContent=raceFormat(personal(c,l)||null);table.append(el);
@@ -161,10 +164,16 @@ const courseButtons=COURSES.map(c=>{
  b.addEventListener('click',()=>choose(c));
  return {b,c,pb};
 });
+$('wildSeries').onclick=()=>choose(COURSES.find(c=>c.wild));
+$('leagueSeries').onclick=()=>choose(COURSES[0]);
 const leagueHelp=$('help').textContent;
 function menuLabels(){
- $('help').textContent=chosen.street?'The map stays north up. Green shows the route. Gold cuts across Freight Court. Auto-pedal leaves steering to you.':leagueHelp;
+ $('wildSeries').setAttribute('aria-pressed',String(!!chosen.wild));
+ $('leagueSeries').setAttribute('aria-pressed',String(!chosen.wild));
+ $('courseList').classList.toggle('wild',!!chosen.wild);
+ $('help').textContent=chosen.wild?'Race against the computer here. For a family Cup, choose a Wild Cup track and the four-race format in your room.':chosen.street?'The map stays north up. Green shows the route. Gold shows Freight Court and Clock Garden shortcuts. Land inside the gold stripes for a boost. Auto-pedal leaves steering to you.':leagueHelp;
  for(const {b,c,pb} of courseButtons){
+   b.hidden=!!c.wild!==!!chosen.wild;
    b.setAttribute('aria-pressed',String(c.id===chosen.id));
    const best=personal(c,level);pb.textContent=best?'Best '+raceFormat(best):' ';
  }
@@ -275,6 +284,7 @@ function showFinish(){
  $('resultTitle').textContent=placeText[place];
  const winner=positions(state)[0], behind=winner.finishTime===null?0:r.finishTime-winner.finishTime;
  $('resultStats').textContent=raceFormat(r.finishTime)+' · '+(pb?'New personal best · ':'')+(r.airFinish?'Airborne finish · ':'')+(behind>0&&behind<.5?behind.toFixed(2)+' s off first · ':'')+r.clears+' clean '+(r.clears===1?'hop':'hops')+' · '+r.faults+' '+(r.faults===1?'clip':'clips');
+ if(chosen.street)$('resultStats').textContent+=' · '+(r.boosts??0)+'/2 gold landings';
  $('mySplits').textContent='Splits  ·  '+r.splits.map(raceFormat).join('  /  ');
  if(soloGarage&&r.finishTime!=null){
    const xp=soloGarage.finish(chosen.id,place);
@@ -318,7 +328,14 @@ function renderUI(){
    $('ghostStatus').textContent=gap?'VS BEST · '+Math.abs(gap)+' m '+(gap>0?'ahead':'behind'):'BEST GHOST';
  }
  const count=state.clock<0?String(Math.ceil(-state.clock)):state.clock<.64?'GO!':'';
- const label=screen==='familyRace'&&r.finishTime!==null?'FINISHED':count||(r.noticeUntil>state.clock?r.notice:'');
+ let label=screen==='familyRace'&&r.finishTime!==null?'FINISHED':count||(r.noticeUntil>state.clock?r.notice:'');
+ if(label&&label.startsWith('GATE ')&&r.checkpoint){
+   const at=r.splits.at(-1);
+   const times=state.riders.filter(other=>!familyActive||familyRank.includes(other.index))
+    .map(other=>other.splits?.[r.checkpoint-1]).filter(Number.isFinite);
+   const delta=at-Math.min(...times);
+   if(Number.isFinite(delta))label+='  ·  '+(delta<.005?'FIRST':('+'+delta.toFixed(2)+' s'));
+ }
  if($('callout').textContent!==label)$('callout').textContent=label;
  $('callout').classList.toggle('burst',!!count);
  $('callout').classList.toggle('starting',state.clock<0);
@@ -333,6 +350,10 @@ function renderUI(){
    $('hint').hidden=state.clock<.64;
    $('hint').textContent=prompt;
    $('hint').classList.toggle('jumpNow',prompt.endsWith('NOW'));
+ }else if(chosen.wild){
+   const prompt=wildHint(chosen,r,h,state.clock);
+   $('hint').hidden=!prompt||state.clock<.64;
+   $('hint').textContent=prompt;
  }else if(headingPrompt){
    const lane=hazardLane(h,state.clock);
    const side=h.w>chosen.half*1.52?'':Math.abs(lane)<1?' · Center':lane>0?' · Left':' · Right';
@@ -359,7 +380,7 @@ function renderScene(d){
    const b=chosen.street?p.y:surfaceY(chosen,r.s,r.l);
    placeBikeShadow(shadows[r.index],p,b,theta,p.pitch,r.y);
    const {o:tag}=tags[r.index], gap=r.s-riders[main].s;
-   tag.position.set(p.x,r.y+2.05,p.z);tag.visible=r.index!==main&&['ride','familyRace'].includes(screen)&&gap>-2.9&&gap<24;
+   tag.position.set(p.x,r.y+2.05,p.z);tag.visible=r.index!==main&&['ride','familyRace'].includes(screen)&&gap>(helmet?1.6:-.6)&&gap<24&&(!chosen.street||Math.hypot(p.x-riders[main].x,p.z-riders[main].z)<26);
    if(r.index===main)a=p.a;
  }
  const ghost=screen==='ride'?ghostAt(trace,state.clock):null;
@@ -376,7 +397,7 @@ function renderScene(d){
    cam.position.copy(camPos);camReady=true;
    target.set(cam.position.x+c.dx*6,cam.position.y+Math.tan(c.lookDown)*6,cam.position.z+c.dz*6);
    cam.near=.065;cam.fov=c.fov;cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
-   track.pack(cam,r);gfx.render(scene,cam);return;
+   track.pack(cam,r,state.clock);gfx.render(scene,cam);return;
  }
  if(view===0&&screen!=='menu'){
    chase(cam,target,p,r,d,!camReady);
@@ -395,7 +416,7 @@ function renderScene(d){
  }
  if(chosen.street)clipStreetCamera(r,cam);
  cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
- track.pack(cam,r);gfx.render(scene,cam);
+ track.pack(cam,r,state.clock);gfx.render(scene,cam);
 }
 function frame(ts){
  if(screen==='free'){last=ts;requestAnimationFrame(frame);return;}
@@ -432,7 +453,7 @@ function frame(ts){
  }
  const listener=state.riders[familyActive?familySeat:0];
  if(listener)audio.update(listener,{active:['ride','familyRace','result','familyResults'].includes(screen),clock:state.clock,
-   finish:listener.finishTime!=null,dirt:chosen.id==='pines',pedal:assist||nowKeys('go')||pad.go,braking:nowKeys('brake')||pad.brake});
+   finish:listener.finishTime!=null,dirt:chosen.id==='pines'||chosen.id==='canyon',pedal:assist||nowKeys('go')||pad.go,braking:nowKeys('brake')||pad.brake});
  if(redraw(ts,active)){
    if(!active||ui++%3===0)renderUI();
    renderScene(d);measure(active);
@@ -541,7 +562,16 @@ function handleRoom(snap,ticket){
        'Choose Ready when you’re ready to race. The host starts the race.';
    }
    $('startRide').hidden=!host||!!snap.cup;
+   $('pickWild').hidden=!host||!!snap.cup?.locked||!!(chosen.wild&&snap.cup);
    $('hostFormat').value=snap.cup?'cup':'single';
+   $('wildPreview').hidden=!chosen.wild;
+   $('hostFormat').options[1].textContent=chosen.wild?'Wild Cup · 4 races':'Four-course cup';
+   if(chosen.wild){
+     $('wildMap').replaceChildren(miniRoute(chosen));
+     $('wildName').textContent=chosen.title+' · '+chosen.grade+' · '+chosen.length+' m';
+     $('wildTip').textContent=chosen.info;
+     $('wildPlan').textContent=snap.cup?snap.cup.plan.map(id=>courseById(id).title).join(' → '):host?'Choose Wild Cup in Format to race all four tracks.':'Wild Cup · Single race';
+   }
    for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).disabled=!!snap.cup?.locked;
    $('endCup').hidden=!host||!snap.cup?.locked;
    $('familyReady').hidden=host;$('familyStart').hidden=!host;
@@ -678,10 +708,18 @@ $('familyForm').addEventListener('keydown',e=>{
 async function roomAction(action,data={},error='lobbyError'){
  $(error).textContent='';try{await net.command(action,data);}catch(e){$(error).textContent=e.message;}
 }
-for(const c of COURSES){const o=document.createElement('option');o.value=c.id;o.textContent=c.title;$('hostCourse').append(o);}
+const wildGroup=document.createElement('optgroup');wildGroup.label='Wild Cup · Harder tracks';
+for(const c of COURSES){
+ const o=document.createElement('option');o.value=c.id;o.textContent=c.title;
+ (c.wild?wildGroup:$('hostCourse')).append(o);
+}
+$('hostCourse').append(wildGroup);
 for(const [k,v] of Object.entries({off:{label:managed?'Off':'Off (family only)'},...DIFFICULTIES})){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('hostLevel').append(o);}
 for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).addEventListener('change',()=>roomAction('setup',{course:$('hostCourse').value,level:$('hostLevel').value,mode:$('hostFormat').value}));
 $('startRide').onclick=()=>roomAction('ride');
+$('pickWild').onclick=()=>roomAction('setup',{
+ course:chosen.wild?chosen.id:COURSES.find(c=>c.wild).id,level:$('hostLevel').value,mode:'cup'
+});
 $('endCup').addEventListener('click',()=>roomAction('cancelCup'));
 $('familyReady').addEventListener('click',()=>roomAction('ready',{value:!familySnapshot?.seats[familySeat]?.ready}));
 $('familyStart').addEventListener('click',()=>roomAction('start'));

@@ -77,7 +77,8 @@
 #intro .profile small{grid-column:1/-1;margin:0}
 .rideChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #intro .rideChoices>*{display:grid;align-content:center;gap:3px;background:#1c383e;color:var(--white);border-radius:10px;text-align:left;border:1px solid #ffffff2c;padding:12px 13px;font-size:1rem;text-decoration:none}
-#intro .rideChoices .raceLaunch{grid-column:1/-1;background:#c9ff72;color:#142d24}
+#intro .rideChoices .wildLaunch{background:#ffbd57;color:#321e15}
+#intro .rideChoices .raceLaunch{background:#c9ff72;color:#142d24}
 #intro .rideChoices .familyLaunch{background:#194344;border-color:#72d6c780}
 .rideChoices b{font-weight:850;font-size:1.04rem}
 .rideChoices span{font-size:.82rem;font-weight:550;line-height:1.26;opacity:.91}

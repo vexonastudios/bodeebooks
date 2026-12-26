@@ -101,7 +101,7 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
  function send(now,input,hop=false,force=false){
    if(!ticket||newer?.value.phase!=='racing')return;
    queuedHop=queuedHop||hop;
-   if(pending||!force&&now-sent<(online&&queuedHop?34:64))return;
+   if(pending||!force&&now-sent<(queuedHop?34:64))return;
    if(online){
      online.input({seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,paused:input.paused||undefined,jump:queuedHop});
      sent=now;queuedHop=false;return;

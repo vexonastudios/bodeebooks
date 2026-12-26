@@ -33,6 +33,7 @@
  <div class="panel menuPanel">
   <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><div class="links"><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
   <label class="soloRider">Rider nickname <input id="soloName" maxlength="18" placeholder="Optional" autocomplete="off" spellcheck="false"></label>
+  <div class="series" role="group" aria-label="Course series"><button id="leagueSeries">Race League</button><button id="wildSeries">Wild Cup <small>4 new tracks</small></button></div>
   <div id="courseList" class="courseList" role="group" aria-label="Courses"></div>
   <div class="setup"><fieldset><legend>Competition</legend><div class="levels">
      <label><input type="radio" name="level" value="rookie">Rookie</label>
@@ -83,7 +84,11 @@
   <p class="lobbyHelp">Other riders can go to <b>bodeebooks.com/bmx</b> and join with this code. Only share it with people you know.</p>
   <ol id="familySeats"></ol>
   <button type="button" hidden id="guardInvite">Invite siblings</button>
-  <button type="button" id="startRide" hidden>Family Free Ride <span>City + BMX Park  ›</span></button>
+  <div class="roomModes">
+   <button type="button" id="startRide" hidden>Family Free Ride <span>City + BMX Park  ›</span></button>
+   <button type="button" id="pickWild" hidden>Wild Cup <span>4 challenge races  ›</span></button>
+  </div>
+  <div id="wildPreview" hidden><div id="wildMap"></div><div><strong id="wildName"></strong><p id="wildTip"></p><small id="wildPlan"></small></div></div>
   <div id="hostSetup" class="setup" hidden>
    <label for="hostCourse">Course<select id="hostCourse"></select></label>
    <label for="hostLevel">Computer riders<select id="hostLevel"></select></label>
