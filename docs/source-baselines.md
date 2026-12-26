@@ -4,6 +4,20 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Ask BodeeGuard · December 26, 2026
+
+At 19:59 UTC, the parent dashboard served [00a7997](https://github.com/vexonastudios/bodeebooks/commit/00a799780db7f3620868307472efc4f76aa71941)
+from the production deployment `dpl_3pjpH3Stmtj5sjUuJ6V3L3maXPdP`. The release was built on
+[385f4b9](https://github.com/vexonastudios/bodeebooks/commit/385f4b98f3250b5c55d19b2feac79b5a26736924)
+to retain the latest Bodee Bikes changes. Previous deployment for rollback
+was `dpl_5GFyqADjtQPjUyhN8abLpJDaPKBo`.
+
+The update cancels stale guide focus and requests fresh workspace and assistant
+JavaScript. The website suite passed all 382 tests on the release source.
+The build checked all 96 Bodee Bikes assets. Six live files matched the
+verified archive and the dashboard bridge required sign-in. Mobile and
+desktop simulations used test profiles and the served assets.
+
 ## December 26, 2026 reconciliation
 
 The production website at review time was [6dec132](https://github.com/vexonastudios/bodeebooks/commit/6dec1324b7d38fdeaaaa971f82b64d18ce8569fd).
