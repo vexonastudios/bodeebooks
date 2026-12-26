@@ -4,7 +4,8 @@
       "main": false,
       "codex/release-310": false,
       "codex/bikes-auto-entry": false,
-      "codex/drivers-ed-restart": false
+      "codex/drivers-ed-restart": false,
+      "codex/family-browser-cards": false
     }
   },
   "redirects": [
