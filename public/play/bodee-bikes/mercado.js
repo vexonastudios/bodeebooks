@@ -60,6 +60,24 @@ function artwork(){
    for(const y of [707,783])arc(x+34,y,28,iron,6);
    arc(x+34,745,10,iron,6);
  }
+ // Trailing bougainvillea in front of the ironwork. Draw into the same
+ // cutout atlas so the leaves can cast into the static shadow map.
+ let seed=128;
+ const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const leaf=(x,y,r,color)=>{
+   ctx.beginPath();ctx.ellipse(x,y,r,.59*r,rnd()*Math.PI,0,Math.PI*2);
+   ctx.fillStyle=color;ctx.fill();
+ };
+ for(const x of [58,364]){
+   rect('#612c25',x,718,93,44);rect('#bb5c32',x+3,720,87,37);
+   rect('#e38d54',x-5,713,102,12);
+   for(let j=0;j<180;j++){
+     const u=rnd()*129-63,v=rnd()*48+673+.013*u*u;
+     leaf(x+44+u,v,6+rnd()*8,['#244c24','#477330','#819d40','#445735'][j%4]);
+     if(j%4===0)leaf(x+44+u,v+1,5+rnd()*6,j%8?'#da1751':'#ff7791');
+   }
+   for(let j=0;j<38;j++)leaf(x+105+Math.sin(j*.5)*6+rnd()*14,722+j*2.7,8,j%3?'#59752b':'#cf1745');
+ }
  // Vertical marquees and small illuminated plaques.
  let index=0;
  for(const [name,color] of properties.values()){
@@ -195,6 +213,13 @@ export function arcade(parent,probe,night){
    }
    box(0,3.61,.13,13.56,.55,.28,0x8b5e47);
    box(0,4.31,.57,13.6,.21,1.17,band);box(0,5.486,1.118,13.45,.066,.083,dark);
+   for(let j=-2;j<=2;j++){
+     for(const s of [-1,1]){
+       box(j*2.62+s*.786,4.88,1.00,.485,.215,.225,0xa64c2d);
+       box(j*2.62+s*.786,5.01,.99,.538,.07,.242,0xd77b4c);
+     }
+     box(j*2.62,4.1,.73,.2,.25,.66,0x674024);
+   }
    box(0,3.96,.24,13.6,.16,.56,band);
    face(0,3.61,.292,6.06,.513,2,857+42*which,508,40);
    const roof=floors*2.85+3.9;

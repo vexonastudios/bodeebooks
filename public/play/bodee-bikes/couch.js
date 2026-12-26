@@ -121,7 +121,7 @@ function draw(dt){
  for(let i=0;i<2;i++){
    const r=state.riders[i], p=pointAt(course,r.s,r.l);
    const a=p.a+clamp(r.vl*.054,-.34,.34);
-   bikes[i].model({x:p.x,y:r.y,z:p.z,a,airSpin:0,wheel:r.wheel,crank:r.crank,tuck:r.tuck,compression:r.compression??0,roll:r.roll,steer:r.steer,pitch:r.pitch});
+   bikes[i].model({x:p.x,y:r.y,z:p.z,a,airSpin:0,wheel:r.wheel,crank:r.crank,speed:r.speed,tuck:r.tuck,compression:r.compression??0,roll:r.roll,steer:r.steer,pitch:r.pitch});
    const ground=surfaceY(course,r.s,r.l), altitude=Math.max(0,r.y-ground);
    shades[i].position.set(p.x-.13-altitude*.24,ground+.049,p.z-.23-altitude*.33);
    shades[i].rotation.set(-Math.PI/2+p.pitch,a,0,'YXZ');

@@ -1,3 +1,4 @@
+import {finishDeck,parkSurface,pierFestival} from './pier-art.js';
 import * as T from './vendor/three.module.min.js';
 import {kit,lettering} from './streetscape.js';
 import {parkGround,deck,fences,rails,pockets,jumps,railHeight,exitAngle,exitWidth} from './park.js';
@@ -76,17 +77,15 @@ function paintDeck(){
    fill(dark,s*39.4,154,1.2,80);
    for(let z=115;z<194;z+=4)fill(sun,s*39.4,z,.65,2);
  }
+ finishDeck(c);
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
  return tex;
 }
 export function makePark(scene){
  const group=new T.Group();scene.add(group);
  const {add:b,flush}=kit(group),signs=lettering(group);
- const mat=new T.MeshLambertMaterial({map:paintDeck()});
- const surface=new T.PlaneGeometry(80,80,160,160);surface.rotateX(-Math.PI/2);
- const pos=surface.attributes.position;
- for(let i=0;i<pos.count;i++)pos.setY(i,parkGround(pos.getX(i),154+pos.getZ(i)).h);
- surface.computeVertexNormals();
+ const mat=new T.MeshLambertMaterial({map:paintDeck(),vertexColors:true});
+ const surface=parkSurface();
  const terrain=new T.Mesh(surface,mat);terrain.position.z=154;group.add(terrain);
  const steel=0x19394b,orange=0xff9239,light=0xfff5cf;
  const slope=-Math.atan(deck/18),len=Math.hypot(deck,18);
@@ -138,10 +137,8 @@ export function makePark(scene){
    board(s<0?'HALFPIPE':'MINI PIPE',s*25,deck+1.8,114,10,1.7,dark,cream,0);
    board(s<0?'TIDAL BOWL':'DEEP BOWL',s*25,deck+1.8,194,11,1.7,s<0?'#be4327':'#007e8e',cream);
    for(const z of [114,194])for(const dx of [-4,4])b(s*25+dx,deck+1.35,z,.2,2.7,.2,steel);
-   b(s*7,deck+4.1,194,.32,8.2,.32,steel);
  }
- board('NORTH PIER',0,deck+7.55,194,16,3,dark,mint);
- board('B M X    /    P A R K',0,deck+5.2,194,16,1.5,'#cb4229',cream);
+ pierFestival(b,signs);
  flush();signs.flush();
  return group;
 }

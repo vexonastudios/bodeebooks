@@ -65,7 +65,7 @@ export function pedestrian(key,source){
  const length=height*(hip-ankle),upper=height*(hip-knee),lower=length-upper;
  // stride advances five radians per metre. Keep the stance foot planted,
  // then flex the knee and roll off the toes for the return half-cycle.
- function pose(x,y,z,yaw,stride,d,turn){
+ function pose(x,y,z,yaw,stride,d,turn,look=0,greeting=0){
    detailLevel(source,d,7.9,19);
    mesh.visible=true;mesh.position.set(x,y,z);mesh.rotation.y=yaw;
    const cycle=stride/(2*Math.PI),u=cycle-Math.floor(cycle);
@@ -76,8 +76,8 @@ export function pedestrian(key,source){
    const h=length+drop-.008;
    root.position.y=hip*height+drop-.008;
    root.position.x=.021*sway;root.rotation.y=step*.055;
-   back.rotation.set(.025,-.15*step,-.026*sway);
-   head.rotation.set(-.018+.016*Math.cos(stride*2),.09*step+.24*Math.sin(.27*stride),.012*sway);
+   back.rotation.set(.025,-.15*step+.16*look,-.026*sway);
+   head.rotation.set(-.018+.016*Math.cos(stride*2),.09*step+.18*Math.sin(.27*stride)+.77*look,.012*sway);
    for(const part of sides){
      const {s,thigh,shin,foot,arm,forearm}=part;
      const phase=(u+(s>0?.5:0))%1,air=phase>.5;
@@ -92,8 +92,10 @@ export function pedestrian(key,source){
      thigh.rotation.set(pitch-bend,0,-s*.045);
      shin.rotation.x=Math.acos(Math.max(-1,(dist*dist-upper*upper-lower*lower)/(2*upper*lower)));
      foot.rotation.x=-thigh.rotation.x-shin.rotation.x+lift*(.41-.52*t);
-     arm.rotation.set(-s*step*swing*turn+.07,0,s*.025);
-     forearm.rotation.x=-.18+.07*s*step;
+     // A short acknowledgement on the side closest to the bell.
+     const wave=s*look>0?greeting:0;
+     arm.rotation.set(-s*step*swing*turn+.07-wave*1.05,0,s*(.025+.46*wave));
+     forearm.rotation.x=-.18+.07*s*step-wave*1.47;
    }
  }
  return {mesh,pose,feet:sides};

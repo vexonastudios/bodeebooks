@@ -45,15 +45,15 @@ const wheels=[], wheelGeo=new T.TorusGeometry(.277,.042,10,32), rimGeo=new T.Tor
 for(const front of [false,true]){
  const w=new T.Group();w.position.set(0,front?-.47:.32,front ? .17 : -.61);(front?fork:rider).add(w);wheels.push(w);
  mesh(wheelGeo,tire,0,0,0,1,1,1,w).rotation.y=Math.PI/2;
- for(let i=0;i<36;i++){
-   const a=i*Math.PI/18;
-   const block=box(i%2?.019:-.019,Math.sin(a)*.313,Math.cos(a)*.313,.035,.012,.028,0x202226,w);
+ for(let i=0;i<52;i++){
+   const a=i*Math.PI/26;
+   const block=box(i%2?.019:-.019,Math.sin(a)*.313,Math.cos(a)*.313,.038,.014,.023,i%4===0?0x41433f:0x2c2e2b,w);
    block.rotation.x=-a+Math.PI/2;
  }
  mesh(rimGeo,rimColor,0,0,0,1,1,1,w).rotation.y=Math.PI/2;
  for(const x of [-.035,.035])mesh(new T.TorusGeometry(.265,.005,5,32),0x53666a,x,0,0,1,1,1,w).rotation.y=Math.PI/2;
  tube([-.115,0,0],[.115,0,0],.028,metal,w);
- for(let i=0;i<12;i++){const a=i*Math.PI/6; tube([i%2 ? .032 : -.032,0,0],[0,Math.sin(a)*.233,Math.cos(a)*.233],.0045,0x819699,w);}
+ for(let i=0;i<18;i++){const a=i*Math.PI/9; tube([i%2 ? .032 : -.032,0,0],[0,Math.sin(a)*.233,Math.cos(a)*.233],.0045,0x819699,w);}
  box(.033,.285,.025,.007,.017,.092,front?0xedc67c:0x86e9c1,w).rotation.x=-.08;
 }
 const bb=[0,.355,.006],seat=[0,.717,-.245],head=[0,.79,.46],headLow=[0,.639,.432];
@@ -77,8 +77,8 @@ for(const x of [-1,1]){
  tube([x*.224,.176,-.02],[x*.246,.205,-.02],.026,metal,fork);
  tube([x*.228,.18,-.02],[x*.259,.197,.068],.009,metal,fork);
 
- const path=new T.CatmullRomCurve3([[.24,.184,.05],[.19,.15,.138],[.035,.11,.224],[-.076,.035,.202],[.02,-.23,.08]].map(([u,v,w])=>point(u*x,v,w)));
- mesh(new T.TubeGeometry(path,18,.005,5,false),0x12212b,0,0,0,1,1,1,fork);
+ const path=new T.CatmullRomCurve3([[.24,.189,.05],[.182,.159,.137],[.081,.128,.20],[.022,.033,.16],[.044,-.222,.071]].map(([u,v,w])=>point(u*x,v,w)));
+ mesh(new T.TubeGeometry(path,18,.004,6,false),0x232a30,0,0,0,1,1,1,fork);
 }
 tube([-.108,.15,-.021],[.108,.15,-.021],.024,0x1a2a32,fork);
 for(const x of [-1,1])tube([x*.09,.15,-.021],[x*.102,.15,-.021],.025,frameColor,fork);
@@ -94,7 +94,7 @@ mergeRigid(rider,undefined,enamel);
 mergeRigid(fork,undefined,enamel);
 wheels.forEach(w=>mergeRigid(w));
 const body=new T.Group();rider.add(body);
-const kid=createRider(body,palette,mergeRigid);
+const kid=createRider(body,palette);
 const controls=[-1,1].map(x=>({
  x,pedal:box(0,0,0,.118,.029,.095,0x475e61,rider),crank:tube(bb,seat,.017,metal),
  grip:point(),ped:point()
@@ -108,6 +108,15 @@ if(palette.number){
  const plate=new T.Mesh(new T.PlaneGeometry(.235,.15),new T.MeshBasicMaterial({map:tx,side:T.DoubleSide}));plate.position.set(0,.101,.037);fork.add(plate);numberPlate=plate;
 }
 
+// Fork and frame have independent motion. Keeping the child's skeleton
+// outside this hierarchy lets the shoes release while the hands stay planted.
+const chassis=groupAt(rider,'Tabletop'),frame=groupAt(chassis,'Rear triangle');
+function groupAt(parent,name){const g=new T.Group();g.name=name;parent.add(g);return g;}
+for(const o of [...rider.children])if(o!==body&&o!==chassis)(o===fork?chassis:frame).add(o);
+const stem=point(0,.79,.46),pivot=point(0,.96,.38),local=point();
+function swing(g,centre){
+ g.position.copy(centre).sub(local.copy(centre).applyQuaternion(g.quaternion));
+}
 function model(p){
  bike.position.set(p.x,p.y+.002+.32*(1-Math.cos(p.pitch)*Math.cos(p.roll)),p.z);bike.rotation.y=p.a+p.airSpin;
  lean.rotation.set(-p.pitch,0,-p.roll);
@@ -115,16 +124,34 @@ function model(p){
  const flip=p.flip||0;
  rider.rotation.x=-flip;
  rider.position.set(0,.86*(1-Math.cos(flip)),.86*Math.sin(flip));
- fork.rotation.y=p.steer+(p.barTurn||0);
+ const table=p.tabletop||0,whip=p.whip||0,fall=p.fall||0;
+ chassis.rotation.set(-.17*table+.43*fall,.46*table+.5*fall,-1.13*table-.73*fall,'YXZ');
+ swing(chassis,pivot);
+ chassis.position.y+=.095*table+.16*fall;
+ frame.rotation.y=whip;
+ swing(frame,stem);
+ fork.rotation.y=p.steer+(p.barTurn||0)-.52*table;
+ body.position.set(.36*fall,-.18*fall,-.42*fall);
+ body.rotation.set(.75*fall,0,.9*fall);
  wheels[0].rotation.x=wheels[1].rotation.x=p.wheel;
  for(const c of controls){
    const x=c.x, phase=p.crank+(x===1?0:Math.PI);
    c.ped.set(x*.135,bb[1]+Math.sin(phase)*.133,bb[2]+Math.cos(phase)*.133);
    c.pedal.position.copy(c.ped);segment(c.crank,point(x*.09,bb[1],bb[2]),c.ped,.017);
-   c.grip.set(x*.315,.204,-.034).applyQuaternion(fork.quaternion).add(fork.position);
+   c.grip.set(x*.322,.204,-.034).applyQuaternion(fork.quaternion).add(fork.position);
+   c.grip.applyQuaternion(chassis.quaternion).add(chassis.position);
+   c.ped.applyQuaternion(chassis.quaternion).add(chassis.position);
+   const kick=p.kickOut||0;
+   if(kick)c.ped.lerp(point(x*.38,.74+x*.09,-.16+x*.17),kick);
+   if(p.feet)c.ped.lerp(point(x*.69,.75,-.16),p.feet);
+   if(p.superman)c.ped.lerp(point(x*.153,1.141+x*.025,-1.236),p.superman);
+   if(fall){
+     c.grip.lerp(point(x*.48,.92,.41),Math.abs(fall));
+     c.ped.lerp(point(x*.23,.42,-.37),Math.abs(fall));
+   }
    // Let go before the grips cross the centreline, then catch them.
    if(p.release)c.grip.lerp(point(x*.39,1.19,.32+x*.06),p.release);
-   if(p.noHands)c.grip.lerp(point(x*.648,1.37,.14),p.noHands);
+   if(p.noHands)c.grip.lerp(point(x*.656,1.402,.23),p.noHands);
  }
  kid.model(p,controls.map(c=>c.grip),controls.map(c=>c.ped));
 }
@@ -138,10 +165,11 @@ let pose;
 function eye(v,aspect=1.7){
  const p=pose,heading=p.a;
  const back=-.077+Math.max(0,1.14-aspect)*.37;
- const side=p.roll*.83;
- return v.set(p.x+Math.cos(heading)*side-Math.sin(heading)*back,
+ const side=p.roll*.83-(p.sway||0)*.68;
+ const reach=back-.027*(p.load||0)+.054*(p.lift||0);
+ return v.set(p.x+Math.cos(heading)*side-Math.sin(heading)*reach,
    p.y+1.428-.064*p.compression-.044*p.tuck+.028*(p.stand||0),
-   p.z-Math.sin(heading)*side-Math.cos(heading)*back);
+   p.z-Math.sin(heading)*side-Math.cos(heading)*reach);
 }
 return {bike,body, model(p){pose=p;model(p)}, eye, setHelmetView};
 }

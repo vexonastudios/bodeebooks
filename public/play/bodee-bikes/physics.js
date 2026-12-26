@@ -1,12 +1,13 @@
 import {launchAt,returnArc,railHeight,rails,rideRail,deck,inPark} from './park.js';
-import {nearby, createWalkers, walk, traffic, trafficX, groundAt, ramps, rampLocal, bikes} from './district.js';
+import {nearby, createWalkers, walk, traffic, trafficX, moveTraffic, pavement, groundAt, ramps, rampLocal, bikes} from './district.js';
 export {groundAt, ramps, lots} from './district.js';
 import {clamp, follow} from './presentation.js';
-import {clearStunts,launchTricks,advanceTricks,landTricks} from './stunts.js';
+import {awardLine,dropLine,clearStunts,launchTricks,advanceTricks,landTricks} from './stunts.js';
 const TAU=Math.PI*2;
 export function createState(){
  return {x:0,z:-69,a:0,speed:0,y:0,vy:0,air:false,timeAir:0,peak:0,spin:0,score:0,trick:'',pitch:0,crash:0,jumpWas:false,jumps:0,
-  clock:0,people:createWalkers(),bike:0,stand:0,lift:0,skid:0,turn:0,impacts:0,braking:false};
+  drive:0,cadence:0,load:0,shock:0,rebound:0,bank:0,slip:0,pump:0,buffer:0,
+  bell:0,cars:traffic.map((_,i)=>({x:trafficX(i,0),time:0})),clock:0,people:createWalkers(),bike:0,stand:0,lift:0,skid:0,turn:0,impacts:0,braking:false};
 }
 // Resolve along the shallow face. A scrape retains tangential velocity.
 function contact(s,o,x,z,radius,cx=o.x){
@@ -18,24 +19,26 @@ function contact(s,o,x,z,radius,cx=o.x){
 }
 export const recoveryTime=.72;
 function wipeout(s,nx=0,nz=0){
+ dropLine(s);s.fakie=0;s.nose=0;
  s.bail={nx,nz,side:Math.sign(nx*Math.cos(s.a)-nz*Math.sin(s.a))||1};
- s.crash=recoveryTime;s.speed=0;s.lift=0;s.skid=0;
+ s.crash=recoveryTime;s.speed=0;s.lift=0;s.skid=0;s.slip=0;s.drive=0;s.buffer=0;
  clearStunts(s);
 }
 function resolve(s,hit,person=false){
  const [nx,nz,depth]=hit;
  s.x+=nx*(depth+.0001);s.z+=nz*(depth+.0001);
- const dx=Math.sin(s.a),dz=Math.cos(s.a),into=-(dx*nx+dz*nz);
+ const dx=Math.sin(s.a-s.slip),dz=Math.cos(s.a-s.slip),into=-(dx*nx+dz*nz);
  if(into<=0)return;
  if(into>.78){
-   if(s.speed>3){s.impacts++;s.trick=person?'Pedestrian • steer around':'Bump • steer away';s.crash=.16}
+   if(s.speed>3){dropLine(s);s.impacts++;s.trick=person?'Pedestrian • steer around':'Bump • steer away';s.crash=.16}
    if(!person&&s.speed*into>=8){
      wipeout(s,nx,nz);s.trick='Steer away and pedal';
    }
    s.speed=0;
  }else{
    s.speed*=Math.sqrt(1-into*into);
-   s.a+=Math.sign(nx*dz-nz*dx)*Math.asin(into);
+   s.a+=Math.sign(nx*dz-nz*dx)*Math.asin(into)-s.slip;
+   s.slip=0;s.skid=0;
  }
 }
 // Distances from the frame origin and horizontal clearances in metres.
@@ -63,8 +66,8 @@ function collide(s){
      }
      if(!hit)for(let i=0;i<traffic.length;i++){
        const o=traffic[i];
-       if(Math.abs(z-o.z)>1.32)continue;
-       hit=contact(s,o,x,z,radius,trafficX(i,s.clock));
+       if(Math.abs(z-o.z)>o.d/2+radius)continue;
+       hit=contact(s,o,x,z,radius,s.cars[i].x);
        if(hit)break;
      }
      // Allow the low entry face, reject crossing the raised sides or back.
@@ -87,19 +90,85 @@ function collide(s){
    if(!moved)break;
  }
 }
+// A rolling tyre bridges the last part of a 12 cm kerb before the axle
+// crosses it. Use a short contact patch instead of snapping both wheels.
+function axle(x,z,dx,dz){
+ const mid=groundAt(x,z);
+ if(mid.r||z>96)return mid;
+ const fore=pavement(x+.34*dx,z+.34*dz),aft=pavement(x-.34*dx,z-.34*dz);
+ if(fore===aft)return mid;
+ const side=fore>aft?1:-1;
+ // Find the step edge along the heading, even on an oblique crossing.
+ let lo=-.34,hi=.34;
+ for(let i=0;i<5;i++){
+   const t=(lo+hi)*.5;
+   if(pavement(x+t*dx,z+t*dz)===fore)hi=t;else lo=t;
+ }
+ const edge=Math.max(0,side*(lo+hi)*.31);
+ mid.h=Math.max(mid.h,.12+Math.sqrt(.32**2-edge**2)-.32);
+ return mid;
+}
+function balance(s,k,d){
+ const nose=k.brake&&k.wheelie&&s.speed>2&&!s.air&&!s.grind&&!s.bail;
+ s.nose=follow(s.nose||0,nose?1:0,d,12);
+ const type=nose?'Nose manual':k.wheelie&&!k.brake?(k.go?'Wheelie':'Manual'):'';
+ if(type&&inPark(s)&&s.speed>3&&!s.air&&!s.crash&&!s.grind&&!s.fakie){
+   if(type!==s.balanceType){s.balance=0;s.balanceType=type;}
+   s.balance+=s.speed*d;
+   // One payout per hold, with a minimum distance to prevent tap farming.
+   if(s.balance>=5&&!s.balanced){
+     s.balanced=true;
+     awardLine(s,type,type==='Nose manual'?145:100,1,'balance');
+   }
+ }else{s.balance=0;s.balanced=false;}
+}
+// Look ahead along the launch tangent once. Include the opposite kicker,
+// not just the flat deck. A steering change can still shorten the flight.
+function landingTime(s){
+ if(!inPark(s))return Infinity;
+ if(s.vert)return s.vert.duration;
+ const dx=Math.sin(s.a)*s.speed,dz=Math.cos(s.a)*s.speed;
+ const t0=Math.max(0,s.vy/15);
+ for(let t=t0;t<3;t+=1/60){
+   const y=s.y+t*(s.vy-7.5*(t+1/120));
+   if(y<=groundAt(s.x+dx*t,s.z+dz*t).h)return t-1/60;
+ }
+ return Infinity;
+}
 function advance(s,k,d){
- s.clock+=d;
+ if(s.linkTime>0){
+   if(!s.air&&!s.grind)s.linkTime-=d;
+   if(s.linkTime<=0||!inPark(s))dropLine(s);
+ }
+ if(s.fakie)s.fakie=Math.max(0,s.fakie-d);
+ balance(s,k,d);
+ s.clock+=d;s.bell=Math.max(0,s.bell-d);
+ moveTraffic(s,d);
  walk(s.people,s,d);
- const jump=k.jump&&!s.jumpWas&&!s.bail;s.jumpWas=!!k.jump;
+ // Short buffer for a tap just before touchdown. Holding never repeats.
+ s.buffer=k.jump&&!s.jumpWas&&!s.bail ? .105:Math.max(0,s.buffer-d);
+ s.jumpWas=!!k.jump;
+ const jump=s.buffer>0&&!s.air&&!s.bail;
+ if(jump)s.buffer=0;
  const spec=bikes[s.bike],turn=+!!k.left-+!!k.right;
- s.turn=follow(s.turn,turn,d,turn?14:19);
- s.braking=!!k.brake&&s.speed>1&&!s.air;
- s.skid=follow(s.skid,s.braking&&turn&&s.speed>6?turn:0,d,9);
- s.stand=follow(s.stand,k.stand||s.air?1:0,d,8);
- s.lift=follow(s.lift,k.wheelie&&!k.brake&&!s.air&&s.speed>2?1:0,d,6);
+ const speed=s.speed;
+ s.turn=follow(s.turn,turn,d,turn?17:23);
+ s.braking=!!k.brake&&speed>.15&&!s.air;
+ s.skid=follow(s.skid,s.braking&&turn?turn*clamp((speed-4)/4,0,1):0,d,s.braking?11:7);
+ s.slip=follow(s.slip,s.skid*.31,d,12);
+ s.stand=follow(s.stand,k.stand||s.air?1:0,d,9);
+ // Coasting shifts the hips back into a lower manual. Braking sets the wheel down.
+ s.lift=follow(s.lift,k.wheelie&&!k.brake&&!s.air&&speed>2?(k.go?1:.72):0,d,k.brake?17:8);
+ const driving=k.go&&!k.brake&&!s.crash&&!s.air;
+ s.drive=follow(s.drive,+!!driving,d,driving?18:27);
+ if(driving)s.cadence+=(2.4+speed*.36)*d;
+ s.load=follow(s.load,s.braking?1:driving?-.42*(1-speed/21):0,d,12);
+ // Finite travel from rider and tyres. Integrate at the same rate as contact.
+ s.rebound+=(-220*s.shock-21*s.rebound)*d;
+ s.shock=clamp(s.shock+s.rebound*d,-.16,1);
  s.crash=Math.max(0,s.crash-d);
  if(!s.crash)s.bail=null;
- const oldZ=s.z,old=groundAt(s.x,s.z);
+ const oldX=s.x,oldZ=s.z,old=groundAt(s.x,s.z);
  // Roll back along the contact normal in small, collision-checked steps.
  // The player can turn the bars during recovery.
  if(s.bail&&!s.air&&s.crash<.40&&s.crash>.04){
@@ -107,13 +176,30 @@ function advance(s,k,d){
    s.x+=s.bail.nx*recoil;s.z+=s.bail.nz*recoil;
  }
  if(!s.air){
-   const power=k.go&&!k.brake&&!s.crash?(9.75+2*s.stand)*spec.drive:0;
-   s.speed=clamp(s.speed+(power-.44-.064*s.speed-.004*s.speed*s.speed-1.15*s.lift-(k.brake?17:0))*d,0,19+s.stand);
-   if(!s.grind)s.a+=(s.turn*(2.45-.063*s.speed)*(1-.44*s.lift)+s.skid*.87)*d;
+   const stroke=1+(.074+.075*s.stand)*Math.sin(2*s.cadence);
+   const power=driving?s.drive*(10.2+2.55*s.stand)*spec.drive*stroke*(1-.35*(speed/20)**2):0;
+   const drag=.33+.031*speed+.005*speed*speed+.9*s.lift;
+   const brake=k.brake&&k.wheelie&&s.speed>2?4.3:k.brake?13.7+2.5*s.load-3.6*Math.abs(s.skid):0;
+   const yaw=(s.turn*(2.46-.063*speed)*spec.agility*(1-.43*s.lift)+s.skid*.92);
+   const scrub=Math.abs(yaw)*speed*(.021+.066*Math.abs(s.skid));
+   // The gear limits drive. Momentum earned on a descent bleeds off
+   // through drag rather than vanishing as soon as the rider sits down.
+   const propelled=Math.min(speed+power*d,Math.max(speed,spec.max+s.stand));
+   s.speed=clamp(propelled-(drag+brake+scrub)*d,0,20);
+   if(!s.grind)s.a+=yaw*d;
+   s.bank=follow(s.bank,clamp(Math.atan(speed*yaw/16)*.51,-.44,.44),d,10);
  }else{
-   s.a+=s.turn*.33*d;s.spin+=(+!!k.spinL-+!!k.spinR)*8.7*d;
+   s.a+=s.turn*.33*d;
+   const spin=+!!k.spinL-+!!k.spinR;
+   s.spin+=spin*8.7*d;
+   if(inPark(s)){
+     s.spin=clamp(s.spin,-TAU*2,TAU*2);
+     // Ease a released spin to the nearest half turn inside the catch window.
+     const target=Math.round(s.spin/Math.PI)*Math.PI;
+     if(!spin&&Math.abs(target-s.spin)<.88)s.spin=follow(s.spin,target,d,18);
+   }
  }
- const path=s.a-.32*s.skid;
+ const path=s.a-s.slip;
  if(s.vert)returnArc(s);
  else{s.x+=Math.sin(path)*s.speed*d;s.z+=Math.cos(path)*s.speed*d;}
  const impacts=s.impacts;
@@ -123,17 +209,33 @@ function advance(s,k,d){
  const offRail=jump&&!!s.grind;
  rideRail(s,oldZ,jump);
  if(s.grind)g.h=railHeight(s.grind,s.z);
- const parkLaunch=!s.air&&launchAt(s,old,g,k.go,oldZ);
- if(!s.air&&(old.pocket||g.pocket))s.speed=clamp(s.speed+6*(old.h-g.h)/Math.max(1,s.speed),0,20);
+ const parkLaunch=!s.air&&launchAt(s,old,g,k.go,oldZ,oldX);
+ // Convert change in elevation into rolling speed. Do not charge a lip drop
+ // as downhill acceleration. Standing loads a dip and pumps the transition.
+ if(!s.air&&!s.grind&&!s.bail&&(old.roller||g.roller||old.spine||g.spine||old.pocket||g.pocket||old.kicker||g.kicker||old.bank||g.bank||g.r||s.z>96&&s.z<114)){
+   const descent=old.h-g.h;
+   if(descent>0)s.pump=Math.min(1,s.pump+descent*s.stand*.72);
+   if(descent<0)s.pump=Math.max(0,s.pump+descent*.24);
+   if(descent!==0){
+     const gravity=descent>0?8.4+(g.roller?5:2)*s.stand:8.4-3*s.pump;
+     // Near rest use a force step. The energy formula alone pins a
+     // standing start to a steep slope when the first stroke is small.
+     const v=s.speed;
+     s.speed=v<1&&descent<0?Math.max(0,v+gravity*descent/Math.max(.001,v)):
+       Math.min(20,Math.sqrt(Math.max(0,v*v+2*gravity*descent)));
+   }
+   s.pump=Math.max(0,s.pump-.12*d);
+ }
  const lip=old.r&&!g.r&&rampLocal(old.r,s.x,s.z).v>old.r.l-.001;
  const launch=lip&&s.speed>4&&Math.cos(s.a-old.r.a)>.58;
- if(!s.air&&(jump||launch||parkLaunch||old.h-g.h>.24)){
-   s.air=true;s.timeAir=0;s.spin=0;s.y=offRail?s.y:parkLaunch?.vert?parkLaunch.base:old.h;s.peak=s.y;
+ if(!s.air&&!s.bail&&(jump||launch||parkLaunch||old.h-g.h>.24)){
+   s.fakie=0;s.air=true;s.timeAir=0;s.spin=0;s.y=offRail?s.y:parkLaunch?.vert?parkLaunch.base:old.h;s.peak=s.y;
    s.airBase=inPark(s)?Math.min(s.y,deck):0;
-   s.vy=parkLaunch?parkLaunch.vy:launch?4+s.speed*.25+old.r.h*.35:jump?(5.3+s.speed*.055)*spec.hop:0;
+   s.vy=parkLaunch?parkLaunch.vy:launch?4+s.speed*.25+old.r.h*.35+s.stand*.36+(jump?.75:0):jump?(5.3+s.speed*.055+s.stand*.34)*spec.hop:0;
    s.trick='';s.jumps++;
    if(parkLaunch?.vert)s.vert={pocket:parkLaunch.pocket,x:s.x,z:s.z,a:s.a,duration:2*s.vy/15-d};
-   launchTricks(s,15,parkLaunch?deck:launch?0:null);
+   s.endAir=landingTime(s);
+   launchTricks(s,15,parkLaunch?parkLaunch.base:launch?0:null);
  }
  if(s.air){
    advanceTricks(s,d);
@@ -141,9 +243,11 @@ function advance(s,k,d){
    s.pitch=follow(s.pitch,clamp(s.vy*.032,-.27,.27),d,13);
    if(s.vy<0&&s.y<=g.h){
      if(s.vert){s.timeAir=s.vert.duration;returnArc(s);s.vert=null}
-     const angle=Math.abs(s.spin),spins=Math.round(angle/TAU);
+     const angle=Math.abs(s.spin),park=inPark(s);
+     const spins=park?Math.round(angle/Math.PI)*.5:Math.round(angle/TAU);
      const stunt=landTricks(s,spins);
-     if(stunt.failed||angle>1.7&&Math.abs(angle-spins*TAU)>1.18){
+     if(stunt.failed||angle>(park?1.1:1.7)&&Math.abs(angle-spins*TAU)>(park?.88:1.18)){
+       dropLine(s);
        if(!s.bail){
          s.trick='Sketchy landing';s.impacts++;
          if(s.speed>=8)wipeout(s);
@@ -153,17 +257,30 @@ function advance(s,k,d){
      else{
        const p=Math.round(35+s.timeAir*100+Math.max(0,s.peak-s.airBase)*16+spins*250+stunt.bonus);
        if(s.jam&&((!s.fromRamp&&!stunt.bonus)||s.speed<3))s.trick='Ride a ramp or add a trick';
-       else{s.score+=p;s.trick=(stunt.label||'Clean landing')+'  +'+p;}
+       else{
+         if(park&&spins%1){s.fakie=.63;s.spinDir=Math.sign(s.spin);}
+         s.lastMoves=stunt.ids;
+         s.lastSpin=spins;
+         awardLine(s,stunt.label||'Clean landing',p,stunt.count,'air');
+       }
      }
-     s.air=false;s.y=g.h;s.vy=0;s.spin=0;s.pitch=0;
+     s.rebound=clamp(-s.vy*2.8,0,32)*(1-.24*s.stand);
+     s.air=false;s.y=g.h;s.vy=0;s.spin=0;
+     if(inPark(s)){
+       const dx=.62*Math.sin(s.a),dz=.62*Math.cos(s.a);
+       s.pitch=Math.atan2(groundAt(s.x+dx,s.z+dz).h-groundAt(s.x-dx,s.z-dz).h,1.24);
+     }else s.pitch=0;
    }
  }else{
    const dx=.62*Math.sin(s.a),dz=.62*Math.cos(s.a);
-   const front=groundAt(s.x+dx,s.z+dz),rear=groundAt(s.x-dx,s.z-dz);
-   const leading=g.r&&!front.r?g.h+(g.h-rear.h):front.h;
+   const front=axle(s.x+dx,s.z+dz,dx,dz),rear=axle(s.x-dx,s.z-dz,dx,dz);
+   const leading=g.r&&!front.r&&rampLocal(g.r,s.x+dx,s.z+dz).v>g.r.l?g.h+(g.h-rear.h):front.h;
+   if(!g.r&&!s.grind&&s.z<96&&Math.abs(g.h-old.h)>.07)s.rebound+=2.5;
+   // Small kerbs load one tyre at a time. Neither axle should pop up a
+   // whole pavement height when only the frame centre crosses its edge.
    const slope=Math.atan2(leading-rear.h,1.24);
-   s.pitch=(s.grind?Math.atan2(railHeight(s.grind,s.z+dz)-railHeight(s.grind,s.z-dz),1.24):s.z>96?clamp(slope,-.78,.78):clamp(slope,-.28,.33))+s.lift*.48;
-   s.y=Math.max(g.h,(leading+rear.h)*.5)+Math.sin(s.lift*.48)*.61;
+   s.pitch=(s.grind?Math.atan2(railHeight(s.grind,s.z+dz)-railHeight(s.grind,s.z-dz),1.24):s.z>96?clamp(slope,-.78,.78):clamp(slope,-.28,.33))+s.lift*.48-s.nose*.38;
+   s.y=(s.grind||s.z>96?Math.max(g.h,(leading+rear.h)*.5):(leading+rear.h)*.5)+Math.sin(s.lift*.48+s.nose*.38)*.61;
  }
 }
 export function step(s,k,dt){

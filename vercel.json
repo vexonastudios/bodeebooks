@@ -5,7 +5,8 @@
       "codex/release-310": false,
       "codex/bikes-auto-entry": false,
       "codex/drivers-ed-restart": false,
-      "codex/family-browser-cards": false
+      "codex/family-browser-cards": false,
+      "codex/bikes-rider-release-843a8b3": false
     }
   },
   "redirects": [

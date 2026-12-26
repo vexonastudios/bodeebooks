@@ -111,7 +111,14 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
      if(gen===generation&&wasHop&&performance.now()-sent<170)queuedHop=true;
    }).finally(()=>{pending=false;});
  }
- const common={ticket:()=>ticket,received:()=>received,frame,send,restore:()=>restored()};
+ function ride(pose,serial){
+   if(!ticket||pending||newer?.value.phase!=='free'||serial!==newer.value.serial)return;
+   const data={seq:++seq,serial,pose};
+   if(online){online.input(data);return;}
+   pending=true;
+   call(base('input'),'POST',data).catch(()=>{}).finally(()=>{pending=false});
+ }
+ const common={ride,ticket:()=>ticket,received:()=>received,frame,send,restore:()=>restored()};
  const online=endpoint?(managed?guardNet:onlineTransport)(endpoint,{joined:connect,state:store,status:onStatus,reset:disconnect},socketFactory):null;
  if(online)return {...common,...online};
  return {

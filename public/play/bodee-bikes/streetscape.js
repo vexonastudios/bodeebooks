@@ -135,6 +135,9 @@ export function packCells(parent){
        batch.instanceColor=new T.InstancedBufferAttribute(new Float32Array(size*3),3);
        batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
        batch.instanceColor.setUsage(T.DynamicDrawUsage);
+       // The sun pass is configured first. Retain its receiving policy
+       // when packing the same walls, branches and curbs for the rider.
+       batch.receiveShadow=group.last?.receiveShadow??cells[0].receiveShadow;
        batch.frustumCulled=false;batch.count=0;
        parent.add(batch);
        views.set(camera,{batch,mask:new Uint8Array(cells.length)});

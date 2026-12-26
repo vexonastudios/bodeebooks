@@ -111,6 +111,34 @@ function streetLayer(parent,rows,cars){
    grad.addColorStop(0,color);grad.addColorStop(1,'#10131a00');c.fillStyle=grad;
    c.fillRect(-1,-1,2,2);c.restore();
  };
+ // Mill seams, patched utility cuts and polished arcs of rubber turning
+ // into Market. Put small chips over the lane paint, especially at stops.
+ const wear=randomSequence(735);
+ for(const [x,z,w,h] of [[-4,-65,2.62,3.5],[1.48,-61,1.94,1.55],[2.3,-52,2.14,3.27],[-5.8,-37,2.1,1.84]]){
+   c.save();c.translate(x,z);c.rotate(wear()*.17);
+   c.fillStyle='#1b1d244a';c.fillRect(0,0,w,h);
+   line(c,'#100f1c99',.047,[0,0],[w,0],[w,h],[0,h],[0,0]);
+   for(let j=0;j<240;j++){
+     c.fillStyle=j%3?'#13131a3a':'#e6d4bb55';c.fillRect(wear()*w,wear()*h,.04,.04);
+   }
+   c.restore();
+ }
+ for(const r of [6.3,7.67,12.1,13.58]){
+   c.beginPath();c.arc(-9,-60,r,.04,pi*.46);c.strokeStyle='#1617243b';c.lineWidth=.23;c.stroke();
+ }
+ for(const s of [-1,1]){
+   for(const z of [-74,-61,-41,-22]){
+     const x=s*7.49;
+     c.fillStyle='#555451';c.fillRect(x-.36,z,.72,1.16);
+     c.fillStyle='#23211e';c.fillRect(x-.31,z+.045,.62,1.07);
+     for(let j=0;j<10;j++){c.fillStyle='#78736b';c.fillRect(x-.31,z+.083+j*.102,.62,.042)}
+   }
+   for(let j=0;j<1200;j++){
+     c.fillStyle=j%3?'#33343560':'#463f3c97';
+     c.fillRect(s*wear()*6.8,-51+s*(5.6+wear()*2.56),.028+wear()*.113,.026+wear()*.054);
+     c.fillRect(s*(.04+wear()*.12),-78+wear()*19,.022+wear()*.052,.069);
+   }
+ }
  // Dashed repairs, cracks, tire tracks and debris caught in the gutter.
  for(const s of [-1,1]){
    for(let i=0;i<4;i++)spot((1.32+i*1.27)*s,-49,.53,38,'#11172232');
@@ -232,6 +260,91 @@ function glazing(parent){
  return {pane,flush(){batch(parent,new T.MeshLambertMaterial({map:texture(c),emissive:0x090703}),p,uv,idx)}};
 }
 
+// Glazed tile, limestone voussoirs, painted timber doors and a sunburst
+// transom. Reuse the drawing on all four sides, including the clock faces.
+export function gardenTower(parent,b,{x,z,w,d}){
+ const c=paint(512,1024),rnd=randomSequence(843),p=[],uv=[],indices=[];
+ const cream=0xffe4b1,ink=0x25404a,rust=0xb64223;
+ function disc(x,y,r,fill){
+   c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=fill;c.fill();
+ }
+ c.fillStyle='#b87b4b';c.fillRect(0,0,512,512);
+ for(let i=0;i<16;i++)for(let j=0;j<16;j++){
+   const u=i*32,v=j*32;
+   c.fillStyle=(i+j)%2?'#116579':'#154964';c.fillRect(u,v,31,31);
+   disc(u+16,v+16,11,'#e4c892');disc(u+16,v+16,7,'#d2762a');
+ }
+ for(const [r,col] of [[237,'#91432d'],[225,'#ffda9b'],[209,'#1c353a'],[195,'#ffecbc']])disc(256,256,r,col);
+ c.save();c.translate(256,256);
+ for(let i=0;i<60;i++){
+   line(c,'#332721',i%5?3:13,[0,-191],[0,i%5?-182:-150]);c.rotate(tau/60);
+ }
+ line(c,'#151d21',17,[-93,-65],[0,0],[109,-92]);disc(0,0,21,'#a34422');c.restore();
+ c.fillStyle='#e8be87';c.fillRect(0,512,512,512);
+ for(let j=0;j<16;j++)for(let i=-1;i<6;i++){
+   c.fillStyle=['#f5d39d','#f4cb8d','#eac48a','#edc889'][Math.floor(4*rnd())];
+   c.fillRect(i*96+(j%2)*48,512+j*32,95,30);
+ }
+ for(const mid of [101,256,411]){
+   disc(mid,719,76,'#744329');disc(mid,719,72,'#ffdea5');disc(mid,719,59,'#302821');
+   for(let i=0;i<=10;i++){
+     const a=pi*i/10,s=Math.sin(a),v=Math.cos(a);
+     line(c,'#856241',2,[mid+59*v,719-59*s],[mid+73*v,719-73*s]);
+     line(c,'#efa950',3,[mid,719],[mid+53*v,719-53*s]);
+   }
+   c.fillStyle='#201611';c.fillRect(mid-60,717,120,300);
+   for(const sign of [-1,1]){
+     const left=mid+sign*27-24;
+     c.fillStyle='#1d5856';c.fillRect(left,727,48,285);
+     for(let i=0;i<3;i++){
+       c.fillStyle='#102a31';c.fillRect(left+4,733+i*93,40,84);
+       c.fillStyle='#276b60';c.fillRect(left+8,738+i*93,34,77);
+     }
+     disc(mid+sign*12,865,6,'#ffc05e');
+   }
+ }
+ c.fillStyle='#253633';c.fillRect(97,546,318,65);
+ c.textAlign='center';c.font='bold 34px Georgia';c.fillStyle='#ffde9a';c.fillText('PLAZA DEL SOL',256,592,300);
+ c.fillStyle='#4e322439';
+ for(let i=0;i<18000;i++)c.fillRect(rnd()*512,rnd()*1024,1.3,1.3);
+ function face(a,y,t,width,height,v){
+   const j=p.length/3,s=Math.sin(a),k=Math.cos(a);
+   for(const [u,h] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+     p.push(x+s*t+k*u*width/2,y+h*height/2,z+k*t-s*u*width/2);
+     uv.push(.5+.498*u,v+.249*h);
+   }
+   indices.push(j,j+1,j+2,j,j+2,j+3);
+ }
+ b(x,2.92,z,w-.18,5.84,d-.18,0xe09d59,0,'box','stucco');
+ b(x,7.67,z,4.12,4.7,4.12,0xeaa65c,0,'box','stucco');
+ for(const [y,size,col] of [[5.8,7,cream],[6,6.9,rust],[6.22,5.86,rust],[6.47,4.8,cream],[9.7,4.4,ink],[9.94,4.66,cream],[10.2,4.4,rust],[12.44,3.78,cream],[12.69,4.07,rust]]){
+   b(x,y,z,size,.25,size-(size>6?.4:0),col);
+ }
+ for(let i=0;i<4;i++){
+   const a=i*pi/2,t=(i%2?w:d)/2;
+   face(a,2.98,t-.078,i%2?d-.21:w-.21,5.66,.25);
+   face(a,8.07,2.07,3.12,3.12,.75);
+   for(const side of [-1,1]){
+     const u=side*((i%2?d:w)/2-.22);
+     b(x+u*Math.cos(a)+(t-.1)*Math.sin(a),3,z-u*Math.sin(a)+(t-.1)*Math.cos(a),.38,5.83,.24,cream,a);
+   }
+ }
+ for(const i of [-1,1])for(const j of [-1,1]){
+   for(const [y,h,r,col] of [[8,3.5,.23,cream],[11.34,2.12,.43,cream],[10.55,.32,.6,ink],[12.1,.31,.64,rust]]){
+     b(x+i*1.52,y,z+j*1.52,r,h,r,col);
+   }
+ }
+ b(x,11.94,z,.09,.82,.09,ink,0,'pole');
+ b(x,11.26,z,.44,.94,.82,0xa76931,0,'pole');
+ b(x,10.82,z,.91,.18,.91,0xce8a39,0,'pole');
+ for(let i=0;i<7;i++){
+   const r=2.2*Math.cos(i*.2);
+   b(x,12.96+i*.31,z,r*.94,.34,r,i%2?0xc74e28:0xd76330,0,'pole');
+ }
+ b(x,15.22,z,.19,.36,.19,0xf1ba59,0,'pole');
+ batch(parent,new T.MeshLambertMaterial({map:texture(c)}),p,uv,indices);
+}
+
 export function marketBlock(parent,solids,load=requestModel){
  const group=new T.Group();group.name="Juniper architecture";parent.add(group);
  const rows=solids.filter(o=>o.kind==='tree'&&onJuniper(o.x,o.z));
@@ -240,17 +353,22 @@ export function marketBlock(parent,solids,load=requestModel){
  const probe={value:null},darkness={value:0};
  group.userData.probe=probe;
  const finish=carFinish(probe,darkness);
- const fleet=cars.map(o=>{
-   const shell=wagon(group,o,finish);
-   const key=o.market?'hatch':o.s<0?'suv':'sedan';
-   const slot={shell,o};
+ function vehicle(key,red,ready){
    load(key,source=>{
      // Each vehicle picks a detail level independently, even with shared data.
      const g=new T.BufferGeometry();
      for(const [key,attr] of Object.entries(source.g.attributes))g.setAttribute(key,attr);
      g.setIndex(source.lods[0]);g.boundingSphere=source.g.boundingSphere;
-     slot.geometry={g,lods:source.lods,map:source.map};
-     const car=parkedVehicle(slot.geometry,key,probe,darkness,o.z< -30&&key==='sedan');
+     const geometry={g,lods:source.lods,map:source.map};
+     ready(parkedVehicle(geometry,key,probe,darkness,red),geometry);
+   });
+ }
+ const fleet=cars.map(o=>{
+   const shell=wagon(group,o,finish);
+   const key=o.market?'hatch':o.s<0?'suv':'sedan';
+   const slot={shell,o};
+   vehicle(key,o.z< -30&&key==='sedan',(car,geometry)=>{
+     slot.geometry=geometry;
      car.position.copy(shell.position);car.rotation.copy(shell.rotation);
      car.visible=false;group.add(car);slot.car=car;
    });
@@ -277,8 +395,8 @@ export function marketBlock(parent,solids,load=requestModel){
    for(const y of [3.83,4.12,3.8+floors*2.85])facade(0,y,.21,13.61,.082,.54,0x4f423c);
    for(let i=0;i<20;i++)facade(i*.67-6.39,3.68+floors*2.85,.20,.28,.24,.38,0xbcb19e);
  }
- return {detail,arcade:(...args)=>arches.facade(...args,glass),flush(){glass.flush();arches.flush()},update(cam,night,roof,bake){
-   group.visible=!roof;darkness.value=Number(night);arches.lighting(night);
+ return {vehicle,detail,arcade:(...args)=>arches.facade(...args,glass),flush(){glass.flush();arches.flush()},update(cam,night,roof,bake,dusk){
+   group.visible=!roof;darkness.value=dusk?.53:Number(night);arches.lighting(night||dusk);
    if(!roof)drawTrees(cam,night,bake);
    for(const {car,shell,geometry,o} of fleet)if(car){
      shell.visible=bake;

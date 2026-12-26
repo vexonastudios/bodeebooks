@@ -78,7 +78,7 @@ export function crowd(parent,load=requestModel){
      local.rotation.y=(facing<0?Math.PI:0)*turn+(1-turn)*Math.PI*.5;
      local.updateMatrix();
      if(rig){
-       rig.pose(x,height,z,local.rotation.y,stride,d,turn);
+       rig.pose(x,height,z,local.rotation.y,stride,d,turn,person.look,person.greeting);
        if(d<18)for(const {s,offset} of rig.feet){
          // The skin pose and contact patches use the same forward displacement.
          shade.position.set(s*.09,.054,offset).applyMatrix4(local.matrix);
