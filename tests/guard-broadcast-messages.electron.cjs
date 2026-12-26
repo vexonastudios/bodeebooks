@@ -54,11 +54,25 @@ const server = http.createServer(async (req, res) => {
       output={messages,version:String(messages.length)+String(childrenCanPost),childrenCanPost,nextBefore:null};
     }
     if (input.action === 'family-message-settings') { childrenCanPost=input.childrenCanPost; output={childrenCanPost}; }
-    if (input.action === 'send-message') {
-      if(input.fileId) assert.equal(uploaded.get(input.fileId)?.studentId,input.studentId,'attachments remain child-scoped');
-      const rows=history.get(input.studentId)||[];if(!rows.some(row=>row.id===input.id))rows.push({...input,sender:'parent',createdAt:new Date().toISOString()});history.set(input.studentId,rows);
-      if(lostMessage && input.studentId==='child-3' && input.body.includes('Dinner')){lostMessage=false;res.statusCode=503;return res.end(JSON.stringify({error:'Saved, but connection interrupted.'}));}
-      output = { id: input.id, studentId: input.studentId, saved: true };
+
+    if (input.action === 'list-message-groups') output = {groups: [], peerMessagingEnabled: true};
+    if (input.action === 'send-shared-message') {
+      assert.equal(input.groupId, null);
+      for (const recipient of input.recipients) {
+        const {studentId, id, fileId} = recipient;
+        if (fileId) assert.equal(uploaded.get(fileId)?.studentId, studentId, 'attachments remain child-scoped');
+        const rows = history.get(studentId) || [];
+        if (!rows.some(row => row.id === id)) {
+          rows.push({...recipient, familyThreadId:input.familyThreadId, body:input.body, sender:'parent', createdAt:new Date().toISOString()});
+        }
+        history.set(studentId, rows);
+      }
+      if (lostMessage && input.body.startsWith('Dinner')) {
+        lostMessage = false;
+        res.statusCode = 503;
+        return res.end(JSON.stringify({error:'Receipt interrupted'}));
+      }
+      output = {id:input.familyThreadId, saved:true, recipients:input.recipients};
     }
     if (input.action === 'screenshots-overview') output = { retention_days: 3, screenshots: [], availability: fixture.screenshotAvailability };
     if (input.action === 'request-screenshot') output = { id: 'request-1', student_id: 'child-1', status: 'pending', request_expires_at: new Date(Date.now() + 60000).toISOString() };
@@ -99,10 +113,19 @@ async function run() {
   await wait('document.querySelectorAll(".monitor-card").length>=8');
   await js('document.querySelector("[data-mobile-tab=messages]").click()');
   await wait('document.querySelector("#messages-all-kids small").textContent.includes("8")');
+
+  const openFamily = () => js('document.querySelector("#messages-tab-groups").click();document.querySelector(".cloud-family-conversation-link").click()');
+  await js('document.querySelector(".cloud-chat-search").value="Jamie";document.querySelector(".cloud-chat-search").dispatchEvent(new Event("input"));document.querySelector("#messages-tab-groups").click()');
+  assert.equal(await js('document.querySelector("#messages-all-kids strong").textContent'), 'New group message');
   assert.equal(await js('document.querySelector("#messages-all-kids").getBoundingClientRect().bottom<innerHeight'),true);
   await capture('phone-list');
-  // Filtering the list must not accidentally narrow "all"; archived profiles are excluded.
-  await js('document.querySelector(".cloud-chat-search").value="Jamie";document.querySelector(".cloud-chat-search").dispatchEvent(new Event("input"));document.querySelector("#messages-all-kids").click()');
+
+  // The group picker and Family conversation are separate. A child filter must not narrow either roster.
+  await js('document.querySelector("#messages-all-kids").click()');
+  await wait('document.querySelectorAll(".cloud-group-chip").length===8');
+  assert.equal(await js('document.querySelectorAll(".cloud-group-chip[aria-pressed=true]").length'),8);
+  await js('document.querySelector(".cloud-chat-back").click()');
+  await openFamily();
   await wait('document.querySelector(".cloud-family-thread-intro") && !document.querySelector(".cloud-family-thread-setting input").disabled');
   assert.equal(await js('document.querySelector(".cloud-family-thread-setting input").checked'),false);
   assert.equal(await js('document.querySelector("#messages-older").hidden'),true);
@@ -115,9 +138,11 @@ async function run() {
   }
   win.setContentSize(390,844);
   await js('document.querySelector("#messages-reply-input").value="Dinner in ten minutes <img src=x onerror=alert(1)>";for(let i=0;i<2;i++)document.querySelector("#messages-reply-input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))');
-  await wait('document.querySelector("#messages-reply-btn").getAttribute("aria-label")==="Retry remaining"');
-  assert.equal(calls.filter(c=>c.action==='send-message').length,3,'double tap must not start another batch');
-  assert.match(await js('document.querySelector(".cloud-family-thread-progress").textContent'),/2 of 8 copies saved/);
+  await wait('document.querySelector("#messages-reply-btn").getAttribute("aria-label")==="Retry message"');
+
+  const sends = () => calls.filter(c => c.action === 'send-shared-message');
+  assert.equal(sends().length,1,'double tap must not start another batch');
+  assert.match(await js('document.querySelector(".cloud-family-thread-progress").textContent'), /ready to retry/);
   assert.equal(await js('document.querySelector(".cloud-family-thread-rows img")'),null,'message uses safe text');
   assert.equal(await js('document.querySelector("#messages-reply-input").disabled'),true);
   assert.equal(await js('(()=>{const e=new Event("beforeunload",{cancelable:true});dispatchEvent(e);return e.defaultPrevented;})()'),true);
@@ -126,49 +151,59 @@ async function run() {
   fixture.students.push({id:'child-10',name:'New Child',grade:'4'});
   await js('document.querySelector(".cloud-chat-back").click();document.querySelector("[data-mobile-tab=overview]").click();document.querySelector("#cloud-refresh").click()');
   await wait('document.querySelector("#messages-all-kids small").textContent.includes("9")');
-  await js('document.querySelector("[data-mobile-tab=messages]").click();document.querySelector("#messages-all-kids").click()');
-  assert.match(await js('document.querySelector(".cloud-family-thread-progress").textContent'),/2 of 8 copies saved/);
-  await js('document.querySelector(".cloud-broadcast-retry").click()');
-  await wait('document.querySelector(".cloud-family-thread-progress").textContent.includes("Last message saved for all 8 kids")');
-  const dinner=calls.filter(c=>c.action==='send-message'&&c.body.startsWith('Dinner'));
-  assert.equal(dinner.length,9);assert.equal(new Set(dinner.map(c=>c.id)).size,8);
-  assert.equal(dinner.filter(c=>c.studentId==='child-1').length,1);assert.equal(dinner.filter(c=>c.studentId==='child-3').length,2);
-  assert.equal(dinner.filter(c=>c.studentId==='child-3')[0].id,dinner.filter(c=>c.studentId==='child-3')[1].id);
-  assert.equal(new Set(dinner.map(c=>c.familyThreadId)).size,1,'every private copy belongs to one durable family post');
+
+  await js('document.querySelector("[data-mobile-tab=messages]").click()');
+  await openFamily();
+  await wait('document.querySelector("#messages-reply-btn").getAttribute("aria-label")==="Retry message"');
+  await js('document.querySelector("#messages-reply-box").requestSubmit()');
+  await wait('document.querySelector(".cloud-family-thread-rows").textContent.includes("Dinner") && !document.querySelector("#messages-reply-input").disabled');
+  assert.equal(await js('document.querySelector(".cloud-family-thread-rows img")'),null,'message uses safe text');
+  assert.equal(sends().length,2);
+  assert.deepEqual(sends()[0],sends()[1],'a lost receipt must retry the same post and recipient IDs');
+  const dinner=sends()[0].recipients;
+  assert.equal(dinner.length,8);
+  assert.equal(new Set(dinner.map(c=>c.id)).size,8);
+  assert.deepEqual(dinner.map(c=>c.studentId).sort(),fixture.students.slice(0,8).map(s=>s.id));
   assert.ok(!dinner.some(c=>['child-9','child-10'].includes(c.studentId)));
   assert.equal([...history.values()].flat().filter(m=>m.body.startsWith('Dinner')).length,8,'lost reply retry creates exactly one message per child');
   // One person's existing draft survives; the family post stays in its own thread.
-  await js('document.querySelector(".cloud-chat-back").click();document.querySelector(".cloud-chat-search").value="";document.querySelector(".cloud-chat-search").dispatchEvent(new Event("input"));document.querySelector(".cloud-chat-person").click()');
+  await js('document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-tab-children").click();document.querySelector(".cloud-chat-search").value="";document.querySelector(".cloud-chat-search").dispatchEvent(new Event("input"));document.querySelector(".cloud-chat-person").click()');
   await wait('document.querySelector(".cloud-message p")');
   assert.equal(await js('[...document.querySelectorAll(".cloud-message p")].some(p=>p.textContent.startsWith("Dinner"))'),false);
-  await js('document.querySelector("#messages-reply-input").value="Private draft";document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-all-kids").click()');
+  await js('document.querySelector("#messages-reply-input").value="Private draft";document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-tab-groups").click();document.querySelector(".cloud-family-conversation-link").click()');
   assert.equal(await js('document.querySelector("#messages-reply-input").value'),'');
   // Attachments use one stable upload/message ID per child, even after a lost upload reply.
   await js(`{const d=new DataTransfer();d.items.add(new File(['%PDF-1.7 synthetic'],'school.pdf',{type:'application/pdf'}));const f=document.querySelector('#messages-attachment');f.files=d.files;f.dispatchEvent(new Event('change'));document.querySelector('#messages-reply-input').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));}`);
-  await wait('document.querySelector("#messages-reply-btn").getAttribute("aria-label")==="Retry remaining"');
+  await wait('document.querySelector("#messages-reply-btn").getAttribute("aria-label")==="Retry message"');
   await js('document.querySelector("#messages-reply-box").requestSubmit()');
-  await wait('document.querySelector(".cloud-family-thread-progress").textContent.includes("Last message saved for all 9 kids")');
+
+  await wait('document.querySelectorAll(".cloud-family-thread-rows .cloud-message").length===2 && !document.querySelector("#messages-reply-input").disabled');
   const uploads=calls.filter(c=>c.action==='upload-file');assert.equal(uploads.length,10);assert.equal(uploaded.size,9);
   const child2=uploads.filter(c=>c.studentId==='child-2');assert.equal(child2[0].id,child2[1].id);
-  const attached=calls.filter(c=>c.action==='send-message'&&c.fileId);assert.equal(attached.length,9);assert.equal(new Set(attached.map(c=>c.fileId)).size,9);
+
+  const attached=sends().at(-1).recipients;
+  assert.equal(sends().length,3,'failed upload does not publish a partial message');
+  assert.equal(attached.length,9);assert.equal(new Set(attached.map(c=>c.fileId)).size,9);
   // Actual voice recording uses the same all-kids path, then its private copies.
   await js('document.querySelector("#messages-record").click()');
   await wait('document.querySelector("#messages-record").classList.contains("recording")');
-  const beforeRecordingSends = calls.filter(c=>c.action==='send-message').length;
+  const beforeRecordingSends = sends().length;
   await js('document.querySelector("#messages-reply-input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))');
-  assert.equal(calls.filter(c=>c.action==='send-message').length,beforeRecordingSends,'Enter does not submit an unfinished voice recording');
+  assert.equal(sends().length,beforeRecordingSends,'Enter does not submit an unfinished voice recording');
   await new Promise(r=>setTimeout(r,1200));
   await js('document.querySelector("#messages-record").click()');
   await wait('!document.querySelector("#messages-voice-preview").hidden');
   await js('document.querySelector("#messages-reply-box").requestSubmit()');
-  await wait('document.querySelector(".cloud-family-thread-progress").textContent.includes("Last message saved for all 9 kids") && document.querySelector("#messages-voice-preview").hidden');
-  const voicesSent=calls.filter(c=>c.action==='send-message'&&c.body.startsWith('Voice message'));
+
+  await wait('document.querySelectorAll(".cloud-family-thread-rows .cloud-message").length===3 && document.querySelector("#messages-voice-preview").hidden');
+  assert.equal(sends().length,4);
+  const voicesSent=sends().at(-1).recipients;
   assert.equal(voicesSent.length,9);assert.ok(voicesSent.every(c=>uploaded.get(c.fileId).mime.startsWith('audio/')));
-  await js('document.querySelector(".cloud-chat-back").click();document.querySelector(".cloud-chat-person").click()');
+  await js('document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-tab-children").click();document.querySelector(".cloud-chat-person").click()');
   assert.equal(await js('document.querySelector("#messages-reply-input").value'),'Private draft');
   // Desktop keeps the same visible entry; even fully offline children are included.
   win.setContentSize(1365,900);await wait('!document.body.classList.contains("cloud-mobile")');
-  await js('document.querySelector("#messages-all-kids").click()');await capture('desktop');
+  await openFamily();await capture('desktop');
   await wait('document.querySelectorAll(".cloud-family-thread-rows .cloud-message").length>=3');
   await js('document.querySelector(".cloud-family-thread-setting input").click()');
   await wait('document.querySelector(".cloud-family-thread-setting input").checked');
