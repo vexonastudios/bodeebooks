@@ -1,8 +1,9 @@
+import {detailLevel} from './street-models.js';
 import {marketWalker,crowd} from './market-life.js';
 import {plaster} from './mercado.js';
-import {marketBlock,onJuniper,buildKicker} from './juniper.js';
+import {gardenTower,marketBlock,onJuniper,buildKicker} from './juniper.js';
 import * as T from './vendor/three.module.min.js';
-import {lots,blocks,centers,solids,ramps,streets,avenues,roads,pavement,traffic,trafficX,finds,footpaths,skyline} from './district.js';
+import {lots,blocks,centers,solids,ramps,streets,avenues,roads,pavement,traffic,trafficX,crossingPhase,finds,footpaths,skyline} from './district.js';
 import {contactShadow,dockLamp,makeWater} from './race-art.js';
 import {kit,lettering,storefront,crown,packCells} from './streetscape.js';
 
@@ -98,6 +99,19 @@ export function buildCity(scene,loadModel){
      if(park)for(const t of [-1,1])b(x+s*8.6,.129,z+t*8.6,13,.014,13,0x739856);
    }
  }
+ const signals=new T.InstancedMesh(new T.CylinderGeometry(.12,.12,.51,12),new T.MeshBasicMaterial({toneMapped:false}),12);
+ const lens=new T.Object3D(),tint=new T.Color();
+ signals.count=0;life.add(signals);
+ let lastSignal=-1;
+ function signalPhase(phase){
+   if(lastSignal===phase)return;
+   lastSignal=phase;
+   for(let i=0;i<signals.count;i++){
+     const light=i%6<3?phase:phase===0?2:0;
+     signals.setColorAt(i,tint.setHex((light===i%3?[0xff392a,0xffbf31,mint]:[0x612924,0x5a4031,0x133c36])[i%3]));
+   }
+   signals.instanceColor.needsUpdate=true;
+ }
  const facades=[],market=marketBlock(district,solids,loadModel);
  for(const o of solids){
    const {x,z,h,w,d,kind,i,j,id,floors}=o;
@@ -145,6 +159,8 @@ export function buildCity(scene,loadModel){
        }
        details.flush();facades.push({meshes:district.children.slice(start),fx,fz,s,c,h});
      }
+   }else if(kind==='pavilion'){
+     gardenTower(district,b,o);
    }else if(kind==='clock'){
      b(x,4,z,3,8,3,0xa56f54,0,'box','brick');
      b(x,8.3,z,3.55,1.9,3.55,0x137871);b(x,10.42,z,2.85,2.58,2.85,0x214450,0,'cap');
@@ -168,7 +184,12 @@ export function buildCity(scene,loadModel){
      b(x,2.51,z,.088,5,.088,ink,0,'pole');b(x-s,4.89,z,2.1,.12,.16,ink);
      lit(x-s*1.88,4.78,z,.77,.11,.38,0xffdaa0);
      b(x,2.61,z,.46,1.16,.48,ink);
-     for(let n=0;n<3;n++)lit(x,2.96-.35*n,z,.22,.23,.51,n===2?mint:0x613737);
+     if(o.v===0&&o.k===-51){
+       for(const a of [0,PI/2])for(let n=0;n<3;n++){
+         lens.rotation.set(PI/2,a,0,'YXZ');lens.position.set(x,2.96-.35*n,z);lens.updateMatrix();
+         signals.setMatrixAt(signals.count++,lens.matrix);
+       }
+     }else for(let n=0;n<3;n++)lit(x,2.96-.35*n,z,.22,.23,.51,n===2?mint:0x613737);
      for(const a of [0,PI]){
        label(roads[streets.indexOf(o.k)],x,3.69,z+Math.cos(a)*.13,3,.62,a);
        label(avenues[streets.indexOf(o.v)],x+Math.cos(a)*.13,4.32,z,3,.62,a+PI/2);
@@ -247,8 +268,14 @@ export function buildCity(scene,loadModel){
  flush();signs.flush();market.flush();
  const shade=streetShade(district),pack=packCells(district);
  const cars=traffic.map((o,i)=>{
-   const g=new T.Group(),k=kit(g);life.add(g);car(k.add,0,0,PI/2*o.s,i+1);k.flush();
-   const sh=contactShadow();sh.scale.set(3.45,1.74,1);sh.position.y=.042;g.add(sh);return g;
+   const g=new T.Group(),shell=new T.Group(),k=kit(shell),slot={g,shell};
+   life.add(g);g.add(shell);car(k.add,0,0,PI/2*o.s,i+1);k.flush();
+   const key=o.market?'suv':i===0?'suv':'sedan';
+   market.vehicle(key,i===2,(model,geometry)=>{
+     model.rotation.y=o.s*PI/2;
+     g.add(model);slot.model=model;slot.geometry=geometry;shell.visible=false;
+   });
+   const sh=contactShadow();sh.scale.set(3.45,1.74,1);sh.position.y=.042;g.add(sh);return slot;
  });
  const people=footpaths.map((_,i)=>marketWalker(i)?null:walker(life,i)),walkMarket=crowd(life,loadModel);
  const stars=finds.map(p=>{
@@ -276,9 +303,9 @@ export function buildCity(scene,loadModel){
    }
    return false;
  }
- return (state,night,roof,found,cam,bake=false)=>{
+ return (state,night,roof,found,cam,bake=false,dusk=false)=>{
    const eye=cam.position;
-   market.update(cam,night,roof,bake);
+   market.update(cam,night,roof,bake,dusk);
    const trimRange=!roof&&onJuniper(eye.x,eye.z)?80:120;
    for(const f of facades){
      const dx=eye.x-f.fx,dz=eye.z-f.fz,dist=dx*dx+dz*dz;
@@ -289,12 +316,23 @@ export function buildCity(scene,loadModel){
    district.scale.y=roof?.71:1;
    pack(cam);
    if(bake)return;
-   life.visible=!roof;lamps.visible=night;shade.opacity=night?.56:1;
+   life.visible=!roof;lamps.visible=night||dusk;shade.opacity=night?.56:1;
    if(roof)return;
    const t=state.clock;
-   cars.forEach((g,i)=>g.position.set(trafficX(i,t),0,traffic[i].z));
+   signalPhase(crossingPhase(state.cars?.[cars.length-1]?.time??t));
+   cars.forEach(({g,model,geometry},i)=>{
+     const o=traffic[i],car=state.cars?.[i],x=car?.x??trafficX(i,t);
+     const dist=Math.hypot(x-eye.x,o.z-eye.z);
+     g.visible=dist<85;
+     if(!g.visible)return;
+     g.position.set(x,0,o.z);
+     if(model){
+       detailLevel(geometry,dist,8,19);
+       model.userData.motion.set(x*o.s/.32,car?.stop?1:0);
+     }
+   });
    people.forEach((w,i)=>w?.(state.people[i],state.x,state.z));
    walkMarket(state.people,cam);
-   stars.forEach((g,i)=>{g.visible=!found.has(i);g.rotation.y=t*1.7;g.position.y=1.23+.14*Math.sin(t*3+i)});
+   stars.forEach((g,i)=>{g.visible=!found.has(i)&&g.position.distanceToSquared(eye)<90*90;g.rotation.y=t*1.7;g.position.y=1.23+.14*Math.sin(t*3+i)});
  };
 }

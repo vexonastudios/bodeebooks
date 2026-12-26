@@ -20,20 +20,20 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
   }
   function end(){
     if(stopped||leaving)return;
-    stop();notify('bikes-ended');
+    stop();status('expired','Game time ended.');notify('bikes-ended');
   }
   // The signed directory chooses the action. Two siblings may both see an
   // empty lobby. Wait for a reply before acting on another directory update.
   function directory(m){
     if(entering||leaving||stopped)return;
     const action=m.session,button=byId('makeRoom');
-    if(seat&&action!=='resume'){stop();notify('bikes-exit');return;}
+    if(seat&&action!=='resume'){stop();status('expired','Ride ended.');notify('bikes-exit');return;}
     byId('familyIntro').textContent='Riding as '+m.name;
     byId('familyForm').hidden=false;
     button.hidden=true;
     if(action==='busy'){
       failed='';error('');
-      byId('nickHint').textContent='The race is full or already underway. You’ll join automatically when a seat opens.';
+      byId('nickHint').textContent='The room is full or a race is underway. You’ll join automatically when a seat opens.';
       return;
     }
     if(!['create','join','resume'].includes(action))return;
@@ -121,7 +121,7 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
     // A seat request may be in flight when the parent closes the dialog.
     // WebSocket ordering puts leave immediately after that request.
     if(seat||entering)try{await command('leave');}catch{}
-    stop();notify('bikes-exit');
+    stop();status('expired','Ride ended.');notify('bikes-exit');
   }
   return {command,input:data=>{if(ws?.bufferedAmount<4096)send({...data,type:'input'});},disconnect:stop,leave};
 }

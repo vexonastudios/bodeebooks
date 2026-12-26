@@ -180,3 +180,48 @@
 #impact{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 56%,#c652244a);color:#fff4d2}
 #impact b{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%) rotate(-5deg);background:#bb3e22;border:3px solid #fff0c7;border-radius:.22em;font:italic 1000 clamp(26px,5vw,58px)/1 system-ui;box-shadow:0 .12em #351f22;padding:.13em .42em .2em;letter-spacing:-.055em}
 @media(max-width:420px){#pierTools button{padding-inline:6px;font-size:12px}}
+#stunts [hidden],#coach[hidden],#chain[hidden],.atHome :is(#chain,#coach),.replaying :is(#chain,#coach){display:none!important}
+#game #stunts button[aria-pressed=true],#coach.passed{background:#c9ff72;color:#122823}
+#stunts #moreAir,#session #learn{background:#196769;color:white}
+#chain,#coach,.inPier #feedback{position:absolute;left:50%;transform:translateX(-50%);background:#0d2733e8;color:#fff8dd;border-radius:12px;padding:7px 14px;font:bold 15px/1.3 system-ui;text-shadow:none;width:max-content;max-width:92vw;text-align:center}
+.inPier #feedback{top:79px;min-width:0;color:#ffe19a}
+.inPier #feedback:empty{display:none}
+#coach{bottom:138px;z-index:3;border:1px solid #65d6bc}
+#chain{top:122px;font-weight:900;letter-spacing:1.2px;color:#c9ff72;overflow:hidden}
+#chain i{display:block;height:4px;background:currentColor;transform-origin:left;margin-top:3px}
+@media(max-width:720px),(pointer:coarse){
+ #game.inPier #stunts{max-width:calc(100vw - 18px)}
+ #game.inPier #stunts button{padding:4px 1px;font-size:clamp(9px,2.9vw,13px)}
+ .inPier #feedback{top:154px}
+ #chain{top:204px}
+ #chain,#coach,.inPier #feedback{font-size:13px;padding:6px 10px}
+ #coach{bottom:auto;top:210px;max-width:80vw}
+ #chain:not([hidden])+#coach{top:245px}
+}
+@media(max-height:490px){
+ #chain{left:auto;right:6px;transform:none;top:65px;font-size:11px}
+ #game #coach{top:auto;bottom:164px;font-size:11px;padding:4px 8px;max-width:64vw}
+ .inPier #feedback{font-size:12px;top:106px}
+}
+#crewPanel,.shared #actions a,.shared #session>div:last-child,.shared #intro,.shared #clock,.shared #photo,
+.shared #watch,.shared #jamResult,.shared #game.replaying .riderTag,.shared .watching :is(header,footer,#map,#tricks,#touch,#pierTools,#stunts,.dash,#coach,#chain,#crewButton,#dock,#feedback){display:none!important}
+.shared #actions:not([hidden]) #crewPanel{display:grid!important;gap:9px;grid-column:1/-1}
+#crewPanel .meet{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#crewPanel .meet button{background:#16766e}
+#crewInfo{font-size:1rem;color:#a9efdd}
+#crewList button{width:100%;text-align:left;margin-top:4px;border-left:6px solid var(--rider)}
+#crewPanel #endRide{background:#ffcf65;color:#133236}
+.shared #session:not([hidden]){grid-template-columns:1fr}
+#crewButton,#backToBike,.riderTag{position:absolute;z-index:4;border-radius:12px;padding:9px 13px;top:100px;left:24px;background:#0c313af2;border:1px solid #6de5c2;color:#fcf6e0;font:800 14px system-ui}
+#crewButton:before{content:'●';color:#bafa76;margin-right:7px}
+#backToBike{top:16px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:98%;overflow:hidden;text-overflow:ellipsis;background:#bbf674;color:#0b2d31;min-height:46px}
+.riderTag{pointer-events:none;z-index:1;top:0;left:0;padding:4px 9px;border:2px solid var(--rider);white-space:nowrap;font-size:13px}
+@media(max-width:720px),(pointer:coarse){
+ #crewButton{left:9px;top:67px;padding:7px;font-size:12px}
+ .riderTag{font-size:11px}
+}
+@media(max-height:490px){#crewButton{top:103px}}
+#crewList div:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#crewList .meetPeer{background:#215764;border-left:0}
+#crewList button{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:520px){#backToBike{font-size:12px;white-space:normal;width:max-content}}

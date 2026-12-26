@@ -1,4 +1,4 @@
-import {rails,pockets,jumps} from './park.js';
+import {rails,pockets,jumps,rollers} from './park.js';
 export function drawPark(ctx){
  ctx.fillStyle='#e4cda1';ctx.fillRect(60,-94,80,80);ctx.fillRect(93,-14,14,18);
  for(const p of pockets){
@@ -10,9 +10,12 @@ export function drawPark(ctx){
  }
  ctx.fillStyle='#294554';
  for(const j of jumps)ctx.fillRect(94,100-j.z-8,12,16);
+ ctx.fillRect(114,-58,10,7);
+ ctx.fillStyle='#1bc997';
+ for(const x of rollers)ctx.fillRect(98-x,-54,4,4);
  for(const r of rails)ctx.fillRect(99-r.x,100-r.b,2,r.b-r.a);
 }
-import {blocks,onMap,ramps,docks,places} from './district.js';
+import {blocks,pavilion,onMap,ramps,docks,places} from './district.js';
 
 export function drawPlan(ctx,state){
  ctx.setTransform(1.76,0,0,1.76,104,179);ctx.fillStyle='#164858';ctx.fillRect(-60,-102,320,320);
@@ -23,6 +26,8 @@ export function drawPlan(ctx,state){
    ctx.fillStyle=block.park?'#488b68':block.court?'#7d644e':'#1c3642';
    for(const i of [-1,1])for(const j of [-1,1])ctx.fillRect(x+8.6*i-7.1,y+8.6*j-7.1,14.2,14.2);
  }
+ const tower=onMap(pavilion.x,pavilion.z);
+ ctx.fillStyle='#e48058';ctx.fillRect(tower.x-3.4,tower.y-3.2,pavilion.w,pavilion.d);
  for(const [list,col] of [[ramps,'#ffb74a'],[docks,'#58ffcf']]){
    ctx.fillStyle=col;for(const p of list){const q=onMap(p.x,p.z);ctx.fillRect(q.x-2,q.y-2,4,4)}
  }

@@ -14,13 +14,17 @@ export function samplePose(frames,time){
  const p={...a};for(const k of interpolated)p[k]=a[k]+(b[k]-a[k])*t;
  if(a.people&&b.people){
    p.clock=a.clock+(b.clock-a.clock)*t;
+   if(a.cars&&b.cars)p.cars=a.cars.map((q,i)=>{
+     const next=b.cars[i],delta=next.x-q.x;
+     return {...q,time:q.time+(next.time-q.time)*t,x:Math.abs(delta)>100?q.x:q.x+delta*t};
+   });
    p.people=a.people.map((q,i)=>{
      const next=b.people[i];
-     return {...q,z:q.z+(next.z-q.z)*t,stride:q.stride+(next.stride-q.stride)*t};
+     return {...q,look:(q.look||0)*(1-t)+(next.look||0)*t,greeting:(q.greeting||0)*(1-t)+(next.greeting||0)*t,z:q.z+(next.z-q.z)*t,stride:q.stride+(next.stride-q.stride)*t};
    });
  }
- for(const key of ['release','noHands'])p[key]=(a[key]??0)*(1-t)+(b[key]??0)*t;
- for(const key of ['airSpin','flip','barTurn']){
+ for(const key of ['release','noHands','load','lift','sway','feet','superman','tabletop','kickOut','curl','nose','fall'])p[key]=(a[key]??0)*(1-t)+(b[key]??0)*t;
+ for(const key of ['airSpin','flip','barTurn','whip']){
    const tau=2*Math.PI, start=a[key]??0,delta=(b[key]??0)-start;
    p[key]=start+(delta-Math.round(delta/tau)*tau)*t;
  }
@@ -38,7 +42,8 @@ export class JumpTape {
    // reproduce their positions after the rider has moved on.
    if(street){
      f.clock=street.clock;
-     f.people=street.people.map(({x,z,facing,stride})=>({x,z,facing,stride}));
+     f.people=street.people.map(({x,z,facing,stride,look,greeting})=>({x,z,facing,stride,look,greeting}));
+     if(street.cars)f.cars=street.cars.map(c=>({...c}));
    }
    if(air&&!this.wasAir){
      this.finish();

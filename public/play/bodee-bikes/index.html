@@ -8,9 +8,18 @@
  <button type="button" data-stunt="front" aria-keyshortcuts="2"><kbd>2</kbd> Frontflip</button>
  <button type="button" data-stunt="bars" aria-keyshortcuts="3"><kbd>3</kbd> Barspin</button>
  <button type="button" data-stunt="hands" aria-keyshortcuts="4"><kbd>4</kbd> No-hander</button>
+ <button type="button" data-stunt="whip" aria-keyshortcuts="5" hidden><kbd>5</kbd> Tailwhip</button>
+ <button type="button" data-stunt="superman" aria-keyshortcuts="6" hidden><kbd>6</kbd> Superman</button>
+ <button type="button" data-stunt="feet" aria-keyshortcuts="7" hidden><kbd>7</kbd> No-footer</button>
+ <button type="button" data-stunt="table" aria-keyshortcuts="8" hidden><kbd>8</kbd> Tabletop</button>
+ <button type="button" id="moreAir" hidden>More ›</button>
 </div>
 <div id="tricks" class="streetOnly"><button data-key="stand">Stand</button><button data-key="wheelie">Wheelie</button></div><div id="touch" aria-label="Touch controls"><div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div><div><button data-key="brake">BRAKE</button><button data-key="go">PEDAL</button><button data-key="jump" class="accent">HOP</button><button data-key="spinR">SPIN</button></div></div>
+<div id="chain" hidden><span></span><i></i></div>
+<button type="button" id="coach" hidden></button>
 <div id="pierTools" hidden><button id="leavePocket" title="Return to the deck (G)" hidden>Exit bowl</button><button id="parkMenu">Park · 60s Jam</button><button id="retryLine" title="Restart this line (R)">Retry</button></div>
+<button id="crewButton" type="button" hidden>Family</button>
+<button id="backToBike" type="button" hidden>Back to bike</button>
 <button id="dock" hidden>Bike dock</button>
 <dialog id="guide" class="ridePanel">
  <form method="dialog"><h2 id="area">Sunset District</h2><button class="close">Resume</button></form>
@@ -21,7 +30,7 @@
  <section id="session" hidden>
    <div>
      <strong id="jamResult" aria-live="polite"></strong>
-     <h3>Pick a line</h3>
+     <button id="learn">Trick school · 4 lessons</button><h3>Pick a line</h3>
      <div id="lines"></div>
      <p id="tip"></p>
      <button id="practice">Practice</button>
@@ -38,16 +47,22 @@
  </section>
  <section id="rack" hidden><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
  <section id="actions" hidden>
+   <div id="crewPanel">
+     <strong id="crewInfo">Connecting…</strong>
+     <div id="crewList"></div>
+     <div class="meet"><button id="meetCity">Market Square</button><button id="meetPark">BMX Park</button></div>
+     <button id="endRide" hidden>Everyone back to race lobby</button>
+   </div>
    <button id="openPark" class="streetOnly">BMX Park · Practice &amp; Jam</button>
    <button id="changeRide" class="homeLink">Main menu</button><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a>
    <button id="restartRide">Restart ride</button>
    <button id="clock">Night ride</button><button id="photo">Photo mode</button>
    <button id="wide">Wide / Low view</button><button data-sound>Sound</button>
    <button id="watch">Jump replay</button><a href="race.html">Race League</a>
-   <p><b>Air tricks</b> · Tap a trick or press 1–4 before takeoff or in the air. Use ramps for flips. Try a barspin after a flip for a combo. Land straight to score.</p>
+   <p><b>Air tricks</b> · In the park, queue up to three moves with 1–8 or tap More. Tap again to remove. Land straight and link jumps, grinds and 5 m balances before the timer runs out. Hold Wheelie with Brake for a nose manual. Try Trick school under <span id="practiceLink">Park · 60s Jam</span>.</p>
    <p class="exitHint">Main menu ends this ride. Your best scores stay saved.</p>
    <p>WASD or arrows to ride · Space to hop · Q / E to spin in the air · C for First Person or Chase · F for Wide or Low</p>
-   <p class="streetOnly">Shift to stand · X for a wheelie · Brake while turning to skid · B for bell · M for map · P for photo</p>
+   <p class="streetOnly">Shift to stand and pump · Hold X while pedaling for a wheelie or coasting for a manual · Brake while turning to skid · B for bell · M for map · T for lighting · P for photo</p>
  </section>
 </dialog>
 <div id="photoTools" hidden>

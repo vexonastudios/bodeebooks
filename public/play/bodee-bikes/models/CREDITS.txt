@@ -29,3 +29,10 @@ a326b7a3201bec40c84cdc8a5a75e71439fb714fc9f2c42c1e0f3f7d0017f98b
 
 suv · https://mint.gg/free-3d-models/black-suv
 b5166c818f8ff83b9165964fb76976bc16e8c33262f8869715dd2885e0f27e7e
+
+North Pier rider · Original Bodee Bikes artwork
+The Pier team racing kit, goggle lens, full-face helmet, guards and shoes
+were made for this game with Blender 4.5. The editable source is
+art/North-Pier-Rider.blend. tools/build-rider.py exports pier-rider.bin.
+The in-game team colours and printed numbers are added in Three.js.
+No external model, trademark or reference-game assets are included in this kit.

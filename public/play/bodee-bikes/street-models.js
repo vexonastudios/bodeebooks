@@ -56,7 +56,17 @@ export function detailLevel(model,distance,near,far){
 
 // Seat a dished alloy face over the coarse wheel texture, sharing the
 // car's geometry and shader. One mesh per car even when seen up close.
+// Wheel trim duplicates vertices. Build those buffers only once per source
+// asset. Each car retains its own geometry (and independent LOD index).
+const dressed=new WeakMap();
 function wheelFaces(model,hubs,key){
+ const positions=model.g.attributes.position;
+ const shared=dressed.get(positions);
+ if(shared){
+   for(const [name,attr] of Object.entries(shared.attributes))model.g.setAttribute(name,attr);
+   model.lods=shared.lods;
+   model.g.setIndex(model.lods[0]);return;
+ }
  const {g,lods}=model,count=g.attributes.position.count;
  const [rear,front,height,radius]=hubs;
  const x=key==='suv'?.896:key==='hatch'?.898:.889;
@@ -89,6 +99,7 @@ function wheelFaces(model,hubs,key){
  // The distant model already resolves to less than a few pixels per rim.
  model.lods=lods.map((l,i)=>i===2?l:extend(l,index));
  g.setIndex(model.lods[0]);
+ dressed.set(positions,{attributes:g.attributes,lods:model.lods});
 }
 
 // Three styles of parked vehicle. Only the coarser shell participates in
@@ -96,13 +107,13 @@ function wheelFaces(model,hubs,key){
 export function parkedVehicle(source,key,probe,night,red){
  const wheels={hatch:[-1.428,1.234,.312,.317],sedan:[-1.202,1.353,.325,.326],suv:[-1.174,1.326,.343,.347]}[key];
  wheelFaces(source,wheels,key);
- const trimMap=detailing(key);
+ const trimMap=detailing(key),motion={value:new T.Vector2()};
  const mat=new T.MeshStandardMaterial({map:source.map,roughness:.46,metalness:.16});
  mat.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,{streetProbe:probe,evening:night,trimMap:{value:trimMap},hubs:{value:new T.Vector4(...wheels)},redPaint:{value:+red}});
+   Object.assign(shader.uniforms,{motion,streetProbe:probe,evening:night,trimMap:{value:trimMap},hubs:{value:new T.Vector4(...wheels)},redPaint:{value:+red}});
    shader.vertexShader='varying vec3 bodyPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n bodyPoint=position;');
-   shader.fragmentShader='varying vec3 bodyPoint; uniform samplerCube streetProbe; uniform sampler2D trimMap;uniform vec4 hubs;uniform float evening,redPaint;\n'+shader.fragmentShader
+   shader.fragmentShader='varying vec3 bodyPoint; uniform samplerCube streetProbe; uniform sampler2D trimMap;uniform vec2 motion;uniform vec4 hubs;uniform float evening,redPaint;\n'+shader.fragmentShader
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
      vec3 viewDir=normalize(vViewPosition);
      float lum=dot(diffuseColor.rgb,vec3(.27,.60,.13));
@@ -117,7 +128,8 @@ export function parkedVehicle(source,key,probe,night,red){
      float rotor=(1.-smoothstep(.87,1.01,length(wheel)))*smoothstep(.65,.78,abs(bodyPoint.x));
      vec4 detail=vec4(0.);
      if(rotor>0.){
-       detail=texture2D(trimMap,vec2(.75,.75)+wheel*.248);
+       float sn=sin(motion.x),cs=cos(motion.x);
+       detail=texture2D(trimMap,vec2(.75,.75)+mat2(cs,-sn,sn,cs)*wheel*.248);
        detail.a*=rotor;
      }else if(bodyPoint.z < -1.89){
        detail=texture2D(trimMap,vec2(.25+bodyPoint.x*.25,1.-bodyPoint.y/3.6));
@@ -137,9 +149,10 @@ export function parkedVehicle(source,key,probe,night,red){
 
      roughnessFactor=mix(.61,.29,max(gloss*.82,glass));
      totalEmissiveRadiance+=env*mix(vec3(.039+.092*edge)*gloss,vec3(.27,.39,.49)*(.68+edge),glass);
+     totalEmissiveRadiance+=motion.y*tail*vec3(1.4,.042,.018);
      totalEmissiveRadiance+=(.24+evening*1.8)*(tail*vec3(.96,.025,.008)+lamp*vec3(1.,.91,.74));
    `);
  };
- const car=new T.Mesh(source.g,mat);car.name='Market car';car.receiveShadow=true;
+ const car=new T.Mesh(source.g,mat);car.name='Market car';car.userData.motion=motion.value;car.receiveShadow=true;
  return car;
 }
