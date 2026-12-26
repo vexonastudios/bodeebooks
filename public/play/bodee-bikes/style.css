@@ -257,3 +257,91 @@
  #tints>div{margin:4px 0}
  #badges{grid-template-columns:1fr}
 }
+/* Timed games replace the single-player totals. */
+.contest :is(#game header,#crewList,.meet,#atlas,#dock,#openGarage,#learn,#watch,#rank),
+.playingTag :is(#openPark,#restartRide,#stunts,#retryLine){display:none!important}
+.contest #crewButton{left:16px;top:92px}
+#matchHud{inset:16px 16px auto;position:absolute;pointer-events:none;z-index:3;color:#fff;font-variant-numeric:tabular-nums;--mode:#e1c0ff}
+.playingTag #matchHud{--mode:#beff86}
+.playingTag #matchHud.hunter{--mode:#ff9b68}
+.matchMeter,#matchTarget,#matchScores>div{background:#0c2029ed;border-radius:12px;border:1px solid #fff3;box-shadow:0 4px 14px #05141930}
+.matchMeter{display:inline-flex;align-items:center;gap:12px;padding:10px 13px}
+.matchMeter small,#matchTitle{display:block;font-size:12px;letter-spacing:1.2px;color:var(--mode);text-transform:uppercase;font-weight:950}
+.matchMeter b{display:block;font-size:16px;font-weight:850}
+#matchClock{color:var(--mode);font-size:26px;font-weight:950;letter-spacing:-1px}
+#matchClock.urgent{color:#ff876e}
+#matchScores{position:absolute;right:0;top:0;display:grid;gap:4px}
+#matchScores>div{font-size:14px;height:32px;padding:5px 9px;display:flex;gap:14px;align-items:center;justify-content:space-between;border-left:5px solid var(--rider);border-radius:8px}
+#matchScores>div.it{color:#ffc9a2;background:#612912ed}
+#matchScores span,#matchTarget span{overflow:hidden;text-overflow:ellipsis;max-width:14ch;white-space:nowrap;font-weight:750}
+#matchTarget{position:absolute;top:0;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:6px 12px}
+#matchTarget span{max-width:33ch}
+#matchTarget b{display:grid;place-items:center;background:var(--mode);font:950 21px/1 system-ui;width:30px;height:30px;color:#17232a;border-radius:50%}
+#matchSignal{position:absolute;left:50%;top:35%;transform:translate(-50%,-50%);z-index:6;padding:.45em .8em;border-radius:14px;background:#10202cf5;color:#e1ff8f;font:900 clamp(20px,3vw,38px)/1.15 system-ui;text-align:center;pointer-events:none;width:max-content;max-width:92%}
+#matchResult{position:absolute;inset:0;z-index:20;background:#041922bc;display:grid;align-items:safe center;justify-items:center;overflow:auto;padding:16px}
+#matchResult>div{width:min(100%,470px);background:#09232a;color:#fff9e6;padding:24px;border:1px solid #bcece84d;border-radius:21px;box-shadow:0 24px 70px #03131d66}
+#matchResult h2{margin:6px 0 18px;font-size:clamp(26px,5vw,42px);line-height:1.05;overflow-wrap:anywhere}
+#matchTitle{color:#bbf665}
+#matchOrder{margin:0;list-style:none;padding:0;display:grid;gap:6px}
+#matchOrder li{background:#ffffff0c;display:grid;grid-template-columns:1fr auto;align-items:center;padding:8px 12px;border-radius:10px;border-left:5px solid var(--rider)}
+#matchOrder strong{overflow-wrap:anywhere}
+#matchOrder b{grid-column:2;grid-row:1/3;color:#c9fbaa;font-size:18px}
+#matchOrder small,#matchHint{color:#bbd9d5}
+#matchResult button{border:1px solid #fff3;border-radius:10px;background:#1b3a41;color:white;padding:12px;font:800 15px system-ui;margin:4px 0}
+#matchResult #matchLobby{color:#112127;background:#caff79}
+.riderTag.it{background:#902f09;border-color:#ffa263;color:#fff7d5}
+#matchHud[hidden],#matchSignal[hidden],#matchResult[hidden],#matchTarget[hidden],#matchLobby[hidden]{display:none!important}
+@media(max-width:800px),(pointer:coarse),(max-height:520px){
+ #matchHud{inset:8px 8px auto}
+ .matchMeter{padding:7px 9px;gap:7px}
+ .matchMeter small{font-size:10px}
+ .matchMeter b{font-size:12px}
+ #matchClock{font-size:21px}
+ #matchScores{gap:2px}
+ #matchScores>div{font-size:11px;padding:3px 6px;gap:7px;height:22px}
+ #matchScores span{max-width:11ch}
+ .contest #crewButton{left:8px;top:62px}
+ #matchTarget{top:92px;left:0;transform:none;font-size:12px;padding:5px 8px}
+ #matchTarget b{width:22px;height:22px;font-size:16px}
+ .playingJam #pierTools{top:103px;left:8px;transform:none}
+ .playingJam #chain{top:146px}
+ .playingJam .inPier #feedback{top:182px}
+}
+@media(max-height:490px){
+ .contest #game footer{top:52px;left:110px;right:auto}
+ .contest #crewButton{top:53px}
+ .contest #map{top:auto;bottom:76px}
+ .playingJam #pierTools{top:91px}
+ .playingJam #chain{top:95px;left:auto;right:8px}
+ .playingJam .inPier #feedback{top:128px}
+}
+#bell.readyTag{background:#ff9b68;color:#26150c;border-color:#ffcead}
+@media(max-width:800px),(pointer:coarse),(max-height:520px){
+ .contest #crewButton{display:none}
+ .contest #game footer{inset:57px auto auto 8px}
+ .contest .tools{margin:0;gap:4px}
+ .contest .tools button{padding:5px 7px;min-height:37px;font-size:12px}
+ .contest #matchTarget{top:94px}
+}
+@media(max-width:376px){
+ .contest #matchScores span{max-width:7ch}
+ .contest .tools button{padding:5px;font-size:11px}
+}
+@media(max-height:490px){
+ .contest #game footer{top:55px}
+ .contest #game footer span{display:none}
+ .contest #matchTarget{top:89px}
+}
+@media(max-height:520px) and (min-width:635px){
+ .contest #matchTarget{left:50%;top:0;transform:translateX(-50%)}
+ .playingJam #pierTools{top:8px;left:50%;transform:translateX(-50%)}
+ .playingJam #chain{top:58px;left:50%;right:auto;transform:translateX(-50%)}
+ .playingJam .inPier #feedback{top:102px}
+}
+#matchHud.nearEdge .matchMeter{border-color:#ffc47a;background:#5c3417f2}
+#matchHud.nearEdge #matchGoal{color:#ffdda6}
+#matchTarget.inRange{border-color:#d0ff8a;color:#d0ff8a}
+@media(max-width:400px){
+ #matchHud.nearEdge #matchGoal{font-size:11px}
+ #matchTarget span{max-width:28ch}
+}

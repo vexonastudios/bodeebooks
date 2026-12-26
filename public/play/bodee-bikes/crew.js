@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {matchDisplay} from './contest-view.js';
 import {styled} from './garage.js';
 import {makeBike} from './bmx-model.js';
 import {bikes,places} from './district.js';
@@ -30,7 +31,8 @@ export function meetingPoint(p){
  }
  return {park:false,index,name:targets[index].name};
 }
-export function createCrew(scene,launch,onWatch,onMeet){
+export function createCrew(scene,launch,onWatch,onMeet,events){
+ const hud=matchDisplay(colours,events.cue);
  const group=new T.Group();scene.add(group);
  let frame,lastSent=-Infinity,lastPose,watched=-1,lastUI=0,nextCheck=0;
  const peers=Array.from({length:4},(_,id)=>{
@@ -53,6 +55,8 @@ export function createCrew(scene,launch,onWatch,onMeet){
  $('backToBike').onclick=()=>watch(-1);
  $('changeRide').onclick=()=>post('crew-exit');
  $('endRide').onclick=()=>post('crew-lobby');
+ $('matchLobby').onclick=$('endRide').onclick;
+ $('matchLeave').onclick=$('changeRide').onclick;
  $('crewButton').onclick=()=>$('more').click();
  document.body.classList.add('shared');
  $('practiceLink').textContent='Park · Lines';
@@ -68,15 +72,19 @@ export function createCrew(scene,launch,onWatch,onMeet){
    const first=!frame;frame=m;
    if(first){
      const save=m.poses[m.seat];
-     launch(m.seat,save?decodePose(save):null,m.cityTime,m.managed?m.slot??null:'local');
+     launch(m.seat,save?decodePose(save):null,m.cityTime,m.managed?m.slot??null:'local',m.contest);
      $('changeRide').textContent=m.managed?'Back to Family Game Room':'Leave family ride';
+   }
+   if(m.contest){
+     events.receive(m.contest,m.seat);
+     hud.receive(m);
    }
    $('endRide').hidden=m.owner!==m.seat;
    const now=performance.now();
    for(const r of peers){
      const who=m.seats[r.id],pose=m.poses[r.id];
      if(r.name!==who?.name){r.name=who?.name;r.showUntil=0;r.track=new RiderTrack()}
-     r.online=who?.online&&r.id!==m.seat;
+     r.online=who?.online&&r.id!==m.seat&&(!m.contest||m.contest.rows.some(x=>x.id===r.id&&x.here));
      if(r.online&&pose)r.track.add(pose,now);
      else{
        if(r.track.samples.length)r.track=new RiderTrack();
@@ -90,11 +98,12 @@ export function createCrew(scene,launch,onWatch,onMeet){
  post('crew-ready');
  function update(now,pose,bike,move,rest,replay,look){
    if(!frame)return;
-   if(frame.connected&&!replay&&now>=nextCheck){
+   if(frame.contest?.stage!=='done'&&frame.connected&&!replay&&now>=nextCheck){
      nextCheck=now+75;
      const packed=encodePose({...pose,bike,move:Math.max(0,moves.indexOf(move)),rest,look});
-     if(!lastPose||packed.some((v,i)=>v!==lastPose[i])||now-lastSent>=1200){
-       lastSent=now;lastPose=packed;post('crew-pose',{serial:frame.serial,pose:packed});
+     const run=events.packet();
+     if(!lastPose||run===true||run?.length>2||packed.some((v,i)=>v!==lastPose[i])||now-lastSent>=(frame.contest?350:1200)){
+       lastSent=now;lastPose=packed;post('crew-pose',{serial:frame.serial,pose:packed,run});
      }
    }
    const ui=now-lastUI>160;
@@ -102,7 +111,7 @@ export function createCrew(scene,launch,onWatch,onMeet){
    if(ui){
      lastUI=now;
      text($('crewButton'),frame.connected?'Family · '+count:'Reconnecting…');
-     text($('crewInfo'),count===1?'Riding as '+frame.seats[frame.seat].name+' · Waiting for family':frame.seats[frame.seat].name+' · Watch or meet nearby');
+     text($('crewInfo'),frame.contest?'Riding as '+frame.seats[frame.seat].name:count===1?'Riding as '+frame.seats[frame.seat].name+' · Waiting for family':frame.seats[frame.seat].name+' · Watch or meet nearby');
    }
    const centre=peers[watched]?.p||pose;
    for(const r of peers){
@@ -120,7 +129,8 @@ export function createCrew(scene,launch,onWatch,onMeet){
        text(r.follow,'Watch '+r.name+' · '+Math.round(dist)+'\u00a0m');
        text(r.meet,'Meet at '+target.name);
        r.meet.setAttribute('aria-label','Meet '+r.name+' at '+target.name);
-       text(r.label,r.name+(highlight||(p.rest===2?'  ·  Parked':p.rest?'  ·  Waiting':'')));
+       const it=frame.contest?.it===r.id;r.label.classList.toggle('it',it);
+       text(r.label,(it?'IT · ':'')+r.name+(highlight||(p.rest===2?'  ·  Parked':p.rest?'  ·  Waiting':'')));
        if(watched===r.id)text($('backToBike'),'Watching '+r.name+highlight+'   ·   Back to bike');
      }
      const range=centre===pose?dist:Math.hypot(centre.x-p.x,centre.z-p.z);
@@ -142,6 +152,7 @@ export function createCrew(scene,launch,onWatch,onMeet){
      const h=groundAt(p.x,p.z).h;
      placeBikeShadow(r.shadow,p,h,p.a,p.lift||p.nose?0:p.pitch);
    }
+   if(frame.contest)hud.update(frame,pose,peers,now);
    return peers[watched]?.p;
  }
  function labels(camera){
@@ -159,6 +170,9 @@ export function createCrew(scene,launch,onWatch,onMeet){
    for(const r of peers)if(r.p){
      const p=r.p;
      const x=park?100-p.x:70+.7*(shift-p.x),y=park?100-p.z:70-.7*p.z;
+     if(frame.contest?.it===r.id){
+       ctx.fillStyle='#ff6823';ctx.beginPath();ctx.arc(x,y,8,0,2*Math.PI);ctx.fill();
+     }
      ctx.fillStyle=colours[r.id];ctx.strokeStyle='#112133';ctx.lineWidth=1.5;
      ctx.beginPath();ctx.arc(x,y,4,0,2*Math.PI);ctx.fill();ctx.stroke();
    }

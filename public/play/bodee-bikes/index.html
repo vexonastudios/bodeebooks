@@ -19,6 +19,20 @@
 <button type="button" id="coach" hidden></button>
 <div id="pierTools" hidden><button id="leavePocket" title="Return to the deck (G)" hidden>Exit bowl</button><button id="parkMenu">Park · 60s Jam</button><button id="retryLine" title="Restart this line (R)">Retry</button></div>
 <button id="crewButton" type="button" hidden>Family</button>
+<section id="matchHud" hidden aria-label="Family competition">
+ <div class="matchMeter"><strong id="matchClock"></strong><div><small id="matchMode"></small><b id="matchGoal"></b></div></div>
+ <div id="matchScores"></div>
+ <div id="matchTarget" hidden><b aria-hidden="true">↑</b><span></span></div>
+</section>
+<div id="matchSignal" hidden role="status"></div>
+<section id="matchResult" hidden aria-labelledby="matchWinner">
+ <div><small id="matchTitle"></small><h2 id="matchWinner"></h2>
+ <ol id="matchOrder"></ol>
+ <p id="matchHint"></p>
+ <button type="button" id="matchLobby">Play again · Lobby</button>
+ <button type="button" id="matchLeave">Leave room</button>
+ </div>
+</section>
 <button id="backToBike" type="button" hidden>Back to bike</button>
 <button id="dock" hidden>Bike dock</button>
 <dialog id="guide" class="ridePanel">

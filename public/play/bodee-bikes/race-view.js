@@ -1,3 +1,4 @@
+import {games} from './contest.js';
 import {makeChase} from './chase.js';
 import {bindName,rememberName} from './rider-name.js';
 import {benchmark,runBenchmark} from './benchmark.js';
@@ -470,14 +471,17 @@ function closeWorld(){
 async function shareWorld(){
  const slot=managed?await garageReady:'local';
  if(!world||!rideReady||familySnapshot?.phase!=='free')return;
- const {seats,poses,cityTime,owner,serial}=familySnapshot;
- world.contentWindow.postMessage({type:'crew-frame',seats,poses,cityTime,owner,serial,
+ const {seats,poses,cityTime,owner,serial,contest}=familySnapshot;
+ world.contentWindow.postMessage({type:'crew-frame',seats,poses,cityTime,owner,serial,contest,
    seat:familySeat,connected:rideConnected,managed,slot},location.origin);
 }
+let citySerial;
 function openWorld(){
+ if(world&&citySerial!==familySnapshot.serial)closeWorld();
  if(!world){
+   citySerial=familySnapshot.serial;
    clearInput();show('free');famUIKey='';
-   world=document.createElement('iframe');world.id='rideWorld';world.title='Family Free Ride';
+   world=document.createElement('iframe');world.id='rideWorld';world.title=games[familySnapshot.mode]?.name||'Family Free Ride';
    notice=document.createElement('div');notice.id='rideNotice';notice.setAttribute('role','status');
    notice.textContent='Meeting your family…';
    world.src='index.html?crew=1'+(view===helmetViewIndex?'&view=helmet':'');
@@ -498,7 +502,7 @@ addEventListener('message',e=>{
  const m=e.data;
  if(m?.type==='crew-ready'){
    clearTimeout(loadTimer);rideReady=true;notice.hidden=rideConnected;world.focus();shareWorld();
- }else if(m?.type==='crew-pose'&&rideConnected)net.ride(m.pose,m.serial);
+ }else if(m?.type==='crew-pose'&&rideConnected)net.ride(m.pose,m.serial,m.run);
  else if(m?.type==='crew-exit')leaveFamily();
  else if(m?.type==='crew-lobby'&&rideConnected)net.command('lobby').catch(err=>{
    if(world)world.contentWindow.postMessage({type:'crew-error',message:err.message},location.origin);
@@ -544,7 +548,7 @@ function handleRoom(snap,ticket){
  if(world)closeWorld();
  const changed=chosen.id!==snap.course;if(changed){chosen=courseById(snap.course);mount(chosen);}
  const players=snap.seats.map((p,i)=>p?.name??(i===0?'Rider 07':RIDERS[i].name));
- const key=[snap.phase,snap.serial,snap.course,snap.level,snap.owner,JSON.stringify(snap.cup),JSON.stringify(snap.seats)].join('|');
+ const key=[snap.phase,snap.mode,snap.serial,snap.course,snap.level,snap.owner,JSON.stringify(snap.cup),JSON.stringify(snap.seats)].join('|');
  if(snap.phase==='lobby'){
    if(changed)state=makeRace(chosen,snap.level);
    if(screen!=='familyLobby'){
@@ -554,17 +558,29 @@ function handleRoom(snap,ticket){
    const me=snap.seats[familySeat], host=familySeat===snap.owner;
    $('mySeat').textContent='Riding as '+players[familySeat]+(host?' · Host':'');
    $('lobbyCode').textContent=managed?'Family race':snap.code;$('lobbyTitle').textContent=chosen.title.toUpperCase()+(snap.cup?' / CUP HEAT '+(snap.cup.heat+1)+' OF '+snap.cup.plan.length:' / FAMILY ROOM');
-   $('hostSetup').hidden=!host;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
+   const game=games[snap.mode];
+   const chooseGame=host&&!snap.cup?.locked;
+   for(const [id,mode] of [['pickTag','tag'],['pickJam','jam']]){
+     $(id).hidden=!chooseGame;$(id).setAttribute('aria-pressed',String(snap.mode===mode));
+   }
+   $('gamePreview').hidden=!game;$('pickRace').hidden=!host;
+   $('familyStart').textContent=game?'Start '+game.name:'Start race';
+   if(game){
+     $('gameName').textContent=game.name+' · '+game.where+' · '+game.seconds+'s';
+     $('gameTip').textContent=game.tip;
+     $('lobbyTitle').textContent=game.name.toUpperCase()+' / FAMILY ROOM';
+   }
+   $('hostSetup').hidden=!host||!!game;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
    if(managed){
      $('guardInvite').hidden=!host||!!snap.cup?.locked||!snap.seats.includes(null);
      document.querySelector('.lobbyHelp').textContent=host?
        'Siblings join automatically when they open Bodee Bikes in Family Game Room.':
-       'Choose Ready when you’re ready to race. The host starts the race.';
+       'Choose Ready when you’re ready to play. The host starts the game.';
    }
    $('startRide').hidden=!host||!!snap.cup;
    $('pickWild').hidden=!host||!!snap.cup?.locked||!!(chosen.wild&&snap.cup);
    $('hostFormat').value=snap.cup?'cup':'single';
-   $('wildPreview').hidden=!chosen.wild;
+   $('wildPreview').hidden=!!game||!chosen.wild;
    $('hostFormat').options[1].textContent=chosen.wild?'Wild Cup · 4 races':'Four-course cup';
    if(chosen.wild){
      $('wildMap').replaceChildren(miniRoute(chosen));
@@ -578,7 +594,7 @@ function handleRoom(snap,ticket){
    $('familyReady').textContent=me?.ready?'Not ready':'Ready';
    const guests=snap.seats.filter(Boolean), all=guests.length>=2&&guests.every(p=>p.ready&&p.online);
    $('familyStart').disabled=!all;
-   $('lobbyNote').textContent=guests.length<2?'Ride while you wait, or invite another rider to race.':
+   $('lobbyNote').textContent=guests.length<2?(game?'Invite another rider to play.':'Ride while you wait, or invite another rider to race.'):
      all?(host?'All riders are ready.':'Ready. Waiting for the host to start.'):'Each guest needs to mark Ready before the race starts.';
    copyStyleList('familySeats',snap.seats.map((p,i)=>p?{id:i,name:p.name,info:!p.online?'Offline':i===snap.owner?'Host':p.ready?'Ready':'Not ready'}:{id:i,name:'Open seat',info:snap.level==='off'?'Family only':'Computer if empty'}),familySeat);
  }else if(snap.phase==='racing'){
@@ -717,6 +733,9 @@ $('hostCourse').append(wildGroup);
 for(const [k,v] of Object.entries({off:{label:managed?'Off':'Off (family only)'},...DIFFICULTIES})){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('hostLevel').append(o);}
 for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).addEventListener('change',()=>roomAction('setup',{course:$('hostCourse').value,level:$('hostLevel').value,mode:$('hostFormat').value}));
 $('startRide').onclick=()=>roomAction('ride');
+for(const [id,mode] of [['pickTag','tag'],['pickJam','jam'],['pickRace','single']]){
+ $(id).onclick=()=>{if(mode!==familySnapshot?.mode)roomAction('setup',{course:chosen.id,level:$('hostLevel').value,mode})};
+}
 $('pickWild').onclick=()=>roomAction('setup',{
  course:chosen.wild?chosen.id:COURSES.find(c=>c.wild).id,level:$('hostLevel').value,mode:'cup'
 });

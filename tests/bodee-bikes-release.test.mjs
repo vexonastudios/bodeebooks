@@ -9,7 +9,7 @@ import { check } from '../scripts/check-bodee-bikes.cjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bundle = 'public/play/bodee-bikes';
 
-test('the deployment archive includes Wild Cup and rejects a stale race client or a missing profile route', async t => {
+test('the archive includes the family contests and Wild Cup and rejects a stale client or missing profile route', async t => {
   const site = mkdtempSync(join(tmpdir(), 'bikes-archive-'));
   t.after(() => rmSync(site, { recursive: true, force: true }));
   for (const file of [bundle, 'app/play/family-bikes/page.tsx', 'app/play/FamilyGameProfile.tsx',
@@ -25,7 +25,12 @@ test('the deployment archive includes Wild Cup and rejects a stale race client o
   const net = join(site, bundle, 'guard-net.js');
   const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(net, current);
-  assert.equal(check({ site }), 91);
+  assert.equal(check({ site }), 93);
+  const { games } = await import(new URL('../' + bundle + '/contest.js', import.meta.url));
+  assert.deepEqual([games.tag.seconds, games.jam.seconds], [90, 60]);
+  const lobby = readFileSync(join(site, bundle, 'race.html'), 'utf8');
+  assert.match(lobby, /id="pickTag"[^>]*>Bike Tag/);
+  assert.match(lobby, /id="pickJam"[^>]*>Trick Jam/);
   const tracks = await import(new URL('../' + bundle + '/race-core.js', import.meta.url));
   assert.deepEqual(tracks.cupPlan(tracks.courseById('canyon')), ['canyon', 'crane', 'reef', 'magma']);
   writeFileSync(net, 'export function guardNet() {}');

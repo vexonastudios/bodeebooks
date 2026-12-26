@@ -85,9 +85,12 @@
   <ol id="familySeats"></ol>
   <button type="button" hidden id="guardInvite">Invite siblings</button>
   <div class="roomModes">
+   <button type="button" id="pickTag" hidden>Bike Tag <span>City chase · 90s</span></button>
+   <button type="button" id="pickJam" hidden>Trick Jam <span>BMX park · 60s</span></button>
    <button type="button" id="startRide" hidden>Family Free Ride <span>City + BMX Park  ›</span></button>
    <button type="button" id="pickWild" hidden>Wild Cup <span>4 challenge races  ›</span></button>
   </div>
+  <div id="gamePreview" hidden><strong id="gameName"></strong><p id="gameTip"></p><button id="pickRace" type="button">Back to racing</button></div>
   <div id="wildPreview" hidden><div id="wildMap"></div><div><strong id="wildName"></strong><p id="wildTip"></p><small id="wildPlan"></small></div></div>
   <div id="hostSetup" class="setup" hidden>
    <label for="hostCourse">Course<select id="hostCourse"></select></label>
