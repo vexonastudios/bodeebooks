@@ -1,3 +1,4 @@
+import * as familyEvents from '../shared/family-events.js';
 import * as notificationCookie from '../app/guard/dashboard/notification-cookie.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +9,8 @@ import ts from 'typescript';
 
 function route(relative, authenticated = true) {
   const calls = [], filename = path.resolve(relative), loaded = new Module(filename);
-  loaded.require = name => { if(name==='../notification-cookie') return notificationCookie;
+  loaded.require = name => { if(name==='../../../../shared/family-events.js') return familyEvents;
+  if(name==='../notification-cookie') return notificationCookie;
     if (name === '@clerk/nextjs/server') return { auth: async () => ({ isAuthenticated: authenticated }) };
     if (name === '../cloud-api') return { CloudApiError: class extends Error {}, cloudApi: async (...args) => { calls.push(args); return { saved: true }; } };
     throw Error(`Unexpected import ${name}`);

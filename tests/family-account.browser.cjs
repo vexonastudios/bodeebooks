@@ -128,6 +128,11 @@ for (const engine of [chromium, webkit]) {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
     await click('Sign out and open Game Hub');
     await page.getByText('Alex · 5 min left today').waitFor();
+    for (const [seconds, label] of [[86,'1m 26s'], [300,'5 min']]) {
+      player.remainingSeconds = seconds;
+      await context.addCookies([{name:'__Secure-bb-game-update',value:String(seconds),domain:'.bodeebooks.com',path:'/',secure:true}]);
+      await page.getByText('Alex · '+label+' left today').waitFor();
+    }
     assert.equal(await page.locator('#card-bodee-bikes .paintball-play').getAttribute('href'),books+'/play/family-bikes/');
     assert.equal(calls.some(c=>c.action==='start'),false);
     await page.goto(hub+'/connect4.html');

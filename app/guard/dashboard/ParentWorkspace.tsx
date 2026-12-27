@@ -1,4 +1,5 @@
 "use client";
+import { onParentExit } from "../../../shared/family-events.js";
 import { useAuth } from "@clerk/nextjs";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -34,6 +35,20 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
   useEffect(() => {
     if (!isLoaded) return;
     let disposed = false, pending = false, opened = false, lastAttempt = 0;
+    function leave() {
+      if (disposed) return;
+      disposed = true;
+      // Explicit sign-out includes background tabs, messages and notification dialogs.
+      // Hide the old document synchronously, before the redirect can paint.
+      if (document.body) document.body.style.visibility = "hidden";
+      if (frame.current) frame.current.src = "about:blank";
+      setReady(false);
+      const current = new URLSearchParams(window.location.search);
+      const target = "/guard/dashboard/" + dashboardQuery({ setup: current.get("setup") || undefined, conversation: current.get("conversation") || undefined, coloring: current.get("coloring") || undefined });
+      const login = "/guard/sign-in/?redirect_url=" + encodeURIComponent(target);
+      window.location.replace(login);
+    }
+    const stop = onParentExit(leave);
     async function renew(force = false) {
       if (disposed || document.hidden || pending || (opened && !force && Date.now() - lastAttempt < 10000)) return;
       pending = true; lastAttempt = Date.now();
@@ -45,9 +60,7 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
             // The conversation provides sign-in without throwing away an unsent draft.
             frame.current?.contentWindow?.postMessage({type:'bodeeguard-session-required'}, window.location.origin); return;
           }
-          const current = new URLSearchParams(window.location.search);
-          const target = '/guard/dashboard/' + dashboardQuery({ setup: current.get('setup') || undefined, conversation: current.get('conversation') || undefined, coloring: current.get('coloring') || undefined });
-          window.location.assign('/guard/sign-in/?redirect_url=' + encodeURIComponent(target)); return;
+          leave(); return;
         }
         opened = true; setReady(true);
         if (token) frame.current?.contentWindow?.postMessage({type:'bodeeguard-session-ready'}, window.location.origin);
@@ -72,7 +85,7 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
     window.addEventListener('online', visible);
     document.addEventListener('visibilitychange', visible);
     void renew();
-    return () => { disposed = true; window.removeEventListener('message', message); window.removeEventListener('online', visible); document.removeEventListener('visibilitychange', visible); };
+    return () => { disposed = true; stop(); window.removeEventListener('message', message); window.removeEventListener('online', visible); document.removeEventListener('visibilitychange', visible); };
   }, [getToken, isLoaded, isSignedIn, query]);
   useEffect(() => {
     if (ready && frame.current) return fitParentViewport(frame.current);
