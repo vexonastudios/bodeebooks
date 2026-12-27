@@ -1,5 +1,13 @@
 # Website source baselines — October 28, 2026
 
+## Shared family accounts and Google sign-in · December 27, 2026 UTC
+
+The website and parent dashboard use [ef017e6](https://github.com/vexonastudios/bodeebooks/commit/ef017e6b31318373fb249a3f9e45f8fd4b6f7ac1) on `codex/family-web-release-20261227`. Deployment `dpl_HRXvWUkbV2PjvjLopPVEoj5YG26k` replaced `dpl_GLmwKFo8y49qBjDQkAC13eNfG2LE` (30a8ba6). The release incorporates 76796d7, the 1.2.381 game update dashboard. Check the live release before deploying again. The website and Guard both reported the same deployment. The recovery manifest SHA-256 stayed `7737c827df573c25158fbe0075d88356901786b3b7b666d4bac20c7905acad7f`.
+
+Public accounts use the production BodeeGuard Clerk instance and the BodeeBooks Google web client. Its redirect URI is `https://clerk.bodeebooks.com/v1/oauth_callback`. Keep account selection enabled for shared devices. The [privacy policy](https://www.bodeebooks.com/privacy/) is linked on the homepage and sign-in surfaces. Google shows the domain while custom branding remains unverified.
+
+The production build, 391 tests, six simulated browser scenarios and all 98 Bikes assets passed. A real Google account reached the parent controls from Game Hub, BodeeFit, Math Coach, BodeeGuard, Paintball, Bikes and Tank Battle. The three games returned to their own profile routes. Signing out restored the parent sign-in prompt while the prior player remained available. No child was added and no game time or paid tutoring was used.
+
 ## Published release follow-up
 
 Parent release 1.2.332 is live from 194e37e7c0c1e9fb414d6513a421fa8be4310875. The release branch and GitHub main are fast-forwarded together with the receipt. See [deployment and verification](guard-release-1.2.332.md). The cleanup snapshot below records the earlier baseline.
