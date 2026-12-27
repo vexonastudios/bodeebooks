@@ -101,12 +101,15 @@ function icon(name){const el=node('i');el.dataset.lucide=/^[a-z][a-z0-9-]*$/.tes
 function button(label,glyph,callback,className='monitor-control'){
   const el=node('button',className);el.type='button';el.append(icon(glyph),node('span','',label));el.onclick=()=>{if(!el.disabled)callback(el);};return el;
 }
+function goalSummary(model) {
+  return model.required ? `${model.done} of ${model.required} required activities complete` : 'No goals listed today';
+}
 function ring(model, openProgress){
   const box = node('button', 'monitor-completion-ring');
   box.type = 'button';
   box.title = 'View today’s progress';
   box.setAttribute('aria-haspopup', 'dialog');
-  box.setAttribute('aria-label', `View progress for ${model.student.name}. ${model.done} of ${model.required} required activities complete.`);
+  box.setAttribute('aria-label', `View progress for ${model.student.name}. ${goalSummary(model)}.`);
   box.onclick = () => openProgress(model);
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 36 36');
@@ -117,7 +120,7 @@ function ring(model, openProgress){
     for(const [k,v]of Object.entries({cx:18,cy:18,r:15.9,pathLength:100,class:cls,...(dash?{'stroke-dasharray':dash,stroke:model.color,'stroke-opacity':percent?1:0}:{})}))circle.setAttribute(k,v);
     svg.append(circle);
   }
-  box.append(svg,node('span','ring-label',`${model.done}/${model.required}`));return box;
+  box.append(svg,node('span','ring-label',model.required ? `${model.done}/${model.required}` : 'None'));return box;
 }
 // Status follows the computer that received the request. A policy receipt
 // or a disconnected computer does not establish that the app exited.
@@ -231,7 +234,7 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
 
   function renderProgress(model) {
     progressTitle.textContent = model.student.name + '’s progress today';
-    progressSummary.textContent = model.done + ' of ' + model.required + ' required activities complete';
+    progressSummary.textContent = goalSummary(model);
     if (model.requiredGoals.length) {
       progressGoals.replaceChildren(
         progressGroup('Left to do', model.requiredGoals.filter(goal => !goal.complete), 'circle', 'All required activities are complete.'),
@@ -299,10 +302,10 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
     const row=node('div','monitor-media-action');row.dataset.media=kind;
     const unlocked=model.media[kind].unlocked, key=model.student.id+':'+kind, child=model.student.name;
     const change=extra=>mutate('media',{path:`/api/${kind==='audiobook'?'audiobooks':kind}/quick-control`,method:'POST',requestId:crypto.randomUUID(),body:{student_id:model.student.id,...extra}});
-    const main=button(unlocked?`${label} unlocked`:kind==='audiobook'?'Bypass Audiobooks':`Unlock ${label}`,unlocked?'lock-open':glyph,
+    const main=button(unlocked?`${label} unlocked`:`Unlock ${label}`,unlocked?'lock-open':glyph,
       el=>run(el,()=>change({operation:'override',unlocked:!unlocked}),{pending:(unlocked?'Restoring '+label.toLowerCase()+' rules':'Unlocking '+label.toLowerCase())+' for '+child+'…',title:unlocked?label+' rules restored for '+child:label+' unlocked for '+child,detail:unlocked?'Saved. School and schedule requirements apply again on the child app’s next sync.':'Saved for today. Daily time limits still apply. The child app receives the change on its next sync.',errorTitle:'Could not confirm '+label.toLowerCase()+' access for '+child}),'monitor-media-main');
     notices.bind(main,key);main.dataset.cloudMutation='true';main.dataset.cloudIndependent='true';main.title=unlocked?'Restore the usual school and schedule requirements':'Bypass school and schedule requirements for today. The daily time limit still applies.';
-    const menu=node('details','monitor-media-time-menu'),summary=node('summary');summary.append(icon('plus'));summary.setAttribute('aria-label',`Add ${label.toLowerCase()} time for ${model.student.name}`);
+    const menu=node('details','monitor-media-time-menu'),summary=node('summary');summary.append(icon('plus'), 'Time');summary.setAttribute('aria-label',`Add ${label.toLowerCase()} time for ${model.student.name}`);
     const options=node('div','monitor-media-time-popover');options.append(node('strong','',`Extra ${label.toLowerCase()} time today`));
     for(const minutes of [15,30,60]){const add=button(`+${minutes} minutes`,'clock-plus',el=>run(el,async()=>{await change({operation:'extra-time',minutes});menu.open=false;},{pending:'Adding '+minutes+' '+label.toLowerCase()+' minutes for '+child+'…',title:minutes+' '+label.toLowerCase()+' minutes added for '+child,detail:'Saved to today’s allowance. School and schedule requirements still apply.'}),'btn btn-secondary');notices.bind(add,key+':'+minutes,key);add.dataset.cloudMutation='true';add.dataset.cloudIndependent='true';options.append(add);}
     menu.append(summary);row.append(main,menu,options);notices.mount(row,key);for(const minutes of [15,30,60])notices.mount(row,key+':'+minutes);return row;
@@ -314,7 +317,7 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
     notices.bind(main,student.id+':quick:games');main.dataset.cloudMutation='true';main.dataset.cloudIndependent='true';
     main.title=model.gamesUnlocked?'Restore this child’s usual game rules':'Allow Family Game Room today; time limits, chores and computer locks still apply';
     main.classList.toggle('is-unlocked',!!model.gamesUnlocked);
-    const menu=node('details','monitor-media-time-menu'),summary=node('summary');summary.append(icon('plus'));
+    const menu=node('details','monitor-media-time-menu'),summary=node('summary');summary.append(icon('plus'), 'Time');
     summary.setAttribute('aria-label','Add game time for '+student.name);
     const options=node('div','monitor-media-time-popover');options.append(node('strong','','Extra game time today'));
     for(const minutes of [15,30,60]){
@@ -400,11 +403,14 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
       const card=node('article',`monitor-card cloud-monitor-card ${model.online?'monitor-card--active':'monitor-card--idle'}`);card.dataset.studentId=student.id;
       const top=node('div','monitor-card-top'),identity=node('div','monitor-card-identity'),avatar=editProfilePhoto?studentPhotoShortcut(student,()=>editProfilePhoto(student)):studentAvatar(student,'monitor-avatar');avatar.style.setProperty('--child-color',model.color);
       const names=node('div','monitor-name-status');names.append(node('h2','monitor-name',student.name),node('p',`monitor-status-badge ${model.online?'active':'idle'}`,!model.online?model.connection:device.locked?'Computer locked':model.current?.title||'BodeeGuard connected'));
-      identity.append(avatar,names);top.append(identity,ring(model,openProgress));card.append(top);
+      identity.append(avatar,names);
+      const goals = node('div','monitor-goal-summary');
+      goals.append(node('span','','Goals'),ring(model,openProgress));
+      top.append(identity,goals);card.append(top);
       const clocks=node('div','monitor-timer-row');
-      for(const [label,time,cls]of [['Recorded today',model.total,''],['Current subject',model.currentSeconds,' monitor-timer-current']]){const box=node('div','monitor-timer-box');box.append(node('span','monitor-timer-label',label),node('span','monitor-timer-value'+cls,clockTime(time)));clocks.append(box);}
+      for(const [label,time,cls]of [['Subject time today',model.total,''],['Current subject',model.currentSeconds,' monitor-timer-current']]){const box=node('div','monitor-timer-box');box.append(node('span','monitor-timer-label',label),node('span','monitor-timer-value'+cls,clockTime(time)));clocks.append(box);}
       clocks.title='Time reported by the child app, separate from verified lesson completion. Abeka playback-only timing requires the updated child app; older totals cannot distinguish idle time.';card.append(clocks);
-      const activity=node('div','monitor-activity-section'),head=node('div','monitor-activity-heading');head.append(node('span','','Used today'),node('span','','Module time'));activity.append(head);
+      const activity=node('div','monitor-activity-section'),head=node('div','monitor-activity-heading');head.append(node('span','','Activity today'),node('span','','Time spent'));activity.append(head);
       const list=node('div','monitor-activity-list');
       for(const item of model.activity){const row=node('div','monitor-activity-row');row.append(icon(item.icon),node('span','monitor-activity-name',item.label));if(item.complete)row.append(node('span','monitor-activity-done','✓'));row.append(node('span','monitor-activity-time',duration(item.seconds)));list.append(row);}
       if(!model.activity.length)list.append(node('p','monitor-activity-empty','No activity received today.'));activity.append(list);card.append(activity);
@@ -434,7 +440,7 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
       }
       const actions=node('div','cloud-monitor-actions'),primary=node('div','cloud-monitor-actions monitor-primary-actions');
       top.after(primary);
-      const shot=button('Snap Screen','camera',el=>run(el,async()=>{if(!canScreenshot(student.id)){el.dataset.requiresDevice='false';throw Error('The child app must be online. Refresh to check its connection.');}await mutate('request-screenshot',{studentId:student.id});navigate('screenshots');},{pending:'Requesting a screenshot from '+student.name+'…',title:'Screenshot requested for '+student.name,detail:'Opening Screenshots. The image appears when the child app sends it.'}),'monitor-control monitor-control--screenshot');notices.bind(shot,student.id+':screenshot');shot.disabled=!canScreenshot(student.id);shot.dataset.requiresDevice=String(!shot.disabled);shot.dataset.cloudMutation='true';shot.title=shot.disabled?'Open the child app, then refresh to check its connection.':'Capture the child’s BodeeGuard screen';actions.append(shot);notices.mount(actions,student.id+':screenshot');
+      const shot=button('Take screenshot','camera',el=>run(el,async()=>{if(!canScreenshot(student.id)){el.dataset.requiresDevice='false';throw Error('The child app must be online. Refresh to check its connection.');}await mutate('request-screenshot',{studentId:student.id});navigate('screenshots');},{pending:'Requesting a screenshot from '+student.name+'…',title:'Screenshot requested for '+student.name,detail:'Opening Screenshots. The image appears when the child app sends it.'}),'monitor-control monitor-control--screenshot');notices.bind(shot,student.id+':screenshot');shot.disabled=!canScreenshot(student.id);shot.dataset.requiresDevice=String(!shot.disabled);shot.dataset.cloudMutation='true';shot.title=shot.disabled?'Open the child app, then refresh to check its connection.':'Capture the child’s BodeeGuard screen';actions.append(shot);notices.mount(actions,student.id+':screenshot');
       for(const args of mediaTypes)actions.append(mediaControl(model,...args));
       actions.append(gameControl(model));
       if(mediaTypes.some(([kind])=>model.media[kind].unlocked)){
@@ -455,7 +461,7 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
       const supportsSleep=parts.length===3&&parts.every(Number.isSafeInteger)&&(parts[0]>1||parts[0]===1&&(parts[1]>2||parts[1]===2&&parts[2]>=265));
       notices.bind(sleep,student.id+':sleep');sleep.disabled=!supportsSleep||!model.online;sleep.dataset.requiresDevice=String(supportsSleep&&model.online);sleep.dataset.cloudMutation='true';
       sleep.title=!device?'Connect a computer first.':!supportsSleep?'Available after this computer updates to 1.2.265.':'Put Windows to sleep. BodeeGuard and open work remain ready when it wakes.';
-      const power=node('div','monitor-power-actions');power.append(close,sleep);primary.append(button('Quick Unlock…','key-round',()=>openQuickDialog(student.id),'monitor-quick-unlock'),power);notices.mount(primary,student.id+':close');notices.mount(primary,student.id+':sleep');
+      const power=node('div','monitor-power-actions');power.append(close,sleep);primary.append(button('Quick Unlock','key-round',()=>openQuickDialog(student.id),'monitor-quick-unlock'),power);notices.mount(primary,student.id+':close');notices.mount(primary,student.id+':sleep');
       showCloseFeedback(primary,device,now);
       if(device&&model.online&&!supportsSleep)primary.append(node('small','monitor-control-note','Remote sleep needs child app 1.2.265 or newer.'));
       if(device&&!supportsClose)primary.append(node('small','monitor-control-note','Remote close needs the latest child app.'));

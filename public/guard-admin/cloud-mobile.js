@@ -109,6 +109,75 @@ export function setupCloudMobile({ navigate, refresh }) {
   window.addEventListener('pageshow',event=>{if(event.persisted)void refreshStudentReports();});
   void refreshStudentReports();
 
+  // Keep route IDs, badge nodes and existing shortcuts intact across layouts.
+  const labels = { overview: 'Controls', grades: 'Papers', 'learning-videos': 'Learning videos', videos: 'Free-time videos' };
+  const descriptions = {
+    grades: 'Review papers and record grades',
+    'learning-videos': 'School lessons for the whole family',
+    videos: 'Choose children and add to playlists'
+  };
+  function rename(element, text) {
+    const label = Array.from(element?.childNodes || []).find(node => node.nodeType === 3 && node.textContent.trim());
+    if (label) label.textContent = ' ' + text + ' ';
+  }
+  for (const [id, label] of Object.entries(labels)) {
+    rename(root.querySelector(`.sidebar .nav-item[data-tab="${id}"]`), label);
+    rename(byId('tab-' + id)?.querySelector('h1'), id === 'grades' ? 'Papers & grades' : label);
+  }
+  const videoIds = ['learning-videos', 'videos'].filter(id => {
+    const nav = root.querySelector(`.sidebar .nav-item[data-tab="${id}"]`);
+    return byId('tab-' + id) && !nav?.hidden && nav?.style.display !== 'none';
+  });
+  for (const current of videoIds) {
+    const panel = byId('tab-' + current);
+    if (current === 'learning-videos') {
+      const back = button('', () => navigate('mobile-add'), 'text-button cloud-mobile-only video-hub-back');
+      back.append(icon('arrow-left'), document.createTextNode('Add media'));
+      panel.prepend(back);
+      // The full editor and the compact library share a route, but only
+      // the full editor has a category field and bulk link review.
+      const form = panel.querySelector('.learning-video-add-row')?.closest('.settings-section');
+      if (form) {
+        form.classList.add('learning-link-form');
+        const notice = form.previousElementSibling;
+        if (notice?.classList.contains('settings-section')) {
+          notice.classList.add('learning-access-note');
+          rename(notice.querySelector('h3'), 'Shared with all children');
+          rename(notice.querySelector('.settings-hint'), 'Lessons don’t use free-time minutes. Daily plan rules and computer locks still apply.');
+        }
+        rename(form.querySelector('h3 + .settings-hint'), 'Paste public or unlisted YouTube links, or search for public videos.');
+      }
+    }
+    if (videoIds.length < 2) continue;
+    const choices = make('nav', 'video-destinations');
+    choices.setAttribute('aria-label', 'Choose a video library');
+    for (const id of videoIds) {
+      const choice = button('', () => navigate(id), 'video-destination');
+      const copy = make('span', '');
+      copy.append(make('strong', '', labels[id]), make('small', '', descriptions[id]));
+      choice.append(icon(id === 'videos' ? 'tv-2' : 'graduation-cap'), copy);
+      if (id === current) {
+        choice.setAttribute('aria-current', 'page');
+        choice.disabled = true;
+      }
+      choices.append(choice);
+    }
+    panel.querySelector('.tab-header')?.after(choices);
+  }
+  const videoChoices = make('div', 'mobile-video-choices');
+  if (videoIds.length) menus['mobile-add'].before(make('h2', 'mobile-video-title', 'Add a video'), videoChoices);
+  if (videoIds.includes('learning-videos')) {
+    const card = make('div', 'mobile-media-choice');
+    card.dataset.schoolworkKind = 'learning-videos';
+    const open = button('', () => navigate('learning-videos'), 'mobile-media-open mobile-schoolwork-open');
+    const mark = make('span', 'mobile-media-symbol');
+    mark.append(icon('graduation-cap'));
+    const copy = make('span', 'mobile-media-copy');
+    copy.append(make('strong', '', labels['learning-videos']), make('small', '', descriptions['learning-videos']));
+    open.append(mark, copy, icon('chevron-right'));
+    card.append(open); videoChoices.append(card);
+  }
+
   const addTabs = ['music', 'videos', 'audiobooks', 'white-noise', 'learning-videos', 'spelling', 'vocabulary', 'poems', 'worksheets'];
   for (const nav of root.querySelectorAll('.sidebar .nav-item[data-tab]')) {
     const id = nav.dataset.tab;
@@ -116,7 +185,7 @@ export function setupCloudMobile({ navigate, refresh }) {
     const label = nav.cloneNode(true);
     label.querySelectorAll('.alert-badge, .help-badge').forEach(badge => badge.remove());
     const item = button('', () => navigate(id), '');
-    styleMoreRow(item, id, nav.querySelector('[data-lucide]')?.dataset.lucide || 'layout-grid', label.textContent.trim());
+    styleMoreRow(item, id, nav.querySelector('[data-lucide]')?.dataset.lucide || 'layout-grid', label.textContent.trim(), id === 'grades' ? descriptions.grades : undefined);
     item.hidden = nav.hidden;
     if (id === 'chores') item.classList.add('chore-mobile-entry');
     menus['mobile-more'].append(item);
@@ -130,8 +199,7 @@ export function setupCloudMobile({ navigate, refresh }) {
     ['spelling', 'Spelling', 'spell-check', 'Create or assign a word list'],
     ['vocabulary', 'Vocabulary', 'book-a', 'Add words for your children'],
     ['poems', 'Poems', 'book-open', 'Scan or assign a poem'],
-    ['worksheets', 'Worksheets', 'file-text', 'Add a worksheet or assignment'],
-    ['learning-videos', 'Learning videos', 'graduation-cap', 'Add a lesson video']
+    ['worksheets', 'Worksheets', 'file-text', 'Add a worksheet or assignment']
   ]) {
     if (!byId('tab-' + id)) continue;
     const card = make('div', 'mobile-schoolwork-choice'); card.dataset.schoolworkKind = id;
@@ -142,17 +210,16 @@ export function setupCloudMobile({ navigate, refresh }) {
     open.setAttribute('aria-label', 'Open ' + title.toLowerCase());
     card.append(open); menus['mobile-add'].append(card);
   }
-  const mediaHeading = make('h2', 'mobile-section-heading mobile-media-heading', 'Videos, music, audiobooks & sounds');
+  const mediaHeading = make('h2', 'mobile-section-heading mobile-media-heading', 'Music, audiobooks & sounds');
   menus['mobile-add'].after(mediaHeading);
-  const mediaIntro = make('p', 'mobile-media-intro', 'Review and manage your children’s media, or choose calm sounds for school.');
-  mediaHeading.after(mediaIntro);
   const mediaChoices = make('div', 'mobile-media-choices');
-  mediaIntro.after(mediaChoices);
+  mediaHeading.after(mediaChoices);
   for (const [id, title, glyph, description, inputId, subtab] of [
-    ['videos', 'Videos', 'video', 'Add a video for your children', 'video-yt-url', '[data-vstab="vlib"]'],
+    ['videos', labels.videos, 'tv-2', descriptions.videos, 'video-yt-url', '[data-vstab="vlib"]'],
     ['music', 'Music', 'music-2', 'Add a song from YouTube', 'music-yt-url', '[data-stab="mlib"]'],
     ['audiobooks', 'Audiobooks', 'headphones', 'Add a book or read-aloud', 'ab-youtube-url', '[data-abtab="ab-library"]']
   ]) {
+    if (id === 'videos' && !videoIds.includes(id)) continue;
     const card = make('div', 'mobile-media-choice'); card.dataset.mediaKind = id;
     const open = button('', () => openMedia(true), 'mobile-media-open');
     const symbol = make('span', 'mobile-media-symbol'); symbol.append(icon(glyph));
@@ -161,7 +228,7 @@ export function setupCloudMobile({ navigate, refresh }) {
     open.setAttribute('aria-label', 'Add ' + title.toLowerCase());
     const library = button('View library and playlists', () => openMedia(false), 'mobile-media-library');
     library.prepend(icon('library'));
-    card.append(open, library); mediaChoices.append(card);
+    card.append(open, library); (id === 'videos' ? videoChoices : mediaChoices).append(card);
     function openMedia(add) {
       const panel = byId('tab-' + id);
       const input = byId(inputId);
@@ -210,6 +277,31 @@ export function setupCloudMobile({ navigate, refresh }) {
   styleMoreRow(install, 'install', 'smartphone', 'Add to Home Screen');
   install.hidden = true;
   menus['mobile-more'].prepend(install);
+  // Filter existing destinations only. The install and chore controls still
+  // own their visibility, including changes while More is open.
+  const search = make('input', 'mobile-more-search');
+  search.type = 'search';
+  search.placeholder = 'Find a tool or setting';
+  search.setAttribute('aria-label', 'Search parent tools');
+  search.autocomplete = 'off';
+  const empty = make('p', 'mobile-more-empty', 'No tools found. Try another word or clear the search.');
+  empty.setAttribute('role', 'status');
+  accountLinks.before(search);
+  menus['mobile-more'].after(empty);
+  const keywords = {
+    overview: 'overview live monitoring quick controls unlock time', grades: 'gradebook grades', 'daily-plan': 'schedule',
+    'learning-videos': 'school lesson videos', videos: 'free time entertainment videos playlists',
+    'computer-setup': 'install download', 'approve-computer': 'pair', 'parent-account': 'billing',
+    'report-bug': 'support help', install: 'install shortcut'
+  };
+  function filterTools() {
+    const terms = search.value.toLowerCase().trim().split(/\s+/);
+    for (const row of byId('tab-mobile-more').querySelectorAll('[data-more-item]')) {
+      const words = row.textContent.toLowerCase() + ' ' + (keywords[row.dataset.moreItem] || '');
+      row.classList.toggle('filtered-out', !terms.every(term => words.includes(term)));
+    }
+  }
+  search.addEventListener('input', filterTools);
   const desktopInstall = button('', requestInstall, 'nav-item cloud-parent-install');
   desktopInstall.hidden = true;
   const appIcon = make('i', 'nav-icon'); appIcon.dataset.lucide = 'app-window'; appIcon.setAttribute('aria-hidden', 'true');
@@ -227,7 +319,7 @@ export function setupCloudMobile({ navigate, refresh }) {
   });
   window.parent.postMessage({ type: 'bodeeguard-pwa-state-request' }, window.location.origin);
   const bottom = make('nav', 'bottom-nav cloud-mobile-only'); bottom.setAttribute('aria-label', 'BodeeGuard navigation');
-  const tabs = [['overview', '⌂', 'Controls'], ['grades', '▣', 'Papers'], ['messages', '✉', 'Messages'], ['mobile-add', '＋', 'Add media'], ['mobile-more', '•••', 'More']];
+  const tabs = [['overview', '⌂', labels.overview], ['grades', '▣', labels.grades], ['messages', '✉', 'Messages'], ['mobile-add', '＋', 'Add media'], ['mobile-more', '•••', 'More']];
   for (const [id, icon, label] of tabs) {
     const nav = button('', () => navigate(id), 'nav-button'); nav.dataset.mobileTab = id;
     nav.append(make('span', '', icon), make('small', '', label)); bottom.append(nav);
@@ -280,7 +372,6 @@ export function setupCloudMobile({ navigate, refresh }) {
     while (spellingCoach.firstChild) content.append(spellingCoach.firstChild);
     coachDetails.append(summary, content); spellingCoach.append(coachDetails);
   }
-  const heading = byId('tab-overview').querySelector('h1'); const desktopHeading = heading?.textContent;
   const dailyPlanShortcut = root.querySelector('#overview-actions .cloud-daily-plan-shortcut');
   const lockAll = byId('cloud-lock-all');
   const dailyPlanAnchor = document.createComment('Desktop Daily Plan position');
@@ -296,7 +387,6 @@ export function setupCloudMobile({ navigate, refresh }) {
     }
     if (coachDetails) coachDetails.open = !media.matches;
     if (assistant) { if (media.matches) actions.prepend(assistant); else assistantHome.after(assistant); }
-    if (heading) heading.textContent = media.matches ? 'Quick controls' : desktopHeading;
     for (const card of document.querySelectorAll('.monitor-card')) placeQuickUnlock(card);
     if (!media.matches && document.querySelector('.cloud-mobile-menu.active')) navigate('overview');
   }
@@ -311,6 +401,10 @@ export function setupCloudMobile({ navigate, refresh }) {
   media.addEventListener('change', resize); resize();
   return {
     setActive(id) {
+      if (id !== 'mobile-more' && search.value) {
+        search.value = '';
+        filterTools();
+      }
       const selected = tabs.some(([tab]) => tab === id) ? id : addTabs.includes(id) ? 'mobile-add' : 'mobile-more';
       for (const nav of bottom.children) {
         const active = nav.dataset.mobileTab === selected; nav.classList.toggle('active', active);
@@ -330,7 +424,7 @@ export function setupCloudMobile({ navigate, refresh }) {
         if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
         card.classList.toggle('is-open', expanded.has(id)); toggle.setAttribute('aria-expanded', String(expanded.has(id)));
       }, 'icon-button cloud-mobile-only mobile-card-toggle');
-      toggle.append(icon('chevron-down'));
+      toggle.append('Controls', icon('chevron-down'));
       toggle.setAttribute('aria-label', `Controls for ${card.querySelector('.monitor-name').textContent}`);
       toggle.setAttribute('aria-controls', body.id); toggle.setAttribute('aria-expanded', String(expanded.has(id)));
       top.append(toggle); card.append(body); card.classList.toggle('is-open', expanded.has(id));

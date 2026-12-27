@@ -12,11 +12,11 @@ const learning = [
   ['math-coach','Math Coach','Show the help screen. Set parent permission and limits in Math Coach.','math-coach'],['coloring-studio','Coloring Studio','Show the studio. Set generation permission and limits in Coloring Studio.','coloring-studio']
 ];
 const tour = [
-  ['overview','Overview','See connected computers and current activity.'],['messages','Messages','Send a note, image or voice message.'],['screenshots','Screenshots','Request a screenshot when you need one. Unkept images expire after three days.'],
-  ['students','Students','Add children and choose their school.'],['subjects','Activity library','Add and edit school websites, activities and offline work.'],['grades','Grades','Review work and save grades.'],
-  ['calendar','Calendar / Schedule','Set school hours, days off and vacations.'],['math-coach','Math Coach','Approve access and set question limits.'],['learning-videos','Learning Videos','Review and arrange your lesson library.'],
+  ['overview','Controls','See connected computers and current activity.'],['messages','Messages','Send a note, image or voice message.'],['screenshots','Screenshots','Request a screenshot when you need one. Unkept images expire after three days.'],
+  ['students','Students','Add children and choose their school.'],['subjects','Activity library','Add and edit school websites, activities and offline work.'],['grades','Papers','Review work and save grades.'],
+  ['calendar','Calendar / Schedule','Set school hours, days off and vacations.'],['math-coach','Math Coach','Approve access and set question limits.'],['learning-videos','Learning videos','Review and arrange your lesson library.'],
   ['spelling','Spelling','Set weekly words.'],['vocabulary','Vocabulary','Choose word lists.'],['poems','Poems','Assign poems and review recordings.'],['quizzes','Quizzes','Create and assign quizzes.'],['worksheets','Worksheets','Approve, upload and organize printable pages.'],
-  ['music','Music','Review your approved music.'],['videos','Videos','Review your approved entertainment.'],['audiobooks','Audiobooks','Manage the listening library.'],['family-games','Family Games','Choose when children can play together.'],
+  ['music','Music','Review your approved music.'],['videos','Free-time videos','Review your approved entertainment.'],['audiobooks','Audiobooks','Manage the listening library.'],['family-games','Family Games','Choose when children can play together.'],
   ['documents','Documents','Manage family files.'],['coloring-studio','Coloring Studio','Set image generation limits and review shared pages.'],['reports','Reports','Review study time and practice results.'],['browsing','Browsing Activity','Review reported school browsing.'],['economy','Economy','Choose rewards and coin settings.'],['apps','App Launcher','Manage allowed apps.'],['settings','Settings','Revisit setup and family settings.']
 ];
 const titles = ['Your children','School','Calendar & school hours','Daily activities','Learning tools','Starter content','Parent controls','Ready'];
