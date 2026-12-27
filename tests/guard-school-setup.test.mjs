@@ -24,6 +24,13 @@ test('multiple school-site edits keep parent authentication, same-origin checks 
     assert.deepEqual(JSON.parse(options.body),{provider:'custom',title:'Math',url:input.url,revision:3,operation,subjectId:input.subjectId});
   }
   assert.equal((await mod.exports.POST(request({...input,studentId:'invalid'}))).status,400);assert.equal(calls.length,3);
+  const abeka = {...input,provider:'abeka',url:'https://academy.abeka.com/'};
+  assert.equal((await mod.exports.POST(request({...abeka,allowLessonSpeed:'false'}))).status,400);
+  assert.equal(calls.length,3);
+  for (const allowLessonSpeed of [false,true]) {
+    assert.equal((await mod.exports.POST(request({...abeka,allowLessonSpeed}))).status,200);
+    assert.equal(JSON.parse(calls.at(-1)[1].body).allowLessonSpeed,allowLessonSpeed);
+  }
 });
 
 test('school directory bridge authenticates and forwards only the school query',async()=>{

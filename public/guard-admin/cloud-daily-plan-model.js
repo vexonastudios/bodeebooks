@@ -47,6 +47,16 @@ export function useSchoolWeekdays(cards) {
 export function isSchoolWeekdays(days) {
   return days.length === 5 && defaultDays('school').every(day => days.includes(day));
 }
+// Match the Abeka lesson toolbar, including schools set up before provider tags.
+export function hasAbekaLessons(subject) {
+  if (subject?.siteType || (subject?.kind && subject.kind !== 'website')) return false;
+  try {
+    const url = new URL(subject.url);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port
+      && /(^|\.)(abeka\.com|abekaacademy\.(com|org))$/i.test(url.hostname);
+  } catch { return false; }
+}
+
 export function dailyPlanCards(snapshot, details, studentId) {
   const activities = snapshot.schoolActivities || [], cards = [], seen = new Set();
   for (const subject of snapshot.rules.subjects) {
@@ -62,6 +72,7 @@ export function dailyPlanCards(snapshot, details, studentId) {
     const stats = details.media?.[mediaKinds[module]], plan = assignment?.dailyPlan;
     const placement = plan?.placement || (subject.accessTier === 'after_school' || subject.isReward ? 'after_school' : subject.accessTier === 'school_optional' ? subject.scheduleStart ? 'scheduled' : 'anytime' : 'school');
     cards.push({ key: subject.id, subjectId: subject.id, module, ...(isQuizlet(subject) ? {preset:'quizlet', assignmentScoped:!subject.planOnly} : subject.planOnly && isHandwriting(subject.url) ? {preset:'handwriting'} : subject.planOnly && isNumerals(subject.url) ? {preset:'numerals'} : subject.planOnly && isGrammar(subject.url) ? {preset:'grammar'} : {}), title: subject.title, icon: subject.icon || icons[module] || 'book-open', url: subject.url, color: subject.color, alwaysOpen: subject.alwaysOpen,
+      ...(hasAbekaLessons(subject) ? { allowLessonSpeed: assignment?.allowLessonSpeed !== false } : {}),
       goal: subject.isSchoolPortal || ['spelling','vocabulary','poems'].includes(module) ? 0 : assignment?.dailyGoalMinutes ?? 0, portal: subject.isSchoolPortal,
       placement: subject.active === false || !assignment || assignment.active === false ? 'blocked' : placement, previousPlacement:placement, globallyDisabled:subject.active === false, notAssigned:!assignment,
       days: plan?.days || subject.scheduleDays || stats?.days || defaultDays(placement),
@@ -136,6 +147,12 @@ export function saveDailyPlan(snapshot, studentId, changes, newId = () => crypto
     if (!subject.assignments) subject.assignments = snapshot.students.map(s => ({ studentId: s.id, dailyGoalMinutes: 30 }));
     let assignment = subject.assignments.find(a => a.studentId === studentId);
     if (!assignment) { assignment = { studentId, dailyGoalMinutes: 0 }; subject.assignments.push(assignment); }
+    if (hasAbekaLessons(subject) && typeof card.allowLessonSpeed === 'boolean') {
+      if (card.allowLessonSpeed) delete assignment.allowLessonSpeed;
+      else assignment.allowLessonSpeed = false;
+      // Preserve existing goals and hours when the only edit was the speed switch.
+      if (card.speedOnly) continue;
+    }
     if (!Number.isInteger(card.goal) || card.goal < 0 || card.goal > 480) throw Error('Choose a school goal from 0 to 480 minutes.');
     if (card.limitMinutes !== null && (!Number.isInteger(card.limitMinutes) || card.limitMinutes < 1 || card.limitMinutes > 480)) throw Error('Choose a daily time limit from 1 to 480 minutes.');
     if (card.placement === 'school' && card.limitMinutes !== null && card.goal > card.limitMinutes) throw Error(`The ${card.title} practice goal cannot exceed its daily time limit.`);
