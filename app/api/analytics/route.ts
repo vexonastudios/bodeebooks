@@ -1,7 +1,6 @@
-import { list } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 import { adminHeaders, authorized } from "@/shared/admin-session";
-import { increment } from "@/shared/stats-db";
+import { database, increment } from "@/shared/stats-db";
 import { knownOrigin, parseCount } from "@/shared/site-stats";
 
 function cors(origin: string) {
@@ -100,32 +99,11 @@ export async function GET(req: NextRequest) {
       dates.push(d.toISOString().split("T")[0]);
     }
 
-    // Load all blobs for the date range
-    const blobs = [];
-    let cursor: string | undefined;
-    do {
-      const page = await list({ prefix: "analytics/", cursor });
-      blobs.push(...page.blobs);
-      cursor = page.hasMore ? page.cursor : undefined;
-    } while (cursor);
-    
-    const dateSet = new Set(dates);
-    const relevantBlobs = blobs.filter((b) => {
-      const blobDate = b.pathname.replace("analytics/", "").replace(".json", "");
-      return dateSet.has(blobDate);
-    });
-
-    const dailyData: DailyAggregate[] = await Promise.all(
-      relevantBlobs.map(async (blob) => {
-        try {
-          const res = await fetch(blob.url);
-          if (!res.ok) return null;
-          return await res.json();
-        } catch {
-          return null;
-        }
-      })
-    ).then((results) => results.filter(Boolean) as DailyAggregate[]);
+    // The original JSON is retained privately. Filter by its indexed storage key.
+    const keys = dates.map(day => "analytics/" + day + ".json");
+    const saved = await database()`SELECT content FROM bodee_stats.legacy_archive
+      WHERE pathname = ANY(${keys}::text[]) ORDER BY pathname DESC`;
+    const dailyData = saved.map(row => JSON.parse(row.content) as DailyAggregate);
 
     // Also fill in empty days
     const loadedDates = new Set(dailyData.map((d) => d.date));

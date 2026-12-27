@@ -1,6 +1,5 @@
 import { adminHeaders, authorized } from "@/shared/admin-session";
 import { database } from "@/shared/stats-db";
-import { list, del } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 
 const ALLOWED_ORIGINS = [
@@ -67,28 +66,13 @@ export async function GET(req: NextRequest) {
   const headers = adminHeaders;
   try {
     if (!await authorized(req)) return NextResponse.json({error:"Please sign in."},{status:401,headers});
-    const { blobs } = await list({ prefix: "feedback/" });
-
-    // Fetch each blob's content
-    const feedbackItems = await Promise.all(
-      blobs
-        .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime())
-        .map(async (blob) => {
-          try {
-            const res = await fetch(blob.url);
-            const data = await res.json();
-            return { ...data, _blobUrl: blob.url, _blobName: blob.pathname };
-          } catch {
-            return null;
-          }
-        })
-    );
-
-    const current = await database()`SELECT id, details FROM bodee_stats.feedback WHERE archived_at IS NULL ORDER BY submitted_at DESC`;
-    const items = [
-      ...current.map(row => ({...row.details, _blobUrl:row.id, _blobName:"private"})),
-      ...feedbackItems.filter(Boolean),
-    ];
+    const rows = await database()`
+      SELECT id, details, submitted_at FROM bodee_stats.feedback WHERE archived_at IS NULL
+      UNION ALL
+      SELECT id, content::jsonb, uploaded_at FROM bodee_stats.legacy_archive
+        WHERE pathname LIKE 'feedback/%' AND archived_at IS NULL
+      ORDER BY submitted_at DESC`;
+    const items = rows.map(row => ({ ...row.details, id: row.id }));
     return NextResponse.json({ items, total: items.length }, { status: 200, headers });
   } catch {
     console.error("[feedback GET] request failed");
@@ -104,31 +88,22 @@ export async function PATCH(req: NextRequest) {
   const headers = adminHeaders;
   try {
     if (!await authorized(req)) return NextResponse.json({error:"Please sign in."},{status:401,headers});
-    const body = await req.json();
-    const { blobUrl, blobName, action } = body;
-
-    if (!blobUrl || !blobName || action !== "archive") {
-      return NextResponse.json(
-        { error: "Invalid request. Missing blobUrl, blobName, or action." },
-        { status: 400, headers }
-      );
+    const { id, action } = await req.json();
+    if (action !== "archive" || typeof id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+      return NextResponse.json({error:"Invalid request."},{status:400,headers});
     }
-
-    if (blobName === "private" && typeof blobUrl === "string" && /^[a-f0-9-]{36}$/.test(blobUrl)) {
-      await database()`UPDATE bodee_stats.feedback SET archived_at=now() WHERE id=${blobUrl}::uuid`;
-    } else {
-      if (typeof blobName !== "string" || !/^feedback\/[\w.-]+\.json$/.test(blobName))
-        return NextResponse.json({error:"Unknown submission."},{status:400,headers});
-      const { blobs } = await list({prefix:blobName});
-      const existing = blobs.find(b => b.pathname===blobName && b.url===blobUrl);
-      if (!existing) return NextResponse.json({error:"Unknown submission."},{status:404,headers});
-      const legacy = await fetch(existing.url, {cache:"no-store"});
-      if (!legacy.ok) throw new Error("Archive unavailable");
-      const details = await legacy.json();
-      await database()`INSERT INTO bodee_stats.feedback(details,archived_at) VALUES(${JSON.stringify(details)}::jsonb,now())`;
-      await del(existing.url);
-    }
-
+    const changed = await database()`
+      WITH current_item AS (
+        UPDATE bodee_stats.feedback SET archived_at=now()
+        WHERE id=${id}::uuid AND archived_at IS NULL RETURNING id
+      ), earlier_item AS (
+        UPDATE bodee_stats.legacy_archive SET archived_at=now()
+        WHERE id=${id}::uuid AND pathname LIKE 'feedback/%' AND archived_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM current_item) RETURNING id
+      )
+      SELECT id FROM current_item UNION ALL SELECT id FROM earlier_item`;
+    if (!changed.length) return NextResponse.json({error:"Unknown submission."},{status:404,headers});
     return NextResponse.json({ ok: true }, { status: 200, headers });
   } catch {
     console.error("[feedback PATCH] request failed");
