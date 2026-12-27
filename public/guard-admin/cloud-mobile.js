@@ -210,6 +210,30 @@ export function setupCloudMobile({ navigate, refresh }) {
   styleMoreRow(install, 'install', 'smartphone', 'Add to Home Screen');
   install.hidden = true;
   menus['mobile-more'].prepend(install);
+  // Filter existing destinations only. The install and chore controls still
+  // own their visibility, including changes while More is open.
+  const search = make('input', 'mobile-more-search');
+  search.type = 'search';
+  search.placeholder = 'Find a tool or setting';
+  search.setAttribute('aria-label', 'Search parent tools');
+  search.autocomplete = 'off';
+  const empty = make('p', 'mobile-more-empty', 'No tools found. Try another word or clear the search.');
+  empty.setAttribute('role', 'status');
+  accountLinks.before(search);
+  menus['mobile-more'].after(empty);
+  const keywords = {
+    overview: 'controls unlock time', grades: 'papers', 'daily-plan': 'schedule',
+    'computer-setup': 'install download', 'approve-computer': 'pair', 'parent-account': 'billing',
+    'report-bug': 'support help', install: 'install shortcut'
+  };
+  function filterTools() {
+    const terms = search.value.toLowerCase().trim().split(/\s+/);
+    for (const row of byId('tab-mobile-more').querySelectorAll('[data-more-item]')) {
+      const words = row.textContent.toLowerCase() + ' ' + (keywords[row.dataset.moreItem] || '');
+      row.classList.toggle('filtered-out', !terms.every(term => words.includes(term)));
+    }
+  }
+  search.addEventListener('input', filterTools);
   const desktopInstall = button('', requestInstall, 'nav-item cloud-parent-install');
   desktopInstall.hidden = true;
   const appIcon = make('i', 'nav-icon'); appIcon.dataset.lucide = 'app-window'; appIcon.setAttribute('aria-hidden', 'true');
@@ -311,6 +335,10 @@ export function setupCloudMobile({ navigate, refresh }) {
   media.addEventListener('change', resize); resize();
   return {
     setActive(id) {
+      if (id !== 'mobile-more' && search.value) {
+        search.value = '';
+        filterTools();
+      }
       const selected = tabs.some(([tab]) => tab === id) ? id : addTabs.includes(id) ? 'mobile-add' : 'mobile-more';
       for (const nav of bottom.children) {
         const active = nav.dataset.mobileTab === selected; nav.classList.toggle('active', active);
@@ -330,7 +358,7 @@ export function setupCloudMobile({ navigate, refresh }) {
         if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
         card.classList.toggle('is-open', expanded.has(id)); toggle.setAttribute('aria-expanded', String(expanded.has(id)));
       }, 'icon-button cloud-mobile-only mobile-card-toggle');
-      toggle.append(icon('chevron-down'));
+      toggle.append('Controls', icon('chevron-down'));
       toggle.setAttribute('aria-label', `Controls for ${card.querySelector('.monitor-name').textContent}`);
       toggle.setAttribute('aria-controls', body.id); toggle.setAttribute('aria-expanded', String(expanded.has(id)));
       top.append(toggle); card.append(body); card.classList.toggle('is-open', expanded.has(id));

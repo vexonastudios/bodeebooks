@@ -28,7 +28,7 @@ import { connectionState, applyConnectionStatus, editSchedule } from './cloud-wo
 import { setupCloudMessages } from './cloud-messages.js?v=20261221-mobile-back';
 import { setupSongRequests } from './cloud-song-requests.js?v=20261223-song-review';
 import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
-import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
+import { setupCloudMobile } from './cloud-mobile.js?v=controls2';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudReports } from './cloud-reports.js?v=20261221-guardian-recovery';
 import { setupUpdateProgress } from './cloud-update-progress.js?v=games1';
@@ -44,7 +44,7 @@ import { setupCloudGeography } from './cloud-geography.js?v=20261214-reports1';
 import { setupCloudSpanish } from './cloud-spanish.js?v=20261214-reports1';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-review';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
-import { setupMonitoring } from './cloud-monitoring.js?v=20261226-close1';
+import { setupMonitoring } from './cloud-monitoring.js?v=controls2';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
 import { setupCloudSpelling } from './cloud-spelling.js?v=20261005-multi1';
 import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';

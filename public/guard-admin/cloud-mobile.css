@@ -92,7 +92,18 @@
   font-family: inherit;
   cursor: pointer;
 }
-.cloud-mobile #tab-mobile-more .mobile-more-item[hidden] { display: none; }
+.cloud-mobile #tab-mobile-more .mobile-more-item[hidden],
+.cloud-mobile #tab-mobile-more .mobile-more-item.filtered-out,
+.cloud-mobile #tab-mobile-more :is(.mobile-account-links,.more-list):not(:has(.mobile-more-item:not(.filtered-out,[hidden]))),
+.cloud-mobile #tab-mobile-more:has(.mobile-more-item:not(.filtered-out,[hidden])) .mobile-more-empty { display:none; }
+.cloud-mobile .mobile-more-search {
+  box-sizing:border-box; width:100%; min-height:48px; padding:10px 14px; margin-top:14px;
+  border-radius:12px; background:var(--bg-card); color:var(--text-primary);
+  font:inherit; font-size:16px; border:1px solid #535978; color-scheme:dark;
+}
+.cloud-mobile .mobile-more-search::placeholder { color:var(--text-secondary); }
+.cloud-mobile .mobile-more-search:focus-visible { outline:2px solid #a1a5ff; outline-offset:2px; }
+.cloud-mobile .mobile-more-empty { margin-top:16px; font-size:15px; line-height:1.5; }
 .cloud-mobile #tab-mobile-more .mobile-more-item:hover { border-color: var(--more-icon); }
 .cloud-mobile #tab-mobile-more .mobile-more-item:focus-visible { outline: 2px solid var(--more-icon); outline-offset: 2px; }
 .cloud-mobile #tab-mobile-more .mobile-more-symbol {

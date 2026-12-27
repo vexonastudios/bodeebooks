@@ -127,8 +127,15 @@ async function run() {
     const quick = await js(`(()=>{const card=document.querySelector('.monitor-card'),control=card.querySelector('.monitor-quick-unlock'),toggle=card.querySelector('.mobile-card-toggle');return {inHeader:control.parentElement===card.querySelector('.monitor-card-top'),icon:!!control.querySelector('svg'),label:control.getAttribute('aria-label'),button:control.getBoundingClientRect().toJSON(),toggle:toggle.getBoundingClientRect().toJSON(),ring:card.querySelector('.monitor-completion-ring').getBoundingClientRect().toJSON(),card:card.getBoundingClientRect().toJSON()};})()`);
     assert.ok(quick.inHeader && quick.icon && quick.label.includes('Quick Unlock') && quick.button.width>=44 && quick.button.height>=44,'the labeled icon control replaces the header timer');
     assert.equal(quick.button.top,quick.toggle.top,'Quick Unlock and expand are in the same header row');
-    assert.ok(quick.button.left>=quick.ring.right,'Quick Unlock does not overlap the school progress ring');
-    assert.ok(quick.card.height<100,'collapsed mobile card is one compact row');
+    assert.ok(quick.button.top>=quick.ring.bottom && quick.button.right<=quick.toggle.left,'actions stay clear of progress and each other');
+    assert.ok(quick.card.height<165,'collapsed mobile card fits two compact rows');
+    assert.ok(await js(`(() => {
+      const card = document.querySelector('.monitor-card');
+      const status = card.querySelector('.monitor-status-badge');
+      return status.scrollWidth <= status.clientWidth + 1 && status.scrollHeight <= status.clientHeight + 1 &&
+        card.querySelector('.monitor-quick-unlock').innerText.includes('Quick Unlock') &&
+        card.querySelector('.mobile-card-toggle').innerText.includes('Controls');
+    })()`), 'status and both action labels are readable');
     assert.equal(await js('document.querySelector(".mobile-card-time")'),null,'school duration is removed from the mobile header');
     assert.equal(await visible('.monitor-card .chore-child-summary'),false,'chores stay out of collapsed cards');
     assert.equal(await visible('.monitor-card .monitor-timer-row'),false,'school durations stay in expanded details');
@@ -180,8 +187,21 @@ async function run() {
   assert.equal(await js('document.querySelector(".monitor-quick-unlock").parentElement.classList.contains("monitor-primary-actions")'),true,'desktop restores the full Quick Unlock button');
   win.setContentSize(390,844); await new Promise(r=>setTimeout(r,100));
   assert.equal(await visible('.monitor-card .chore-child-summary'),false,'returning to mobile restores collapsed details');
-  console.log('Mobile overview passed: 320/390/768px compact icon row, collapsed Quick Unlock, expanded chores and power controls, existing shortcut actions, optional chores visibility and desktop restoration.');
+  console.log('Mobile overview passed: 320/390/768px labeled controls, collapsed Quick Unlock, expanded chores and power controls, existing shortcut actions, optional chores visibility and desktop restoration.');
   await js('document.querySelector("[data-mobile-tab=mobile-more]").click()');
+  const filterTools = query => js(`(() => {
+    const input = document.querySelector('.mobile-more-search');
+    input.value = ${JSON.stringify(query)};
+    input.dispatchEvent(new Event('input'));
+    return [...document.querySelectorAll('#tab-mobile-more [data-more-item]')].filter(row => row.getClientRects().length).map(row => row.dataset.moreItem);
+  })()`);
+  const toolsBeforeSearch = await filterTools('');
+  assert.deepEqual(await filterTools('  PAIR computer '), ['approve-computer']);
+  assert.equal((await filterTools('coins')).length, 1);
+  assert.deepEqual(await filterTools('unlisted tool'), []);
+  assert.ok(await visible('.mobile-more-empty'));
+  assert.deepEqual(await filterTools(''), toolsBeforeSearch, 'clearing search restores only available tools');
+  assert.equal(await visible('.mobile-more-empty'), false);
   const moreRows = await js(`[...document.querySelectorAll('#tab-mobile-more .mobile-more-item:not([hidden])')].map(row => ({
     id: row.dataset.moreItem,
     icon: row.querySelector('.mobile-more-symbol svg')?.getAttribute('data-lucide'),
