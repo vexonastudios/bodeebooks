@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useCallback, forwardRef, useImperativeHandle, useState } from "react";
+import { openBookmark } from "./listening-progress";
+import Image from "next/image";
 import { Play } from "lucide-react";
 import styles from "./YoutubePlayer.module.css";
 
@@ -56,22 +58,48 @@ const YoutubePlayer = forwardRef<YoutubePlayerHandle, YoutubePlayerProps>(
     const containerRef = useRef<HTMLDivElement>(null);
     const playerRef = useRef<YTPlayer | null>(null);
     const [activated, setActivated] = useState(false);
-    const [savedTime, setSavedTime] = useState<number>(0);
+    const [bookmark, setBookmark] = useState<Awaited<ReturnType<typeof openBookmark>> | null>(null);
+    const savedTime = bookmark?.start ?? 0;
+    const pendingSeek = useRef<number | null>(null);
+    const playingSince = useRef(0);
 
     useEffect(() => {
-      const timeStr = localStorage.getItem(`bodee_progress_${videoId}`);
-      if (timeStr) {
-        setSavedTime(Math.floor(parseFloat(timeStr)));
-      }
+      let alive = true;
+      void openBookmark(videoId).then(result => { if (alive) setBookmark(result); });
+      return () => { alive = false; };
     }, [videoId]);
+
+    // Stop the old tab before it can advance a sibling's bookmark. The server
+    // independently checks the selected player and revision on every write.
+    useEffect(() => {
+      if (!bookmark) return;
+      let live = true;
+      const reset = () => {
+        if (!live) return;
+        live = false;
+        bookmark.stop();
+        window.location.reload();
+      };
+      const verify = async () => {
+        if (!document.hidden && !(await bookmark.sameReader())) reset();
+      };
+      const resume = (event: PageTransitionEvent) => { if (event.persisted) void verify(); };
+      const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("family-games-player") : null;
+      if (channel) channel.onmessage = reset;
+      document.addEventListener("visibilitychange", verify);
+      window.addEventListener("pageshow", resume);
+      return () => {
+        live = false;
+        channel?.close();
+        document.removeEventListener("visibilitychange", verify);
+        window.removeEventListener("pageshow", resume);
+      };
+    }, [bookmark]);
 
     const initPlayer = useCallback(() => {
       if (!containerRef.current) return;
       
-      const savedTime = localStorage.getItem(`bodee_progress_${videoId}`);
-      const startSeconds = savedTime ? Math.floor(parseFloat(savedTime)) : 0;
-      // Start 2 seconds earlier for context, but not before 0
-      const start = startSeconds > 2 ? startSeconds - 2 : 0;
+      const start = pendingSeek.current ?? Math.max(0, savedTime - 2);
 
       playerRef.current = new window.YT.Player(containerRef.current, {
         videoId,
@@ -83,27 +111,47 @@ const YoutubePlayer = forwardRef<YoutubePlayerHandle, YoutubePlayerProps>(
           origin: typeof window !== "undefined" ? window.location.origin : "",
         },
         events: {
-          onReady: () => onReady?.(),
+          onReady: ({ target }) => {
+            if (pendingSeek.current !== null) {
+              target.seekTo(pendingSeek.current, true);
+              pendingSeek.current = null;
+            }
+            onReady?.();
+          },
+          onStateChange: ({ data }) => {
+            if (data === 1) playingSince.current = Date.now();
+            else {
+              if (playingSince.current && playerRef.current) {
+                void bookmark?.sample(playerRef.current.getCurrentTime(), (Date.now() - playingSince.current) / 1000);
+              }
+              playingSince.current = 0;
+              void bookmark?.flush();
+            }
+          },
         },
       });
-    }, [videoId, onReady]);
+    }, [videoId, onReady, bookmark, savedTime]);
 
     useEffect(() => {
-      if (!activated) return;
-      const interval = setInterval(() => {
-        if (playerRef.current && typeof playerRef.current.getCurrentTime === "function") {
-          const time = playerRef.current.getCurrentTime();
-          // Only save if we actually have some progress
-          if (time > 0) {
-            localStorage.setItem(`bodee_progress_${videoId}`, time.toString());
-          }
-        }
-      }, 5000);
-      return () => clearInterval(interval);
-    }, [activated, videoId]);
+      if (!activated || !bookmark) return;
+      const sample = () => {
+        if (!playingSince.current || !playerRef.current?.getCurrentTime) return;
+        const now = Date.now();
+        void bookmark.sample(playerRef.current.getCurrentTime(), (now - playingSince.current) / 1000);
+        playingSince.current = now;
+      };
+      const interval = setInterval(sample, 5000);
+      const finish = () => { sample(); void bookmark.flush(true); };
+      window.addEventListener("pagehide", finish);
+      return () => {
+        finish();
+        clearInterval(interval);
+        window.removeEventListener("pagehide", finish);
+      };
+    }, [activated, bookmark]);
 
     useEffect(() => {
-      if (!activated) return;
+      if (!activated || !bookmark) return;
       if (typeof window === "undefined") return;
 
       if (window.YT && window.YT.Player) {
@@ -120,18 +168,19 @@ const YoutubePlayer = forwardRef<YoutubePlayerHandle, YoutubePlayerProps>(
       }
 
       return () => {
-        // cleanup
+        if (window.onYouTubeIframeAPIReady === initPlayer) window.onYouTubeIframeAPIReady = () => {};
       };
-    }, [activated, initPlayer]);
+    }, [activated, initPlayer, bookmark]);
 
     useImperativeHandle(ref, () => ({
       seekTo(seconds: number) {
-        if (!activated) setActivated(true);
-        // Small delay if player isn't ready yet
-        setTimeout(() => {
-          playerRef.current?.seekTo(seconds, true);
-          playerRef.current?.playVideo();
-        }, activated ? 0 : 2000);
+        if (!playerRef.current?.seekTo) {
+          pendingSeek.current = seconds;
+          setActivated(true);
+          return;
+        }
+        playerRef.current.seekTo(seconds, true);
+        playerRef.current.playVideo();
       },
       getCurrentTime() {
         return playerRef.current?.getCurrentTime() ?? 0;
@@ -149,7 +198,8 @@ const YoutubePlayer = forwardRef<YoutubePlayerHandle, YoutubePlayerProps>(
             aria-label="Play video"
             type="button"
           >
-            <img
+            <Image
+              width={1280} height={720} unoptimized
               src={thumbnailUrl}
               alt="Video thumbnail"
               className={styles.thumbnail}

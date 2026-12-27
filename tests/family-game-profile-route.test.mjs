@@ -24,6 +24,7 @@ const cookieHeader = "__Host-bodee-game-profile=" + credential;
 test("browser profile route exposes only scoped game passes and only to the intended origins", async (t) => {
   for (const [key, value] of Object.entries({
     BODEE_FAMILY_ACCOUNTS_ENABLED: "false",
+    BODEE_GAME_EXTRAS_ENABLED: "false", BODEE_FAMILY_PROGRESS_ENABLED: "false", BODEE_FAMILY_LINK_SECRET: "x".repeat(32),
     BODEE_GAMES_CHILD_PROFILES_ENABLED: "true", BODEE_GAMES_TIMED_LAN_ENABLED: "true", BODEEGUARD_COMMERCIAL_API_URL: "https://test.invalid/api",
     PAINTBALL_PREVIEW_INVITES: "one-fixture-parent", PAINTBALL_LAUNCH_KEY: PAINT_KEY, TANK_BATTLE_LAUNCH_KEY: TANK_KEY,
     TANK_BATTLE_GAME_ORIGIN: play, PAINTBALL_GAME_ORIGIN: play,
@@ -66,18 +67,25 @@ test("browser profile route exposes only scoped game passes and only to the inte
   };
   route._compile(compiled, filename);
   t.mock.method(globalThis, "fetch", async (target, request) => {
+    if (target.endsWith("/browser-link")) {
+      assert.equal(request.headers.Authorization, "Bearer " + "x".repeat(32));
+      const input = JSON.parse(request.body);
+      assert.match(input.proof,/^[0-9a-f]{64}$/);
+      return Response.json(input.operation === "request" ? { code:"123456",proof:input.proof,expiresAt:"time",credential } : { credential,expiresIn:3600 });
+    }
     assert.equal(target, "https://test.invalid/api/v1/cloud/games/browser");
     assert.equal(request.headers.Authorization, "Bearer " + credential);
     assert.equal(request.redirect, "error");
     const body = JSON.parse(request.body);
     childCalls.push(body);
+    if (body.action === "progress") return Response.json({ enabled:true,version:5,credential,entries:[{item:"harvest",amount:4,savedAt:"time",credential}] });
     if (body.action === "tutor-launch" || body.action === "math-practice") return Response.json({ ticket:"fixture-ticket", credential });
     if (body.action === "switch-unlock") {
       if (body.value === "9999") return Response.json({ error: "Sign in as a parent." }, { status: 429 });
       return Response.json({ token: "a".repeat(64), profiles: [{ id, name: "Sam", usage: 200 }], credential });
     }
     if (body.action === "switch-player") return Response.json({ credential: "rotated", expiresIn: 321 });
-    return Response.json(body.action === "status" ? { playerKey: "a".repeat(32), switching: { pin: true }, profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
+    return Response.json(body.action === "status" ? { orchardOutfit:true, playerKey: "a".repeat(32), switching: { pin: true }, profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
       body.action === "lan-prepare" ? { invitation: id + "." + "b".repeat(64) } :
       body.action === "finish" ? { finished: true } : { id, availableSeconds: 59, remainingSeconds: 45 });
   });
@@ -220,4 +228,38 @@ test("browser profile route exposes only scoped game passes and only to the inte
       assert.equal((await post({action},hub,true)).status,400);
     }
   }
+
+  process.env.BODEE_FAMILY_PROGRESS_ENABLED = "true";
+  process.env.BODEE_GAME_EXTRAS_ENABLED = "true";
+  assert.equal((await (await post({action:"player"},fit,true)).json()).player.orchardOutfit,undefined);
+  assert.equal((await (await post({action:"player"},hub,true)).json()).player.orchardOutfit,true);
+  const playerKey="a".repeat(32);
+  const input={action:"progress",area:"games",playerKey,operation:"read",plan:"plus",email:"invalid",studentId:id};
+  assert.equal((await post(input,fit,true)).status,403);
+  assert.equal((await post(input,site,true)).status,403);
+  assert.equal((await post(input,play,true)).status,403);
+  assert.deepEqual(await (await post(input,hub,false)).json(),{enabled:false});
+  assert.deepEqual(await (await post(input,hub,true)).json(),{
+    enabled:true,version:5,entries:[{item:"harvest",amount:4,savedAt:"time"}]
+  });
+  assert.deepEqual(childCalls.at(-1),{action:"progress",area:"games",operation:"read",playerKey});
+  assert.deepEqual(await (await post({action:"reader"},site,true)).json(),{player:{key:playerKey,progress:true}});
+  const link={action:"device-link",operation:"request"};
+  parentSignedIn=true;
+  assert.equal((await post(link)).status,409);
+  parentSignedIn=false;
+  assert.equal((await post(link,hub)).status,403);
+  assert.equal((await post(link,site,true)).status,409);
+  const session=await post(link);
+  assert.deepEqual(await session.json(),{code:"123456",expiresAt:"time"});
+  const cookie=session.cookies.get("__Host-bodee-link");
+  assert.ok(cookie.httpOnly && cookie.secure && cookie.maxAge===300);
+  const claim={action:"device-link",operation:"claim",confirmation:"987654"};
+  assert.equal((await post(claim)).status,400);
+  const confirmed=await POST(new NextRequest(url,{method:"POST",body:JSON.stringify(claim),
+    headers:{"Content-Type":"application/json",Origin:site,Cookie:cookie.name+"="+cookie.value}}));
+  assert.deepEqual(await confirmed.json(),{paired:true});
+  assert.equal(confirmed.cookies.get("__Host-bodee-game-profile").value,credential);
+  assert.equal(confirmed.cookies.get("__Host-bodee-private").value,"1");
+  assert.equal(confirmed.cookies.get(cookie.name).maxAge,0);
 });

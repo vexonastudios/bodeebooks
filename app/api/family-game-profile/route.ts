@@ -1,5 +1,5 @@
 import { gameTimeChanged } from "../../../shared/family-events.js";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudApi, CloudApiError } from "@/app/guard/dashboard/cloud-api";
@@ -13,6 +13,8 @@ const FIT = "https://fit.bodeebooks.com";
 const familyEnabled = () => process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true";
 const companion = (origin: string | null) => familyEnabled() && (origin === HUB || origin === FIT);
 const COOKIE = "__Host-bodee-game-profile";
+// Non-identifying hint used only to suppress analytics, never for authorization.
+const PRIVATE = "__Host-bodee-private";
 const GAMES = {
   "family-paintball": { ledger: "family-paintball-showdown", secret: "PAINTBALL_LAUNCH_KEY", origin: "PAINTBALL_GAME_ORIGIN" },
   "tank-battle": { ledger: "tank-battle", secret: "TANK_BATTLE_LAUNCH_KEY", origin: "TANK_BATTLE_GAME_ORIGIN" },
@@ -43,11 +45,11 @@ async function parent() {
     throw new CloudApiError("This parent is not on the private preview guest list.", 403);
 }
 
-async function child<T>(credential: string | undefined, body: object): Promise<T> {
+async function child<T>(credential: string | undefined, body: object, endpoint: "browser" | "browser-link" = "browser"): Promise<T> {
   if (!credential) throw new CloudApiError("Ask a parent to choose your profile first.", 401);
   const base = new URL(process.env.BODEEGUARD_COMMERCIAL_API_URL || "");
   if (base.protocol !== "https:" || base.username || base.password || base.search || base.hash) throw new Error();
-  const response = await fetch(base.href.replace(/\/$/, "") + "/v1/cloud/games/browser", {
+  const response = await fetch(base.href.replace(/\/$/, "") + "/v1/cloud/games/" + endpoint, {
     method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(7000),
     headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -85,15 +87,72 @@ export async function POST(request: NextRequest) {
     const input = JSON.parse(raw);
     action = input?.action;
     const paired = request.cookies.get(COOKIE)?.value;
+    const progress = familyEnabled() && process.env.BODEE_FAMILY_PROGRESS_ENABLED === "true";
+    if (progress && origin === BOOKS_ORIGIN && action === "device-link") {
+      const key = process.env.BODEE_FAMILY_LINK_SECRET;
+      if (!key || key.length < 32) return send({ error: "Device connections are unavailable." }, 404);
+      if (await currentUser()) return send({ error: "Sign out before connecting this browser." }, 409);
+      if (paired) {
+        try {
+          await child(paired, { action: "status" });
+          return send({ error: "Already connected. Ask a parent to change players." }, 409);
+        } catch (e) { if (!(e instanceof CloudApiError) || e.status !== 401) throw e; }
+      }
+      const name = "__Host-bodee-link";
+      if (input.operation === "request") {
+        const existing = request.cookies.get(name)?.value;
+        const proof = existing && /^[a-f0-9]{64}$/.test(existing) ? existing : randomBytes(32).toString("hex");
+        const result = await child<{code: string; expiresAt: string}>(key, { operation: "request", proof }, "browser-link");
+        const response = send({ code: result.code, expiresAt: result.expiresAt });
+        response.cookies.set(name, proof, { ...cookie, maxAge: 300 });
+        return response;
+      }
+      const proof = request.cookies.get(name)?.value;
+      if (input.operation !== "claim" || !proof || !/^[a-f0-9]{64}$/.test(proof) ||
+        typeof input.confirmation !== "string" || !/^\d{6}$/.test(input.confirmation))
+        return send({ error: "Request a code here, then enter the confirmation from your parent." }, 400);
+      const link = await child<Pairing>(key, { operation: "claim", proof, confirmation: input.confirmation }, "browser-link");
+      if (!link.credential || !Number.isInteger(link.expiresIn) || link.expiresIn < 1 || link.expiresIn > 604800) throw new Error();
+      const response = send({ paired: true });
+      response.cookies.set(name, "", { ...cookie, maxAge: 0 });
+      response.cookies.set(COOKIE, link.credential, { ...cookie, maxAge: link.expiresIn });
+      response.cookies.set(PRIVATE, "1", { ...cookie, httpOnly: false, maxAge: link.expiresIn });
+      gameTimeChanged(response);
+      return response;
+    }
+    if (progress && action === "progress") {
+      const area = origin === HUB ? "games" : origin === FIT ? "fit" : origin === BOOKS_ORIGIN ? "books" : null;
+      if (!area || input.area !== area) return send({ error: "Open the matching family activity." }, 403);
+      if (!paired) return send({ enabled: false });
+      const { playerKey, operation, item, amount, revision, version, elapsed } = input;
+      if (typeof playerKey !== "string" || !/^[a-f0-9]{32}$/.test(playerKey) || !["read", "save"].includes(operation))
+        return send({ error: "Reopen this activity." }, 400);
+      if (area === "books" && (typeof item !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(item)))
+        return send({ error: "Choose an audiobook." }, 400);
+      const result = await child<{ enabled: boolean; version?: number; amount?: number; revision?: number;
+        entries?: { item: string; amount: number; savedAt: string }[] }>(paired,
+        { action, operation, playerKey, area, item, amount, revision, version, elapsed });
+      if (!result.enabled) return send({ enabled: false });
+      return send({ enabled: true, version: result.version, amount: result.amount, revision: result.revision,
+        entries: result.entries?.map(({ item, amount, savedAt }) => ({ item, amount, savedAt })) });
+    }
+    if (origin === BOOKS_ORIGIN && familyEnabled() && action === "reader") {
+      if (!paired) return send({ player: null });
+      const result = await child<{ playerKey: string }>(paired, { action: "status" });
+      if (!/^[a-f0-9]{32}$/.test(result.playerKey)) throw new Error();
+      return send({ player: { key: result.playerKey, progress } });
+    }
     // Companion sites get one nickname and an opaque local-save namespace.
     // They never dispatch a parent request, list siblings or receive a pairing.
     if (companion(origin)) {
       if (action === "player") {
         if (!paired) return send({ player: null });
-        const { profile, playerKey } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number }; playerKey: string }>(paired, { action: "status" });
+        const extras = progress && origin === HUB && process.env.BODEE_GAME_EXTRAS_ENABLED === "true";
+        const { profile, playerKey, orchardOutfit } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number };
+          playerKey: string; orchardOutfit?: boolean }>(paired, { action: "status", ...(extras ? { includeExtras: true } : {}) });
         if (!/^[a-f0-9]{32}$/.test(playerKey)) throw new Error();
-        return send({ player: { key: playerKey, name: profile.name, ...(origin === HUB ?
-          { remainingSeconds: profile.remainingSeconds, allowed: profile.allowed } : {}) } });
+        return send({ player: { key: playerKey, name: profile.name, ...(progress ? { progress: true } : {}), ...(origin === HUB ?
+          { remainingSeconds: profile.remainingSeconds, allowed: profile.allowed, ...(extras && orchardOutfit === true ? { orchardOutfit: true } : {}) } : {}) } });
       }
       if (origin !== HUB || !action || !["start", "renew", "finish"].includes(action))
         return send({ error: "Open the family account to continue." }, 403);
@@ -107,11 +166,15 @@ export async function POST(request: NextRequest) {
     }
     if (origin === BOOKS_ORIGIN && action === "family" && familyEnabled()) {
       await parent();
-      const { operation, studentId, revision, name, dailyMinutes, timeZone } = input;
-      const result = send(await cloudApi<object>("/games/family-account", {
-        method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone }),
-      }));
-      if (operation === "minutes" || operation === "add") gameTimeChanged(result);
+      const { operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId } = input;
+      if (!progress && !["read", "add", "minutes"].includes(operation)) return send({error:"Feature not enabled."}, 404);
+      const family = await cloudApi<{options?: {pairing:boolean}}>("/games/family-account", {
+        method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId }),
+      });
+      if (!progress) delete family.options;
+      if (family.options && (process.env.BODEE_FAMILY_LINK_SECRET?.length ?? 0) < 32) family.options.pairing = false;
+      const result = send(family);
+      if (["sync", "disconnect", "minutes", "add"].includes(operation)) gameTimeChanged(result);
       return result;
     }
     if (origin === BOOKS_ORIGIN && familyEnabled() && action === "tutor-plan") {
@@ -170,6 +233,7 @@ export async function POST(request: NextRequest) {
       if (!result.credential || !Number.isInteger(result.expiresIn) || result.expiresIn < 1) throw new Error();
       const response = send({ paired: true });
       response.cookies.set(COOKIE, result.credential, { ...cookie, maxAge: result.expiresIn });
+      response.cookies.set(PRIVATE, "1", { ...cookie, httpOnly: false, maxAge: result.expiresIn });
       gameTimeChanged(response);
       return response;
     }
@@ -182,6 +246,7 @@ export async function POST(request: NextRequest) {
       }
       const response = send({ forgotten: true });
       response.cookies.set(COOKIE, "", { ...cookie, maxAge: 0 });
+      response.cookies.set(PRIVATE, "", { ...cookie, httpOnly: false, maxAge: 0 });
       gameTimeChanged(response);
       return response;
     }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Gamepad2, Activity, ShieldCheck } from "lucide-react";
+import { ArrowRight, BookOpen, Gamepad2, Activity, ShieldCheck, UsersRound } from "lucide-react";
 import SeriesShelf from "@/components/SeriesShelf";
 import { newestBooks } from "@/data/newest-books";
 import styles from "./page.module.css";
@@ -90,6 +90,19 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true" && <div className="container">
+        <section className={styles.familyCallout} aria-labelledby="free-family-title">
+          <div className={styles.familyIcon}><UsersRound aria-hidden size={32} /></div>
+          <div><h2 id="free-family-title">One free account for your family</h2>
+            <p>Give each child a profile for games and PE. Set daily game limits from one parent account.</p>
+          </div>
+          <div className={styles.join}>
+            <a href="/family/?from=books">Create a free account <ArrowRight size={17} aria-hidden /></a>
+            <span>No card needed · <a href="/family/?from=books">Sign in</a></span>
+          </div>
+        </section>
+      </div>}
 
       <div id="audiobooks" className={`container ${styles.latest}`}>
         <SeriesShelf title="Newest Audiobooks" books={newestBooks} href="/books" linkLabel="Browse all books" />

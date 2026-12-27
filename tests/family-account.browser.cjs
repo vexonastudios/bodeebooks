@@ -23,7 +23,7 @@ async function bundle() {
       const q = new URLSearchParams(location.search);
       createRoot(document.getElementById("app")).render(
         location.pathname === "/" ? <Navbar familyEnabled={!q.has("disabled")} /> :
-        <FamilyAccount from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />
+        <FamilyAccount pairing={true} from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />
       );
     ` },
     plugins:[{name:'fixture',setup(build) {
@@ -56,7 +56,9 @@ for (const engine of [chromium, webkit]) {
     const profiles = [], calls = [], errors = [];
     const switching = {canSetPin:true,pin:false};
     let player = null, freeOnly = false;
-    const pick = child => { player = {name:child.name,key:child.id.repeat(32),remainingSeconds:300,allowed:true}; };
+    const options = {pairing:true,sync:false,revision:0,plan:'free',updates:false,notice:'test-notice'};
+    let approved = false;
+    const pick = child => { player = {name:child.name,key:child.id.repeat(32),remainingSeconds:300,allowed:true,progress:true,orchardOutfit:child.id==='a'}; };
     page.on('pageerror', error=>errors.push(error.message));
     await context.route('**/*', async route=>{
       const request = route.request();
@@ -77,7 +79,19 @@ for (const engine of [chromium, webkit]) {
         const body = request.postDataJSON();
         calls.push({caller,...body});
         const send = json=>route.fulfill({headers,json});
+        if (body.action==='device-link') {
+          if (body.operation==='request') return send({code:'010203',expiresAt:new Date(Date.now()+300000)});
+          assert.ok(approved && body.confirmation==='300221');
+          pick(profiles[0]);
+          return send({paired:true});
+        }
         if (body.action==='player') return send({player});
+        if (body.action==='progress') {
+          if (!player || player.key!==body.playerKey || !options.sync) return send({enabled:false});
+          const entries = body.area==='fit' ? [{item:'stamp',amount:155,savedAt:'2026-12-14T10:00:00Z'}]
+            : [{item:'harvest',amount:4},{item:'fence-discipline-allstar-1',amount:640}];
+          return send({enabled:true,version:options.revision,entries:player.name==='Alex'?entries:[]});
+        }
         if (body.action==='tutor-plan') return send(freeOnly ? {} : player ? {manage:true,active:true} : {cents:1234,questions:100});
         if (body.action==='tutor-launch' || body.action==='math-practice') return send({ticket:'one-time'});
         if (body.action==='start') return send({id:'fixture-receipt',remainingSeconds:45});
@@ -85,7 +99,19 @@ for (const engine of [chromium, webkit]) {
         if (body.action==='family') {
           if (body.operation==='add') profiles.push({id:profiles.length?'b':'a',name:body.name,dailyMinutes:body.dailyMinutes,usedSeconds:0,revision:1});
           if (body.operation==='minutes') profiles.find(c=>c.id===body.studentId).dailyMinutes=body.dailyMinutes;
-          return send({profiles,timeZone:'America/Chicago',switching});
+          if (body.operation==='updates') {
+            assert.equal(body.notice,options.notice);
+            options.updates=body.enabled;
+          }
+          if (body.operation==='sync') { options.sync=body.enabled; options.revision++; }
+          if (body.operation==='approve-device') {
+            assert.equal(body.code,'010203');
+            assert.equal(body.studentId,profiles[0].id);
+            approved=true;
+            return send({confirmation:'300221',expiresAt:new Date(Date.now()+300000)});
+          }
+          return send({profiles:profiles.map(p=>({...p,week:{gameSeconds:91,sessions:2,
+            ...(options.sync?{workouts:2,peSeconds:330,listeningSeconds:81}:{})}})),timeZone:'America/Chicago',switching,options});
         }
         if (body.action==='pair' || body.action==='switch-player') {
           if (body.pin==='0123') switching.pin = true;
@@ -115,6 +141,35 @@ for (const engine of [chromium, webkit]) {
     await click('Fixture Google');
     await page.getByText('Subscribe for $12.34/month').waitFor();
     await add('Alex');
+    const updates = page.getByRole('checkbox',{name:/Send updates/});
+    assert.equal(await updates.isChecked(),false);
+    await updates.click();
+    await page.getByText('Subscribed to parent updates.').waitFor();
+    assert.equal(await updates.isChecked(),true);
+    await updates.click();
+    await page.getByText('Unsubscribed from parent updates.').waitFor();
+    await click('Enable family sync');
+    await page.getByText('2 · 5m 30s').waitFor();
+    assert.equal(await updates.isChecked(),false);
+    const second=await context.newPage();
+    second.setDefaultTimeout(7000);
+    await second.goto(books+'/family/?from=fit');
+    await second.getByRole('button',{name:'Get a device code'}).click();
+    const code=await second.getByLabel('Device code').innerText();
+    assert.equal(code,'010203');
+    await page.getByText(/Connect a device ·/).click();
+    await page.getByLabel('Device code').fill(code);
+    await click('Approve for Alex');
+    const confirmation=await page.getByLabel('Parent confirmation').innerText();
+    assert.equal(confirmation,'300221');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    await second.getByLabel('Confirmation from parent').fill(confirmation);
+    await second.getByRole('button',{name:'Connect this browser'}).click();
+    await second.getByText('PE for Alex').waitFor({state:'attached'});
+    await second.locator('#family-history').getByText('Across connected devices · 1 recent workouts').waitFor({state:'attached'});
+    await second.close();
+    player=null;
+    await click('Done');
     await click('Edit limit');
     await page.locator('input[name=minutes]').fill('5');
     await click('Save limit');
@@ -135,6 +190,12 @@ for (const engine of [chromium, webkit]) {
     }
     assert.equal(await page.locator('#card-bodee-bikes .paintball-play').getAttribute('href'),books+'/play/family-bikes/');
     assert.equal(calls.some(c=>c.action==='start'),false);
+    await page.goto(hub+'/runner.html');
+    await page.locator('#mapProgressText').filter({hasText:'4/15 fields cleared'}).waitFor({state:'attached'});
+    await click('Wear Orchard outfit');
+    assert.equal(await page.locator('#orchardOutfit').getAttribute('aria-pressed'),'true');
+    await page.goto(hub+'/baseball.html');
+    await page.locator('#bestRecord').filter({hasText:'640'}).waitFor({state:'attached'});
     await page.goto(hub+'/connect4.html');
     await page.waitForFunction(()=>!document.documentElement.inert && window.BodeeFamily?.profile?.name==='Alex');
     assert.equal(calls.find(c=>c.action==='start').playerKey,'a'.repeat(32));
@@ -147,8 +208,9 @@ for (const engine of [chromium, webkit]) {
     await click('Choose player');
     await click('Play as Sam');
     await page.getByText('PE for Sam').waitFor({state:'attached'});
-    assert.ok(calls.filter(c=>c.caller===fit).every(c=>c.action==='player'));
-    assert.equal(calls.filter(c=>c.action==='start').length,1);
+    await page.locator('#family-history').getByText('Across connected devices · 0 recent workouts').waitFor({state:'attached'});
+    assert.ok(calls.filter(c=>c.caller===fit).every(c=>c.action==='player' || (c.action==='progress' && c.area==='fit')));
+    assert.equal(calls.filter(c=>c.action==='start').length,3);
     await page.locator('#family-account').click();
     await click('Fixture Google');
     await click('Choose Sam');
@@ -202,7 +264,7 @@ for (const engine of [chromium, webkit]) {
     await click('Choose Sam');
     await click('Sign out and open Game Hub');
     await page.waitForURL(hub+'/');
-    assert.equal(calls.filter(c=>c.action==='start').length,1);
+    assert.equal(calls.filter(c=>c.action==='start').length,3);
     assert.equal(calls.filter(c=>c.action==='tutor-plan' && c.operation!=='read').length,0);
     assert.deepEqual(errors,[]);
   });

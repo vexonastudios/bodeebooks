@@ -39,3 +39,17 @@ Keep `BODEE_GAMES_CHILD_PROFILES_ENABLED` off until all three components are rea
 3. Deploy the Bodee Books profile routes and game timer. Verify the exact `www.bodeebooks.com` → `play.bodeebooks.com` credentialed handoff with an invited adult and a test child before enabling the flag.
 
 Check a full pass in Chrome and mobile Safari: pair, switch games, compare time in the dashboard, stop from the game chip, hit the limit, and confirm that an unmanaged LAN match still starts via its existing flow. No production settings are changed by these source edits.
+
+## Optional family progress
+
+This section describes the staged family update. The availability of these controls depends on the website and account service settings.
+
+- A child can choose **Get a device code** while signed out. The parent opens **Family account** on their own device, finds the child and selects **Connect a device**. The parent enters the displayed code, then enters the confirmation on the child's device. Both codes expire together after five minutes. Refresh profiles to see the new browser or disconnect it.
+- The seven-day summary includes today and the previous six days in the family time zone. Timed sessions count external game sessions that used time. Personal bests persist beyond the week. Guest play remains separate.
+- **Enable family sync** applies to all children. Reopen the activity after changing this setting. New completed BodeeFit workouts share dates and durations. Harvest Dash shares levels cleared, Fence Busters shares best scores, and audiobooks share the latest bookmark and time spent listening. Other game saves and detailed workout reports stay local. Offline changes have no background upload queue.
+- Turning off sync requires confirmation. It deletes all children's optional cloud progress and leaves game usage, daily limits, profiles and local browser saves in place.
+- **Parent emails** is a separate choice for the verified address. Uncheck it to unsubscribe. This build records a preference only. There is no email sender, premium game checkout or automatic trial.
+
+### Verification
+
+Use `node --test tests/family-game-profile-route.test.mjs tests/listening-progress.test.mjs tests/guard-domain.test.mjs` for the gateway, playback and account routing tests. Run `node --test tests/family-account.browser.cjs tests/family-game-switch.browser.cjs` with `BODEE_HUB_SOURCE` and `BODEE_FIT_SOURCE` pointing to the matching Game Hub and BodeeFit checkouts. These isolated Chromium and WebKit tests use fixture sign-in and service responses. Keep live Google sign-in and two physical devices in the release checklist.

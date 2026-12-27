@@ -7,10 +7,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
 import game from "../play/family-game-profile.module.css";
 import { activityChoices, entryPoint, type Destination } from "./activities";
+import { Preferences, Week, Devices, PairChild, duration, type FamilyOptions, type ActivitySummary } from "./FamilyTools";
 import styles from "./family.module.css";
 
-type Student = { id: string; name: string; planned: boolean; dailyMinutes: number; usedSeconds: number; revision: number; reason: string };
-type Family = { profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions };
+type Student = ActivitySummary & { remainingSeconds?: number; id: string; name: string; planned: boolean; dailyMinutes: number; usedSeconds: number; revision: number; reason: string };
+type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions };
 type BrowserState = { profile: { name: string } | null; switching?: SwitchOptions };
 type Plan = { cents?: number; questions?: number; active?: boolean; manage?: boolean; included?: boolean; canceling?: boolean };
 
@@ -21,7 +22,7 @@ function notifyTabs() {
   channel.close();
 }
 
-export default function FamilyAccount({ from, changePlayer, tutor, practice }: { from?: string; practice?: boolean; changePlayer: boolean; tutor?: boolean }) {
+export default function FamilyAccount({ from, changePlayer, tutor, practice, pairing }: { pairing?: boolean; from?: string; practice?: boolean; changePlayer: boolean; tutor?: boolean }) {
   const { isLoaded, isSignedIn, sessionId } = useAuth();
   const { origin, destination, redirect } = entryPoint(tutor || practice ? "math" : from);
   useEffect(() => {
@@ -50,20 +51,22 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice }: {
   }
   return <div className={styles.shell}>
     {!isSignedIn && <a className={styles.back} href={origin.url}>← Back to {origin.name}</a>}
-    <div className={styles.layout}>
+    <div className={isSignedIn ? styles.signedIn : styles.layout}>
       <div className={styles.intro}>
         <div className={styles.eyebrow}><UsersRound aria-hidden /> BodeeBooks family account</div>
         <h1>{isSignedIn ? "Your family" : "One account for the whole family"}</h1>
-        <p>{isSignedIn ? "Choose a child and an activity, or update their daily game limit." : "Sign in as a parent. Your children can use their profiles for games, PE and math without their own email addresses."}</p>
-        <div className={styles.feature}><Gamepad2 aria-hidden /><div><strong>Game Hub</strong><p>Set a daily game limit for each child. Their time follows them across connected browsers.</p></div></div>
-        <div className={styles.feature}><Activity aria-hidden /><div><strong>BodeeFit</strong><p>Use the same profile for PE. Workouts stay on this device and use no game time.</p></div></div>
+        <p>{isSignedIn ? "Choose a child and an activity, or update their daily game limit." : "Sign in as a parent. Your children can use their profiles for books, games, PE and math without their own email addresses."}</p>
+        {!isSignedIn && <>
+          <div className={styles.feature}><Gamepad2 aria-hidden /><div><strong>Game Hub</strong><p>Set a daily game limit for each child. Their time follows them across connected browsers.</p></div></div>
+          <div className={styles.feature}><Activity aria-hidden /><div><strong>BodeeFit</strong><p>Use the same profile for PE. PE uses no game time. Keep detailed workouts on this device.</p></div></div>
+        </>}
         {isSignedIn && <a className={styles.dashboard} href="/guard/dashboard/"><ShieldCheck size={19} aria-hidden /> Open BodeeGuard dashboard <ArrowRight size={16} aria-hidden /></a>}
       </div>
       <section className={styles.panel} aria-label="Family access">
         {!isLoaded ? <p role="status">Checking sign-in…</p> : isSignedIn ?
           <Parent key={sessionId + redirect} destination={destination} hasTutor={!!plan?.active} /> :
           tutor || practice ? <Tutor practice={!!practice} /> :
-          <Entry destination={destination.url} redirect={redirect} changePlayer={changePlayer} />}
+          <Entry pairing={pairing} destination={destination.url} redirect={redirect} changePlayer={changePlayer} />}
       </section>
     </div>
     {isSignedIn && <section className={styles.plans}>
@@ -93,17 +96,17 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice }: {
   </div>;
 }
 
-function Entry({ destination, redirect, changePlayer }: { destination: string; redirect: string; changePlayer: boolean }) {
+function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boolean; destination: string; redirect: string; changePlayer: boolean }) {
   const [check, setCheck] = useState(changePlayer);
   const [state, setState] = useState<BrowserState>();
   useEffect(() => {
-    if (!check) return;
+    if (!check && !pairing) return;
     const controller = new AbortController();
     api<BrowserState>("status", {}, controller.signal).then(setState).catch(() => {
       if (!controller.signal.aborted) setState({ profile: null });
     });
     return () => controller.abort();
-  }, [check]);
+  }, [check, pairing]);
   if (check && !state) return <p role="status">Checking this browser…</p>;
   const options = state?.switching;
   if (check && state?.profile && options && !options.locked && (options.password || options.pin)) {
@@ -113,6 +116,7 @@ function Entry({ destination, redirect, changePlayer }: { destination: string; r
     </div>;
   }
   return <>
+    {pairing && state && !state.profile && <PairChild destination={destination} />}
     <h2>Parent sign-in</h2>
     <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
       "Sign in or create a free account. Already use BodeeGuard? Use the same parent email."}</p>
@@ -201,6 +205,13 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
     catch (e) { setError(e instanceof Error ? e.message : "Try again in a moment."); }
     finally { setBusy(false); }
   }
+  function commit(input: Record<string, unknown>, message: string) {
+    void perform(async () => {
+      const data = await api<Family>("family", input);
+      setFamily(data);
+      setSaved(message);
+    });
+  }
   function save(event: FormEvent<HTMLFormElement>, child?: Student) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -251,38 +262,47 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
     {saved && <p role="status">{saved}</p>}
     {!family && !error && <p role="status">Loading your family…</p>}
     {family && <>
-      {family.profiles.length > 0 ? <p>Game time resets at midnight in {family.timeZone}. This browser remembers the child you choose for up to seven days.</p> :
+      {family.profiles.length > 0 ? <p>Game time resets at midnight ({family.timeZone}). Limits apply to connected browsers. This browser remembers your choice for up to seven days.</p> :
         <p>Add your first child and choose how much game time they get each day.</p>}
-      {family.profiles.map(child => <div key={child.id} className={styles.child}>
-        <div className={styles.actions}><h3>{child.name}</h3>
-          {child.planned ? <a href="/guard/dashboard/">Edit in Daily Plan</a> :
-            <button className={styles.link} disabled={busy} onClick={() => setEditing(child.id)}>Edit limit</button>}</div>
-        <p>{child.dailyMinutes} min daily · {Math.ceil(child.usedSeconds / 60)} min used today</p>
-        {child.reason && <small>Games · {child.reason}</small>}
-        {editing === child.id ? editor(child) : editing === "use-" + child.id ?
-          <form className={styles.editor} autoComplete="off" onSubmit={e => connect(e, child)}>
-            <fieldset className={styles.activities} disabled={busy}>
-              <legend>What should {child.name} open?</legend>
-              {activities.map(app => <label key={app.key}>
-                <input type="radio" name="activity" value={app.key} checked={selected === app} onChange={() => setChoice(app.key)} />
-                {app.name}
-              </label>)}
-            </fieldset>
-            {family.switching.canSetPin && <label>Switching players
-              <select value={pinMode} onChange={e => setPinMode(e.target.value)}>
-                <option value="keep">{family.switching.pin ? "Keep Family Games PIN" : family.switching.password ? "Use BodeeGuard parent password" : "Parent sign-in"}</option>
-                <option value="set">{family.switching.pin ? "Change four-digit PIN" : "Set a four-digit PIN"}</option>
-                {family.switching.pin && <option value="remove">Remove PIN for this family</option>}
-              </select></label>}
-            {pinMode === "set" && <><small>One PIN for switching children in games and BodeeFit on your family’s connected browsers.</small>
-              {["pin", "repeat"].map((name, i) => <label key={name}>{i ? "Confirm PIN" : "New PIN"}<input type="password" name={name}
-                inputMode="numeric" pattern="[0-9]{4}" required maxLength={4} autoComplete="new-password" /></label>)}</>}
-            <small>This signs you out of BodeeBooks. On a shared device, sign out of Google separately before handing it to your child.</small>
-            <div className={styles.actions}><button disabled={busy}>Sign out and open {selected.name}</button>
-              <button type="button" className={styles.link} disabled={busy} onClick={() => setEditing("")}>Cancel</button></div>
-          </form> : <button disabled={busy} onClick={() => { setEditing("use-" + child.id); setChoice(destination.key); setPinMode("keep"); }}>Choose {child.name} <ArrowRight size={16} /></button>}
-      </div>)}
-      {editing === "add" ? editor() : <button disabled={busy} className={styles.link} onClick={() => setEditing("add")}>+ Add a child</button>}
+      <div className={styles.children}>
+        {family.profiles.map(child => <div key={child.id} className={styles.child}>
+          <div className={styles.actions}><h3>{child.name}</h3>
+            {child.planned ? <a href="/guard/dashboard/">Edit in Daily Plan</a> :
+              <button className={styles.link} disabled={busy} onClick={() => setEditing(child.id)}>Edit limit</button>}</div>
+          <p>{child.dailyMinutes} min daily · {duration(child.usedSeconds)} used today</p>
+          {child.remainingSeconds !== undefined && <div className={styles.balance}><strong>{duration(child.remainingSeconds)} left today</strong><progress aria-label={child.name + " game time left"} value={child.remainingSeconds} max={Math.max(1, child.dailyMinutes * 60, child.usedSeconds + child.remainingSeconds)} /></div>}
+          {child.reason && <small>Games · {child.reason}</small>}
+          <Week child={child} />
+          {editing === child.id ? editor(child) : editing === "use-" + child.id ?
+            <form className={styles.editor} autoComplete="off" onSubmit={e => connect(e, child)}>
+              <fieldset className={styles.activities} disabled={busy}>
+                <legend>What should {child.name} open?</legend>
+                {activities.map(app => <label key={app.key}>
+                  <input type="radio" name="activity" value={app.key} checked={selected === app} onChange={() => setChoice(app.key)} />
+                  {app.name}
+                </label>)}
+              </fieldset>
+              {family.switching.canSetPin && <label>Switching players
+                <select value={pinMode} onChange={e => setPinMode(e.target.value)}>
+                  <option value="keep">{family.switching.pin ? "Keep Family Games PIN" : family.switching.password ? "Use BodeeGuard parent password" : "Parent sign-in"}</option>
+                  <option value="set">{family.switching.pin ? "Change four-digit PIN" : "Set a four-digit PIN"}</option>
+                  {family.switching.pin && <option value="remove">Remove PIN for this family</option>}
+                </select></label>}
+              {pinMode === "set" && <><small>One PIN for switching children in games and BodeeFit on your family’s connected browsers.</small>
+                {["pin", "repeat"].map((name, i) => <label key={name}>{i ? "Confirm PIN" : "New PIN"}<input type="password" name={name}
+                  inputMode="numeric" pattern="[0-9]{4}" required maxLength={4} autoComplete="new-password" /></label>)}</>}
+              <small>This signs you out of BodeeBooks. On a shared device, sign out of Google separately before handing it to your child.</small>
+              <div className={styles.actions}><button disabled={busy}>Sign out and open {selected.name}</button>
+                <button type="button" className={styles.link} disabled={busy} onClick={() => setEditing("")}>Cancel</button></div>
+            </form> : <button disabled={busy} onClick={() => { setEditing("use-" + child.id); setChoice(destination.key); setPinMode("keep"); }}>Choose {child.name} <ArrowRight size={16} /></button>}
+          {family.options && <Devices child={child} pairing={family.options.pairing} commit={commit} busy={busy} />}
+        </div>)}
+      </div>
+      <div className={styles.controls}>
+        {editing === "add" ? editor() : <button disabled={busy} className={styles.link} onClick={() => setEditing("add")}>+ Add a child</button>}
+        {family.options && !editing && <button type="button" className={styles.link} disabled={busy} onClick={() => setRefresh(n=>n+1)}>Refresh profiles</button>}
+      </div>
+      {family.options && <Preferences options={family.options} commit={commit} busy={busy}/>}
       <details><summary>Shared browser settings</summary>
         <p>Disconnect this browser to return Game Hub and BodeeFit to guest mode. Your family profiles and time limits stay saved.</p>
         <button className={styles.link} disabled={busy} onClick={() => perform(async () => {
