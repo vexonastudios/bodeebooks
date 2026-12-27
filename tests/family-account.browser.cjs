@@ -154,6 +154,8 @@ for (const engine of [chromium, webkit]) {
     await page.getByText('2 · 5m 30s').waitFor();
     await page.getByText('Progress by game (1)').click();
     await page.getByText('Best 520 points').waitFor();
+    await page.getByText(/list below starts when you turn on sync/).waitFor();
+    await page.getByText('31s in the last 7 days · 1m 15s total · 2 sessions').waitFor();
     assert.equal(await updates.isChecked(),false);
     const second=await context.newPage();
     second.setDefaultTimeout(7000);
