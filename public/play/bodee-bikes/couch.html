@@ -1,6 +1,7 @@
 <!doctype html><html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bodee Bikes | Split-screen race</title><link rel="stylesheet" href="couch.css"><link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"><link rel="stylesheet" href="workshop.css"></head><body>
+<title>Bodee Bikes | Split-screen race</title><link rel="stylesheet" href="couch.css"><link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"><link rel="stylesheet" href="workshop.css"><link rel="preload" href="models/pier-rider.bin" as="fetch" crossorigin>
+<script type="module" src="menu-start.js" data-entry="couch.js"></script></head><body>
 <main id="game"><div id="stage"></div>
 <div id="live" hidden><header><a href="./">Main menu</a><strong id="courseName"></strong><div class="viewButtons"><button id="aCamera" type="button" aria-label="Rider 1 camera: Switch to Chase">P1 Chase</button><button id="bCamera" type="button" aria-label="Rider 2 camera: Switch to Chase">P2 Chase</button></div><button id="pause" title="Pause and exit options (Esc)" type="button">Pause · Esc</button></header>
 <section id="screens" aria-label="Rider race status">

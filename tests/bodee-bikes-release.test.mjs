@@ -25,7 +25,11 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   const net = join(site, bundle, 'guard-net.js');
   const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(net, current);
-  assert.equal(check({ site }), 104);
+  assert.equal(check({ site }), 105);
+  for (const [page, entry] of [['index', 'ride'], ['race', 'race-view'], ['couch', 'couch']]) {
+    const html = readFileSync(join(site, bundle, page + '.html'), 'utf8');
+    assert.ok(html.includes('src="menu-start.js" data-entry="' + entry + '.js"'));
+  }
   const { maxRiders } = await import(new URL('../' + bundle + '/roster.js', import.meta.url));
   assert.equal(maxRiders, 12);
   assert.match(readFileSync(join(site, 'app/play/family-bikes/page.tsx'), 'utf8'), /2–12 players/);

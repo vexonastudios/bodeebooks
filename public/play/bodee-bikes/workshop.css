@@ -1,4 +1,10 @@
 #familySeats li{grid-template-columns:32px minmax(0,1fr) auto}
+button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit){cursor:progress;position:relative}
+button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
+ content:"Loading…";position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;
+ background:#12383d;color:#caff79;font:800 13px system-ui
+}
+.kitLoadError{position:fixed;inset:auto 12px 12px;z-index:100;padding:12px;border-radius:10px;background:#12383d;color:white;text-align:center}
 #familySeats i{justify-self:center}
 #familySeats .teamPatch canvas{display:block;width:32px;height:20px;border-radius:5px}
  /* One studio for the street, race lobby and split-screen. */
