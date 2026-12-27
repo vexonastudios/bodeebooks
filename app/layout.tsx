@@ -85,15 +85,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const familyEnabled = process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true";
   return (
     <html lang="en" className={`${lora.variable} ${inter.variable}`}>
       <head />
       <body>
         <PublicSiteAnalytics />
         <ClerkProvider>
-          <Navbar />
+          <Navbar familyEnabled={familyEnabled} />
           <main>{children}</main>
-          <Footer />
+          <Footer familyEnabled={familyEnabled} />
         </ClerkProvider>
       </body>
     </html>

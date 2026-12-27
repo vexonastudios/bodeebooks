@@ -11,5 +11,5 @@ export const metadata = {
 export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ from?: string; switch?: string; tutor?: string; practice?: string }> }) {
   if (process.env.BODEE_FAMILY_ACCOUNTS_ENABLED !== "true") notFound();
   const params = await searchParams;
-  return <FamilyAccount math={params.from === "math"} practice={params.practice === "1"} fit={params.from === "fit"} changePlayer={params.switch === "1"} tutor={params.tutor === "1"} />;
+  return <FamilyAccount from={params.from} practice={params.practice === "1"} changePlayer={params.switch === "1"} tutor={params.tutor === "1"} />;
 }

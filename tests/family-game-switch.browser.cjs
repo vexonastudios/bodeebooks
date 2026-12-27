@@ -49,7 +49,7 @@ async function bundle() {
       import {createRoot} from "react-dom/client";
       import FamilyGameProfile from "./app/play/FamilyGameProfile";
       createRoot(document.getElementById("app")).render(
-        <FamilyGameProfile game={location.pathname.split("/")[2]} timedLan />
+        <FamilyGameProfile game={location.pathname.split("/")[2]} publicFamily={location.search.includes("public=1")} timedLan />
       );
     `},
     plugins:[{name:'offline',setup(build) {
@@ -243,6 +243,9 @@ for (const engine of [chromium,webkit]) {
         await lan.click();
         await page.getByLabel('Timed LAN games').waitFor({state:'detached'});
       }
+      await page.goto("https://family.test/play/" + game + "/?profiles=1&public=1");
+      const manage = page.getByRole("link",{name:"Manage children and game limits"});
+      assert.equal(await manage.getAttribute("href"),"/family/?from="+game);
       await page.close();
     }
   });
