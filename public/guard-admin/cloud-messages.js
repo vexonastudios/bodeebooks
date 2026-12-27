@@ -200,15 +200,29 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
     const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     return `${today ? '' : date.toLocaleDateString([], { month: 'short', day: 'numeric', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ' · '}${time}${message.sender === 'parent' ? ' · ' + (message.receivedAt ? 'Received' : 'Saved online') : ''}`;
   }
+  // Messages and history are replaced on receipt or reaction, never mutated.
+  // Retain references here rather than storing the conversation on a DOM node.
+  let rendered = null;
+  function conversationMessages() {
+    const byId = new Map(older.map(message => [message.id, message]));
+    for (const message of page?.messages || []) byId.set(message.id, message);
+    return [...byId.values()];
+  }
+  function updateReactions(id, reactions) {
+    const update = item => item.id === id ? { ...item, reactions } : item;
+    older = older.map(update);
+    if (page) page = { ...page, version: null, messages: page.messages.map(update) };
+    render();
+    return reactions;
+  }
   function render() {
     if (selected === ALL_KIDS || selected === FAMILY || groupId(selected)) { renderFamily(); controls(); return; }
-    const messages = [...older, ...(page?.messages || [])];
-    const unique = [...new Map(messages.map(message => [message.id, message])).values()];
     const thread = el('messages-thread-content');
-    const key = JSON.stringify([unique, mediaActions.fingerprint(selected)]);
-    if (thread.dataset.rendered !== key) {
+    const mediaKey = mediaActions.fingerprint(selected);
+    if (rendered?.child !== selected || rendered?.messages !== page?.messages || rendered?.older !== older || rendered?.mediaKey !== mediaKey) {
+      const unique = conversationMessages();
       const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40;
-      threadRows.update(unique, { fingerprint: message => JSON.stringify([selected, message.sender, message.body, message.attachment, mediaActions.fingerprint(selected)]), refresh: (row, message) => {
+      threadRows.update(unique, { fingerprint: message => JSON.stringify([selected, message.sender, message.body, message.attachment, mediaKey]), refresh: (row, message) => {
         row.querySelector('.cloud-message-meta').textContent = messageMeta(message);
         row.messageReactions.update(message.reactions);
       }, create: message => {
@@ -236,19 +250,16 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
           if (selected !== child || !conversationVisible()) throw new Error('Reopen this conversation before reacting.');
           const result = await request('react-message', { studentId: child, messageId: message.id, emoji });
           if (selected !== child || result.id !== message.id || result.studentId !== child || !result.saved || !Array.isArray(result.reactions)) throw new Error('The reaction could not be confirmed. Reopen this conversation.');
-          older = older.map(item => item.id === message.id ? { ...item, reactions: result.reactions } : item);
-          if (page) page = { ...page, version: null, messages: page.messages.map(item => item.id === message.id ? { ...item, reactions: result.reactions } : item) };
-          render();
-          return result.reactions;
+          return updateReactions(message.id, result.reactions);
         } });
         row.messageReactions = reactions; row.append(reactions.node);
         return { node: row, dispose: () => { reactions.dispose(); attachment?.dispose?.(); unlock?.dispose(); } };
       } });
-      thread.dataset.rendered = key;
+      rendered = { child: selected, messages: page?.messages, older, mediaKey };
       if (atBottom) thread.scrollTop = thread.scrollHeight;
     }
     const uncertain = pending.get(selected);
-    if (uncertain && unique.some(message => message.id === uncertain.id)) {
+    if (uncertain && (page?.messages.some(message => message.id === uncertain.id) || older.some(message => message.id === uncertain.id))) {
       pending.delete(selected); drafts.delete(selected); attachments.delete(selected); localFiles.delete(selected); voices.delete(selected); voice.cancel(); el('messages-reply-input').value = ''; el('messages-attachment').value = '';
     }
     controls();
@@ -262,35 +273,82 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
     if(latest)window.parent.postMessage({type:'bodeeguard-conversation-read',studentId:selected,messageId:latest.id},location.origin);
   }
   el('messages-thread-content').addEventListener('scroll',markVisibleConversation,{passive:true});
-  async function refresh() {
+  function requestPage(child, before) {
+    const options = before ? { before } : { version: page?.version };
+    if (child === FAMILY) return request('list-family-messages', options);
+    const group = groupId(child);
+    if (group) return request('list-group-messages', { groupId: group, ...options });
+    if (!before) {
+      options.receivedIds = page?.messages
+        .filter(message => message.sender === 'child' && !message.receivedAt)
+        .map(message => message.id) || [];
+    }
+    return request('list-messages', { studentId: child, ...options });
+  }
+
+  function prependHistory(result) {
+    const thread = el('messages-thread-content');
+    const anchor = thread.querySelector('.cloud-message');
+    const top = anchor?.getBoundingClientRect().top;
+    older = [...result.messages, ...older];
+    cursor = result.nextBefore;
+    render();
+    // Preserve the reader's position, including browsers with scroll anchoring.
+    if (anchor && thread.contains(anchor)) thread.scrollTop += anchor.getBoundingClientRect().top - top;
+  }
+
+  function showLatest(child, result) {
+    if (!result.notModified) {
+      page = result;
+      if (child !== FAMILY && !groupId(child)) {
+        for (const message of result.messages || []) {
+          if (message.sender === 'child') rememberChildMessage(child, message.sequence);
+        }
+      }
+      renderStudents();
+    } else if (groupId(child) && page && result.group) page.group = result.group;
+    failures = 0; error = ''; reconnect.hidden = true; section.dataset.messageLoad = 'ready';
+    render();
+    note(pending.has(child) ? 'Send status is uncertain. The draft is retained; Retry uses the same message ID.' : 'Messages updated.');
+  }
+
+  function refresh() { return loadConversation(); }
+
+  async function loadConversation(before) {
     if (!conversationVisible()) return;
     if (selected === ALL_KIDS) { render(); return; }
-    if (loading) { refreshQueued = true; return; }
-    clearTimeout(timer); loading = true; controls();
-    const child = selected; const ticket = generation;
+    if (loading) {
+      if (!before) refreshQueued = true;
+      return;
+    }
+    clearTimeout(timer);
+    const child = selected, ticket = generation;
+    loading = true;
+    controls();
     try {
-      const result = child === FAMILY
-        ? await request('list-family-messages', { version: page?.version })
-        : groupId(child) ? await request('list-group-messages', { groupId: groupId(child), version: page?.version })
-        : await request('list-messages', { studentId: child,
-          version: page?.version, receivedIds: page?.messages.filter(message => message.sender === 'child' && !message.receivedAt).map(message => message.id) || [] });
-      if (ticket !== generation || child !== selected || child !== FAMILY && !groupId(child) && result.studentId !== child) return;
-      if (!result.notModified) {
-        page = result;
-        if (child !== FAMILY && !groupId(child)) for (const message of result.messages || []) if (message.sender === 'child') rememberChildMessage(child, message.sequence);
-        renderStudents();
-      } else if (groupId(child) && page && result.group) page.group = result.group;
-      failures = 0; error = ''; reconnect.hidden = true; section.dataset.messageLoad = 'ready'; render();
-      note(pending.has(child) ? 'Send status is uncertain. The draft is retained; Retry uses the same message ID.' : 'Messages updated.');
+      const result = await requestPage(child, before);
+      if (ticket !== generation || child !== selected) return;
+      const group = groupId(child);
+      if (child !== FAMILY && !group && result.studentId !== child) return;
+      if (group && result.group && result.group.id !== group) return;
+      if (before) prependHistory(result);
+      else showLatest(child, result);
     } catch (failure) {
       if (ticket !== generation) return;
+      if (before) { note(failure.message); return; }
       failures++; error = failure.message; section.dataset.messageLoad = 'error';
       recoveryActions(Boolean(failure.sessionRecovery || failure.status === 401));
       note(`${error} ${page ? 'Previously loaded messages are still shown. ' : ''}Your draft stays here while you reconnect.`);
     } finally {
-      loading = false; controls(); publishConversationView();
-      if (conversationVisible() && (refreshQueued || ticket !== generation || !live || failures)) timer = setTimeout(refresh, refreshQueued || ticket !== generation ? 0 : Math.min(15 * 60000, 5 * 60000 * 2 ** Math.min(failures, 2)));
+      loading = false;
+      controls();
+      publishConversationView();
+      const immediate = refreshQueued || ticket !== generation;
       refreshQueued = false;
+      if (conversationVisible() && (immediate || !live || failures)) {
+        const backoff = Math.min(15 * 60000, 5 * 60000 * 2 ** Math.min(failures, 2));
+        timer = setTimeout(refresh, immediate ? 0 : backoff);
+      }
     }
   }
   function choose(child) {
@@ -298,7 +356,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
     showConversation(Boolean(child));
     if (mobile.matches && child) back.focus();
     if (selected === child) { void refresh(); return; }
-    voice.cancel(); threadRows.clear(); familyThreadRows.clear(); delete el('messages-thread-content').dataset.rendered;
+    voice.cancel(); threadRows.clear(); familyThreadRows.clear(); rendered = null;
     if (selected) drafts.set(selected, el('messages-reply-input').value);
     selected = child; generation++; page = null; older = []; cursor = undefined;
     if (child === ALL_KIDS && !chosenInitialized && !pending.has(ALL_KIDS)) { chosenKids = new Set(recipients().map(student => student.id)); chosenInitialized = true; }
@@ -350,13 +408,17 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
       }
     }
     if (batch) progress.append(textNode('span', sending ? 'Sending to everyone…' : 'This message is ready to retry. No partial post was published.'));
-    const messages = [...older, ...(page?.messages || [])];
-    const unique = [...new Map(messages.map(message => [message.id, message])).values()];
+    const unique = conversationMessages();
+    const mediaKeys = new Map();
+    function mediaKey(studentId) {
+      if (!mediaKeys.has(studentId)) mediaKeys.set(studentId, mediaActions.fingerprint(studentId));
+      return mediaKeys.get(studentId);
+    }
     familyEmpty.textContent = family ? 'No family messages yet. Send the first one below.' : 'No group messages yet. Send the first one below.';
     familyEmpty.hidden = unique.length > 0 || newGroup;
     if (familyEmpty.parentElement !== familyRows) familyRows.append(familyEmpty);
     familyThreadRows.update(unique, {
-      fingerprint: message => JSON.stringify([selected, message.sender, message.authorStudentId, message.senderName, message.body, message.attachment, mediaActions.fingerprint(message.authorStudentId)]),
+      fingerprint: message => JSON.stringify([selected, message.sender, message.authorStudentId, message.senderName, message.body, message.attachment, mediaKey(message.authorStudentId)]),
       refresh: (row, message) => row.messageReactions.update(message.reactions),
       create: message => {
         const row = textNode('article', '', `cloud-message ${message.sender === 'parent' ? 'parent' : 'child'}`);
@@ -371,9 +433,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
           if (selected !== conversation || !conversationVisible()) throw new Error('Reopen this conversation before reacting.');
           const result = await request('react-message', { shared: true, groupId: groupId(conversation), messageId: message.id, emoji });
           if (selected !== conversation || result.id !== message.id || !result.saved || !Array.isArray(result.reactions)) throw new Error('The reaction could not be confirmed.');
-          older = older.map(item => item.id === message.id ? { ...item, reactions: result.reactions } : item);
-          if (page) page = { ...page, version: null, messages: page.messages.map(item => item.id === message.id ? { ...item, reactions: result.reactions } : item) };
-          render(); return result.reactions;
+          return updateReactions(message.id, result.reactions);
         } });
         row.messageReactions = reactions; row.append(reactions.node);
         return { node: row, dispose: () => { reactions.dispose(); attachment?.dispose?.(); unlock?.dispose(); } };
@@ -457,17 +517,9 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
       } else if (selected === child) note(`${failure.message} Draft retained. Retry sends the same message without duplicating it; keep this page open until confirmed.`);
     } finally { sending = false; controls(); if (!pending.has(child)) restoreComposerFocus(child, wasComposing); }
   });
-  el('messages-older').addEventListener('click', async () => {
-    const before = cursor === undefined ? page?.nextBefore : cursor; if (!selected || loading || !before) return;
-    clearTimeout(timer);
-    loading = true; controls(); const ticket = generation; const child = selected;
-    try {
-      const result = child === FAMILY ? await request('list-family-messages', { before }) : groupId(child)
-        ? await request('list-group-messages', { groupId: groupId(child), before }) : await request('list-messages', { studentId: child, before });
-      if (ticket !== generation || child !== selected || child !== FAMILY && !groupId(child) && result.studentId !== child) return;
-      older = [...result.messages, ...older]; cursor = result.nextBefore; render();
-    } catch (failure) { if (ticket === generation) note(failure.message); }
-    finally { loading = false; controls(); if (conversationVisible() && (refreshQueued || ticket !== generation || !live)) timer = setTimeout(refresh, refreshQueued || ticket !== generation ? 0 : 5 * 60000); refreshQueued = false; }
+  el('messages-older').addEventListener('click', () => {
+    const before = cursor === undefined ? page?.nextBefore : cursor;
+    if (before) void loadConversation(before);
   });
   function pauseMedia() { if (recordingBusy()) voice.cancel(); el('messages-voice-audio').pause(); threadRows.pause(); familyThreadRows.pause(); }
   document.addEventListener('bodeeguard-parent-activity', () => { publishConversationView(); clearTimeout(timer); if (conversationVisible()) void refresh(); });
@@ -475,7 +527,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
   window.addEventListener('focus', () => { if (error && !loading) void refresh(); });
   window.addEventListener('online', () => { if (error && !loading) void refresh(); });
   window.addEventListener('beforeunload', event => { if ([...pending.keys()].some(key => key === ALL_KIDS || key === FAMILY || groupId(key))) { event.preventDefault(); event.returnValue = ''; } });
-  window.addEventListener('pagehide', () => { window.parent.postMessage({type:'bodeeguard-conversation-view',studentId:null},location.origin); clearTimeout(timer); voice.cancel(); threadRows.clear(); familyThreadRows.clear(); releasePreview(); });
+  window.addEventListener('pagehide', () => { window.parent.postMessage({type:'bodeeguard-conversation-view',studentId:null},location.origin); clearTimeout(timer); voice.cancel(); threadRows.clear(); familyThreadRows.clear(); rendered = null; releasePreview(); });
   return {
     restoreThread(open) {
       if (!active || open === (section.dataset.messageView === 'thread')) return;
