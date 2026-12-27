@@ -180,7 +180,11 @@ test('explicit parent sign-out clears even a hidden conversation before redirect
   doc.body = {style:{}};
   doc.cookie = '__Secure-bb-parent-exit=previous';
   win.cookieStore = new EventTarget();
-  const frame = {src:'workspace',contentDocument:{body:{classList:{contains:()=>true}}}};
+  let updates = 0;
+  const panel = new EventTarget();
+  panel.body = {classList:{contains:()=>true}};
+  panel.addEventListener('cloud-family-time-changed',()=>updates++);
+  const frame = {src:'workspace',contentDocument:panel};
   win.location = {search:'',replace(url) {
     assert.equal(doc.body.style.visibility,'hidden');
     assert.equal(frame.src,'about:blank');
@@ -199,6 +203,9 @@ test('explicit parent sign-out clears even a hidden conversation before redirect
     doc.cookie += '; __Secure-bb-game-update=some-change';
     win.cookieStore.dispatchEvent(new Event('change'));
     assert.equal(frame.src,'workspace');
+    assert.equal(updates,1);
+    win.cookieStore.dispatchEvent(new Event('change'));
+    assert.equal(updates,1);
     doc.cookie = '__Secure-bb-parent-exit=next';
     win.cookieStore.dispatchEvent(new Event('change'));
     win.dispatchEvent(new Event('focus'));

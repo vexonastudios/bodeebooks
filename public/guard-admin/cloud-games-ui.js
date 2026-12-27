@@ -441,8 +441,17 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     if (focusedSquare) [...content.querySelectorAll('.cloud-checkers-square')].find(cell => cell.getAttribute('aria-label')?.startsWith(focusedSquare+' '))?.focus({ preventScroll: true });
     else if (content.contains(focusedElement)) focusedElement.focus({ preventScroll: true });
   }
+  // Only an active parent Games panel can re-read in the background. Keep
+  // open forms intact and coalesce notices that arrive during a room read.
+  let timeChanged = false;
+  if (parent) document.addEventListener('cloud-family-time-changed', () => {
+    if (!active) return;
+    timeChanged = true;
+    void refresh();
+  });
   async function refresh() {
-    if (!active || document.hidden || loading || busy) return;
+    if (!active || (document.hidden && !timeChanged) || loading || busy) return;
+    timeChanged = false;
     clearTimeout(timer); loading = true; refreshAfterUnlock=false; render();
     const ticket = generation, readUnlockVersion=unlockVersion;
     try {
@@ -474,14 +483,15 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
           else note('This child or game is no longer available. Choose a child to review game access.');
         }
       }
-      if(refreshAfterUnlock&&active&&!document.hidden&&!busy){void refresh();return;}
+      if (active && !busy && (timeChanged || (refreshAfterUnlock && !document.hidden))) { void refresh(); return; }
       if (active && !document.hidden && !external.playing && (!tabletop||parent)) timer = setTimeout(refresh, Math.min(parent?1800000:60000,(parent ? 1800000 : 5000)*2**Math.min(failures,4)));
     }
   }
   function setActive(value, target) {
     requestedGame = parent && value && target ? target : null;
+    if (!value) timeChanged = false;
     active = value; onlineUI.setActive(value); clearTimeout(timer); if (active) refresh(); else { generation++; fresh = false; square = null; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); } }
-  function clear() { requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;clearTimeRequest(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
+  function clear() { timeChanged = false; requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;clearTimeRequest(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); fresh = false; if (!document.hidden && active) refresh(); else render(); });
   window.addEventListener('pagehide', () => { active = false; clear(); clearTimeout(timer); });
   return { setActive, clear, refresh, reportError, setMessageState, setExternalState, setLanState:value=>tabletopUI?.setState(value), isEditing: () => settingsOpen };

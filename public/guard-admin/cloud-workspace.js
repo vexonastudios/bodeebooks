@@ -35,7 +35,7 @@ import { setupUpdateProgress } from './cloud-update-progress.js?v=games1';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
-import { setupCloudGames } from './cloud-games-ui.js?v=20261226-game-terms';
+import { setupCloudGames } from './cloud-games-ui.js?v=20261227-family-clock';
 import { setupCloudLearningVideos } from './cloud-learning-videos-ui.js';
 import { setupCloudAssistant } from './cloud-assistant.js?v=20261226-ask2';
 import { setupCloudDailyQuestions } from './cloud-daily-questions.js?v=20261214-reports1';

@@ -1,5 +1,5 @@
 "use client";
-import { onParentExit } from "../../../shared/family-events.js";
+import { onGameTimeChange, onParentExit } from "../../../shared/family-events.js";
 import { useAuth } from "@clerk/nextjs";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
@@ -49,6 +49,9 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
       window.location.replace(login);
     }
     const stop = onParentExit(leave);
+    const stopClock = onGameTimeChange(() => {
+      if (!disposed) frame.current?.contentDocument?.dispatchEvent(new Event("cloud-family-time-changed"));
+    });
     async function renew(force = false) {
       if (disposed || document.hidden || pending || (opened && !force && Date.now() - lastAttempt < 10000)) return;
       pending = true; lastAttempt = Date.now();
@@ -85,7 +88,7 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
     window.addEventListener('online', visible);
     document.addEventListener('visibilitychange', visible);
     void renew();
-    return () => { disposed = true; stop(); window.removeEventListener('message', message); window.removeEventListener('online', visible); document.removeEventListener('visibilitychange', visible); };
+    return () => { disposed = true; stop(); stopClock(); window.removeEventListener('message', message); window.removeEventListener('online', visible); document.removeEventListener('visibilitychange', visible); };
   }, [getToken, isLoaded, isSignedIn, query]);
   useEffect(() => {
     if (ready && frame.current) return fitParentViewport(frame.current);
