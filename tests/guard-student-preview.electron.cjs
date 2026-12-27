@@ -36,7 +36,14 @@ const watchdog=setTimeout(()=>{console.error('preview timed out',errors);app.exi
  assert.equal(await child("(()=>{try{return parent.document.title}catch{return 'isolated'}})()"),'isolated');
  assert.equal(await child("fetch('/bridge',{method:'POST'}).then(()=>false,()=>true)"),true,'CSP prevents network writes');
  assert.equal(await child("(()=>{try{localStorage.setItem('x','y');return false}catch{return true}})()"),true,'No persistent student storage');
+ for(const theme of ['cloud-nine','mint-meadow','turbo-track']){
+  await child("document.getElementById('dash-avatar').click()");
+  await child(`document.querySelector('.theme-choice[data-theme="${theme}"]').click()`);
+  await wait(()=>child(`!document.getElementById('student-settings-modal') && document.body.classList.contains('theme-${theme}')`),'local preview of '+theme);
+ }
+ assert.equal(calls.length,1,'Theme previews never change a child account');
  await child("setTimeout(()=>document.querySelector('.subject-card').click(),0);true");await ready('spelling');
+ assert.ok(await child("document.body.classList.contains('theme-turbo-track')"),'Preview theme follows the student into Spelling');
  assert.match(await child("document.body.textContent"),/My assigned words/);
  await child("document.querySelector('[data-mode=practice]').click()");await wait(()=>child("!document.getElementById('session-card').classList.contains('hidden')"),'practice');
  await child("document.getElementById('answer').value='wrong';document.getElementById('submit').click()");await wait(()=>child("!document.getElementById('spelling-next-word').hidden"),'wrong answer');

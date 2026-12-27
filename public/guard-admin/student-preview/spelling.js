@@ -443,7 +443,10 @@ exports.STUDENT_THEME_IDS = new Set([
     'purple',
     'aurora',
     'crimson',
-    'sunset-gold'
+    'sunset-gold',
+    'cloud-nine',
+    'mint-meadow',
+    'turbo-track'
 ]);
 function normalizeStudentTheme(theme) {
     return exports.STUDENT_THEME_IDS.has(theme) ? theme : 'default';

@@ -1,5 +1,5 @@
 (function loadStudentTheme() {
-  const allowedThemes = new Set(['default', 'pink', 'teal', 'dark-green', 'orange', 'purple', 'aurora', 'crimson', 'sunset-gold']);
+  const allowedThemes = new Set(['default', 'pink', 'teal', 'dark-green', 'orange', 'purple', 'aurora', 'crimson', 'sunset-gold', 'cloud-nine', 'mint-meadow', 'turbo-track']);
   const value = new URLSearchParams(window.location.search).get('theme') || new URLSearchParams(window.location.hash.slice(1)).get('theme') || 'theme-default';
   const requestedTheme = value.startsWith('theme-') ? value.slice(6) : value;
   const theme = allowedThemes.has(requestedTheme) ? requestedTheme : 'default';

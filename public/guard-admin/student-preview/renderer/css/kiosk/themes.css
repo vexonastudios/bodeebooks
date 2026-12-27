@@ -301,6 +301,105 @@
   --theme-info-text: #7c3aed;
 }
 
+:root.theme-cloud-nine {
+  --theme-link: #14529b;
+  color-scheme: light;
+  --theme-bg: #e9f6ff;
+  --theme-bg-secondary: #f4faff;
+  --theme-surface: rgba(255,255,255,.94);
+  --theme-surface-strong: #ffffff;
+  --theme-surface-hover: #def0ff;
+  --theme-border: #b4d5f2;
+  --theme-border-strong: #699bd0;
+  --theme-text: #112e55;
+  --theme-text-secondary: #344f70;
+  --theme-text-muted: #3a5674;
+  --theme-primary: #125ec0;
+  --theme-secondary: #137b9a;
+  --theme-tertiary: #7656ca;
+  --theme-page: radial-gradient(ellipse at 86% 4%, #fff3cf, transparent 24%), linear-gradient(160deg, #c0e6ff, #e2f4ff 52%, #ecebff);
+  --theme-pattern: radial-gradient(circle at 50% 50%, #ffffff9e 24px, transparent 25px), radial-gradient(circle at 41% 54%, #ffffff9e 17px, transparent 18px), radial-gradient(circle at 59% 54%, #ffffff9e 16px, transparent 17px);
+  --theme-pattern-size: 320px 185px;
+  --theme-card-radius: 26px;
+  --theme-control-radius: 18px;
+  --theme-card-shadow: 0 4px 0 #afcfeb, 0 12px 28px #3476b21a;
+  --theme-card-backdrop: none;
+  --theme-header: #f6fbff;
+  --theme-control-bg: #e4f2ff;
+  --theme-progress-track: #d4eaff;
+  --theme-on-primary: #ffffff;
+  --theme-success-text: #096448;
+  --theme-danger-text: #a52245;
+  --theme-warning-text: #804207;
+  --theme-info-text: #54369e;
+}
+
+:root.theme-mint-meadow {
+  --theme-link: #11634b;
+  color-scheme: light;
+  --theme-bg: #f1faed;
+  --theme-bg-secondary: #e2f4e5;
+  --theme-surface: rgba(255,255,246,.95);
+  --theme-surface-strong: #fffff7;
+  --theme-surface-hover: #e5f5e1;
+  --theme-border: #b1d4be;
+  --theme-border-strong: #609a7e;
+  --theme-text: #123c34;
+  --theme-text-secondary: #33594c;
+  --theme-text-muted: #3a5b50;
+  --theme-primary: #09674f;
+  --theme-secondary: #aa385e;
+  --theme-tertiary: #926216;
+  --theme-page: radial-gradient(ellipse at 95% 90%, #fff2bd, transparent 46%), linear-gradient(125deg, #c1eddb, #f4fae7 65%);
+  --theme-pattern: radial-gradient(ellipse 7px 10px at 50% 43%, #449e7230 92%, transparent), radial-gradient(ellipse 7px 10px at 50% 57%, #449e7230 92%, transparent), radial-gradient(ellipse 10px 7px at 43% 50%, #449e7230 92%, transparent), radial-gradient(ellipse 10px 7px at 57% 50%, #449e7230 92%, transparent);
+  --theme-pattern-size: 116px 116px;
+  --theme-card-radius: 20px;
+  --theme-control-radius: 10px;
+  --theme-card-shadow: 0 5px 16px #12543c18, inset 0 2px 0 #fff;
+  --theme-card-backdrop: none;
+  --theme-header: #f6fff4;
+  --theme-control-bg: #e1f3e7;
+  --theme-progress-track: #d1e9d7;
+  --theme-on-primary: #ffffff;
+  --theme-success-text: #12603b;
+  --theme-danger-text: #a52f49;
+  --theme-warning-text: #824400;
+  --theme-info-text: #70408f;
+}
+
+:root.theme-turbo-track {
+  --theme-link: #edfc75;
+  color-scheme: dark;
+  --theme-bg: #101114;
+  --theme-bg-secondary: #191b20;
+  --theme-surface: rgba(32,34,41,.97);
+  --theme-surface-strong: #202229;
+  --theme-surface-hover: #32353c;
+  --theme-border: #494d57;
+  --theme-border-strong: #838a97;
+  --theme-text: #ffffff;
+  --theme-text-secondary: #d0d5e1;
+  --theme-text-muted: #bec6d8;
+  --theme-primary: #e2fc38;
+  --theme-secondary: #62e5ff;
+  --theme-tertiary: #ff8850;
+  --theme-page: linear-gradient(115deg, transparent 70%, #e2fc381a 70% 72%, transparent 72% 73%, #e2fc380d 73% 78%, transparent 78%), linear-gradient(145deg, #0b0c0e, #21242c);
+  --theme-pattern: conic-gradient(#ffffff09 25%, transparent 25% 50%, #ffffff09 50% 75%, transparent 75%);
+  --theme-pattern-size: 36px 36px;
+  --theme-card-radius: 10px;
+  --theme-control-radius: 7px;
+  --theme-card-shadow: 0 4px 0 #08090a, 0 8px 20px #0005;
+  --theme-card-backdrop: none;
+  --theme-header: #15171c;
+  --theme-control-bg: #2a2d33;
+  --theme-progress-track: #404550;
+  --theme-on-primary: #171b06;
+  --theme-success-text: #90fcab;
+  --theme-danger-text: #ffaaa2;
+  --theme-warning-text: #ffda75;
+  --theme-info-text: #9edcfe;
+}
+
 /* Map each full theme to the variable dialects used by older student apps. */
 :root[class*="theme-"] {
   --bg-primary: var(--theme-bg);
@@ -532,6 +631,39 @@
   background: linear-gradient(125deg, rgba(255,255,255,.07), transparent 28%, transparent 70%, rgba(168,85,247,.08));
 }
 
+/* Give the home header a hint of each desk's pattern. Text and the
+   school toolbar keep a solid, high-contrast surface. */
+:root.theme-cloud-nine .dashboard-header {
+  background:
+    radial-gradient(circle at 37% 100%, #fff 0 46px, transparent 47px),
+    radial-gradient(circle at 33% 110%, #fff 0 38px, transparent 39px),
+    radial-gradient(circle at 41% 108%, #fff 0 33px, transparent 34px),
+    radial-gradient(circle at 40% 49%, #ffe198 0 30px, transparent 31px),
+    linear-gradient(110deg, #f5fbff, #ccecff 42%, #f6fbff 67%);
+}
+:root.theme-mint-meadow .dashboard-header {
+  background:
+    linear-gradient(110deg, #f6fff4 25%, transparent 34% 42%, #fff9dd 54%, #f6fff4),
+    var(--theme-pattern), #d5f3dc;
+  background-size: cover, var(--theme-pattern-size);
+}
+:root.theme-turbo-track .dashboard-header {
+  background: linear-gradient(115deg, #15171c 28%, transparent 28% 40%, #15171c 40%),
+    conic-gradient(#343844 25%, #15171c 25% 50%, #343844 50% 75%, #15171c 75%) center / 30px 30px;
+}
+:root[class*="theme-"] .dashboard-header .completion-ring-bg {
+  stroke: var(--theme-progress-track);
+}
+:root[class*="theme-"] .dashboard-header .completion-ring-fill {
+  stroke: var(--theme-primary);
+}
+:root.theme-mint-meadow .subject-card {
+  border-radius: 24px 10px;
+}
+:root.theme-turbo-track .dashboard-header {
+  border-bottom: 3px solid var(--theme-primary);
+}
+
 /* Theme picker */
 .theme-picker-card {
   background: var(--theme-surface-strong) !important;
@@ -540,15 +672,26 @@
   box-shadow: var(--shadow-float), 0 0 60px color-mix(in srgb, var(--theme-primary) 16%, transparent) !important;
 }
 
+.theme-picker-card #theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(184px, 100%), 1fr));
+  grid-auto-rows: max-content;
+  gap: 16px;
+  padding: 7px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .theme-choice {
-  min-height: 142px;
+  min-height: max-content;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-align: left;
   overflow: hidden;
   position: relative;
 }
 
-.theme-choice:hover {
-  transform: translateY(-4px);
+.theme-choice:is(:hover,:focus-visible) {
+  border-color: var(--theme-primary) !important;
   box-shadow: 0 14px 28px rgba(0,0,0,.2);
 }
 
@@ -556,9 +699,9 @@
   box-shadow: 0 0 0 2px var(--theme-surface-strong), 0 0 0 5px var(--choice-color);
 }
 
-@media (max-width: 640px) {
+@media (min-width: 390px) and (max-width: 640px) {
   .theme-picker-card #theme-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
