@@ -115,6 +115,7 @@ function Entry({ destination, changePlayer }: { destination: string; changePlaye
     <h2>Parent sign-in</h2>
     <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
       "Sign in or create a free account. Already use BodeeGuard? Use the same parent email."}</p>
+    <p><a href="/privacy/">How we use your sign-in and family data</a></p>
     <div className={styles.auth}>
       <SignIn routing="hash" withSignUp forceRedirectUrl={redirect} signUpForceRedirectUrl={redirect} />
     </div>

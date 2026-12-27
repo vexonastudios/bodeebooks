@@ -13,6 +13,7 @@ type Props = {
   appearance: ComponentProps<typeof SignIn>["appearance"];
 } | {
   gamePath: `/play/${"family-paintball" | "tank-battle" | "family-bikes"}/?profiles=1`;
+  publicFamily?: boolean;
   currentPlayer?: string;
   onBack: () => void;
 };
@@ -45,7 +46,7 @@ export default function GuardParentSignIn(props: Props) {
   // The browser game only mounts after the pairing check. Leave any existing
   // Clerk hash route (recovery, redirects or follow-up checks) with Clerk.
   const [step, setStep] = useState<"password" | "email" | "verify" | "continue">(
-    () => game && (typeof window === "undefined" || !window.location.hash) ? "email" : "password"
+    () => game && !props.publicFamily && (typeof window === "undefined" || !window.location.hash) ? "email" : "password"
   );
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -64,7 +65,8 @@ export default function GuardParentSignIn(props: Props) {
   // Let Clerk own password recovery, callbacks, MFA and session tasks.
   const initialValues = email ? { emailAddress: email } : undefined;
   const passwordForm = game ? (
-    <SignIn routing="hash" forceRedirectUrl={props.gamePath} initialValues={initialValues}
+    <SignIn routing="hash" withSignUp={props.publicFamily} signUpForceRedirectUrl={props.publicFamily ? props.gamePath : undefined}
+      forceRedirectUrl={props.gamePath} initialValues={initialValues}
       appearance={{ elements: { rootBox: styles.clerkRoot, cardBox: styles.clerkCardBox, card: styles.clerkCard } }} />
   ) : (
     <SignIn
@@ -155,7 +157,7 @@ export default function GuardParentSignIn(props: Props) {
       {step === "continue" && <p role="status">One more security check is needed. Continue below.</p>}
       {showMethods && <div className={styles.signInMethods} role="group" aria-label="Sign-in method">
         <button type="button" aria-pressed={step === "password"} disabled={busy}
-          onClick={() => choose("password")}><KeyRound size={17} /> Password</button>
+          onClick={() => choose("password")}><KeyRound size={17} /> {game && props.publicFamily ? "Sign in" : "Password"}</button>
         <button type="button" aria-pressed={step !== "password"} disabled={busy}
           onClick={() => { if (step === "password") choose("email"); }}><Mail size={17} /> Email code</button>
       </div>}

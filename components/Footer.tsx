@@ -20,6 +20,7 @@ export default function Footer() {
           </div>
           <div className={styles.linkGroup}>
             <h4 className={styles.linkHeading}>More from BodeeBooks</h4>
+            <Link href="/privacy/" className={styles.link}>Family account privacy</Link>
             <Link href="/feedback" className={styles.link}><MessageSquarePlus size={13} />Feedback</Link>
             <a href="https://www.youtube.com/@bodeebooks" target="_blank" rel="noopener noreferrer" className={styles.link}><ExternalLink size={13} />YouTube Channel</a>
             <Link href="/tools/grep-indesign" className={styles.link}><Wrench size={13} />GREP &amp; InDesign</Link>
