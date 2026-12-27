@@ -19,10 +19,12 @@ async function bundle() {
     stdin:{ resolveDir:process.cwd(),loader:'tsx',contents:`
       import {createRoot} from "react-dom/client";
       import Navbar from "./components/Navbar";
+      import FamilyWelcome from "./app/FamilyWelcome";
       import FamilyAccount from "./app/family/FamilyAccount";
       const q = new URLSearchParams(location.search);
       createRoot(document.getElementById("app")).render(
-        location.pathname === "/" ? <Navbar familyEnabled={!q.has("disabled")} /> :
+        location.pathname === "/" ? <><Navbar familyEnabled={!q.has("disabled")} />
+          {!q.has("disabled") && <FamilyWelcome><p>Guest sign-up</p></FamilyWelcome>}</> :
         <FamilyAccount pairing={true} from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />
       );
     ` },
@@ -44,11 +46,11 @@ async function bundle() {
     css + '</style><main id="app"></main><script src="/fixture.js"></script>'};
 }
 const fixture = bundle();
-for (const engine of [chromium, webkit]) {
+for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium, webkit]) {
   test(engine.name() + ' parent setup, timed play and switching BodeeFit siblings', async t => {
     for (const dir of sources.values()) assert.ok(dir && fs.existsSync(path.join(dir,'index.html')), 'Provide the two static source paths');
     const {js,html} = await fixture;
-    const browser = await engine.launch();
+    const browser = await engine.launch(process.env.FAMILY_CHROME === '1' ? {channel:'chrome'} : {});
     t.after(()=>browser.close());
     const context = await browser.newContext({serviceWorkers:'block',viewport:{width:320,height:740}});
     const page = await context.newPage();
@@ -106,7 +108,10 @@ for (const engine of [chromium, webkit]) {
         }
         if (body.action==='finish') return send({finished:true});
         if (body.action==='family') {
-          if (body.operation==='add') profiles.push({id:profiles.length?'b':'a',name:body.name,dailyMinutes:body.dailyMinutes,usedSeconds:0,revision:1});
+          if (body.operation==='add') {
+            profiles.push({id:profiles.length?'b':'a',name:body.name,dailyMinutes:body.dailyMinutes,usedSeconds:0,revision:1});
+            if(body.sync) {assert.equal(body.syncRevision,0);options.sync=true;options.revision++;}
+          }
           if (body.operation==='minutes') profiles.find(c=>c.id===body.studentId).dailyMinutes=body.dailyMinutes;
           if (body.operation==='updates') {
             assert.equal(body.notice,options.notice);
@@ -149,7 +154,18 @@ for (const engine of [chromium, webkit]) {
     await page.locator('#familyLink').click();
     await click('Fixture Google');
     await page.getByText('Subscribe for $12.34/month').waitFor();
-    await add('Alex');
+    await page.getByText(/Step 1 of 2/).waitFor();
+    const sync=page.getByRole('checkbox',{name:/Save progress across devices/});
+    assert.equal(await sync.isChecked(),false);
+    await sync.check();
+    await page.locator('input[name=name]').fill('Alex');
+    await page.locator('input[name=minutes]').fill('12');
+    await click('Add child');
+    await page.getByText(/Step 2 of 2/).waitFor();
+    assert.equal(profiles[0].dailyMinutes,12);
+    assert.equal(options.sync,true);
+    await page.locator('[name=pin]').waitFor();
+    await click('Cancel');
     const updates = page.getByRole('checkbox',{name:/Send updates/});
     assert.equal(await updates.isChecked(),false);
     await updates.click();
@@ -157,7 +173,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await updates.isChecked(),true);
     await updates.click();
     await page.getByText('Unsubscribed from parent updates.').waitFor();
-    await click('Enable family sync');
+    await page.getByText('Sync is on for all children.').waitFor();
     await page.getByText('2 · 5m 30s').waitFor();
     await page.getByText('Progress by game (1)').click();
     await page.getByText('Best 520 points').waitFor();
@@ -243,8 +259,21 @@ for (const engine of [chromium, webkit]) {
     await click('Open Math Tutor');
     await page.getByText('Math Tutor opened').waitFor();
     freeOnly = true;
+    await context.addCookies([{name:'__Host-bodee-private', value:'1',url:books+'/',secure:true}]);
+    await page.goto(books+'/');
+    await page.getByText('Welcome back, Sam!').waitFor();
+    await page.getByText('5 minutes of game time left today.').waitFor();
+    await page.reload();
+    await page.getByText('Welcome back, Sam!').waitFor();
+    assert.equal(await page.getByText('Guest sign-up').count(),0);
+    assert.equal(await page.getByRole('link',{name:'My fitness'}).getAttribute('href'),fit+'/');
+    assert.equal(await page.getByRole('link',{name:'Continue playing'}).getAttribute('href'),hub+'/');
+    assert.equal(await page.getByRole('link',{name:'My audiobooks'}).getAttribute('href'),'/books/');
+    await page.getByRole('link',{name:'Switch player'}).click();
+    await page.locator('#switch-secret').waitFor();
+    assert.equal(await page.getByText('Play as Sam').count(),0);
     await page.goto(books+'/?disabled');
-    await page.getByRole('navigation').waitFor();
+    await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
     const account = page.getByRole('link',{name:'Family account'});
     assert.equal(await account.count(),0);
     await page.goto(books+'/');

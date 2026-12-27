@@ -85,7 +85,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
       return Response.json({ token: "a".repeat(64), profiles: [{ id, name: "Sam", usage: 200 }], credential });
     }
     if (body.action === "switch-player") return Response.json({ credential: "rotated", expiresIn: 321 });
-    return Response.json(body.action === "status" ? { orchardOutfit:true, playerKey: "a".repeat(32), switching: { pin: true }, profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
+    return Response.json(body.action === "status" ? { remembered:true, orchardOutfit:true, playerKey: "a".repeat(32), switching: { pin: true }, profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
       body.action === "lan-prepare" ? { invitation: id + "." + "b".repeat(64) } :
       body.action === "finish" ? { finished: true } : { id, availableSeconds: 59, remainingSeconds: 45 });
   });
@@ -262,4 +262,24 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.equal(confirmed.cookies.get("__Host-bodee-game-profile").value,credential);
   assert.equal(confirmed.cookies.get("__Host-bodee-private").value,"1");
   assert.equal(confirmed.cookies.get(cookie.name).maxAge,0);
+  for (const [action,origin] of [["status",site],["reader",site],["player",hub],["player",fit]]) {
+    const refreshed=await post({action},origin,true);
+    const renewed=refreshed.cookies.get("__Host-bodee-game-profile");
+    assert.ok(renewed.secure && renewed.httpOnly && renewed.maxAge===34560000);
+    assert.equal(renewed.value,credential);
+    assert.doesNotMatch(JSON.stringify(await refreshed.json()),/credential|remembered/);
+  }
+  const marked=(cookie,action="player")=>POST(new NextRequest(url,{method:"POST",body:JSON.stringify({action}),
+    headers:{"Content-Type":"application/json",Origin:hub,Cookie:cookie}}));
+  assert.equal((await marked(cookieHeader+"; __Host-bodee-refreshed=1")).headers.has("set-cookie"),false);
+  assert.equal((await marked("__Host-bodee-private=1")).status,401);
+  assert.deepEqual(await (await marked("__Host-bodee-released=1")).json(),{player:null,disconnected:true});
+  assert.equal((await post({action:"forget"},site,true)).status,401);
+  parentSignedIn=true;
+  await post({...create,sync:true,syncRevision:0,updates:true});
+  assert.deepEqual(parentCalls.at(-1)[1],{operation:"add",name:"Alex",dailyMinutes:30,sync:true,syncRevision:0});
+  const release=await post({action:"forget",previous:"bad"},site,true);
+  assert.deepEqual(parentCalls.at(-1)[1],{operation:"disconnect-browser",previous:credential});
+  assert.equal(release.cookies.get("__Host-bodee-game-profile").maxAge,0);
+  assert.equal(release.cookies.get("__Host-bodee-released").value,"1");
 });

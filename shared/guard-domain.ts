@@ -1,6 +1,7 @@
 // One application and identity store, with a separate address for parent work.
 export const GUARD_ORIGIN = "https://guard.bodeebooks.com";
 export const BOOKS_ORIGIN = "https://www.bodeebooks.com";
+export const isBikesEntry = (path: string) => /^\/play\/bodee-bikes(?:\/(?:index|race|couch)\.html|\/?)$/.test(path);
 export const isGuardHost = (host: string | null) => host?.toLowerCase() === "guard.bodeebooks.com";
 const appRoute = /^\/(?:account|activate|dashboard|admin|support|report|install|sign-in|sign-up)(?:\/|$)|^\/download\/windows(?:\/|$)/;
 const pageRoute = /^\/(?:account|activate|dashboard|admin|support|report|install)\/?$|^\/(?:sign-in|sign-up)(?:\/|$)|^\/download\/windows\/?$/;

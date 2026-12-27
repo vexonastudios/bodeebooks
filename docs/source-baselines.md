@@ -4,6 +4,22 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Remembered family browsers · December 27, 2026 UTC
+
+| Service | Released source | Verified live deployment | Previous deployment |
+| --- | --- | --- | --- |
+| BodeeGuard API | [7bd52fd4](https://github.com/vexonastudios/bodee-guard/commit/7bd52fd497003c40df474ab0a98f80d86abf2539) | `dpl_CL8nd2o2yRcCEAA3J6eSg9VtzpZZ` | `dpl_2UkEc7ZPjhyx6crdaSMLD5DEReqP` |
+| BodeeBooks and Guard | [ec6c9d26](https://github.com/vexonastudios/bodeebooks/commit/ec6c9d26c3bdfe51401136357e2c1bf9b3296943) | `dpl_m2UUNmFqvh2w2ioz8YikULuBb5GG` | `dpl_HAobTNNZ88XRawVhoyYYiJVKNUpu` |
+| Game Hub | [423905a0](https://github.com/vexonastudios/typingflyinggame/commit/423905a0c16ae072672f516cb01d405dd29b5702) | `dpl_F8sHk4yjLsGsSCPJwKKASQ2z2zAy` | `dpl_2QMku2mfPezRGcLdsFRZ2mfbsuGV` |
+| BodeeFit (unchanged) | [d0ae54ce](https://github.com/vexonastudios/homepe/commit/d0ae54ce7ea3a728cc0a599b1ad89b4660ec2936) | `dpl_CYTLTBZYZ1ss2nKebN8Aty6u693B` | Unchanged |
+
+The three changed services use tag `family-remember-20261227`. Each started from its live source. The Hub’s promoted candidate `dpl_C7SVPuqza8hyQ6Yh61ynPJuxiQCW` was followed by a Git deployment of the same commit. Keep the website’s existing Bikes release and the API’s separate Windows development changes when working from these receipts. No billing, email delivery or installer was enabled.
+
+- Production Chrome recognized a previously paired child. The homepage, Game Hub and BodeeGuard all showed the same exhausted daily allowance. The Hub stopped play and still displayed the saved score. PE and audiobooks remained accessible. The test parent signed in with Google, disconnected this browser, verified guest mode in Games and PE, then reconnected the same child. The daily usage and score survived.
+- An isolated Chrome run used the website gateway, the API and a temporary PostgreSQL database with fixture identity. It covered first-child setup, PIN selection, opt-in progress, a browser restart and a 45-day server clock advance. A second parent session revoked the link. A direct game then required reconnection. The isolated sibling and time-limit tests also passed.
+
+See [Family Games browser profiles](family-game-profiles.md) for the two-step setup, approval options, browser limits and disconnect behavior. The earlier releases below remain as history.
+
 ## Family progress · December 27, 2026 UTC
 
 | Service | Tested source | Verified deployment | Before family progress |
