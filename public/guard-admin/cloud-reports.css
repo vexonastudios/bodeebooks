@@ -213,6 +213,9 @@ details[open] > .report-answer::after { transform: rotate(225deg); }
   min-width: 0; overflow-wrap: anywhere;
 }
 .pc-identity strong { color: #f1f1ff; font-size: 16px; }
+.pc-games > summary { color: #96d8ff; cursor: pointer; padding: 7px 0; font-weight: 600; }
+.pc-games > summary[data-warning] { color: #ffcd82; }
+.pc-games > div { border-left: 2px solid #46536e; padding: 4px 10px; }
 .pc-update-time { font-size: 13px; color: #b0b5d2; }
 .report-device .pc-update-state { grid-column: 1 / -1; }
 .pc-update-state[data-tone="attention"] .pc-update-label, .pc-updates[data-tone="attention"] .pc-updates-count { color: #ff9fa8; }

@@ -110,6 +110,37 @@ export function updateAction(event, connected, behind) {
   return null;
 }
 
+const gameNames = {
+  'tank-battle':'Tank Battle', 'marshland-hunt':'Critter County Hunting', 'mountain-rush':'Mountain Rush',
+  'rally-rascals':'Rally Rascals', 'family-paintball-showdown':'Family Paintball',
+  'conquering-canaan':'Conquering of Canaan', 'berean-rpg':'The Lesson Village'
+};
+const gameStates = {
+  installed:'Installed', downloading:'Downloading', ready:'Downloaded, waiting to install',
+  installing:'Installing', approval:'Review terms in Family Game Room', retry:'Update issue. Check for updates in Family Game Room.'
+};
+
+export function gameSummary(items) {
+  if (!Array.isArray(items) || items.length > 7) return null;
+  const rows = [];
+  const seen = new Set();
+  let issues = 0, pending = 0;
+  for (const item of items) {
+    if (!Array.isArray(item) || item.length !== 3) return null;
+    const [key, installed, phase] = item;
+    if (typeof key !== 'string' || typeof phase !== 'string' || !Object.hasOwn(gameNames, key) ||
+        !Object.hasOwn(gameStates, phase) || seen.has(key) || (installed !== '' && !version(installed))) return null;
+    seen.add(key);
+    if (phase === 'approval' || phase === 'retry') issues++;
+    else if (phase !== 'installed') pending++;
+    rows.push([gameNames[key], installed, gameStates[phase]].filter(Boolean).join(' · '));
+  }
+  const label = [rows.length + (rows.length === 1 ? ' game' : ' games'),
+    issues && (issues === 1 ? '1 needs attention' : issues + ' need attention'),
+    pending && (pending === 1 ? '1 update in progress' : pending + ' updates in progress')].filter(Boolean).join(' · ');
+  return {label, rows, issues};
+}
+
 export function setupUpdateProgress({ getSnapshot, connectionState, now, refreshReports, sendCommand }) {
   const grid = document.getElementById('overview-grid');
   const details = element('details', 'pc-updates');
@@ -121,7 +152,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
   details.append(summary, list); details.hidden = true;
   grid.before(details);
   const events = new Map(), releases = new Map(), requested = new Map();
-  const commands = new Map();
+  const commands = new Map(), games = new Map(), expanded = new Set();
   async function send(device, event, action) {
     if (events.get(device.id) !== event || event.ended || commands.get(device.id)?.pending) return;
     if (action === 'reopen') {
@@ -248,7 +279,15 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
       working === 1 ? single : working ? working + ' updates to review' :
       pending ? pending + (pending === 1 ? ' update available' : ' updates available') :
       total('ok') === rows.length ? 'All up to date' : rows.length + (rows.length === 1 ? ' computer' : ' computers');
-    details.dataset.tone = rows[0].status.tone;
+    const gameIssues = rows.reduce((total, {d}) => {
+      const game = games.get(d.id);
+      return total + (game?.studentId === d.student_id && connectionState(d, now()) === 'Connected' ? game.issues : 0);
+    }, 0);
+    if (gameIssues) {
+      count.textContent = (total('ok') === rows.length ? '' : count.textContent + ' · ') +
+        gameIssues + (gameIssues === 1 ? ' game needs attention' : ' games need attention');
+    }
+    details.dataset.tone = gameIssues ? 'attention' : rows[0].status.tone;
     const body = document.createDocumentFragment();
     let next = Infinity;
     for (const {d, status} of rows) {
@@ -268,6 +307,18 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
         } else commands.delete(d.id);
       }
       if (commands.has(d.id)) next = Math.min(next, cmd.until);
+      const game = games.get(d.id);
+      if (game?.studentId === d.student_id && connection === 'Connected' && game.rows.length) {
+        const panel = element('details','pc-games');
+        const title = element('summary','',game.label);
+        panel.open = expanded.has(d.id);
+        panel.addEventListener('toggle', () => {
+          if (panel.isConnected) panel.open ? expanded.add(d.id) : expanded.delete(d.id);
+        });
+        if (game.issues) title.dataset.warning = 'true';
+        panel.append(title, ...game.rows.map(line => element('div','',line)));
+        identity.append(panel);
+      }
       row.append(identity, feedback(status, d)); body.append(row);
       const event = events.get(d.id);
       const expires = d.connection ? Date.parse(d.connection.checkedAt) + 75000 : Date.parse(d.last_seen_at) + 90000;
@@ -280,6 +331,12 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
   function sync() {
     const data = getSnapshot();
     if (!data) return;
+    for (const [id, game] of games) {
+      if (!data.devices.some(d => d.id === id && d.student_id === game.studentId)) {
+        games.delete(id);
+        expanded.delete(id);
+      }
+    }
     for (const [id, event] of events) {
       const device = data.devices.find(d => d.id === id && d.student_id === event.studentId);
       if (!device || newer(device.app_version, event.running)) { events.delete(id); commands.delete(id); }
@@ -291,10 +348,21 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     // The existing push connection can open before the initial overview returns.
     // Only render after sync has matched both IDs against the parent snapshot.
     const data = getSnapshot();
+    if (value.kind === 'pc-games') {
+      if (!value.deviceId || !value.studentId || !Number.isSafeInteger(value.at) ||
+          value.at < games.get(value.deviceId)?.at || (!data && games.size >= 64 && !games.has(value.deviceId))) return;
+      if (data && !data.devices.some(d => d.id === value.deviceId && d.student_id === value.studentId)) return;
+      const summary = gameSummary(value.items);
+      if (!summary) return;
+      games.set(value.deviceId, { ...summary, studentId:value.studentId, at:value.at });
+      if (data) render();
+      return;
+    }
     if (!value.deviceId || !value.studentId || !version(value.running) || !Number.isSafeInteger(value.at) ||
         value.at < events.get(value.deviceId)?.at) return;
     if (data && !data.devices.some(d => d.id === value.deviceId && d.student_id === value.studentId)) return;
     if (!data && events.size >= 64 && !events.has(value.deviceId)) return;
+    if (value.ended) games.delete(value.deviceId);
     const cmd = commands.get(value.deviceId);
     if (value.receipt) {
       if (!cmd || value.receipt.id !== cmd.id) return;
@@ -311,7 +379,8 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     if (data) changed();
   }
   function disconnected() {
-    if (!events.size) return;
+    if (!events.size && !games.size) return;
+    games.clear();
     for (const event of events.values()) event.ended = true;
     changed();
   }

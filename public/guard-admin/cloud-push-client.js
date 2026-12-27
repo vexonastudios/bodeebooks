@@ -48,7 +48,7 @@
           if (typeof event.data !== 'string' || event.data.length > 512) return;
           try {
             const hint = JSON.parse(event.data);
-            if (hint.kind === 'pc-update') { onUpdate?.(hint); return; }
+            if (hint.kind === 'pc-update' || hint.kind === 'pc-games') { onUpdate?.(hint); return; }
             if (['messages', 'screenshots', 'media', 'coloring', 'settings'].includes(hint.kind) && /^[a-f0-9-]{36}$/i.test(hint.studentId)) onSignal(hint);
           } catch (_) { /* Ignore malformed hints. */ }
         };

@@ -4,7 +4,7 @@ import { setupQuizletReview } from './cloud-quizlet-review.js?v=20261103-overvie
 import { setupCloudBible } from './cloud-bible-family.js';
 import { setupWhiteNoise } from './cloud-white-noise.js?v=20261109-white-noise1';
 import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-preview1';
-import './cloud-push-client.js?v=20261220-updates1';
+import './cloud-push-client.js?v=games1';
 import { createParentSessionRecovery, createParentSessionNotice } from './cloud-parent-session.js';
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { setupRecoveryBackups } from './cloud-retention.js';
@@ -29,7 +29,7 @@ import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
 import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudReports } from './cloud-reports.js?v=20261221-guardian-recovery';
-import { setupUpdateProgress } from './cloud-update-progress.js?v=20261221-guardian-recovery';
+import { setupUpdateProgress } from './cloud-update-progress.js?v=games1';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
