@@ -1,4 +1,4 @@
-import { createFamilyRoster } from './cloud-workspace-family.js?v=clarity3';
+import { createFamilyRoster } from './cloud-workspace-family.js?v=20261227-overview';
 import { createSchoolSchedulePanel } from './cloud-workspace-schedule.js';
 import { createWorkspaceEditor } from './cloud-workspace-editor.js';
 import { setupParentExitControls } from './cloud-parent-exit-controls.js?v=20261103-overview1';
@@ -18,20 +18,20 @@ import { setupDailyPlan } from './cloud-daily-plan.js';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
 import { setupApprovedApps } from './cloud-approved-apps.js?v=20261215-access1';
-import { setupCloudChores } from './cloud-chores.js?v=20261227-views';
+import { setupCloudChores } from './cloud-chores.js?v=20261227-overview';
 import { editStudentProfile } from './cloud-student-profile.js?v=20261007-avatar1';
 import { editCloudSubject } from './cloud-school-editor.js?v=20261030-sites1';
-import { setupActivityLibrary } from './cloud-activity-library.js?v=20261030-sites1';
+import { setupActivityLibrary } from './cloud-activity-library.js?v=20261227-overview';
 import { setupCloudSchoolReview } from './cloud-school-review.js?v=20261007-abeka-day1';
 import { setupSidebarGroups, activateSidebarGroupForItem } from './navigation-groups.js';
-import { connectionState, applyConnectionStatus, editSchedule } from './cloud-workspace-model.js?v=20261007-abeka-day1';
+import { connectionState, applyConnectionStatus, editSchedule } from './cloud-workspace-model.js?v=20261227-overview';
 import { setupCloudMessages } from './cloud-messages.js?v=20261221-mobile-back';
 import { setupSongRequests } from './cloud-song-requests.js?v=20261223-song-review';
 import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
 import { setupCloudMobile } from './cloud-mobile.js?v=clarity3';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudReports } from './cloud-reports.js?v=20261221-guardian-recovery';
-import { setupUpdateProgress } from './cloud-update-progress.js?v=games1';
+import { setupUpdateProgress } from './cloud-update-progress.js?v=20261227-overview';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
@@ -44,7 +44,7 @@ import { setupCloudGeography } from './cloud-geography.js?v=20261214-reports1';
 import { setupCloudSpanish } from './cloud-spanish.js?v=20261214-reports1';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-review';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
-import { setupMonitoring } from './cloud-monitoring.js?v=controls2';
+import { setupMonitoring } from './cloud-monitoring.js?v=20261227-overview';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
 import { setupCloudSpelling } from './cloud-spelling.js?v=20261005-multi1';
 import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';
@@ -315,7 +315,9 @@ function showRecovery(device) {
 
 setupSidebarGroups();
 const weeklyActivity = setupWeeklyActivity({ endpoint, getSnapshot: () => snapshot });
+const chores = setupCloudChores({endpoint,navigate:selectTab});
 const monitoring = setupMonitoring({
+  decorateChoreCard: chores.updateCard,
   checkClose: () => connectionRefresh.afterClose(),
   setControls,
   editProfilePhoto: student => editStudentProfile({ student, editor, field, mutate, photoOnly: true }),
@@ -329,7 +331,6 @@ const monitoring = setupMonitoring({
 const approvedApps = setupApprovedApps({ endpoint, students: () => snapshot?.students || [],
   manageGame: (studentId, key) => selectTab('family-games', undefined, {studentId, key})
 });
-const chores = setupCloudChores({endpoint,navigate:selectTab});
 const calendar = setupCloudCalendar({ getSnapshot: () => snapshot, editException: addDayException, editBreak: addSchoolBreak, setControls,
   saveSchedule: (captured, schedule) => mutate('save-subjects', editSchedule(captured, schedule)) });
 const records = setupCloudRecords({ endpoint, getSnapshot: () => snapshot, mutate, editor, field, selectField, node, button, setControls, onStudentChange: id => files.setStudent(id), onGradeSaved: () => files.refresh() });

@@ -5,7 +5,7 @@ import { button, icon, node, paintIcons, renderChoreCards } from './cloud-chores
 const section = (form,title,glyph,copy='') => {const el=node('fieldset','','chore-form-section'),heading=node('legend',title);heading.prepend(icon(glyph));el.append(heading);if(copy)el.append(node('p',copy,'chore-help'));form.append(el);return el;};
 
 export function setupCloudChores({endpoint,navigate}) {
-  const root=document.getElementById('tab-chores');if(!root)return {setActive(){},refresh(){}};
+  const root=document.getElementById('tab-chores');if(!root)return {setActive(){},refresh(){},updateCard(){}};
   const css=node('link');css.rel='stylesheet';css.href='/guard-admin/cloud-chores.css?v=20261212-refunds';document.head.append(css);
   let data=null,saving=false,reading=false,readVersion=0,view='today',request=null,lastRead=0,active=false,lastChildren=[];
   const status=node('div','','chore-status');status.setAttribute('role','status');
@@ -52,22 +52,25 @@ export function setupCloudChores({endpoint,navigate}) {
     window.dispatchEvent(new CustomEvent('cloud-chores-updated',{detail:{enabled}}));
   }
   let overview;
-  function updateCards() {
-    for (const card of document.querySelectorAll('.monitor-card[data-student-id]')) {
-      let badge = card.querySelector('.chore-child-summary');
-      if (!data?.enabled) {
-        badge?.remove();
-        continue;
-      }
-      const child = overview.byChild.get(card.dataset.studentId);
-      const waiting = child?.dueWaiting || 0;
-      const label = `Chores: ${child?.remaining || 0} remaining${waiting ? ` · ${waiting} awaiting approval` : ''}`;
-      if (!badge) {
-        badge = button('', () => navigate('chores'), 'btn btn-secondary chore-child-summary');
-        card.querySelector('.monitor-primary-actions')?.after(badge);
-      }
-      if (badge.textContent !== label) badge.textContent = label;
+  // The overview can redraw on a connection check without fetching chores.
+  function updateCard(card) {
+    let badge = card.querySelector('.chore-child-summary');
+    if (!data?.enabled) {
+      badge?.remove();
+      return;
     }
+    const child = overview.byChild.get(card.dataset.studentId);
+    const waiting = child?.dueWaiting || 0;
+    const label = `Chores: ${child?.remaining || 0} remaining${waiting ? ` · ${waiting} awaiting approval` : ''}`;
+    if (!badge) {
+      badge = button('', () => navigate('chores'), 'btn btn-secondary chore-child-summary');
+      card.querySelector('.monitor-primary-actions')?.after(badge);
+    }
+    if (badge.textContent !== label) badge.textContent = label;
+  }
+
+  function updateCards() {
+    document.querySelectorAll('.monitor-card[data-student-id]').forEach(updateCard);
   }
 
   function updateSummary() {
@@ -340,6 +343,7 @@ export function setupCloudChores({endpoint,navigate}) {
   }
   window.addEventListener('cloud-chores-setting-saved',()=>void load(true));
   return {
+    updateCard,
     setActive(value) {
       active = value;
       if (!active) return;
@@ -348,8 +352,6 @@ export function setupCloudChores({endpoint,navigate}) {
       void load(true);
     },
     refresh(force = false) {
-      // Other dashboard components can replace the monitor cards between server reads.
-      updateCards();
       return load(force || active);
     },
   };

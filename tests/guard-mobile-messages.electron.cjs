@@ -59,6 +59,7 @@ const server = http.createServer(async (req, res) => {
     const input = JSON.parse(raw); calls.push(input);
     let output = {};
     if (input.action === 'game-room') output = { children: [], matches: [] };
+    if (input.action === 'abeka-assessments-list') output = { term: input.term, terms: [], entries: [], sources: [] };
     if (input.action === 'approved-apps') output = { computers: [] };
     if (input.action === 'list-spelling') output = { students: fixture.students, defaults: {}, lists: [], date: '2026-12-21' };
     if (input.action === 'chores') output = { enabled: choresEnabled, revision: 1, date: new Date().toISOString().slice(0,10), timeZone: 'America/Chicago', students: fixture.students, items: [], history: [], computers: [] };
@@ -109,6 +110,17 @@ async function run() {
   await win.loadURL(origin);
   await wait('document.querySelectorAll(".monitor-card").length===9');
   await wait('document.querySelectorAll(".chore-child-summary").length===9');
+  // Let the connection expire locally. No snapshot or chores request should be needed for the new cards.
+  const choreReads = () => calls.filter(call => call.action === 'chores').length;
+  const initialReads = choreReads();
+  fixture.devices[0].connection = { state: 'connected', checkedAt: new Date(Date.now() - 72500).toISOString() };
+  await wait('!document.getElementById("cloud-refresh").disabled');
+  await js('document.getElementById("cloud-refresh").click()');
+  await wait('document.querySelector(".monitor-card--active") && !document.getElementById("cloud-refresh").disabled');
+  await wait('document.querySelector(".monitor-card .monitor-status-badge").textContent === "Connection not checked"');
+  assert.equal(await js('document.querySelectorAll(".chore-child-summary").length'), 9, 'connection-only redraw keeps the chore badges');
+  assert.equal(choreReads(), initialReads, 'no extra chore reads during refresh or connection expiry');
+  delete fixture.devices[0].connection;
   // Controls repaint frequently on a phone. Only the refreshed regions should get new SVGs.
   await wait('!document.getElementById("cloud-refresh").disabled');
   await js(`window.choreIcon = document.querySelector('.chore-tabs svg');
@@ -194,6 +206,7 @@ async function run() {
   assert.equal(await visible('#cloud-abeka-parent-shortcut'),false,'Overview has no standing Abeka shortcut');
   await js('document.querySelector("[data-tab=reports]").click()');
   await js('document.querySelector("[data-report=assessment]").click()');
+  await wait('document.querySelector("#tab-reports .cloud-assessment-empty")');
   assert.equal(await visible('#tab-reports #cloud-abeka-parent-shortcut'),true,'desktop keeps Abeka access in Reports');
   await js('document.querySelector("[data-tab=overview]").click()');
   assert.equal(await visible('.monitor-card .chore-child-summary'),true,'desktop card details remain visible');

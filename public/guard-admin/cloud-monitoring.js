@@ -1,101 +1,17 @@
 import { setupAbekaParent } from './cloud-abeka-parent.js?v=20261125-report-locks';
 import { parentActionFeedback } from './cloud-action-feedback.js';
-import { connectionState, connectionExpiresAt, todaySeconds, subjectProgress, assignmentFor, abekaCourseLabel, abekaCourseStatus, abekaRefreshMessage } from './cloud-workspace-model.js?v=20261007-abeka-day1';
+import { connectionState, abekaCourseLabel, abekaCourseStatus, abekaRefreshMessage } from './cloud-workspace-model.js?v=20261227-overview';
 import { studentAvatar, studentPhotoShortcut } from './cloud-student-profile.js?v=20261007-avatar1';
-import { cardColor, activityAccent } from './cloud-activity-colors.js';
+import { mediaTypes, monitoringChildren, monitoringOverview, quickUnlockChoices } from './cloud-monitoring-model.js';
+export { monitoringChildren };
 
-const mediaTypes = [['music','Music','music'],['video','Video','video'],['audiobook','Audiobooks','headphones']];
-const colors = ['#a78bfa','#34d399','#38bdf8','#f472b6','#fbbf24','#818cf8'];
 const seconds = value => Math.max(0, Math.floor(Number(value) || 0));
 export function clockTime(value) {
   if (value == null) return '—';
   const n=seconds(value);return `${Math.floor(n/3600)}:${String(Math.floor(n/60)%60).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
 }
 const duration = value => value < 60 ? '<1m' : value < 3600 ? `${Math.floor(value/60)}m` : `${Math.floor(value/3600)}h ${Math.floor(value/60)%60}m`;
-const creativeStudioUrls = new Set(['app://coloring','app://coloring-studio']);
-function hostedGame(goal) {
-  try {
-    const url=new URL(goal.url);
-    return url.origin==='https://games.bodeebooks.com'&&!url.username&&!url.password;
-  } catch { return false; }
-}
-function quickUnlockChoices(goals) {
-  const games = {id:'family-games',familyGames:true,label:'Family Game Room',icon:'gamepad-2',color:'#facc15',accent:'#facc15',subjectIds:[]};
-  const hosted = {id:'hosted-games',hostedGames:true,label:'BodeeBooks Games',icon:'globe',color:'#38bdf8',accent:'#38bdf8',subjectIds:[]};
-  goals = goals.filter(goal => goal.url !== 'app://games' && !hostedGame(goal));
-  const studio = goals.filter(goal => creativeStudioUrls.has(goal.url));
-  if (!studio.length) return [...goals.map(goal => ({...goal, subjectIds:[goal.id]})),games,hosted];
-  let shown = false;
-  return [...goals.flatMap(goal => {
-    if (!creativeStudioUrls.has(goal.url)) return [{...goal, subjectIds:[goal.id]}];
-    if (shown) return [];
-    shown = true;
-    return [{...goal, label:'Art & Coloring Studio', icon:'palette', subjectIds:studio.map(item => item.id)}];
-  }),games,hosted];
-}
-// Saved grades are free text. Sort recognized school levels numerically;
-// missing/custom levels follow them without changing the saved profiles.
-function gradeOrder(grade) {
-  const value = String(grade ?? '').trim().toLowerCase().replace(/[\s-]+/g, '');
-  if (/^(k|k5|kindergarten)$/.test(value)) return 0;
-  if (/^(pk|prek|prekindergarten|preschool|k4)$/.test(value)) return -1;
-  if (value === 'k3') return -2;
-  const number = /^(?:grade)?(\d{1,2})(?:st|nd|rd|th)?(?:grade)?$/.exec(value);
-  return number && Number(number[1]) <= 12 ? Number(number[1]) : -3;
-}
-export function monitoringChildren(snapshot, now=Date.parse(snapshot.serverTime)) {
-  const subjects=snapshot.rules?.subjects||[];
-  return snapshot.students.filter(s=>!s.archived_at).map((student,index)=>{
-    const devices=snapshot.devices.filter(d=>d.student_id===student.id).sort((a,b)=>(Date.parse(b.last_seen_at)||0)-(Date.parse(a.last_seen_at)||0));
-    const device=devices.find(d=>connectionState(d,now)==='Connected')||devices[0];
-    const connection=device?connectionState(device,now):'No computer connected';
-    const online=connection==='Connected';
-    const current=online&&now-Date.parse(device.last_seen_at)<90000?subjects.find(s=>s.id===device.current_subject):null;
-    const goals=subjects.filter(s=>s.active!==false&&assignmentFor(s,student.id)?.active!==false&&assignmentFor(s,student.id)).map(subject=>{
-      const progress=subjectProgress(snapshot,student.id,subject.id);
-      const claim=snapshot.monitoring?.completions?.find(c=>c.student_id===student.id&&c.subject_id===subject.id);
-      const portal=subject.isSchoolPortal===true;
-      const curriculumModule=subject.kind==='activity'&&({'app://spelling':'spelling','app://vocabulary':'vocabulary','app://poems':'poems'})[subject.url];
-      const curriculum=snapshot.monitoring?.date&&snapshot.monitoring.date===snapshot.activityDate
-        ? snapshot.monitoring.requirements?.find(row=>row.student_id===student.id&&row.module===curriculumModule) : null;
-      const plan=assignmentFor(subject,student.id)?.dailyPlan||subject.dailyPlan;
-      const today=snapshot.activityDate?new Date(snapshot.activityDate+'T00:00:00Z').getUTCDay():null;
-      const plannedToday=!plan||plan.placement==='school'&&(today===null||plan.days.includes(today));
-      const elapsed=progress?.seconds??0,goal=progress?.goalMinutes??30;
-      const complete=curriculumModule ? curriculum?.assigned===true&&curriculum.completed===true : portal ? !!claim?.completed&&['provider','parent','legacy-saved'].includes(claim.source)
-        : goal>0&&elapsed>=goal*60||!!claim?.completed&&(goal<=0||elapsed>=Math.ceil(goal*48));
-      return {id:subject.id,label:subject.title,icon:subject.icon||'book-open',url:subject.url,color:cardColor(subject),accent:activityAccent(subject),seconds:elapsed,complete,
-        required:!subject.isReward&&plannedToday&&(plan?plan.placement==='school':(subject.accessTier||'school')==='school')&&(!curriculumModule||curriculum?.assigned===true&&curriculum.required===true)};
-    });
-    const media=Object.fromEntries(mediaTypes.map(([kind])=>[kind,snapshot.monitoring?.media?.find(row=>row.studentId===student.id&&row.kind===kind)||{seconds:0,unlocked:false}]));
-    // Game receipts are authoritative; foreground catalog time is not play.
-    const activity=goals.filter(g=>g.url!=='app://games'&&(g.seconds>0||g.complete)).map(g=>({...g}));
-    const games=snapshot.monitoring?.date===snapshot.activityDate
-      ? snapshot.monitoring?.games?.find(row=>row.studentId===student.id) : null;
-    if(seconds(games?.seconds)>0)activity.push({label:'Family Games',url:'app://games',icon:'gamepad-2',seconds:seconds(games.seconds)});
-    for(const [kind,label,icon]of mediaTypes){const used=seconds(media[kind].seconds);if(!used)continue;
-      const existing=activity.find(row=>row.url===`app://${({video:'videos',audiobook:'audiobooks'})[kind]||kind}`);
-      if(existing)existing.seconds=Math.max(existing.seconds,used);else activity.push({label,icon,seconds:used});
-    }
-    activity.sort((a,b)=>b.seconds-a.seconds);
-    const required=goals.filter(g=>g.required);
-    const gameId=subjects.find(s=>s.kind==='activity'&&s.url==='app://games')?.id || 'fcb07b39-9a02-4ef6-90a2-d09303b8e0a1';
-    const quick=student.quick_unlock;
-    const gamesUnlocked=!!snapshot.activityDate&&quick?.date===snapshot.activityDate
-      && (goals.some(g=>g.url==='app://games'&&quick.subjectIds?.includes(g.id))
-        || quick.gamesPlanRevision===(snapshot.rules?.revision||0)&&quick.subjectIds?.includes(gameId));
-    const hostedUnlocked=!!snapshot.activityDate&&quick?.date===snapshot.activityDate
-      && (quick.hostedGamesPlanRevision===(snapshot.rules?.revision||0)||goals.some(g=>hostedGame(g)&&quick.subjectIds?.includes(g.id)));
-    return {student,devices,device,online,connection,current,media,activity,goals,gamesUnlocked,hostedUnlocked,color:colors[index%colors.length],
-      total:todaySeconds(snapshot,student.id),currentSeconds:current?goals.find(g=>g.id===current.id)?.seconds:null,
-      done:required.filter(g=>g.complete).length,required:required.length,requiredGoals:required,
-      portalChecks:(snapshot.portalProgress||[]).filter(p=>p.student_id===student.id).map(p=>p.checked_at).filter(Boolean),
-      checkIn:snapshot.schoolCheckIn?.concerns?.find(c=>c.studentId===student.id),
-      courses:(snapshot.portalProgress||[]).filter(p=>p.student_id===student.id).flatMap(p=>p.courses)};
-  }).sort((a,b)=>gradeOrder(b.student.grade)-gradeOrder(a.student.grade)
-    || a.student.name.localeCompare(b.student.name, 'en', { sensitivity: 'base', numeric: true })
-    || a.student.id.localeCompare(b.student.id));
-}
+
 function node(tag,className='',text=''){const el=document.createElement(tag);el.className=className;el.textContent=text;return el;}
 function icon(name){const el=node('i');el.dataset.lucide=/^[a-z][a-z0-9-]*$/.test(name)?name:'book-open';el.setAttribute('aria-hidden','true');return el;}
 function button(label,glyph,callback,className='monitor-control'){
@@ -169,7 +85,7 @@ function showCloseFeedback(parent, device, now) {
   parent.append(box);
 }
 
-export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,openMessages,editProfilePhoto,mobile,setControls=()=>{}}){
+export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,openMessages,editProfilePhoto,mobile,decorateChoreCard,setControls=()=>{}}){
   const notices = parentActionFeedback();
   const gameTimeRequests = new Map(), gameTimePending = new Set();
   let screenshotExpiry = null, connectionExpiry = null;
@@ -181,10 +97,21 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
     if(snapshot!==observedSnapshot){observedSnapshot=snapshot;observedAt=Date.now();}
     return Date.parse(snapshot?.connectionCheckedAt||snapshot?.serverTime)+Math.max(0,Date.now()-observedAt);
   }
-  const connectedDevices=()=>{const now=connectionNow();return (getSnapshot()?.devices||[]).filter(device=>connectionState(device,now)==='Connected');};
-  const studentOnline=studentId=>connectedDevices().some(device=>device.student_id===studentId);
   let quickStudentId = null;
-  const canScreenshot = studentId => { const state=getSnapshot()?.screenshotAvailability;return studentOnline(studentId)&&state?.known===true&&state.availableStudentIds?.includes(studentId)&&Date.now()-Date.parse(state.checkedAt)<75000; };
+  function screenshotStudents(snapshot) {
+    const state = snapshot?.screenshotAvailability;
+    const age = Date.now() - Date.parse(state?.checkedAt);
+    if (state?.known !== true || !Array.isArray(state.availableStudentIds) || !Number.isFinite(age) || age >= 75000) return new Set();
+    return new Set(state.availableStudentIds);
+  }
+  // Always recheck the live snapshot when the parent acts, even just before an expiry timer runs.
+  function canScreenshot(studentId) {
+    const snapshot = getSnapshot();
+    const now = connectionNow();
+    return screenshotStudents(snapshot).has(studentId) && snapshot.devices.some(device =>
+      device.student_id === studentId && connectionState(device, now) === 'Connected');
+  }
+
   const grid=document.getElementById('overview-grid');
   let progressStudentId = null;
   const progressDialog = node('dialog', 'cloud-progress-dialog');
@@ -358,9 +285,12 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
     const close=button('Close','x',()=>quickDialog.close(),'cloud-quick-close');close.setAttribute('aria-label','Close Quick Unlock');
     head.append(heading,close);
     const choices=node('div','cloud-quick-dialog-choices');
+    const quick = model.student.quick_unlock;
+    const today = getSnapshot().activityDate;
+    const unlockedIds = new Set(today && quick?.date === today && Array.isArray(quick.subjectIds) ? quick.subjectIds : []);
     for(const subject of quickUnlockChoices(model.goals)){
-      const unlocked=subject.hostedGames?model.hostedUnlocked:subject.familyGames?model.gamesUnlocked:!!getSnapshot().activityDate&&model.student.quick_unlock?.date===getSnapshot().activityDate
-        &&Array.isArray(model.student.quick_unlock.subjectIds)&&subject.subjectIds.every(id=>model.student.quick_unlock.subjectIds.includes(id));
+      const unlocked = subject.hostedGames ? model.hostedUnlocked : subject.familyGames ? model.gamesUnlocked
+        : subject.subjectIds.every(id => unlockedIds.has(id));
       const key=model.student.id+':quick:'+(subject.hostedGames?'hosted-games':subject.familyGames?'games':subject.subjectIds.slice().sort().join(',')),item=node('div','cloud-quick-item');
       const choice=button(subject.label,unlocked?'circle-check':subject.icon,el=>subject.familyGames?saveGameUnlock(el,model):run(el,async()=>{
         await mutate('computer-command',{...(subject.hostedGames?{kind:'hosted-game-unlock'}:{kind:'quick-unlock',subjectId:subject.id}),studentId:model.student.id,unlocked:!unlocked});
@@ -378,9 +308,10 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
     window.lucide?.createIcons({ root: quickDialog });
     notices.render();
   }
-  function openQuickDialog(studentId){
-    const model=monitoringChildren(getSnapshot(),connectionNow()).find(item=>item.student.id===studentId);if(!model)return;
-    quickStudentId=studentId;renderQuickDialog(model);if(!quickDialog.open)quickDialog.showModal();
+  function openQuickDialog(model) {
+    quickStudentId = model.student.id;
+    renderQuickDialog(model);
+    if (!quickDialog.open) quickDialog.showModal();
   }
   function render(){
     clearTimeout(screenshotExpiry);clearTimeout(connectionExpiry);
@@ -390,8 +321,12 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
       studentId:detail.closest('[data-student-id]')?.dataset.studentId,
       kind:detail.closest('[data-media]')?.dataset.media
     })).filter(item=>item.kind);
-    const now=connectionNow(),models=monitoringChildren(snapshot,now);grid.replaceChildren();stats.replaceChildren();
-    const connected=connectedDevices(),online=connected.length;
+    const now = connectionNow();
+    const { models, online, nextExpiry } = monitoringOverview(snapshot, now);
+    const availableScreenshots = screenshotStudents(snapshot);
+    const cards = new Map();
+    grid.replaceChildren();
+    stats.replaceChildren();
     for(const [glyph,value,total,label]of [['activity',models.filter(m=>m.online&&m.current&&!m.device.locked).length,models.length,'Studying'],['laptop',online,snapshot.devices.length,'Computers connected'],['circle-check',models.reduce((n,m)=>n+m.done,0),models.reduce((n,m)=>n+m.required,0),'Subject goals done']]){
       const stat=node('div','cc-stat'),copy=node('div','cc-stat-body'),count=node('span','cc-stat-value',String(value));count.append(node('span','cc-of',` / ${total}`));copy.append(count,node('span','cc-stat-label',label));stat.append(icon(glyph),copy);stats.append(stat);
     }
@@ -442,7 +377,7 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
       }
       const actions=node('div','cloud-monitor-actions'),primary=node('div','cloud-monitor-actions monitor-primary-actions');
       top.after(primary);
-      const shot=button('Take screenshot','camera',el=>run(el,async()=>{if(!canScreenshot(student.id)){el.dataset.requiresDevice='false';throw Error('The child app must be online. Refresh to check its connection.');}await mutate('request-screenshot',{studentId:student.id});navigate('screenshots');},{pending:'Requesting a screenshot from '+student.name+'…',title:'Screenshot requested for '+student.name,detail:'Opening Screenshots. The image appears when the child app sends it.'}),'monitor-control monitor-control--screenshot');notices.bind(shot,student.id+':screenshot');shot.disabled=!canScreenshot(student.id);shot.dataset.requiresDevice=String(!shot.disabled);shot.dataset.cloudMutation='true';shot.title=shot.disabled?'Open the child app, then refresh to check its connection.':'Capture the child’s BodeeGuard screen';actions.append(shot);notices.mount(actions,student.id+':screenshot');
+      const shot=button('Take screenshot','camera',el=>run(el,async()=>{if(!canScreenshot(student.id)){el.dataset.requiresDevice='false';throw Error('The child app must be online. Refresh to check its connection.');}await mutate('request-screenshot',{studentId:student.id});navigate('screenshots');},{pending:'Requesting a screenshot from '+student.name+'…',title:'Screenshot requested for '+student.name,detail:'Opening Screenshots. The image appears when the child app sends it.'}),'monitor-control monitor-control--screenshot');notices.bind(shot,student.id+':screenshot');shot.disabled=!model.online || !availableScreenshots.has(student.id);shot.dataset.requiresDevice=String(!shot.disabled);shot.dataset.cloudMutation='true';shot.title=shot.disabled?'Open the child app, then refresh to check its connection.':'Capture the child’s BodeeGuard screen';actions.append(shot);notices.mount(actions,student.id+':screenshot');
       for(const args of mediaTypes)actions.append(mediaControl(model,...args));
       actions.append(gameControl(model));
       if(mediaTypes.some(([kind])=>model.media[kind].unlocked)){
@@ -463,7 +398,7 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
       const supportsSleep=parts.length===3&&parts.every(Number.isSafeInteger)&&(parts[0]>1||parts[0]===1&&(parts[1]>2||parts[1]===2&&parts[2]>=265));
       notices.bind(sleep,student.id+':sleep');sleep.disabled=!supportsSleep||!model.online;sleep.dataset.requiresDevice=String(supportsSleep&&model.online);sleep.dataset.cloudMutation='true';
       sleep.title=!device?'Connect a computer first.':!supportsSleep?'Available after this computer updates to 1.2.265.':'Put Windows to sleep. BodeeGuard and open work remain ready when it wakes.';
-      const power=node('div','monitor-power-actions');power.append(close,sleep);primary.append(button('Quick Unlock','key-round',()=>openQuickDialog(student.id),'monitor-quick-unlock'),power);notices.mount(primary,student.id+':close');notices.mount(primary,student.id+':sleep');
+      const power=node('div','monitor-power-actions');power.append(close,sleep);primary.append(button('Quick Unlock','key-round',()=>openQuickDialog(model),'monitor-quick-unlock'),power);notices.mount(primary,student.id+':close');notices.mount(primary,student.id+':sleep');
       showCloseFeedback(primary,device,now);
       if(device&&model.online&&!supportsSleep)primary.append(node('small','monitor-control-note','Remote sleep needs child app 1.2.265 or newer.'));
       if(device&&!supportsClose)primary.append(node('small','monitor-control-note','Remote close needs the latest child app.'));
@@ -474,26 +409,27 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
         control.dataset.requiresDevice=String(control.dataset.requiresDevice!=='false');
         control.disabled=control.dataset.requiresDevice==='false';control.dataset.cloudMutation='true';
       }
+      decorateChoreCard?.(card);
+      cards.set(student.id, { card, model });
       grid.append(card);
     }
     if(!models.length)grid.append(node('p','cloud-panel','Add your children in Students to see them here.'));
     for(const {studentId,kind} of openMenus){
-      const card=[...grid.children].find(item=>item.dataset.studentId===studentId);
+      const card = cards.get(studentId)?.card;
       const detail=[...(card?.querySelectorAll('.monitor-media-action')||[])].find(item=>item.dataset.media===kind)?.querySelector('details');
       if(detail)detail.open=true;
     }
-    if(quickDialog.open){const model=models.find(item=>item.student.id===quickStudentId);if(model)renderQuickDialog(model);else quickDialog.close();}
+    if(quickDialog.open){const model=cards.get(quickStudentId)?.model;if(model)renderQuickDialog(model);else quickDialog.close();}
     if (progressDialog.open) {
-      const model = models.find(item => item.student.id === progressStudentId);
+      const model = cards.get(progressStudentId)?.model;
       if (model) renderProgress(model);
       else progressDialog.close();
     }
     // Paint only the rebuilt controls. A document pass also replaces already-rendered SVGs.
     for (const root of [stats, lockAll, grid]) window.lucide?.createIcons({ root });
     notices.render();
-    if(connected.length){
-      const nextExpiry=Math.min(...connected.map(connectionExpiresAt))-now;
-      connectionExpiry=setTimeout(()=>{render();setControls();},Math.max(0,nextExpiry)+20);
+    if (Number.isFinite(nextExpiry)) {
+      connectionExpiry = setTimeout(() => { render(); setControls(); }, Math.max(0, nextExpiry - now) + 20);
     }
     const expires=Date.parse(snapshot.screenshotAvailability?.checkedAt)+75000-Date.now();
     if(expires>0)screenshotExpiry=setTimeout(()=>{grid.querySelectorAll('.monitor-control--screenshot').forEach(control=>{control.disabled=true;control.dataset.requiresDevice='false';control.title='Refresh to check the child app’s connection.';});},expires+20);

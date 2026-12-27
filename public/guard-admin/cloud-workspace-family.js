@@ -1,6 +1,6 @@
 import { createStudentAssignment, createAssignmentConfirmation } from './cloud-student-assignment.js';
 import { studentAvatar, editStudentProfile, profileIcon, confirmStudentDeletion } from './cloud-student-profile.js?v=20261007-avatar1';
-import { connectionState, deliveryState } from './cloud-workspace-model.js?v=20261007-abeka-day1';
+import { connectionState, deliveryState } from './cloud-workspace-model.js?v=20261227-overview';
 
 export function createFamilyRoster({
   byId, node, button, getSnapshot, canEdit, updateProgress, selectTab, connectionNow,
@@ -15,15 +15,22 @@ export function createFamilyRoster({
     const clients = byId('clients-panel');
     clients.replaceChildren();
     let created = false;
-    for (const [id, item] of computerRows) if (!snapshot.devices.some(device => device.id === id)) { item.row.remove(); computerRows.delete(id); }
+    const deviceIds = new Set(snapshot.devices.map(device => device.id));
+    const byStudent = new Map(snapshot.students.map(student => [student.id, student]));
+    const now = connectionNow();
+    for (const [id, item] of computerRows) {
+      if (deviceIds.has(id)) continue;
+      item.row.remove();
+      computerRows.delete(id);
+    }
     setup.querySelector('.cloud-computers-empty')?.remove();
     if (!snapshot.devices.length) {
       setup.append(node('p', 'cloud-note cloud-computers-empty', 'No child computers paired yet. Approve a computer to assign it to a child.'));
       clients.append(node('p', 'clients-empty', 'No cloud computers yet'));
     }
     for (const device of snapshot.devices) {
-      const student = snapshot.students.find(item => item.id === device.student_id);
-      const connected = connectionState(device, connectionNow());
+      const student = byStudent.get(device.student_id);
+      const connected = connectionState(device, now);
       let item = computerRows.get(device.id);
       if (!item) {
         created = true;

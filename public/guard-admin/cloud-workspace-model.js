@@ -15,9 +15,17 @@ export function connectionExpiresAt(device) {
 export function applyConnectionStatus(snapshot, value) {
   if (!snapshot || !Array.isArray(value?.devices) || !Number.isFinite(Date.parse(value.checkedAt))) return snapshot;
   if (Date.parse(value.checkedAt) < Date.parse(snapshot.connectionCheckedAt || snapshot.serverTime)) return snapshot;
+  // A reassigned computer can still have a status for its previous child.
+  // Match both identities and keep the first record for a pair, as with find().
+  const byDevice = new Map();
+  for (const row of value.devices) {
+    if (!byDevice.has(row.id)) byDevice.set(row.id, new Map());
+    const paired = byDevice.get(row.id);
+    if (!paired.has(row.studentId)) paired.set(row.studentId, row);
+  }
   return { ...snapshot, connectionCheckedAt: value.checkedAt, screenshotAvailability: value.screenshotAvailability,
     devices: snapshot.devices.map(device => {
-      const row = value.devices.find(item => item.id === device.id && item.studentId === device.student_id);
+      const row = byDevice.get(device.id)?.get(device.student_id);
       return { ...device, connection: row?.connection || { state: 'unknown', checkedAt: value.checkedAt } };
     }) };
 }
@@ -46,11 +54,33 @@ export function activityDayLabel(snapshot) {
   const scope = activityScope(snapshot);
   return scope ? `Received today (${scope.timeZone})` : 'Received time unavailable';
 }
-export function todaySeconds(snapshot, studentId) {
+// Resolve school-local versus legacy UTC rows once for the whole overview.
+// A missing feed is different from an available feed with no time for a child.
+export function activityTotals(snapshot, date, onlyStudent) {
   const scope = activityScope(snapshot);
-  if (!scope || !studentId) return null;
-  return scope.rows.filter(item => item.student_id === studentId && item[scope.dateField] === scope.date)
-    .reduce((total, item) => total + (Number(item.seconds) || 0), 0);
+  if (!scope) return null;
+  const day = date || scope.date;
+  const totals = new Map();
+  for (const row of scope.rows) {
+    if (row[scope.dateField] !== day || (onlyStudent && row.student_id !== onlyStudent)) continue;
+    let child = totals.get(row.student_id);
+    if (!child) {
+      child = { total: 0, bySubject: new Map() };
+      totals.set(row.student_id, child);
+    }
+    // Preserve the reported daily total, but never credit negative time toward a goal.
+    const seconds = Number(row.seconds) || 0;
+    child.total += seconds;
+    const previous = child.bySubject.get(row.subject_id) || 0;
+    child.bySubject.set(row.subject_id, previous + Math.max(0, seconds));
+  }
+  return totals;
+}
+
+export function todaySeconds(snapshot, studentId) {
+  if (!studentId) return null;
+  const totals = activityTotals(snapshot, undefined, studentId);
+  return totals ? totals.get(studentId)?.total ?? 0 : null;
 }
 export function editSubjects(snapshot, subjectId, title, url, remove = false, assignments, subjectSchedule) {
   // Copy the revision captured when the editor opens. A later poll must not
@@ -77,14 +107,24 @@ export function assignmentFor(subject, studentId) {
   return subject.assignments.find(item => item.studentId === studentId) || null;
 }
 
+// Build one lookup per subject when rendering several children. Older subjects
+// without assignment lists still use assignmentFor's default for each child.
+export function assignmentLookup(subject) {
+  if (!Array.isArray(subject?.assignments)) return id => assignmentFor(subject, id);
+  const assignments = new Map();
+  for (const item of subject.assignments) {
+    if (!assignments.has(item.studentId)) assignments.set(item.studentId, item);
+  }
+  return id => assignments.get(id) || null;
+}
+
 export function subjectProgress(snapshot, studentId, subjectId, date) {
   const subject = snapshot.rules.subjects.find(item => item.id === subjectId);
   const assignment = assignmentFor(subject, studentId);
   if (!assignment || assignment.active === false || subject.active === false) return null;
-  const scope = activityScope(snapshot);
-  if (!scope) return { seconds: null, goalMinutes: assignment.dailyGoalMinutes, percent: null };
-  const seconds = scope.rows.filter(item => item.student_id === studentId && item.subject_id === subjectId && item[scope.dateField] === (date || scope.date))
-    .reduce((total, item) => total + Math.max(0, Number(item.seconds) || 0), 0);
+  const totals = activityTotals(snapshot, date, studentId);
+  if (!totals) return { seconds: null, goalMinutes: assignment.dailyGoalMinutes, percent: null };
+  const seconds = totals.get(studentId)?.bySubject.get(subjectId) ?? 0;
   const goalSeconds = assignment.dailyGoalMinutes * 60;
   return { seconds, goalMinutes: assignment.dailyGoalMinutes, percent: goalSeconds > 0 ? Math.min(100, Math.floor(seconds * 100 / goalSeconds)) : null };
 }

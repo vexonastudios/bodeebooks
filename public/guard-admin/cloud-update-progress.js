@@ -271,7 +271,8 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     const total = tone => rows.filter(row => row.status.tone === tone).length;
     const issues = total('attention'), working = total('active') + total('waiting');
     const first = rows[0].d;
-    const who = data.students.find(s => s.id === first.student_id)?.name || first.computer_name || '1 computer';
+    const names = new Map(data.students.map(student => [student.id, student.name]));
+    const who = names.get(first.student_id) || first.computer_name || '1 computer';
     const pending = rows.filter(row => row.status.label === 'Update available').length;
     const current = rows[0].status;
     const single = who + ' · ' + current.label + (Number.isInteger(current.percent) ? ' ' + current.percent + '%' : '');
@@ -291,7 +292,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     const body = document.createDocumentFragment();
     let next = Infinity;
     for (const {d, status} of rows) {
-      const name = data.students.find(s => s.id === d.student_id)?.name;
+      const name = names.get(d.student_id);
       const row = element('div','pc-update-row'), identity = element('div','pc-identity');
       identity.append(element('strong','',name || d.computer_name || 'Unassigned'));
       const versions = [status.running, status.target].filter(Boolean).join(' → ');
