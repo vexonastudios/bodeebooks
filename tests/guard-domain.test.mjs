@@ -23,6 +23,21 @@ test('parent root and clean routes reuse the existing authenticated application'
   assert.equal(guardReturnPath('/admin/'),'/admin/');
 });
 
+test('family entry points use the player cookie on www, without forwarding mutations', () => {
+  for (const origin of [GUARD_ORIGIN, 'https://bodeebooks.com']) {
+    for (const route of ['/family/?from=books', '/family?from=fit&switch=1', '/play/family-bikes/', '/play/tank-battle/?profiles=1', '/play/family-paintball/']) {
+      for (const method of ['GET','HEAD']) {
+        assert.deepEqual(guardRoute(origin + route, method), {kind:'redirect', url:BOOKS_ORIGIN + route});
+      }
+      assert.equal(guardRoute(origin + route, 'POST'), null);
+      assert.equal(guardRoute(BOOKS_ORIGIN + route), null);
+      assert.equal(guardRoute('https://preview.vercel.app' + route), null);
+    }
+    assert.equal(guardRoute(origin + '/api/family-game-profile/', 'POST'), null);
+    assert.equal(guardRoute(origin + '/play/family-bikes/assets/'), null);
+  }
+});
+
 test('marketing, assets, embedded dashboard endpoints and lookalike hosts are not redirected', () => {
   for (const origin of [BOOKS_ORIGIN, 'https://preview.vercel.app', 'https://guard.bodeebooks.com.evil.test', 'http://guard.bodeebooks.com']) {
     for (const route of ['/', '/guard/', '/account/', '/guard/dashboard/bridge/', '/guard/dashboard/workspace/']) assert.equal(guardRoute(origin + route, 'GET', true), null);
