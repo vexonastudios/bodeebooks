@@ -2,11 +2,11 @@
 
 Choose **Family account** on BodeeBooks, or **Manage children and game limits** in a game. After choosing a child, select Game Hub, BodeeFit or Long division. When you start in Paintball, Tank Battle or Bikes, that game is selected by default. **Sign out and open** closes the parent session and opens the selected activity. On a shared device, sign out of Google separately.
 
-Parents can use Google, an email code or a password. The [family account](https://www.bodeebooks.com/family/) lets them create a child profile, set game minutes and choose a player. The site signs the parent out before play. The browser remembers that child for up to seven days across Family Paintball, Tank Battle and Bodee Bikes.
+Parents can use Google, an email code or a password. The [family account](https://www.bodeebooks.com/family/) lets them create a child profile, set game minutes and choose a player. The site signs the parent out before play. The browser remembers that child for up to seven days across Game Hub, BodeeFit and the BodeeBooks family activities.
 
 Choose **Play** for the current player. On a paired browser, choose **Change player** and enter the BodeeGuard parent password used to exit the Windows child app. If you set a Family Games PIN, you can use those four digits instead. Neither option signs you into the parent account. Tap the next player’s name within one minute. **Cancel** leaves the current player in place. Switching preserves the browser’s original seven-day deadline.
 
-To create or change a PIN, sign in as a parent and choose **Switching players** on the child selection screen. Choose **Set a four-digit PIN** or **Change four-digit PIN**, enter it twice and save the profile. The PIN applies to this family’s paired browsers across all three games. You can remove it on the same screen. Changing the BodeeGuard parent password disables the old PIN.
+To create or change a PIN, sign in as a parent and choose **Switching players** on the child selection screen. Choose **Set a four-digit PIN** or **Change four-digit PIN**, enter it twice and save the profile. The PIN applies to this family’s paired browsers. You can remove it on the same screen. Changing the BodeeGuard parent password disables the old PIN.
 
 After five unsuccessful attempts across the family, sign in as a parent and choose a child again. The current player can keep using their own time. If sign-out fails after choosing a child, **Finish signing out** retries just that step.
 
@@ -28,13 +28,13 @@ Timed play needs an internet connection for discovery and allowances, and the sa
 
 Before enabling `BODEE_GAMES_TIMED_LAN_ENABLED`, apply the scoped API migration, release both paired Windows hosts and their embedded browser builds, and update both discovery Workers. Then check a live handoff, an expired session, an offline QR join and iPhone discovery. Keep the site flag disabled until those components are coordinated.
 
-## Staged rollout
+## Original browser rollout
 
 For quick switching, apply the additive browser game switch migration and deploy the BodeeGuard API before publishing the website. Check that PIN setup is available and that a signed-out browser can change players only after parent approval. Older APIs without switching options continue to use full parent sign-in.
 
 Keep `BODEE_GAMES_CHILD_PROFILES_ENABLED` off until all three components are ready:
 
-1. Apply the additive BodeeGuard cloud schema and bring up the matching API. Continue to require an existing, active private-beta household. Review the data-handling rollout before using real profiles.
+1. Apply the additive BodeeGuard cloud schema and bring up the matching API. The original pilot used invited households. Free family accounts now include the managed browser activities.
 2. Deploy both private Worker updates behind `play.bodeebooks.com`. Managed cookie scope must stay separate from ordinary preview/LAN scope. Confirm both stored HTML shells have the `play().catch` boot hook; the Worker refuses managed launches on an incompatible shell.
 3. Deploy the Bodee Books profile routes and game timer. Verify the exact `www.bodeebooks.com` → `play.bodeebooks.com` credentialed handoff with an invited adult and a test child before enabling the flag.
 
@@ -42,11 +42,13 @@ Check a full pass in Chrome and mobile Safari: pair, switch games, compare time 
 
 ## Optional family progress
 
-This section describes the staged family update. The availability of these controls depends on the website and account service settings.
+Open [Family account](https://www.bodeebooks.com/family/) as a parent and select **Enable family sync**. The setting starts off. Daily game limits work on connected profiles either way.
 
 - A child can choose **Get a device code** while signed out. The parent opens **Family account** on their own device, finds the child and selects **Connect a device**. The parent enters the displayed code, then enters the confirmation on the child's device. Both codes expire together after five minutes. Refresh profiles to see the new browser or disconnect it.
 - The seven-day summary includes today and the previous six days in the family time zone. Timed sessions count external game sessions that used time. Personal bests persist beyond the week. Guest play remains separate.
-- **Enable family sync** applies to all children. Reopen the activity after changing this setting. New completed BodeeFit workouts share dates and durations. games share metered sessions and playtime by title, supported games share best results, and audiobooks share the latest bookmark and time spent listening. Detailed game saves and detailed workout reports stay local. Offline changes have no background upload queue.
+- **Enable family sync** applies to all children. Reopen the activity after changing this setting. Completed BodeeFit workouts share dates and durations. Audiobooks share the latest bookmark and time spent listening. Detailed game saves and detailed workout reports stay local. Offline changes have no background upload queue.
+- The parent’s **Progress by game** and the player's **My game progress** show the same per-game totals. These start when sync is enabled. The overall game balance also includes earlier timed play. Returning to a hidden tab can start another timed session.
+- All 23 titles linked from the Hub track time for connected players. Nineteen also track best results such as scores, fastest times or levels. Bodee Bikes, Family Paintball, Tank Battle and Tiny Turbo Racers track time and sessions only. Guest games, offline LAN sessions and unmanaged launches are separate.
 - Turning off sync requires confirmation. It deletes all children's optional cloud progress and leaves game usage, daily limits, profiles and local browser saves in place.
 - **Parent emails** is a separate choice for the verified address. Uncheck it to unsubscribe. This build records a preference only. There is no email sender, premium game checkout or automatic trial.
 

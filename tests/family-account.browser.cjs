@@ -96,7 +96,14 @@ for (const engine of [chromium, webkit]) {
         }
         if (body.action==='tutor-plan') return send(freeOnly ? {} : player ? {manage:true,active:true} : {cents:1234,questions:100});
         if (body.action==='tutor-launch' || body.action==='math-practice') return send({ticket:'one-time'});
-        if (body.action==='start') return send({id:'fixture-receipt',remainingSeconds:45});
+        if (body.action==='start') {
+          const remainingSeconds = Math.min(45,player.remainingSeconds);
+          if (remainingSeconds === 2) {
+            player.allowed=false;
+            player.remainingSeconds=0;
+          }
+          return send({id:'fixture-receipt',remainingSeconds});
+        }
         if (body.action==='finish') return send({finished:true});
         if (body.action==='family') {
           if (body.operation==='add') profiles.push({id:profiles.length?'b':'a',name:body.name,dailyMinutes:body.dailyMinutes,usedSeconds:0,revision:1});
@@ -205,10 +212,17 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await page.locator('#orchardOutfit').getAttribute('aria-pressed'),'true');
     await page.goto(hub+'/baseball.html');
     await page.locator('#bestRecord').filter({hasText:'640'}).waitFor({state:'attached'});
+    player.remainingSeconds=2;
     await page.goto(hub+'/connect4.html');
     await page.waitForFunction(()=>!document.documentElement.inert && window.BodeeFamily?.profile?.name==='Alex');
     assert.equal(calls.find(c=>c.action==='start').playerKey,'a'.repeat(32));
     assert.equal(await page.evaluate(()=>window.ProfileManager.getKey('score')),'bbg_family_'+'a'.repeat(32)+'_score');
+    // Expiry should return to the hub. Opening a different title should be
+    // refused before the next start, and PE must remain available.
+    await page.getByText('Alex · 0 min left today').waitFor();
+    await page.goto(hub+'/math-ascent.html');
+    await page.getByText('Alex · 0 min left today').waitFor();
+    assert.equal(calls.filter(c=>c.action==='start').length,3);
     await page.goto(fit+'/');
     await page.getByText('PE for Alex').waitFor({state:'attached'});
     await page.locator('#family-switch').click();

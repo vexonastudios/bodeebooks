@@ -4,6 +4,20 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Family progress · December 27, 2026 UTC
+
+| Service | Tested source | Verified deployment | Before family progress |
+| --- | --- | --- | --- |
+| BodeeBooks and Guard | [e7beaa39](https://github.com/vexonastudios/bodeebooks/commit/e7beaa39c5d0388906930365e39383bdf7d4a083) | `dpl_52ce5f4QMu5sdeCGUQe3UG8LBEig` | `dpl_DQafbHsX6ijaHq8gEtXA57yMqM5k` |
+| Game Hub | [877838f4](https://github.com/vexonastudios/typingflyinggame/commit/877838f4b9e4db03dd78042170085708617765f6) | `dpl_2QMku2mfPezRGcLdsFRZ2mfbsuGV` | `dpl_8bZW5SJepTa42wtZmHrzdoMD8nHM` |
+| BodeeFit | `6c09c127` | `dpl_GUN9mpcDowMauiVX9qDyL7F4nDZk` | `dpl_zj7yGs2FF5j4iRvGACbXMAcACdUZ` |
+
+The website tag `family-progress-20261227-report` includes the parent report clarification. The preceding tag `family-progress-20261227` points to `5e11cb92` (`dpl_6hVxzuG5uEgxJ5xyG7LFT7BYfw4U`). The final 1,212-file website archive had SHA-256 `68980a674f0e74a51137ad831fbd6201b22c410113b6fa3571c2ecd9a1960813`. The dashboard release endpoint matched the website. Preserve its twelve student themes and the 99-file Bikes bundle when integrating other changes.
+
+Game Hub and BodeeFit use tag `family-progress-20261227` for this release. The later BodeeFit coach artwork update `d0ae54ce` (`dpl_CYTLTBZYZ1ss2nKebN8Aty6u693B`) includes the same family code. Use the current live revision for the next update.
+
+The website build, 396 website tests, 44 Game Hub tests, 119 BodeeFit tests, six cross-site browser scenarios and two game resume scenarios passed. Chrome confirmed Google sign-in, per-game playtime, a best score, matching parent and player totals, PE without game deductions and parent sign-out. Isolated Chromium and WebKit tests covered automatic return to the Hub at zero and refusal of a second game. See [family browser profiles](family-game-profiles.md) for sync controls and limitations. Math Tutor checkout and paid game extras stayed off.
+
 ## Family time and sign-out · December 27, 2026 UTC
 
 - [Website and Guard](https://github.com/vexonastudios/bodeebooks/commit/1c32899dcc0850fde82aafddc1842259100701a3) shipped as `dpl_Fror55a1RNJh3wwr8FKmwJzWuVGA` from `codex/family-web-release-20261227`. This added Guard panel updates to `dpl_EdnvQ8mj5FfzjERKp8Een5zQBahN` (c1f7c4d). Both include the previous live Downhill Cup release `dpl_6jgwsUV9BUfeJG3cKAk12jR1AxAY` (2f255ce). The final 1,209-file archive had SHA-256 `eb239d3ac08f4b7f91d3f9402196503f3aa60dfdd6042287cee29f77aa5c9106`.
