@@ -107,3 +107,10 @@
 .signedIn .child .balance { margin-top: 0; }
 .signedIn .child .week { margin-top: 6px; }
 .signedIn .child .editor { min-width: 0; }
+
+.week .gameReport { margin: 2px 0 0; }
+.gameReport summary { color:#17573e; padding:10px 0 4px; }
+.week .gameReport div { display:grid; gap:3px; padding:10px 0 5px; line-height:1.45; }
+.week .gameReport div + div { border-top:1px solid #d4e4d2; }
+.week .gameReport div b { margin:0; }
+.gameReport span { color:#3e5a4d; font-variant-numeric:tabular-nums; }
