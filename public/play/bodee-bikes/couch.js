@@ -7,6 +7,7 @@ import * as T from './vendor/three.module.min.js';
 import {makeBike} from './bmx-model.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,startCity} from './street-race.js';
+import {raceCue} from './cerro.js';
 import {RACES as COURSES,localCup,cupSummary,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,wildHint,nextThreat,raceFormat,surfaceY} from './race-core.js';
 import {mountTrack,trackView,moveProps,THEMES} from './race-scenery.js';
 import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.js';
@@ -129,7 +130,7 @@ function renderUI(){
      $(key+'Hint').textContent=(r.notice==='RIDER BUMP'||r.notice?.includes('BOOST'))&&r.noticeUntil>state.clock?r.notice:directions(r);continue;
    }
    const threat=nextThreat(course,r,state.clock), cue=hopCue(course,r,threat,state.clock);
-   $(key+'Hint').textContent=r.finishTime!==null?'FINISHED':cue?'HOP NOW':wildHint(course,r,threat,state.clock)||(r.noticeUntil>state.clock?r.notice:r.splits.length?'Split '+r.checkpoint+' · '+raceFormat(r.splits.at(-1)):'');
+   $(key+'Hint').textContent=r.finishTime!==null?'FINISHED':cue?'HOP NOW':wildHint(course,r,threat,state.clock)||(course.technical&&raceCue(r))||(r.noticeUntil>state.clock?r.notice:r.splits.length?'Split '+r.checkpoint+' · '+raceFormat(r.splits.at(-1)):'');
  }
 }
 function results(){

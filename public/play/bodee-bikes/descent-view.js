@@ -109,6 +109,32 @@ function pavement(c,root){
      }
      if(!island.bow)band('',trim,t=>-edge(t),edge,.82);
    }else band('asphalt',hill?pavementTint:s>1023&&s<1085?0x39475e:s>1320&&s<1485?0x83959c:0xa3a5a5,left,streetWidth,0);
+   if(c.technical&&!step&&!island){
+     // Painted into the existing road batches. Follow the same signed inside
+     // offset as the physics, including where the street narrows.
+     const bend=c.turns.find(([at])=>at-s<=28&&at-s>=-7);
+     if(bend){
+       const [at,dir]=bend,d=at-s;
+       if([27,22,18,15].includes(d)){
+         for(const side of [-1,1]){
+           const bar=gap=>t=>side*(streetWidth(t)-gap-.62*(t-s));
+           band('',0xff5826,bar(.44),bar(1.78),.04);
+           band('',0xffedbe,bar(1.78),bar(1.95),.041);
+         }
+       }
+       // Break the suggested line where a crossing train, moving gate or
+       // obstacle needs a different line. The live hazard cue takes over.
+       if(d<15&&!c.hazards.some(h=>!h.target&&Math.abs(h.s-s)<h.l/2+3)){
+         const line=x=>t=>dir*(1.56-Math.min(1.72,.009*(at-t)**2)+x);
+         const apex=Math.abs(d)<4;
+         if(apex||i%4<2){
+           band('',0x0e363c,line(-.19),line(.19),.025);
+           band('',0x4affd3,line(-.115),line(.115),.034);
+         }
+         if(apex)band('',i%4<2?0x42ffce:0xe5fff4,t=>dir*(streetWidth(t)-.72),t=>dir*(streetWidth(t)-.32),.038);
+       }
+     }
+   }
    for(const side of [-1,1]){
      const edge=gap=>t=>side*(streetWidth(t)+gap);
      const corner=c.turns.find(([at,dir])=>Math.abs(s-at)<11&&dir===-side);
