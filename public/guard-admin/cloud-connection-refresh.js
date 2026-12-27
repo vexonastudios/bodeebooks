@@ -90,6 +90,13 @@ export function createConnectionRefresh({ refresh, onError = () => {}, onIdleCha
     },
     setView(id) { if (id !== tab) { tab = id; schedule(); } },
     stop,
+    // Coalesce consecutive Close taps into one small connection check.
+    // The next regular check still catches slow saves or offline requests.
+    afterClose() {
+      if (!active || doc.hidden || !showsStatus()) return;
+      clearTimer(timer);
+      timer = setTimer(() => run(true), 8000);
+    },
     isIdle: idle,
   };
 }

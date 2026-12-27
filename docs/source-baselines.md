@@ -4,6 +4,10 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Remote Close · December 27, 2026 UTC
+
+The [dashboard release](https://github.com/vexonastudios/bodeebooks/commit/fe5b524041c94ffd2235758a9b75337078c6ebf6) uses the Tank Battle 1.10.0 site at `d71d565f`. Deployment `dpl_Baeqb5rcTQV2H7nqJ3aTZXYp6pNB` served the new connection refresh, monitoring and workspace scripts. Each matched the reviewed Git source. The dashboard bridge required sign-in. All 384 website tests passed. Layout checks covered 320, 390 and 1200 pixels. The build retained all 98 Bodee Bikes assets.
+
 ## Ask BodeeGuard · December 26, 2026
 
 At 19:59 UTC, the parent dashboard served [00a7997](https://github.com/vexonastudios/bodeebooks/commit/00a799780db7f3620868307472efc4f76aa71941)
