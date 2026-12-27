@@ -100,7 +100,7 @@ test('marketing account links are usable in the initial HTML without the identit
 
 // Exercise the real form handlers with an in-memory Clerk attempt. No client,
 // account, outbound requests or credentials are needed for these tests.
-function parentEmailForm({ base = '', path = '/sign-in/', status = 'complete', error, task = null, gamePath, onBack } = {}) {
+function parentEmailForm({ base = '', path = '/sign-in/', status = 'complete', error, task = null, gamePath, publicFamily, onBack } = {}) {
   const sent = [], verified = [], navigated = [], tasks = [], state = [];
   let cursor, finalized = 0, resets = 0;
   const signIn = {
@@ -126,7 +126,7 @@ function parentEmailForm({ base = '', path = '/sign-in/', status = 'complete', e
       useEffect() {},
     },
     '@clerk/nextjs': {
-      SignIn: props => React.createElement('section', { 'data-game': props.forceRedirectUrl }, 'Clerk form'),
+      SignIn: props => React.createElement('section', { 'data-game': props.forceRedirectUrl, 'data-signup': props.withSignUp ? props.signUpForceRedirectUrl : undefined }, 'Clerk form'),
       useSignIn: () => ({ signIn, fetchStatus: 'idle' }),
       useClerk: () => ({ loaded: true, redirectToTasks: options => tasks.push(options) }),
     },
@@ -135,7 +135,7 @@ function parentEmailForm({ base = '', path = '/sign-in/', status = 'complete', e
   });
   function render() {
     cursor = 0;
-    return Component(gamePath ? { gamePath, currentPlayer: 'Sample', onBack } : { base });
+    return Component(gamePath ? { gamePath, publicFamily, currentPlayer: 'Sample', onBack } : { base });
   }
   function find(type, label) {
     function visit(child) {
@@ -205,6 +205,19 @@ test('browser game verification starts with email and returns only to the game t
     const fallback = parentEmailForm({path: gamePath, gamePath});
     fallback.click('Password');
     assert.ok(fallback.html().includes('data-game="' + gamePath + '"'));
+  }
+});
+
+test('public game entry shows the provider form and returns both new and returning parents to the same game', t => {
+  const previous = globalThis.window;
+  globalThis.window = { location: { hash: '' } };
+  t.after(() => { globalThis.window = previous; });
+  for (const game of ['family-paintball','tank-battle','family-bikes']) {
+    const gamePath = '/play/' + game + '/?profiles=1';
+    const form = parentEmailForm({path:gamePath, gamePath, publicFamily:true});
+    for (const target of ['data-game','data-signup']) assert.ok(form.html().includes(target + '="' + gamePath + '"'));
+    form.click('Email code');
+    assert.match(form.html(), /Email me a code/);
   }
 });
 

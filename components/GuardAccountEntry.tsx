@@ -146,7 +146,7 @@ export default async function GuardAccountEntry({ mode }: GuardAccountEntryProps
 
             <div className={styles.securityNote}>
               <ShieldCheck size={17} />
-              <p><strong>Parent-only account.</strong> Children use the protected BodeeGuard application and do not need this login.</p>
+              <p><strong>Parent-only account.</strong> Children use the protected BodeeGuard application and do not need this login. <a href={BOOKS_ORIGIN + "/privacy/"} style={{ textDecoration: "underline" }}>Family account privacy</a></p>
             </div>
             {isSignUp && (
               <div className={styles.nextNote}>

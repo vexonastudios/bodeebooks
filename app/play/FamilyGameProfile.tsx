@@ -254,9 +254,9 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           publicFamily ? "A parent can create a free account and choose who plays." : "An invited parent needs to set up this browser first."}</p>
         <p>{options?.locked ? "Too many attempts. Sign in as a parent to restore quick switching." :
           "Sign in to choose a child or set a four-digit Family Games PIN. We will sign you out before play."}</p>
-        {publicFamily && <div className={styles.links}><a href="/family/">Sign in or create a free family account</a></div>}
+        {publicFamily && <div className={styles.links}><a href="/family/">Sign in or create a free family account</a><a href="/privacy/">Family account privacy</a></div>}
         <div className={styles.parentCheck}>
-          <GuardParentSignIn gamePath={preview} currentPlayer={profile?.name} onBack={() => setSwitching(null)} />
+          <GuardParentSignIn publicFamily={publicFamily} gamePath={preview} currentPlayer={profile?.name} onBack={() => setSwitching(null)} />
         </div>
       </>}
       {error && !paired && <div role="alert" className={styles.error}>{error}{" "}
