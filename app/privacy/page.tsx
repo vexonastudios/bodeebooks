@@ -12,7 +12,7 @@ export default function FamilyPrivacy() {
     <header>
       <p>BodeeBooks · Vexona Studios</p>
       <h1>Family account privacy policy</h1>
-      <p>Updated December 26, 2026</p>
+      <p>Updated December 27, 2026</p>
     </header>
     <p>This policy covers parent sign-in and shared family profiles on BodeeBooks, BodeeGuard, Game Hub, BodeeFit and Math Coach. A parent manages the account. Children can use a nickname without a Google account or email address.</p>
     <h2>When you sign in with Google</h2>
@@ -20,7 +20,13 @@ export default function FamilyPrivacy() {
     <p>Clerk stores your sign-in profile and uses cookies to manage sessions. Our servers use your Clerk account ID to find your household. Our hosting and database providers process account data to run the service. We use HTTPS to transfer sign-in data and require parent authentication to manage profiles.</p>
     <h2>What a child’s browser remembers</h2>
     <p>We store child profiles, game limits and time used with your household. When you choose a child, we sign you out of the parent account. A separate browser cookie can remember that child for up to seven days. On a shared device, sign out of Google separately before handing it to a child.</p>
-    <p>Game Hub and BodeeFit receive the selected nickname and a profile key to keep local saves separate. Game Hub also receives the child’s play allowance. BodeeFit keeps workout history on the device. Math Coach uses a temporary pass to open the selected child’s practice and can save progress with that child’s profile.</p>
+    <p>Game Hub and BodeeFit receive the selected nickname and a profile key to keep local saves separate. Game Hub also receives the child’s play allowance. BodeeFit keeps detailed workout history on the device. Math Coach uses a temporary pass to open the selected child’s practice and can save progress with that child’s profile.</p>
+    <h2>Connecting devices and saving progress</h2>
+    <p>A parent can approve a child’s browser from another device. The two codes expire after five minutes. Only share them with your own family. Disconnecting a browser ends its access to new family data. Clear its site data to remove local copies.</p>
+    <p>Family sync starts off. When a parent turns it on in <a href="/family/">Family</a>, we store each child’s recent completed PE workout dates and durations (up to 90), Harvest Dash levels, Fence Busters best scores, audiobook identifiers and bookmarks, and daily listening totals for the weekly summary. Listening totals older than a week are cleared when the child listens again. YouTube provides the video player and receives requests when you use it.</p>
+    <p>Turn off sync in Family to delete these cloud records for all children. Local saves, profiles and records used to enforce game limits are separate. Device details and records may remain in your browser until you clear them.</p>
+    <h2>Optional parent email updates</h2>
+    <p>We use your verified parent email for account messages. You can separately opt in to news about books, games, PE and BodeeGuard offers. We record your choice, the date, the notice version and a protected identifier for that address. Uncheck the option in <a href="/family/">Family</a> to unsubscribe. A new address needs a new opt-in. Children’s activity is never used to choose these messages.</p>
     <h2>Your choices</h2>
     <p>You can remove Google access in <a href="https://myaccount.google.com/connections">your Google Account connections</a>. Disconnecting Google leaves the existing profile and family records in place. Clearing browser data may remove local saves.</p>
     <p>For a copy, correction or deletion of your sign-in profile or family data, contact Vexona Studios at <a href="mailto:vexonastudios@gmail.com">vexonastudios@gmail.com</a> from the parent email address. Please keep passwords, PINs and children’s details out of your message. Family data removal and subscription cancellation are separate requests.</p>

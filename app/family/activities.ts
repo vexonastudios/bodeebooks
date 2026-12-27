@@ -20,7 +20,7 @@ export function entryPoint(from?: string) {
 }
 
 export function activityChoices(destination: Destination, hasTutor: boolean) {
-  const choices = [hub, fit, division];
+  const choices = [hub, fit, division, { key: "audiobooks", name: "Audiobooks", url: "/books/" }];
   if (games.includes(destination)) choices.unshift(destination);
   if (hasTutor) choices.push(mathTutor);
   return choices;

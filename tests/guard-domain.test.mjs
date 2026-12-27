@@ -25,7 +25,7 @@ test('parent root and clean routes reuse the existing authenticated application'
 
 test('family entry points use the player cookie on www, without forwarding mutations', () => {
   for (const origin of [GUARD_ORIGIN, 'https://bodeebooks.com']) {
-    for (const route of ['/family/?from=books', '/family?from=fit&switch=1', '/play/family-bikes/', '/play/tank-battle/?profiles=1', '/play/family-paintball/']) {
+    for (const route of ['/family/?from=books', '/listen/first-stop-honolulu/', '/family?from=fit&switch=1', '/play/family-bikes/', '/play/tank-battle/?profiles=1', '/play/family-paintball/']) {
       for (const method of ['GET','HEAD']) {
         assert.deepEqual(guardRoute(origin + route, method), {kind:'redirect', url:BOOKS_ORIGIN + route});
       }
@@ -307,15 +307,16 @@ test('invalid, expired, limited and locked attempts never create a session or pr
 test('bookstore analytics are never mounted on parent sign-in or Family Games profile pages', () => {
   const previous = globalThis.window;
   try {
-    for (const [hostname, pathname, enabled] of [
+    for (const [hostname, pathname, enabled, cookie = ''] of [
       ['guard.bodeebooks.com', '/', false], ['guard.bodeebooks.com', '/account/', false],
       ['www.bodeebooks.com', '/guard/sign-in/', false], ['www.bodeebooks.com', '/guard/account/', false],
       ['www.bodeebooks.com', '/play/family-paintball/', false], ['www.bodeebooks.com', '/play/tank-battle/', false],
       ['www.bodeebooks.com', '/play/family-bikes/', false],
       ['www.bodeebooks.com', '/family/', false],
-      ['www.bodeebooks.com', '/listen/book/', true], ['bodeebooks.com', '/', true],
+      ['www.bodeebooks.com', '/books/', false, '__Host-bodee-private=1'],
+      ['www.bodeebooks.com', '/listen/book/', false], ['bodeebooks.com', '/', true],
     ]) {
-      globalThis.window = { location: { hostname } };
+      globalThis.window = { location: { hostname }, document: { cookie } };
       const Component = loadComponent('components/PublicSiteAnalytics.tsx', {
         react: { useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot() },
         'next/navigation': { usePathname: () => pathname },

@@ -134,3 +134,22 @@
   .art, .bannerAction svg { transition: none; }
   .destination:hover .art, .destination:hover .bannerAction svg { transform: none; }
 }
+
+.familyCallout {
+  display: flex; align-items: center; gap: 22px; padding: 28px 36px;
+  color: #173d32; border: 1px solid #cfdfd4; border-radius: 18px; margin-top: 32px;
+  background: radial-gradient(ellipse at 12% 0%, #fffef6, transparent 75%), #e9f4ec;
+}
+.familyIcon { display: grid; flex: none; place-items: center; width: 64px; height: 64px; background: #d4ecdf; border-radius: 50%; }
+.familyCallout h2 { font: 600 clamp(1.36rem, 2vw, 1.75rem)/1.2 var(--font-serif); letter-spacing: -.025em; }
+.familyCallout p { margin: 8px 0 0; line-height: 1.55; font-size: .95rem; }
+.join { margin-left: auto; display: grid; gap: 7px; text-align: center; white-space: nowrap; }
+.join > a { display: inline-flex; align-items: center; justify-content: center; gap: 12px; font-size: .94rem; padding: 14px 20px; background: #196343; color: white; font-weight: 650; border-radius: 10px; }
+.join > a:hover { background: #124b34; }
+.join span { font-size: .81rem; }
+.join span a { color: #185338; font-weight: 650; text-decoration: underline; }
+@media(max-width: 820px) {
+  .familyCallout { align-items: start; flex-direction: column; padding: 22px; gap: 14px; }
+  .familyIcon { width: 50px; height: 50px; }
+  .join { width: 100%; white-space: normal; }
+}
