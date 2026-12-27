@@ -2,8 +2,8 @@
 
 import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
 import { SignIn, useAuth, useClerk } from "@clerk/nextjs";
-import { Activity, ArrowRight, Gamepad2, GraduationCap, ShieldCheck, UsersRound } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { Activity, ArrowRight, Gamepad2, GraduationCap, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
 import game from "../play/family-game-profile.module.css";
 import { activityChoices, entryPoint, type Destination } from "./activities";
@@ -22,12 +22,18 @@ function notifyTabs() {
   channel.close();
 }
 
-export default function FamilyAccount({ from, changePlayer, tutor, practice, pairing }: { pairing?: boolean; from?: string; practice?: boolean; changePlayer: boolean; tutor?: boolean }) {
+export default function FamilyAccount({ from, changePlayer, tutor, practice, pairing, gameExtras }: { gameExtras?:boolean; pairing?: boolean; from?: string; practice?: boolean; changePlayer: boolean; tutor?: boolean }) {
   const { isLoaded, isSignedIn, sessionId } = useAuth();
   const { origin, destination, redirect } = entryPoint(tutor || practice ? "math" : from);
   useEffect(() => {
     if (isSignedIn) return onParentExit(() => window.location.replace("/"));
   }, [isSignedIn]);
+  const [access,setAccess] = useState<{session:string; plan:FamilyOptions["plan"]}>();
+  const showPlan = useCallback((value:FamilyOptions["plan"]) => {
+    if (sessionId) setAccess({session:sessionId,plan:value});
+  },[sessionId]);
+  const current = sessionId && access?.session === sessionId ? access.plan : undefined;
+  const outfit = gameExtras && (current==="guard" || current==="plus");
   const [plan, setPlan] = useState<Plan>();
   const [planError, setPlanError] = useState("");
   const [opening, setOpening] = useState(false);
@@ -54,30 +60,42 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice, pai
     <div className={isSignedIn ? styles.signedIn : styles.layout}>
       <div className={styles.intro}>
         <div className={styles.eyebrow}><UsersRound aria-hidden /> BodeeBooks family account</div>
-        <h1>{isSignedIn ? "Your family" : "One account for the whole family"}</h1>
-        <p>{isSignedIn ? "Choose who uses this browser, set game time or connect another device." : "Sign in with Google or your email. Add a nickname for each child and choose their daily game time. Kids don’t need an email address."}</p>
+        <h1>{isSignedIn ? "Your family" : "One free account for your family"}</h1>
+        <p>{isSignedIn ? "Choose who uses this browser, set game time or connect another device." : "Sign in with Google or email, then add a nickname and daily game limit for each child. Kids don’t need email addresses."}</p>
         {!isSignedIn && <>
+          <div className={styles.feature}><MonitorSmartphone aria-hidden /><div><strong>Remember each player</strong><p>Choose a child here or connect their device with a code. Each browser remembers its player until you disconnect it.</p></div></div>
           <div className={styles.feature}><Gamepad2 aria-hidden /><div><strong>Game Hub</strong><p>Set a daily game limit for each child. Their time follows them across connected browsers.</p></div></div>
           <div className={styles.feature}><Activity aria-hidden /><div><strong>BodeeFit</strong><p>Use the same profile for PE. PE uses no game time. Keep detailed workouts on this device.</p></div></div>
         </>}
+        {isSignedIn && <nav className={styles.shortcuts} aria-label="Family settings">
+          <a href="#profiles">Children &amp; devices</a>
+          {current && <a href="#preferences">Progress &amp; email</a>}
+          <a href="#plans">Family plan &amp; extras</a>
+        </nav>}
         {isSignedIn && <a className={styles.dashboard} href="/guard/dashboard/"><ShieldCheck size={19} aria-hidden /> Open BodeeGuard dashboard <ArrowRight size={16} aria-hidden /></a>}
       </div>
-      <section className={styles.panel} aria-label="Family access">
+      <section id="profiles" className={styles.panel} aria-label="Family access">
         {!isLoaded ? <p role="status">Checking sign-in…</p> : isSignedIn ?
-          <Parent key={sessionId + redirect} destination={destination} hasTutor={!!plan?.active} /> :
+          <Parent key={sessionId + redirect} destination={destination} hasTutor={!!plan?.active}
+            onPlan={showPlan} /> :
           tutor || practice ? <Tutor practice={!!practice} /> :
           <Entry pairing={pairing} destination={destination.url} redirect={redirect} changePlayer={changePlayer} />}
       </section>
     </div>
-    {isSignedIn && <section className={styles.plans}>
-      <h2>Optional plans</h2>
-      <p>Profiles, game limits and BodeeFit are free. Creating a family account won’t start a trial.</p>
+    {isSignedIn && <section className={styles.plans} id="plans" aria-label="Family plan and extras">
+      <div className={styles.eyebrow}>Parent settings</div>
+      <h2>Family plan &amp; extras</h2>
+      <p>One account covers all your children. Adding a profile won’t start a trial or make a purchase.</p>
+      <div className={styles.included}><BookOpen aria-hidden/><div>
+        <strong>{current ? "Current plan · "+(current==="guard"?"BodeeGuard":current==="plus"?"BodeeBooks Plus":"Free") : "Included with every account"}</strong>
+        <p>Family Games, BodeeFit, long division practice and audiobooks are free. You can also set game limits and turn on progress sync.</p>
+      </div></div>
       <div className={styles.products}>
-        <article><ShieldCheck aria-hidden /><h3>BodeeGuard</h3>
+        <article><ShieldCheck aria-hidden /><span className={styles.badge}>{current==="guard"?"Included":current?"Optional":"Plan details"}</span><h3>BodeeGuard</h3>
           <p>Manage schoolwork, apps and screen time on your children’s Windows computers.</p>
-          <a href="/guard/account/">View plans and billing <ArrowRight size={16} /></a>
+          <a href="/guard/account/">{current==="guard"?"Manage BodeeGuard":"View plans and billing"} <ArrowRight size={16} /></a>
         </article>
-        <article><GraduationCap aria-hidden /><h3>Math Tutor</h3>
+        <article><GraduationCap aria-hidden /><span className={styles.badge}>{plan?.active?"Active":plan?.included?"With BodeeGuard":plan?.cents?"Optional":"Free practice"}</span><h3>Math Tutor</h3>
           {plan?.cents ? <><p>Step-by-step help with homework. Up to {plan.questions} questions per family each billing month, subject to the shared AI allowance for questions, photos and voice.</p>
             <div className={styles.actions}><button disabled={opening} onClick={() => billing("checkout")}>
               Subscribe for ${(plan.cents / 100).toFixed(2)}/month</button></div></> :
@@ -85,11 +103,15 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice, pai
               <p>{plan.active ? "Choose a child above to open Math Tutor." : "Check your subscription to restore access."}
                 {plan.canceling && " Your plan ends after this billing period."}</p>
               <button className={styles.link} disabled={opening} onClick={() => billing("manage")}>Manage subscription</button>
-            </> : plan ? <>
+            </> : plan?.included ? <><p>Open BodeeGuard to manage tutoring for each child. Free long division practice is also available here.</p><a href="/guard/dashboard/">Open dashboard <ArrowRight size={16}/></a></> : plan ? <>
               <p>Choose a child above for free long division practice. AI tutoring is available through BodeeGuard.</p>
               <a href="/guard/">Explore BodeeGuard <ArrowRight size={16} /></a>
             </> : !planError && <p>Checking plans…</p>}
           {planError && <p role="alert">{planError}</p>}
+        </article>
+        <article><Gamepad2 aria-hidden /><span className={styles.badge}>{outfit?"Included":"Preview"}</span><h3>Game extras</h3>
+          <p>{outfit?"The Orchard outfit is available in Harvest Dash. Choose a child and open Game Hub.":"Optional outfits change a character’s look without changing scores or adding game time."}</p>
+          <strong>No in-game purchases</strong>
         </article>
       </div>
     </section>}
@@ -116,13 +138,13 @@ function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boo
     </div>;
   }
   return <>
+    {pairing && state && !state.profile && <PairChild destination={destination} />}
     <h2>Parent sign-in</h2>
     <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
       "Use your BodeeGuard email if you already have an account."}</p>
     <div className={styles.auth}>
       <SignIn routing="hash" withSignUp forceRedirectUrl={redirect} signUpForceRedirectUrl={redirect} />
     </div>
-    {pairing && state && !state.profile && <PairChild destination={destination} />}
     <p><a href="/privacy/">How we use your sign-in and family data</a></p>
   </>;
 }
@@ -159,7 +181,7 @@ function Tutor({ practice }: { practice: boolean }) {
   </>;
 }
 
-function Parent({ destination, hasTutor }: { destination: Destination; hasTutor: boolean }) {
+function Parent({ destination, hasTutor, onPlan }: { destination: Destination; hasTutor: boolean; onPlan:(plan:FamilyOptions["plan"])=>void }) {
   const { signOut } = useClerk();
   const [family, setFamily] = useState<Family>();
   const [error, setError] = useState("");
@@ -170,6 +192,8 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
   const [saved, setSaved] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [choice, setChoice] = useState(destination.key);
+  const planValue = family?.options?.plan;
+  useEffect(()=>{ if (planValue) onPlan(planValue); },[planValue,onPlan]);
   const activities = activityChoices(destination, hasTutor);
   const selected = activities.find(app => app.key === choice) ?? destination;
   useEffect(() => {
@@ -279,7 +303,7 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
     {!family && !error && <p role="status">Loading your family…</p>}
     {family && <>
       {family.profiles.length > 0 ? <p>Game time resets at midnight ({family.timeZone}). A connected browser remembers the selected child until you disconnect it.</p> :
-        <p><strong>Step 1 of 2 · Add your first child</strong></p>}
+        <p className={styles.step}><strong>Step 1 of 2 · Add your first child</strong><br/>Next, choose this browser or connect a different device.</p>}
       <div className={styles.children}>
         {family.profiles.map(child => <div key={child.id} className={styles.child}>
           <div className={styles.actions}><h3>{child.name}</h3>
@@ -291,8 +315,19 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
           {editing !== "use-" + child.id && <Week child={child} />}
           {editing === child.id ? editor(child) : editing === "use-" + child.id ?
             <form className={styles.editor} autoComplete="off" onSubmit={e => connect(e, child)}>
+              {family.options?.pairing && <div className={styles.another}>
+                <strong>Setting up another device?</strong>
+                <button type="button" className={styles.link} disabled={busy} onClick={event=>{
+                  const devices = event.currentTarget.closest("form")?.parentElement?.querySelector<HTMLDetailsElement>("details[data-connect]");
+                  if (!devices) return;
+                  setEditing("");
+                  setSaved("On the child’s browser, open bodeebooks.com/family and choose Get a device code. Enter it below.");
+                  devices.open = true;
+                  devices.querySelector<HTMLInputElement>("input[name=code]")?.focus();
+                }}>Connect another device</button>
+              </div>}
               <fieldset className={styles.activities} disabled={busy}>
-                <legend>What should {child.name} open?</legend>
+                <legend>What should {child.name} open on this browser?</legend>
                 {activities.map(app => <label key={app.key}>
                   <input type="radio" name="activity" value={app.key} checked={selected === app} onChange={() => setChoice(app.key)} />
                   {app.name}

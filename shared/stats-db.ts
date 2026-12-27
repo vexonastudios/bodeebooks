@@ -1,0 +1,81 @@
+import { neon } from "@neondatabase/serverless";
+import type { Count, Days } from "./site-stats";
+
+export function database() {
+  if (!process.env.DATABASE_URL) throw new Error("Missing database configuration");
+  return neon(process.env.DATABASE_URL, {fetchOptions: {signal: AbortSignal.timeout(8500)}});
+}
+
+export async function increment(event: Count) {
+  await database()`
+    INSERT INTO bodee_stats.daily AS d (site, views, seconds, first_days, return_days, workouts)
+    VALUES (${event.site},${event.views},${event.seconds},${event.first},${event.returning},${event.workouts})
+    ON CONFLICT (day, site) DO UPDATE SET views=d.views+excluded.views,
+      seconds=d.seconds+excluded.seconds, first_days=d.first_days+excluded.first_days,
+      return_days=d.return_days+excluded.return_days, workouts=d.workouts+excluded.workouts,
+      updated_at=now()`;
+}
+
+// Only totals leave SQL. Household activity is deduplicated across products,
+// browsers and children. Skip recent signups without seven complete days.
+export async function report(days: Days) {
+  const sql = database();
+  const today = new Date().toISOString().slice(0, 10);
+  const [traffic, [family]] = await sql.transaction([
+    sql`SELECT day::text, site, views::int, seconds::int, first_days::int AS first,
+      return_days::int AS returning, workouts::int, updated_at AS "updatedAt"
+      FROM bodee_stats.daily WHERE day BETWEEN ${today}::date - ${days * 2 - 1}::int AND ${today}::date
+      ORDER BY day, site`,
+    sql`WITH bounds AS (
+      SELECT ${today}::date AS today, ${today}::date - ${days - 1}::int AS start
+    ), households AS (
+      SELECT id, timezone('UTC',created_at)::date AS joined
+      FROM commercial_households
+    ), events AS (
+      SELECT household_id, started_at AS at, 'games' AS area
+      FROM cloud_external_game_sessions, bounds
+      WHERE started_at >= timezone('UTC',start::timestamp) AND charged_seconds>0
+      UNION ALL
+      SELECT household_id, updated_at, 'fit' FROM cloud_family_progress, bounds
+      WHERE area='fit' AND updated_at >= timezone('UTC',start::timestamp)
+      UNION ALL
+      SELECT household_id, created_at, 'math' FROM cloud_math_coach_usage, bounds
+      WHERE created_at >= timezone('UTC',start::timestamp)
+      UNION ALL
+      SELECT household_id, ended_at, 'guard' FROM cloud_school_activity, bounds
+      WHERE ended_at >= timezone('UTC',start::timestamp) AND seconds > 0
+    ), activity AS (
+      SELECT DISTINCT household_id, timezone('UTC',at)::date AS day, area FROM events
+    ), adoption AS (
+      SELECT h.id, h.joined,
+        EXISTS (SELECT FROM cloud_students s WHERE s.household_id=h.id AND s.deleted_at IS NULL AND s.archived_at IS NULL) AS children,
+        EXISTS (SELECT FROM cloud_browser_game_profiles p WHERE p.household_id=h.id AND p.expires_at > now()) AS paired,
+        EXISTS (SELECT FROM cloud_family_preferences p WHERE p.household_id=h.id AND p.sync_enabled) AS synced,
+        EXISTS (SELECT FROM commercial_subscriptions s WHERE s.household_id=h.id AND s.status='active'
+          AND s.current_period_end > now()) AS subscriber
+      FROM households h
+    ), retention AS (
+      SELECT joined, id, count(DISTINCT a.day) days,
+        bool_or(a.day BETWEEN joined+1 AND joined+7) AS returned
+      FROM households h LEFT JOIN activity a ON h.id=a.household_id
+      GROUP BY h.id, joined
+    )
+    SELECT count(*)::int AS households,
+      count(*) FILTER (WHERE children)::int AS children,
+      count(*) FILTER (WHERE paired)::int AS paired,
+      count(*) FILTER (WHERE synced)::int AS synced,
+      count(*) FILTER (WHERE subscriber)::int AS subscribers,
+      count(*) FILTER (WHERE joined>=start)::int AS signups,
+      (SELECT count(*)::int FROM retention WHERE days>0) AS active,
+      (SELECT count(*)::int FROM retention WHERE days>=2) AS repeat,
+      (SELECT count(*)::int FROM retention WHERE joined BETWEEN (SELECT start FROM bounds) AND (SELECT today-8 FROM bounds)) AS eligible,
+      (SELECT count(*)::int FROM retention WHERE joined BETWEEN (SELECT start FROM bounds) AND (SELECT today-8 FROM bounds) AND returned) AS retained,
+      (SELECT count(*)::int FROM events WHERE area='games') AS sessions,
+      (SELECT count(*)::int FROM events WHERE area='fit') AS workouts,
+      (SELECT count(*)::int FROM events WHERE area='math') AS math,
+      (SELECT count(DISTINCT household_id)::int FROM activity WHERE area='guard') AS school,
+      (SELECT count(*)::int FROM (SELECT household_id FROM activity GROUP BY household_id HAVING count(DISTINCT area)>1) cross_product) AS multiple
+    FROM adoption, bounds`,
+  ], {readOnly:true});
+  return {today, days, traffic, family};
+}

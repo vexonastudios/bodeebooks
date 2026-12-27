@@ -349,6 +349,8 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
       <div className={accountStyles.shell}>
         <InstallerReleaseRefresh channel={isComplimentary && account.releaseChannel === "beta" ? "family-beta" : account.releaseChannel} version={release?.version || null}>
         {!needsFamilySetup && <Link className={accountStyles.backLink} href="/guard/dashboard/"><ArrowLeft size={17} /> Back to dashboard</Link>}
+        {process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true" &&
+          <a href="https://www.bodeebooks.com/family/#plans">← Back to family plan &amp; extras</a>}
         <header className={accountStyles.header}>
           <span className={accountStyles.headerIcon}><ShieldCheck size={24} /></span>
           <div><h1>Parent account</h1><p>Welcome, {name}.</p></div>

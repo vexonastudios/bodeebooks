@@ -152,7 +152,10 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     };
     await page.goto(hub+'/');
     await page.locator('#familyLink').click();
+    assert.equal(await page.getByLabel("Family plan and extras").count(),0);
     await click('Fixture Google');
+    await page.getByText('Current plan · Free').waitFor();
+    await page.getByText('No in-game purchases').waitFor();
     await page.getByText('Subscribe for $12.34/month').waitFor();
     await page.getByText(/Step 1 of 2/).waitFor();
     const sync=page.getByRole('checkbox',{name:/Save progress across devices/});
@@ -165,7 +168,11 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     assert.equal(profiles[0].dailyMinutes,12);
     assert.equal(options.sync,true);
     await page.locator('[name=pin]').waitFor();
-    await click('Cancel');
+    await click('Connect another device');
+    await page.getByLabel('Device code').waitFor();
+    assert.equal(await page.locator('input[name=pin]').count(),0);
+    assert.equal(calls.some(c=>c.action==="pair"),false);
+    await page.getByText(/Connect a device ·/).click();
     const updates = page.getByRole('checkbox',{name:/Send updates/});
     assert.equal(await updates.isChecked(),false);
     await updates.click();
@@ -259,6 +266,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await click('Open Math Tutor');
     await page.getByText('Math Tutor opened').waitFor();
     freeOnly = true;
+    options.plan = "guard";
     await context.addCookies([{name:'__Host-bodee-private', value:'1',url:books+'/',secure:true}]);
     await page.goto(books+'/');
     await page.getByText('Welcome back, Sam!').waitFor();
@@ -290,6 +298,10 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await click('Fixture Google');
     await click('Choose Alex');
     assert.equal(await page.getByRole('radio',{name:'Math Tutor'}).count(),0);
+    await page.getByText("Current plan · BodeeGuard").waitFor();
+    assert.equal(await page.getByRole("button",{name:/Subscribe for/}).count(),0);
+    assert.equal(await page.getByRole("link",{name:"Manage BodeeGuard"}).getAttribute("href"),"/guard/account/");
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole('radio',{name:'BodeeFit'}).check();
     await click('Sign out and open BodeeFit');
     await page.getByText('PE for Alex').waitFor({state:'attached'});

@@ -1,0 +1,59 @@
+.wrap { color: #19382e; display: grid; gap: 18px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.wrap h1,.wrap h2,.wrap h3,.wrap p { margin:0; line-height:1.3; color:inherit; }
+.wrap h1 { font-size:clamp(1.9rem,4vw,2.6rem); letter-spacing:-.04em; }
+.wrap h2 { font-size:1.4rem; margin-top:8px; }
+.wrap h2 span,.wrap .head>span { font:500 .88rem/1.5 var(--font-inter),sans-serif; color:#576b64; }
+.wrap h3 { font-size:1.08rem; }
+.wrap p { font-size:.86rem; color:#50665c; line-height:1.6; }
+.eyebrow { text-transform:uppercase; letter-spacing:.12em; font-weight:750; color:#247251; font-size:.73rem; }
+.head,.tools,.dates { display:flex; align-items:center; flex-wrap:wrap; gap:12px; justify-content:space-between; }
+.tools { gap:8px; }
+.tools button,.tools select,.wrap th button { display:inline-flex; align-items:center; gap:7px; font:600 .88rem/1.3 var(--font-inter),sans-serif; color:inherit; cursor:pointer; }
+.tools button,.tools select { background:#fff; min-height:42px; border:1px solid #cedbd5; padding:8px 12px; border-radius:10px; max-width:100%; }
+.tools button:hover,.tools select:hover,.wrap tbody tr:hover,.selected { background:#eaf6ef; }
+.tools button:disabled { opacity:.55; cursor:default; }
+.metrics,.split { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.split { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.metric,.panel { padding:clamp(16px,2vw,24px); border:1px solid #dfe7df; border-radius:17px; background:#fff; }
+.metric { display:grid; align-content:start; gap:7px; }
+.metric h3 { font:600 .88rem/1.4 var(--font-inter),sans-serif; }
+.metric strong { line-height:1.25; font-size:clamp(1.4rem,2.7vw,2rem); letter-spacing:-.035em; font-variant-numeric:tabular-nums; }
+.metric span,.dates { font-size:.8rem; color:#52685e; }
+.metric:first-child { background:#164837; color:#fff; border-color:#164837; }
+.metric:first-child span { color:#c7ebd9; }
+.panel p { margin-top:14px; }
+.chart { display:flex; height:145px; margin:25px 0 9px; align-items:flex-end; gap:clamp(1px,.32vw,5px); background:repeating-linear-gradient(0deg,#e4eee7 0px,#e4eee7 1px,transparent 1px,transparent 25%); }
+.chart div { flex:1; height:100%; display:flex; align-items:flex-end; }
+.chart i { width:100%; background:#269369; border-radius:4px 4px 0 0; }
+.chart div:last-child i { background:#174837; }
+.chart div:hover i { background:#c97a29; }
+.scroller { overflow:auto; margin-top:12px; }
+.wrap table { width:100%; text-align:right; border-collapse:collapse; white-space:nowrap; font-size:.9rem; font-variant-numeric:tabular-nums; }
+.wrap th,.wrap td { padding:12px 9px; border-bottom:1px solid #e6ede9; }
+.wrap th:first-child { text-align:left; }
+.wrap thead { font-size:.78rem; color:#52665e; }
+.wrap th button { background:none; border:none; color:#14694a; padding:3px 0; }
+.wrap dl { margin:14px 0 0; font-size:.9rem; }
+.wrap dl div { padding:10px 0; display:flex; gap:16px; justify-content:space-between; border-top:1px solid #e6ede9; }
+.wrap dd { font-weight:700; margin:0; }
+@media(max-width:850px) {
+  .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .split { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:520px) {
+  .wrap { gap:14px; }
+  .metric { padding:13px; }
+  .tools select { max-width:195px; }
+  .metric h3 { font-size:.81rem; }
+  .metric span,.dates { font-size:.74rem; }
+  .wrap table,.wrap tbody,.wrap tr { display:block; white-space:normal; }
+  .wrap thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  .wrap tr { display:grid; grid-template-columns:repeat(3,1fr); text-align:left; padding:12px 0; border-bottom:1px solid #e6ede9; gap:5px; }
+  .wrap td,.wrap th { border:0; padding:0; }
+  .wrap th { grid-column:1/-1; }
+  .wrap td::before { content:"Views"; color:#52665e; display:block; font-size:.74rem; }
+  .wrap td:nth-child(3)::before { content:"Avg. time"; }
+  .wrap td:nth-child(4)::before { content:"Returns"; }
+  .wrap td:last-child { grid-column:1/-1; color:#52665e; font-size:.74rem; }
+  .wrap td:last-child::before { display:inline; content:"Last report · "; }
+}

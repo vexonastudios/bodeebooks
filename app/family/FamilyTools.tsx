@@ -53,7 +53,7 @@ export function Week({ child }: {child: ActivitySummary}) {
 type Commit = (input: Record<string, unknown>, message: string) => void;
 
 export function Preferences({ options, commit, busy }: {options: FamilyOptions; commit: Commit; busy: boolean}) {
-  return <div className={styles.tools}>
+  return <div id="preferences" className={styles.tools}>
     <div className={styles.option}>
       <h3>Family progress</h3>
       <p>{options.sync ? "Sync is on for all children." : "Sync is off. Game limits still work across connected browsers."}</p>
@@ -79,7 +79,6 @@ export function Preferences({ options, commit, busy }: {options: FamilyOptions; 
       </label>
       <small>Optional. Uncheck to unsubscribe at any time.</small>
     </div>}
-    <p className={styles.membership}>Family plan · <strong>{options.plan === "guard" ? "BodeeGuard" : options.plan === "plus" ? "BodeeBooks Plus" : "Free"}</strong></p>
   </div>;
 }
 
@@ -158,7 +157,7 @@ export function Devices({child, pairing, commit, busy}: {
     finally {setSending(false);}
   }
   if (!pairing && !child.devices?.length) return null;
-  return <details className={styles.devices}>
+  return <details data-connect className={styles.devices}>
     <summary>{pairing ? "Connect a device" : "Connected browsers"} · {child.devices?.length || 0} connected</summary>
     {pairing && (confirmation && left ? <>
       <p>Enter this confirmation on <strong>{child.name}’s device</strong>. Keep it private.</p>

@@ -12,7 +12,7 @@ export default function PublicSiteAnalytics() {
   const onBooks = useSyncExternalStore(subscribe,
     () => ["www.bodeebooks.com", "bodeebooks.com"].includes(window.location.hostname) &&
       !window.document?.cookie?.split("; ").includes("__Host-bodee-private=1"), () => false);
-  if (!onBooks || /^\/(?:guard|family|listen|play\/(?:family-paintball|tank-battle|family-bikes))(?:\/|$)/.test(pathname || "")) return null;
+  if (!onBooks || /^\/(?:admin|stats|guard|family|listen|play\/(?:family-paintball|tank-battle|family-bikes))(?:\/|$)/.test(pathname || "")) return null;
   return <>
     <Script src="https://www.googletagmanager.com/gtag/js?id=G-JLFF3WR5NW" strategy="afterInteractive" />
     <Script id="google-analytics" strategy="afterInteractive">{`
@@ -21,6 +21,5 @@ export default function PublicSiteAnalytics() {
       gtag('js', new Date());
       gtag('config', 'G-JLFF3WR5NW');
     `}</Script>
-    <Script src="/bodee-analytics.js" strategy="afterInteractive" />
   </>;
 }
