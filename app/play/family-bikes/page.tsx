@@ -9,12 +9,13 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default function FamilyBikesPage() {
+  const publicFamily = process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true";
   return <section className={styles.field}>
     <div className={styles.content}>
       <p className={styles.badge}>Family Game Room · 2–4 players</p>
       <h1><Image unoptimized src="/play/bodee-bikes/bodee-bikes.svg" alt="Bodee Bikes" width={426} height={82} /></h1>
       <p className={styles.intro}>Join your siblings for a BMX race or take on the four-course Cup.</p>
-      {process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true" ? <FamilyGameProfile game="family-bikes" /> :
+      {publicFamily || process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true" ? <FamilyGameProfile publicFamily={publicFamily} game="family-bikes" /> :
         <p>Browser profiles are currently unavailable. Open Bodee Bikes in the Windows Family Game Room.</p>}
     </div>
   </section>;

@@ -6,125 +6,15 @@ import { launchBikes } from "../../public/play/bodee-bikes/bikes-launch.js";
 import "../../public/play/bodee-bikes/bikes-launch.css";
 import HomeLanGames from "@/components/HomeLanGames";
 import GuardParentSignIn from "@/components/GuardParentSignIn";
+import { ParentCheck, api, gameOpen, type SwitchOptions } from "./ParentCheck";
 import styles from "./family-game-profile.module.css";
 
 type Game = "family-paintball" | "tank-battle" | "family-bikes";
 type Profile = { name: string; allowed: boolean; reason: string; remainingSeconds: number; usedSeconds: number; dailyMinutes: number };
 type Student = Profile & { id: string };
-type SwitchOptions = { pin: boolean; password: boolean; locked: boolean; canSetPin: boolean };
-type Approval = { token: string; profiles: Pick<Student, "id" | "name">[] };
-class GameError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
-}
 const stamp = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
-const gameOpen = "A game is already open for this player.";
 
-async function api<T>(action: string, input = {}, signal?: AbortSignal): Promise<T> {
-  const response = await fetch("/api/family-game-profile/", {
-    method: "POST", cache: "no-store", signal,
-    headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...input }),
-  });
-  const result = await response.json();
-  if (!response.ok) {
-    if (action === "status" && response.status === 401) return { profile: null } as T;
-    if ((action === "start" || action === "bikes-start") && response.status === 409 &&
-        /close the other game/i.test(result.error)) throw new Error(gameOpen);
-    throw new GameError(result.error || "Could not reach BodeeGuard. Please try again.", response.status);
-  }
-  return result;
-}
-
-function ParentCheck({ options, cancel, signIn, switched }: {
-  options: SwitchOptions; cancel: () => void; signIn: () => void; switched: () => void;
-}) {
-  const [usePin, setUsePin] = useState(options.pin);
-  const [approval, setApproval] = useState<Approval | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [needsLogin, setNeedsLogin] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!approval) return;
-    function clear() {
-      setApproval(null);
-      setError("Confirm again to choose a player.");
-    }
-    const timer = window.setTimeout(clear, 60000);
-    const hide = () => { if (document.hidden) clear(); };
-    document.addEventListener("visibilitychange", hide);
-    window.addEventListener("pagehide", clear);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", hide);
-      window.removeEventListener("pagehide", clear);
-    };
-  }, [approval]);
-
-  async function confirm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || !field.current) return;
-    const value = field.current.value;
-    field.current.value = "";
-    setBusy(true);
-    setError("");
-    try {
-      const result = await api<Approval>("switch-unlock", { value });
-      if (!document.hidden) setApproval(result);
-    } catch (e) {
-      if (e instanceof GameError && [401, 429].includes(e.status)) setNeedsLogin(true);
-      setError(e instanceof Error ? e.message : "Could not check your details.");
-      field.current?.focus();
-    } finally { setBusy(false); }
-  }
-
-  async function choose(studentId: string) {
-    if (!approval || busy) return;
-    setBusy(true);
-    try {
-      await api("switch-player", { token: approval.token, studentId });
-      switched();
-    } catch (e) {
-      setApproval(null);
-      if (e instanceof GameError && [401, 429].includes(e.status)) setNeedsLogin(true);
-      setError(e instanceof Error ? e.message : "Could not switch players.");
-    } finally { setBusy(false); }
-  }
-
-  return <>
-    <h2>{approval ? "Who’s playing next?" : "Switch player"}</h2>
-    {approval ? <div className={styles.picker}>
-      {approval.profiles.length === 0 && <p>No other active children on this family account.</p>}
-      {approval.profiles.map(child => <button type="button" key={child.id} disabled={busy}
-        onClick={() => choose(child.id)}>Play as {child.name}</button>)}
-    </div> : !needsLogin && <>
-      <p>Parents can approve one switch here. Your dashboard stays signed out.</p>
-      <form onSubmit={confirm} className={styles.check} autoComplete="off">
-        <label htmlFor="switch-secret">{usePin ? "Family Games PIN" : "BodeeGuard parent password"}</label>
-        <input key={String(usePin)} ref={field} id="switch-secret" type="password" required
-          inputMode={usePin ? "numeric" : "text"} pattern={usePin ? "[0-9]{4}" : undefined}
-          minLength={usePin ? 4 : 6} maxLength={usePin ? 4 : 64} autoComplete="off" readOnly={busy}
-          placeholder={usePin ? "4 digits" : "Parent password"} aria-describedby="switch-help" />
-        <p id="switch-help">{usePin ? "Enter the four digits you chose for Family Games." :
-          "Use the password you enter to exit BodeeGuard on your child’s computer."}</p>
-        <button disabled={busy}>{busy ? "Checking…" : "Choose player"}</button>
-      </form>
-    </>}
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    <div className={styles.links}>
-      {!approval && !needsLogin && options.pin && options.password && <button type="button" disabled={busy}
-        onClick={() => { setUsePin(!usePin); setError(""); }}>
-        {usePin ? "Use parent password" : "Use Family Games PIN"}
-      </button>}
-      {!approval && <button type="button" disabled={busy} onClick={signIn}>
-        {needsLogin || !options.canSetPin ? "Sign in as a parent" : options.pin ? "Sign in to reset PIN" : "Sign in to set a PIN"}
-      </button>}
-      <button type="button" disabled={busy} onClick={cancel}>Cancel</button>
-    </div>
-  </>;
-}
-
-type GameProps = { game: Game; timedLan?: boolean };
+type GameProps = { game: Game; timedLan?: boolean; publicFamily?: boolean };
 
 // A collapsed details element still mounts its children. Only start looking
 // for a Windows lobby when someone actually opens the LAN section.
@@ -146,7 +36,7 @@ export default function FamilyGameProfile(props: GameProps) {
   return <ProfileCard key={isSignedIn ? `parent-${sessionId}` : "child"} {...props} isSignedIn={isSignedIn} />;
 }
 
-function ProfileCard({ game, timedLan = false, isSignedIn }: GameProps & { isSignedIn: boolean }) {
+function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameProps & { isSignedIn: boolean }) {
   const { signOut } = useClerk();
   const preview = `/play/${game}/?profiles=1` as const;
   const closeRace = useRef<null | (() => void)>(null);
@@ -325,12 +215,12 @@ function ProfileCard({ game, timedLan = false, isSignedIn }: GameProps & { isSig
           </>}
           <button type="submit" disabled={busy || !selected}>{busy ? "Setting up…" : pinAction === "keep" ? "Use this profile" : "Save and use this profile"}</button>
         </form>}
-        {children.length === 0 && !error && <p>Add a child in BodeeGuard first, then come back to play.</p>}
+        {children.length === 0 && !error && <p>{publicFamily ? <a href="/family/">Add a child to your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
       </> : profile && !switching ? <>
         <h2>{profile.name}’s game time</h2>
         <p className={styles.clock}>{stamp(profile.remainingSeconds)} <span>left today</span></p>
         <p>{stamp(profile.usedSeconds)} used · {profile.dailyMinutes} min daily allowance, plus any time you’ve earned.</p>
-        <p>Bodee Bikes, Paintball and Tank Battle share this time.</p>
+        <p>Family games on this account share this time.</p>
         {!profile.allowed && <p className={styles.error}>{profile.reason}</p>}
         {profile.allowed && playError && <div role="alert" className={styles.playError}>
           {playError === gameOpen ? <>
@@ -348,6 +238,7 @@ function ProfileCard({ game, timedLan = false, isSignedIn }: GameProps & { isSig
         </div>
         <div className={styles.switchPlayer}>
           <strong>Someone else playing?</strong>
+          {publicFamily && <div className={styles.links}><a href="/family/">Manage children and game limits</a></div>}
           <p>A parent confirms the switch so each child uses their own game time.</p>
           <button type="button" disabled={busy} onClick={() => {
             setError("");
@@ -360,9 +251,10 @@ function ProfileCard({ game, timedLan = false, isSignedIn }: GameProps & { isSig
         switched={() => { playerChannel.current?.postMessage("changed"); setLoading(true); setRefresh(value => value + 1); }} /> : !error && <>
         <h2>{profile ? "Change player" : "Choose a player"}</h2>
         <p>{profile ? `This browser remembers ${profile.name}. Your parent account was signed out to keep it private.` :
-          "An invited parent needs to set up this browser first."}</p>
+          publicFamily ? "A parent can create a free account and choose who plays." : "An invited parent needs to set up this browser first."}</p>
         <p>{options?.locked ? "Too many attempts. Sign in as a parent to restore quick switching." :
           "Sign in to choose a child or set a four-digit Family Games PIN. We will sign you out before play."}</p>
+        {publicFamily && <div className={styles.links}><a href="/family/">Sign in or create a free family account</a></div>}
         <div className={styles.parentCheck}>
           <GuardParentSignIn gamePath={preview} currentPlayer={profile?.name} onBack={() => setSwitching(null)} />
         </div>
@@ -371,6 +263,6 @@ function ProfileCard({ game, timedLan = false, isSignedIn }: GameProps & { isSig
         {!busy && <button type="button" onClick={() => setRefresh(value => value + 1)}>Check again</button>}
       </div>}
     </section>
-    {game !== "family-bikes" && isSignedIn && !paired && children.length > 0 && <LanOptions game={game} />}
+    {!publicFamily && game !== "family-bikes" && isSignedIn && !paired && children.length > 0 && <LanOptions game={game} />}
   </>;
 }
