@@ -4,6 +4,13 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Family time and sign-out · December 27, 2026 UTC
+
+- [Website and Guard](https://github.com/vexonastudios/bodeebooks/commit/1c32899dcc0850fde82aafddc1842259100701a3) shipped as `dpl_Fror55a1RNJh3wwr8FKmwJzWuVGA` from `codex/family-web-release-20261227`. This added Guard panel updates to `dpl_EdnvQ8mj5FfzjERKp8Een5zQBahN` (c1f7c4d). Both include the previous live Downhill Cup release `dpl_6jgwsUV9BUfeJG3cKAk12jR1AxAY` (2f255ce). The final 1,209-file archive had SHA-256 `eb239d3ac08f4b7f91d3f9402196503f3aa60dfdd6042287cee29f77aa5c9106`.
+- [Game Hub](https://github.com/vexonastudios/typingflyinggame/commit/465f0603d8e12771f07555748d61981b69ca8014) shipped as `dpl_A4unpyT6vgEjKJ6HcMRiAuJectJn` and the same source on main built `dpl_8bZW5SJepTa42wtZmHrzdoMD8nHM`. The previous deployment was `dpl_9rk5AVcQq7jGme3TLwi4rA6K4XC8` (0011989). The live game pages and clock script matched the tested source.
+- The website build, 393 website tests, 33 hub tests, six Chromium and WebKit scenarios, and all 99 Bikes asset checks passed. The Windows 1.2.381 recovery manifest was unchanged.
+- In Chrome, changes in either parent interface reached the other open tabs. The game ended at zero, reopening it was blocked, and the PE screen remained available. Parent sign-out cleared an open Guard settings dialog and returned the dashboard to sign-in. The browser change notices carry no identity or balance. The server determines access and remaining time.
+
 ## Family activity selection · December 27, 2026 UTC
 
 The [website and parent dashboard](https://github.com/vexonastudios/bodeebooks/commit/ed4b3fb2a87adf279e76069bd0777d69d6e78635) shipped from `codex/family-web-release-20261227`.
