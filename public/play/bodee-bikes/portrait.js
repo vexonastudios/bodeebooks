@@ -22,7 +22,7 @@ function contrastTrim(base,accent){
 function enamel(c,{helmet,trim,shell}){
  const base=hex(helmet),navy='#101c31',cream='#fff9e9';
  const accent=hex(contrastTrim(helmet,trim));
- const park=shell===1,trail=shell===2,aero=shell===3,orbit=shell===4,cat=shell===5;
+ const park=shell===1,trail=shell===2,aero=shell===3,ridge=shell===4,flag=shell===5;
  c.save();c.translate(528,496);c.scale(1,-2);
  function fill(dye,d){
    c.fillStyle=dye;c.fill(new Path2D(d));
@@ -54,36 +54,37 @@ function enamel(c,{helmet,trim,shell}){
    fill(accent,'M98 58 L364 38 364 51 134 83 177 64Z');
    fill(cream,'M80 46 L306 31 260 30Z');
    star(226,74,61);star(0,65,44);
- }else if(cat){
-   // Swept stripes lead up to the two sculpted ears.
-   for(let i=0;i<3;i++){
-     c.save();c.translate(152+i*54,22);
-     fill(navy,'M-3 0 L-36 91 24 43 13 46 34 0Z');
-     fill(i===1?accent:cream,'M6 4 L-24 73 -1 50 19 4Z');c.restore();
+ }else if(flag){
+   // A two-row finish ribbon climbs toward the rear spoiler.
+   for(let i=0;i<24;i++){
+     const height=x=>32+45*pow(x/24,2);
+     c.save();c.translate(i*20,height(i));c.transform(1,(height(i+1)-height(i))/20,0,1,0,0);
+     stripe(navy,-.25,-5,21,43);
+     stripe(cream,0,14*(i%2),20,14);
+     stripe(accent,0,31,21,4);stripe(cream,0,-3,21,2);
+     c.restore();
    }
-   fill(navy,'M-2 31 L21 49 13 52 -2 52Z');
-   fill(cream,'M-2 40 L10 49 -2 49Z');
-   for(let j=0;j<3;j++){
-     c.save();c.translate(34,36+j*12);c.rotate((j-1)*.13);
-     fill(navy,'M0 0L62 -1 74 4 8 5Z');c.restore();
-   }
- }else if(orbit){
-   fill(cream,'M60 17 L172 60 308 56 421 16 380 12 300 28 151 32 89 12Z');
-   fill(navy,'M71 14 L186 54 315 42 397 10 351 12 280 32 174 35 87 11Z');
-   fill(accent,'M87 15 L173 46 255 41 165 39Z');
-   for(let i=0;i<6;i++)stripe(cream,115+9*i,71+i*2,5,5);
+   fill(navy,'M-4 72H32L8 232H-4Z');
+   fill(accent,'M-4 74H22L5 230H-4Z');
+   fill(cream,'M-2 75H6L1 210H-2Z');
+ }else if(ridge){
+   // Snow caps and layered foothills across the whole temple panel.
+   fill(navy,'M46 13L162 85 185 64 251 121 331 51 355 67 438 16 420 9H46Z');
+   fill(cream,'M90 46L162 85 185 64 251 121 312 69 266 88 251 74 237 95 187 47 162 65Z');
+   fill(accent,'M53 16L158 54 180 43 222 66 305 29 349 49 404 21 348 33 307 16 222 45 174 25 156 38Z');
+   for(let i=0;i<3;i++)fill(cream,'M'+(95+i*21)+' 17l22 12 -7 -12Z');
  }else{
    fill(navy,'M47 18 L162 60 146 43 282 84 254 52 368 61 318 17Z');
    fill(accent,'M87 21 L170 42 142 26 262 72 244 48 187 21Z');
    fill(cream,'M180 14 L330 81 271 33 326 52 298 24 248 14 273 35 219 14Z');
    for(let i=0;i<5;i++)fill(cream,'M'+(87+11*i)+' 24l5 0 19 18 -5 0Z');
  }
- if(!cat&&!park){
+ if(!flag&&!park){
    fill(navy,'M-8 11 L46 11 19 175 -8 210Z');
    fill(accent,'M-8 20 L35 20 14 177 -8 202Z');
    fill(cream,'M7 20 L13 20 7 166Z');
    fill(navy,'M-5 18L40 18 45 42 -5 42Z');
-   for(let j=0;j<3;j++)stripe(orbit?'#8fffff':cream,4+j*10,24,5,11);
+   for(let j=0;j<3;j++)stripe(cream,4+j*10,24,5,11);
  }
  // Inset air ducts. A bevel, dark inner well and recessed ribs read at
  // different distances. Taper the upper end to follow the crown.
@@ -100,9 +101,9 @@ function enamel(c,{helmet,trim,shell}){
  for(const sign of [1,-1]){
    const rear=sign===-1;
    duct(rear?425:57,rear?78:park?103:72,aero?23:18,aero?127:91,sign*16);
-   duct(rear?349:128,rear?113:cat?128:101,16,76,sign*19);
+   duct(rear?349:128,rear?113:flag?116:101,16,76,sign*19);
  }
- if(aero||trail||orbit)duct(206,109,19,aero?118:72,22);
+ if(aero||trail||ridge)duct(206,ridge?132:109,19,aero?118:72,22);
  // A recessed rear reflector, rim gasket and stainless strap fasteners.
  fill(navy,'M419 16 L427 48 488 52 488 15Z');
  fill('#a7bfca','M424 17 L430 45 488 48 488 17Z');
@@ -348,12 +349,12 @@ export function portraitGeometry(palette){
  }
  // The brow, ear cutouts, spoiler and low rear skirt use one continuous
  // crown. Decals follow that surface even on the longer racing shell.
- const park=shell===1,trail=shell===2,aero=shell===3,orbit=shell===4,cat=shell===5;
+ const park=shell===1,trail=shell===2,aero=shell===3,ridge=shell===4,flag=shell===5;
  function crown(a,v,d=0){
    const t=v*PI*.5,r=cos(t),front=max(0,cos(a)),back=max(0,-cos(a));
-   const bottom=(park?-14:orbit?-23:-8)+front*(park?34:orbit?48:31)-back*(trail?39:18);
-   const tail=back*back*(aero?57:trail?20:0)*pow(1-v,2);
-   const bulge=1+(park?.06:cat?.025:0)*sin(PI*v*1.6);
+   const bottom=(park?-14:ridge?-19:-8)+front*(park?34:ridge?47:31)-back*(trail?39:ridge?48:18);
+   const tail=back*back*(aero?57:trail?20:flag?24:0)*pow(1-v,2);
+   const bulge=1+(park?.06:flag?.035:0)*sin(PI*v*1.6);
    return [(128+d)*sin(a)*r*bulge,bottom+(143+d-bottom)*sin(t),
      -10+(150+d)*cos(a)*r*bulge-tail];
  }
@@ -373,24 +374,22 @@ export function portraitGeometry(palette){
      // Raised side exhaust behind the temple.
      patch(aero?10:7,3,(u,v)=>crown(s*(1.71+.52*u),.16+.1*u+.084*v,
        1+sin(PI*v)*sin(PI*u)*(aero?14:7)),(u,v)=>color(v>.38?contrast:liner));
-   }else if(orbit){
-     // Headset rings, speaker cup and pilot trim.
-     bead(s*116,-11,0,24,59,56,ink,0,18);
-     bead(s*129,-11,0,18,51,50,white,0,18);
-     bead(s*138,-11,0,16,41,41,contrast,0,16);
-     bead(s*146,-11,0,11,31,31,trim,0,16);
-     bead(s*150,-11,0,10,23,23,ink,0,16);
-     bead(s*158,-11,0,4,10,10,0x89ffff);
-   }else if(cat){
-     // Two tapered shell extensions, rounded at their tips.
-     patch(detailed?16:10,detailed?5:3,(u,v)=>{
-       const t=u*TAU,w=pow(1-v,.77);
-       return [s*(83+24*v)+47*sin(t)*w,85+101*v,7+32*cos(t)*w];
-     },contrast);
-     patch(6,4,(u,v)=>{
-       const k=.2+.64*v,t=pow(1-k,.77),a=(u-.5)*(1.45-1.38*v);
-       return [s*(83+24*k)+47*sin(a)*t,85+101*k,10+32*cos(a)*t];
-     },stripe);
+   }else if(ridge){
+     // A shallow, wraparound trail visor with a rolled outer edge.
+     const peak=(u,v,h)=>{
+       const a=s*u*1.46,r=(1-u*u)*v;
+       return [(130+17*r)*sin(a),31-39*u*u+12*r+h,(151+44*r)*cos(a)-10];
+     };
+     patch(14,3,(u,v)=>peak(u,v,-5),liner);
+     patch(14,3,(u,v)=>peak(u,v,2),contrast);
+     patch(14,1,(u,v)=>peak(u,1,7*v-5),stripe);
+     bead(s*129,0,34,5,8,8,alloy);
+   }else if(flag){
+     // Molded trailing lip and two recessed vent surrounds on each side.
+     patch(12,4,(u,v)=>crown(s*(PI-u*.95),.045+v*.13,
+       1+20*sin(v*PI)*(1-u*u)),(u,v)=>color(v<.52?ink:stripe));
+     for(const a of [1.28,1.62])patch(4,7,(u,v)=>crown(s*(a+u*.16+v*.12),
+       .37+.33*v,1+sin(PI*v)*sin(PI*u)*5),(u,v)=>color(u<.26||u>.74?contrast:liner));
    }
  }
  if(trail){

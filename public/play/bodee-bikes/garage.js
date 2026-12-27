@@ -40,7 +40,8 @@ const stamps=[...Array.from({length:8},(_,i)=>'star'+i),...Object.keys(goals)];
 const tag=2**42,printUnit=2**32,plateUnit=2**35;
 // Each block above the original studio layout is one portrait. Mixed
 // radices preserve every old code without extending the network packet.
-export const helmets=['Full face','Park Star','Trail Pro','Velocity','Orbit','Wildcat'];
+// Stored look codes depend on these six positions. Redesigns keep their slots.
+export const helmets=['Full face','Park Star','Trail Pro','Velocity','Ridgeline','Checkered Flag'];
 export const faces=['Sunny','Focused','Grin','Freckles'];
 export const haircuts=['Sweep','Curls','Braids'];
 export const skinTones=[['Honey',0xc98254],['Porcelain',0xffd6b5],['Peach',0xf1b38c],['Sand',0xdea36e],
@@ -85,8 +86,12 @@ export function garage(slot='local',store){
  const key=slot&&'bodee-bikes:garage:v1:'+slot;
  const read=k=>{try{return JSON.parse(store.getItem(k))}catch{return null}};
  const saved=key&&read(key);
- const earned=new Set(),merge=data=>{
+ const records={},earned=new Set(),merge=data=>{
    if(Array.isArray(data?.badges))for(const b of data.badges)if(stamps.includes(b))earned.add(b);
+   for(const id of recordIds){
+     const n=data?.records?.[id];
+     if(validRecord(id,n)&&beats(id,n,records[id]))records[id]=n;
+   }
  };
  merge(saved);
  if(!saved&&slot==='local'){
@@ -104,6 +109,7 @@ export function garage(slot='local',store){
  });
  let favorites=closet(saved?.favorites);
  let paint=valid(saved?.look),model=bike(saved?.bike),persistent=!!(store&&key);
+ const snapshot=()=>({bike:model,look:paint,favorites:favorites.slice(),badges:stamps.filter(id=>earned.has(id)),records:{...records}});
  function save(equip=false,designs){
    if(designs)favorites=closet(designs);
    if(!key)return;
@@ -111,10 +117,17 @@ export function garage(slot='local',store){
    merge(other);
    if(other&&!designs)favorites=closet(other.favorites);
    if(other&&!equip){paint=valid(other.look);model=bike(other.bike)}
-   try{store.setItem(key,JSON.stringify({bike:model,look:paint,favorites,badges:[...earned]}));persistent=true}
+   try{store.setItem(key,JSON.stringify(snapshot()));persistent=true}
    catch{persistent=false}
  }
  return {
+   snapshot,
+   get status(){return store?.status},
+   record(id,value){
+     if(!recordIds.includes(id)||!validRecord(id,value)||!beats(id,value,records[id]))return false;
+     records[id]=value;save();return true;
+   },
+   best:id=>records[id]||0,
    get persistent(){return persistent},get xp(){return earned.size*25},
    get favorites(){return favorites.slice()},
    get bike(){return model},get look(){return paint},
@@ -124,9 +137,28 @@ export function garage(slot='local',store){
      earned.add(id);save();return true;
    },
    equip(n,look,designs){model=bike(n);paint=valid(look);save(true,designs)},
-   finish(id,place){
+   finish(id,place,seconds){
+     if(seconds>0&&id!=='street'&&id!=='jam')this.record(id,Math.round(seconds*1000));
      const gain=this.earn(id);
      return ((id==='paseo'&&place>0&&place<=3&&this.earn('podium'))?25:0)+(gain?25:0);
    }
  };
+}
+
+// Scores count up, race times are integral milliseconds and count down.
+export const recordIds=['street','jam','canal','yard','pines','harbor','paseo','rally','canyon','crane','reef','magma','cerro','glacier','spillway','skyline'];
+const isScore=id=>id==='street'||id==='jam';
+const validRecord=(id,n)=>Number.isSafeInteger(n)&&n>0&&n<=(isScore(id)?999999999:3600000);
+const beats=(id,n,old)=>!old||(isScore(id)?n>old:n<old);
+export function cleanGarage(value){
+ return garage('read',{getItem:()=>JSON.stringify(value)}).snapshot();
+}
+
+export function addProgress(data,other){
+ const records={...data.records};
+ for(const id of recordIds){
+   const n=other.records[id];
+   if(validRecord(id,n)&&beats(id,n,records[id]))records[id]=n;
+ }
+ return cleanGarage({...data,records,badges:[...data.badges,...other.badges]});
 }

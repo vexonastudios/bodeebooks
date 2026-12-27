@@ -37,7 +37,10 @@ function receiveMatch(m,seat){
    }
    runTape.acknowledge(row);
  }
- if(m.stage==='done'&&match?.stage!=='done'){clear();audio.dialog.close()}
+ if(m.stage==='done'&&match?.stage!=='done'){
+   if(profileRide&&m.kind==='jam'&&row)book.record('jam',row.score);
+   clear();audio.dialog.close();
+ }
  if(m.stage!==match?.stage)acc=0;
  match=m;
 }
@@ -617,7 +620,7 @@ function panel(which){
    }
    book.equip(i,look,favorites);selectBike(i);state.bike=i;
    parked=false;camReady=false;rank();closeGuide();
-   state.trick=book.persistent?'Bike saved':'Bike changed · Ride only';
+   state.trick=profileRide?'Bike equipped':book.persistent?'Bike saved':'Bike changed · Ride only';
  },profileRide);
  for(const id of ['actions','rack','travel','session'])$(id).hidden=id!==which;
  if(which==='session')showSession();
@@ -790,7 +793,11 @@ function frame(t){
      $('result').textContent=timeFmt(state.elapsed)+(pr?' · New best':'')+' · '+state.score.toLocaleString()+' points · '+state.falls+' '+(state.falls===1?'fall':'falls');
      $('finishPanel').hidden=false;clear();
     }
-   }else if(!match&&!jam&&!benchmark&&state.score>best){best=state.score;if(!shared)try{localStorage.setItem('curbline-best',best);}catch{}}
+   }else if(!match&&!jam&&!benchmark&&state.score>best){
+     best=state.score;
+     if(profileRide)book.record('street',Math.floor(best));
+     if(!shared)try{localStorage.setItem('curbline-best',best);}catch{}
+   }
    if(state.trick&&state.trick!==shown){shown=state.trick;$('feedback').textContent=shown;flash=1.85;}
    if(!state.trick)shown='';
    flash=Math.max(0,flash-d);$('feedback').style.opacity=Math.min(1,flash*2.4);
@@ -852,8 +859,9 @@ function frame(t){
 if(shared){
  $('meetCity').onclick=()=>$('places').children[0].click();
  $('meetPark').onclick=()=>$('places').children[6].click();
- crew=createCrew(scene,(seat,saved,cityTime,slot,game)=>{
-   profileRide=slot!=='local';book=garage(slot);restoreStars();
+ crew=createCrew(scene,(seat,saved,cityTime,profileBook,game)=>{
+   profileRide=!!profileBook;book=profileBook??garage();restoreStars();
+   if(profileRide){best=book.best('street');$('best').textContent=best.toLocaleString()}
    start('street');
    selectBike(game?0:saved?.bike??book.bike);state.bike=bikeIndex;
    state.x=lane(seat%4);state.z+=2.6*Math.floor(seat/4);

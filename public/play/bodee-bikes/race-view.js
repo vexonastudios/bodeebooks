@@ -578,17 +578,22 @@ function frame(ts){
 }
 // Keep the authenticated transport in the lobby. The same-origin city receives
 // render snapshots, never a pass, code, token, session ID or profile ID.
-let world,notice,loadTimer,rideReady=false,rideConnected=true;
+let world,notice,loadTimer,rideReady=false,rideConnected=true,cityProfile,citySave;
 const net=makeFamilyNet(handleRoom,handleConnection);
 function closeWorld(){
+ cityProfile=citySave=null;
  clearTimeout(loadTimer);world?.remove();notice?.remove();world=notice=null;rideReady=false;
 }
 async function shareWorld(){
- const slot=managed?await garageReady:'local';
+ const profile=managed?await garageReady:null;
  if(!world||!rideReady||familySnapshot?.phase!=='free')return;
  const {seats,poses,cityTime,owner,serial,contest}=familySnapshot;
+ const first=profile&&cityProfile!==profile;
+ if(first)citySave=profile.snapshot();
+ cityProfile=profile;
  world.contentWindow.postMessage({type:'crew-frame',seats,poses,cityTime,owner,serial,contest,
-   seat:familySeat,connected:rideConnected,managed,slot},location.origin);
+   seat:familySeat,connected:rideConnected,managed,garage:first?citySave:undefined,
+   sync:profile?.status()},location.origin);
 }
 let citySerial;
 function openWorld(){
@@ -616,7 +621,10 @@ addEventListener('message',e=>{
  if(!world||e.source!==world.contentWindow||e.origin!==location.origin||leaving)return;
  const m=e.data;
  if(m?.type==='crew-ready'){
+   cityProfile=null;
    clearTimeout(loadTimer);rideReady=true;notice.hidden=rideConnected;world.focus();shareWorld();
+ }else if(m?.type==='crew-garage'&&managed&&cityProfile&&m.serial===citySerial){
+   cityProfile.change(m.data,citySave);citySave=m.data;
  }else if(m?.type==='crew-pose'&&rideConnected)net.ride(m.pose,m.serial,m.run);
  else if(m?.type==='crew-exit')leaveFamily();
  else if(m?.type==='crew-lobby'&&rideConnected)net.command('lobby').catch(err=>{
@@ -665,20 +673,27 @@ function copyStyleList(id,data,own,ranking=false){
 // Only the equipped paint code leaves the device. Wait for the authenticated
 // profile before reading a closet, and ignore a late result after a room change.
 let closetRequest=0;
+addEventListener('bikes-profile-refresh',()=>{
+ if(managed&&screen==='familyLobby'&&!leaving)lobbyCloset();
+});
 async function lobbyCloset(){
  const generation=++closetRequest,seat=familySeat;
  const button=$('lobbyKit');button.disabled=true;
- const slot=managed?await garageReady:'local';
+ const profile=managed?await garageReady:null;
  if(generation!==closetRequest||screen!=='familyLobby'||familySeat!==seat)return;
- const book=garage(slot);
+ let book=managed?profile?.book():garage();
+ if(!book)return;
  if(!managed)soloGarage=book;
  const publish=()=>{
    if((familySnapshot.seats[seat]?.look??0)!==book.look)roomAction('outfit',{look:book.look});
  };
  button.disabled=false;
- button.onclick=()=>workshop(book,()=>racers[seat],book.bike,(n,look,favorites)=>{
-   book.equip(n,look,favorites);publish();
- },managed,true);
+ button.onclick=()=>{
+   if(managed)book=profile.book();
+   workshop(book,()=>racers[seat],book.bike,(n,look,favorites)=>{
+     book.equip(n,look,favorites);publish();
+   },managed,true);
+ };
  publish();
 }
 function handleRoom(snap,ticket){
@@ -772,7 +787,7 @@ function handleRoom(snap,ticket){
    if(famUIKey===sig)return;
    if(own.finishTime!=null){
      const id=chosen.id;
-     if(managed)garageReady.then(slot=>garage(slot).finish(id,rank));
+     if(managed)garageReady.then(profile=>profile?.book().finish(id,rank,own.finishTime));
      else soloGarage.finish(id,rank);
    }
    copyStyleList('familyStanding',snap.order.map(i=>({id:i,name:players[i]+(snap.seats[i]?'':' · CPU'),info:snap.riders[i].finishTime===null?'DNF':raceFormat(snap.riders[i].finishTime)})),familySeat,true);
