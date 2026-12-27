@@ -18,13 +18,18 @@ async function bundle() {
     define:{'process.env.NODE_ENV':'"production"'},
     stdin:{ resolveDir:process.cwd(),loader:'tsx',contents:`
       import {createRoot} from "react-dom/client";
+      import Navbar from "./components/Navbar";
       import FamilyAccount from "./app/family/FamilyAccount";
       const q = new URLSearchParams(location.search);
       createRoot(document.getElementById("app")).render(
-        <FamilyAccount fit={q.get('from')==='fit'} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />
+        location.pathname === "/" ? <Navbar familyEnabled={!q.has("disabled")} /> :
+        <FamilyAccount from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />
       );
     ` },
     plugins:[{name:'fixture',setup(build) {
+      build.onResolve({filter:/^next\/(link|navigation)$/}, args=>({path:args.path,namespace:"nav"}));
+      build.onLoad({filter:/.*/,namespace:"nav"},()=>({loader:"tsx",resolveDir:process.cwd(),contents:
+        'export const usePathname = () => location.pathname; export default function Link(props){return <a {...props}/>;}' }));
       build.onResolve({filter:/^@clerk\/nextjs$/},()=>({path:'auth',namespace:'mock'}));
       build.onLoad({filter:/.*/,namespace:'mock'},()=>({loader:'tsx',resolveDir:process.cwd(),contents:`
         export const useAuth = () => ({isLoaded:true,isSignedIn:sessionStorage.parent==='yes',sessionId:'fixture'});
@@ -50,13 +55,14 @@ for (const engine of [chromium, webkit]) {
     page.setDefaultTimeout(7000);
     const profiles = [], calls = [], errors = [];
     const switching = {canSetPin:true,pin:false};
-    let player = null;
+    let player = null, freeOnly = false;
     const pick = child => { player = {name:child.name,key:child.id.repeat(32),remainingSeconds:300,allowed:true}; };
     page.on('pageerror', error=>errors.push(error.message));
     await context.route('**/*', async route=>{
       const request = route.request();
       const {origin,pathname} = new URL(request.url());
-      if (origin === books && pathname === '/family/') return route.fulfill({contentType:'text/html', body:html});
+      if (origin === books && pathname.startsWith('/play/')) return route.fulfill({contentType:'text/html',body:'<p>Game profile</p>'});
+      if (origin === books && ['/', '/family/'].includes(pathname)) return route.fulfill({contentType:'text/html', body:html});
       if (origin === books && pathname === '/fixture.js') return route.fulfill({contentType:'application/javascript',body:js});
       if (origin === 'https://math.bodeebooks.com' && pathname === '/bodeeguard/launch') {
         if (request.method()==='POST' && request.postData()==='ticket=one-time')
@@ -72,8 +78,8 @@ for (const engine of [chromium, webkit]) {
         calls.push({caller,...body});
         const send = json=>route.fulfill({headers,json});
         if (body.action==='player') return send({player});
-        if (body.action==='tutor-plan') return send(player ? {manage:true,active:true} : {cents:1234,questions:100});
-        if (body.action==='tutor-launch') return send({ticket:'one-time'});
+        if (body.action==='tutor-plan') return send(freeOnly ? {} : player ? {manage:true,active:true} : {cents:1234,questions:100});
+        if (body.action==='tutor-launch' || body.action==='math-practice') return send({ticket:'one-time'});
         if (body.action==='start') return send({id:'fixture-receipt',remainingSeconds:45});
         if (body.action==='finish') return send({finished:true});
         if (body.action==='family') {
@@ -141,9 +147,57 @@ for (const engine of [chromium, webkit]) {
     await page.locator('#family-account').click();
     await click('Fixture Google');
     await click('Choose Sam');
+    assert.ok(await page.getByRole('radio',{name:'BodeeFit'}).isChecked());
+    await page.getByRole('radio',{name:'Math Tutor'}).check();
     await click('Sign out and open Math Tutor');
     await click('Open Math Tutor');
     await page.getByText('Math Tutor opened').waitFor();
+    freeOnly = true;
+    await page.goto(books+'/?disabled');
+    await page.getByRole('navigation').waitFor();
+    const account = page.getByRole('link',{name:'Family account'});
+    assert.equal(await account.count(),0);
+    await page.goto(books+'/');
+    for (const width of [1280,1181,946,800,390,320]) {
+      await page.setViewportSize({width,height:740});
+      await account.waitFor();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth), 'Navigation fits '+width);
+    }
+    await click('Open menu');
+    await page.getByRole('link',{name:'Family games'}).waitFor();
+    await click('Close menu');
+    await account.click();
+    await page.getByRole('link',{name:/Back to BodeeBooks/}).waitFor();
+    await click('Fixture Google');
+    await click('Choose Alex');
+    assert.equal(await page.getByRole('radio',{name:'Math Tutor'}).count(),0);
+    await page.getByRole('radio',{name:'BodeeFit'}).check();
+    await click('Sign out and open BodeeFit');
+    await page.getByText('PE for Alex').waitFor({state:'attached'});
+    for (const [game,name] of [['family-paintball','Family Paintball'],['tank-battle','Tank Battle'],['family-bikes','Bodee Bikes']]) {
+      await page.goto(books+'/family/?from='+game);
+      const path = '/play/'+game+'/?profiles=1';
+      assert.equal(await page.getByRole('link',{name:'← Back to '+name}).getAttribute('href'),path);
+      await click('Fixture Google');
+      await click('Choose Sam');
+      assert.ok(await page.getByRole('radio',{name}).isChecked());
+      await click('Sign out and open '+name);
+      await page.waitForURL(books+path);
+      assert.equal(await page.evaluate(()=>sessionStorage.parent),undefined);
+    }
+    await page.goto(books+'/family/?from=math');
+    await click('Fixture Google');
+    await click('Choose Alex');
+    await click('Sign out and open Long division');
+    await click('Start practice');
+    await page.getByText('Math Tutor opened').waitFor();
+    assert.equal(calls.filter(c=>c.action==='math-practice').length,1);
+    await page.goto(books+'/family/?from=//outside.invalid');
+    await click('Fixture Google');
+    await click('Choose Sam');
+    await click('Sign out and open Game Hub');
+    await page.waitForURL(hub+'/');
+    assert.equal(calls.filter(c=>c.action==='start').length,1);
     assert.equal(calls.filter(c=>c.action==='tutor-plan' && c.operation!=='read').length,0);
     assert.deepEqual(errors,[]);
   });

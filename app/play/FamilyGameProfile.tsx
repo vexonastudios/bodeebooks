@@ -7,6 +7,7 @@ import "../../public/play/bodee-bikes/bikes-launch.css";
 import HomeLanGames from "@/components/HomeLanGames";
 import GuardParentSignIn from "@/components/GuardParentSignIn";
 import { ParentCheck, api, gameOpen, type SwitchOptions } from "./ParentCheck";
+import { familyAccountUrl } from "../family/activities";
 import styles from "./family-game-profile.module.css";
 
 type Game = "family-paintball" | "tank-battle" | "family-bikes";
@@ -38,6 +39,7 @@ export default function FamilyGameProfile(props: GameProps) {
 
 function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameProps & { isSignedIn: boolean }) {
   const { signOut } = useClerk();
+  const familyAccount = familyAccountUrl("/play/" + game);
   const preview = `/play/${game}/?profiles=1` as const;
   const closeRace = useRef<null | (() => void)>(null);
   const playerChannel = useRef<BroadcastChannel | null>(null);
@@ -215,7 +217,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           </>}
           <button type="submit" disabled={busy || !selected}>{busy ? "Setting up…" : pinAction === "keep" ? "Use this profile" : "Save and use this profile"}</button>
         </form>}
-        {children.length === 0 && !error && <p>{publicFamily ? <a href="/family/">Add a child to your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
+        {children.length === 0 && !error && <p>{publicFamily ? <a href={familyAccount}>Add a child to your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
       </> : profile && !switching ? <>
         <h2>{profile.name}’s game time</h2>
         <p className={styles.clock}>{stamp(profile.remainingSeconds)} <span>left today</span></p>
@@ -238,7 +240,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         </div>
         <div className={styles.switchPlayer}>
           <strong>Someone else playing?</strong>
-          {publicFamily && <div className={styles.links}><a href="/family/">Manage children and game limits</a></div>}
+          {publicFamily && <div className={styles.links}><a href={familyAccount}>Manage children and game limits</a></div>}
           <p>A parent confirms the switch so each child uses their own game time.</p>
           <button type="button" disabled={busy} onClick={() => {
             setError("");
@@ -254,7 +256,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           publicFamily ? "A parent can create a free account and choose who plays." : "An invited parent needs to set up this browser first."}</p>
         <p>{options?.locked ? "Too many attempts. Sign in as a parent to restore quick switching." :
           "Sign in to choose a child or set a four-digit Family Games PIN. We will sign you out before play."}</p>
-        {publicFamily && <div className={styles.links}><a href="/family/">Sign in or create a free family account</a><a href="/privacy/">Family account privacy</a></div>}
+        {publicFamily && <div className={styles.links}><a href={familyAccount}>Sign in or create a free family account</a><a href="/privacy/">Family account privacy</a></div>}
         <div className={styles.parentCheck}>
           <GuardParentSignIn publicFamily={publicFamily} gamePath={preview} currentPlayer={profile?.name} onBack={() => setSwitching(null)} />
         </div>

@@ -19,9 +19,15 @@
 .auth { display: flex; justify-content: center; margin-top: 18px; }
 .auth :global(.cl-rootBox), .auth :global(.cl-cardBox) { max-width: 100%; min-width: 0; box-shadow: none; }
 .actions, .products a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.dashboard { display: inline-flex; align-items: center; gap: 7px; margin: 15px 0 0; }
+.activities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 8px; min-width: 0; border: 0; }
+.activities legend { margin-bottom: 8px; font-weight: 650; }
+.activities label { display: flex; gap: 9px; align-items: center; min-height: 46px; padding: 9px 12px; cursor: pointer; border: 1px solid #c3d5cd; border-radius: 10px; }
+.activities label:has(:checked) { background: #e9f7ef; border-color: #216c4b; color: #164d36; }
+.activities input { width: 17px; height: 17px; flex-shrink: 0; accent-color: #216c4b; }
 .editor { display: grid; gap: 14px; margin: 15px 0; }
 .editor label { font-weight: 650; font-size: .95rem; }
-.editor input, .editor select { width: 100%; display: block; min-width: 0; border-radius: 9px; padding: 12px; border: 1px solid #adc4b9; margin-top: 6px; font: inherit; font-weight: 400; color: #133f30; background: #fff; }
+.editor input:not([type="radio"]), .editor select { width: 100%; display: block; min-width: 0; border-radius: 9px; padding: 12px; border: 1px solid #adc4b9; margin-top: 6px; font: inherit; font-weight: 400; color: #133f30; background: #fff; }
 .panel > button, .panel .link, .actions button, .child > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; font: inherit; font-size: .94rem; font-weight: 650; border: 0; cursor: pointer; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
 .actions button:not(.link), .child > button, .panel > button:not(.link) { background: #216c4b; color: white; padding: 12px 17px; }
 .actions button:not(.link):hover, .child > button:hover { background: #164d36; }

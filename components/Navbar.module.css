@@ -12,7 +12,7 @@
 .inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   height: 100%;
 }
 
@@ -20,6 +20,7 @@
 .logo {
   display: flex;
   align-items: center;
+  margin-right: auto;
   gap: 8px;
   font-family: var(--font-serif);
   font-size: 1.25rem;
@@ -65,6 +66,7 @@
   align-items: center;
   gap: 4px;
   list-style: none;
+  white-space: nowrap;
 }
 
 .link {
@@ -90,21 +92,21 @@
   font-weight: 600;
 }
 
-.ytLink {
-  display: flex;
+.account {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 14px;
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #c4302b;
-  transition: all var(--transition);
+  background: var(--green-dark);
+  color: white;
+  font-size: .875rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.ytLink:hover {
-  background: #fff0f0;
-}
+.account:hover { background: #195337; }
 
 /* Mobile toggle */
 .mobileToggle {
@@ -152,12 +154,24 @@
   font-weight: 600;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1180px) {
   .logoTagline { display: none; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 945px) {
   .links { display: none; }
   .mobileToggle { display: flex; align-items: center; }
   .mobileMenu { display: flex; }
+}
+
+@media (max-width: 440px) {
+  .inner { gap: 6px; }
+  .logo { gap: 5px; font-size: 1.05rem; }
+  .family { display: none; }
+  .account { padding: 8px 10px; gap: 5px; }
+  .account > span::first-letter { text-transform: uppercase; }
+}
+
+@media (max-width: 355px) {
+  .account svg { display: none; }
 }

@@ -1,5 +1,7 @@
 # Family Games browser profiles
 
+Choose **Family account** on BodeeBooks, or **Manage children and game limits** in a game. After choosing a child, select Game Hub, BodeeFit or Long division. When you start in Paintball, Tank Battle or Bikes, that game is selected by default. **Sign out and open** closes the parent session and opens the selected activity. On a shared device, sign out of Google separately.
+
 Parents can use Google, an email code or a password. The [family account](https://www.bodeebooks.com/family/) lets them create a child profile, set game minutes and choose a player. The site signs the parent out before play. The browser remembers that child for up to seven days across Family Paintball, Tank Battle and Bodee Bikes.
 
 Choose **Play** for the current player. On a paired browser, choose **Change player** and enter the BodeeGuard parent password used to exit the Windows child app. If you set a Family Games PIN, you can use those four digits instead. Neither option signs you into the parent account. Tap the next player’s name within one minute. **Cancel** leaves the current player in place. Switching preserves the browser’s original seven-day deadline.

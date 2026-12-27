@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Menu, X, Gamepad2, Activity, ShieldCheck } from "lucide-react";
+import { BookOpen, Menu, X, Gamepad2, Activity, ShieldCheck, UsersRound } from "lucide-react";
 import { useState } from "react";
+import { familyAccountUrl } from "../app/family/activities";
 import styles from "./Navbar.module.css";
 
 const links = [
@@ -13,7 +14,7 @@ const links = [
   { href: "https://games.bodeebooks.com/", label: "Family games", icon: Gamepad2 },
 ];
 
-export default function Navbar() {
+export default function Navbar({ familyEnabled }: { familyEnabled: boolean }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const isActive = (href: string) => href === "/books"
@@ -40,6 +41,12 @@ export default function Navbar() {
             </li>
           ))}
         </ul>
+
+        {familyEnabled && !isActive("/family") && (
+          <a className={styles.account} href={familyAccountUrl(pathname)} aria-label="Family account">
+            <UsersRound size={17} aria-hidden /><span><span className={styles.family}>Family </span>account</span>
+          </a>
+        )}
 
         <button className={styles.mobileToggle} onClick={() => setMobileOpen((open) => !open)} aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen} aria-controls="mobile-navigation">
           {mobileOpen ? <X size={20} /> : <Menu size={20} />}
