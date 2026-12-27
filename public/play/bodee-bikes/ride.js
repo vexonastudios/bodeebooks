@@ -1,3 +1,4 @@
+import {addTouchIcons,addMenuIcons} from './touch-icons.js';
 import {tagGrid,cityLimit,cityEdge,jamStart,jamStep,jamInput,firstLine,exitPipe,JamTape,games} from './contest.js';
 import {moves} from './free-pose.js';
 import {parkLane as lane} from './roster.js';
@@ -10,7 +11,7 @@ import {bindName} from './rider-name.js';
 import {chooseTrick,trickPose,chainTime} from './stunts.js';
 import {benchmark,runBenchmark} from './benchmark.js';
 import {kit} from './streetscape.js';
-import {workshop} from './workshop.js';
+import {workshop,dressing,closeWorkshop} from './workshop.js';
 import {garage,styled} from './garage.js';
 import {drawPlan,drawPark,drawRiver} from './atlas.js';
 import {makeSound} from './sound.js';
@@ -36,7 +37,10 @@ function receiveMatch(m,seat){
    }
    runTape.acknowledge(row);
  }
- if(m.stage==='done'&&match?.stage!=='done'){clear();audio.dialog.close()}
+ if(m.stage==='done'&&match?.stage!=='done'){
+   if(profileRide&&m.kind==='jam'&&row)book.record('jam',row.score);
+   clear();audio.dialog.close();
+ }
  if(m.stage!==match?.stage)acc=0;
  match=m;
 }
@@ -213,7 +217,7 @@ const rides=[];
 let book=garage(shared||benchmark?null:'local'),profileRide=false;
 const baseBike=i=>shared?uniform(i,crew.seat):bikes[i];
 function rank(){
- $('rank').textContent=book.xp+' XP · Paint & gear';
+ $('rank').textContent=book.xp+' XP · Outfits & bikes';
 }
 rank();
 let bikeIndex=0;
@@ -404,6 +408,8 @@ function ringBell(){
 $('bell').onclick=ringBell;
 play.addEventListener('click',()=>start('street'));$('roofPlay').addEventListener('click',()=>start('roof'));
 $('choose').addEventListener('click',choose);$('again').addEventListener('click',()=>start('roof'));
+addTouchIcons($('game'));
+addMenuIcons($('game'));
 const stuntButtons=[...document.querySelectorAll('[data-stunt]')];
 let advanced=false;
 function trickPage(next){
@@ -413,7 +419,7 @@ function trickPage(next){
 }
 $('moreAir').onclick=()=>{trickPage(!advanced);$('moreAir').blur()};
 function selectStunt(button){
- if(!started||state.done||parked||photo||replayTime!==null||guide.open||audio.dialog.open)return;
+ if(!started||state.done||parked||photo||replayTime!==null||dressing()||guide.open||audio.dialog.open)return;
  if(button.hidden){
    if(mode!=='street'||!inPark(state))return;
    trickPage(!advanced);
@@ -425,6 +431,7 @@ function selectStunt(button){
 }
 for(const button of stuntButtons)button.onclick=()=>selectStunt(button);
 addEventListener('keydown',e=>{
+ if(dressing())return;
  if(e.code==='Escape'&&e.repeat){e.preventDefault();return}
  if(!started||audio.dialog.open||$('guide').open)return;
  if(crew?.watching){if(e.code==='Escape')crew.stop();return}
@@ -606,19 +613,19 @@ function panel(which){
  if(match&&(match.stage==='done'||!(which==='actions'||which==='session'&&match.kind==='jam')))return;
  if(!started||replayTime!==null||state.done||photo)return;
  clear();
- for(const id of ['actions','rack','travel','session','studio'])$(id).hidden=id!==which;
- if(which==='session')showSession();
- if(which==='studio')workshop(book,baseBike,bikeIndex,(i,look)=>{
+ if(which==='studio')return workshop(book,baseBike,bikeIndex,(i,look,favorites)=>{
    if(look!==book.look){
      for(const m of rides)m?.dispose();
      rides.length=0;
    }
-   book.equip(i,look);selectBike(i);state.bike=i;
+   book.equip(i,look,favorites);selectBike(i);state.bike=i;
    parked=false;camReady=false;rank();closeGuide();
-   state.trick=book.persistent?'Bike saved':'Bike changed · Ride only';
+   state.trick=profileRide?'Bike equipped':book.persistent?'Bike saved':'Bike changed · Ride only';
  },profileRide);
+ for(const id of ['actions','rack','travel','session'])$(id).hidden=id!==which;
+ if(which==='session')showSession();
  $('restartRide').textContent=jam||match?'Retry line':'Restart ride';
- $('area').textContent=match&&which==='actions'?games[match.kind].name:which==='studio'?'Río Cycles  /  Garage':shared&&which==='actions'?'Family Free Ride':which==='session'?'North Pier BMX Park':which==='actions'?'Ride paused':which==='rack'?'Bike dock':'Sunset District';
+ $('area').textContent=match&&which==='actions'?games[match.kind].name:shared&&which==='actions'?'Family Free Ride':which==='session'?'North Pier BMX Park':which==='actions'?'Ride paused':which==='rack'?'Bike dock':'Sunset District';
  $('watch').disabled=!tape.clip||parked;
  $('findCount').textContent=jam?'Fast travel ends your Jam. Use the Jam button to switch lines.':found.size+' / '+finds.length+' stars · '+bikes[bikeIndex].name;
  $('park').textContent=parked?'Ride again':'Park bike';
@@ -746,7 +753,7 @@ let ui=0;
 function frame(t){
  const d=Math.min(.18,last?(t-last)/1000:0);last=t;
  const locked=match&&(match.stage!=='play'||match.ms<=0||match.rows.some(r=>r.id===crew.seat&&r.out));
- const paused=guide.open||audio.dialog.open||photo||parked||crew?.paused||locked;
+ const paused=dressing()||guide.open||audio.dialog.open||photo||parked||crew?.paused||locked;
  const active=(started&&!paused&&!state.done)||replayTime!==null||!!crew?.watching;
  adapt(d,t,active);
  if(!redraw(t,active)){if(!benchmark)requestAnimationFrame(frame);return}
@@ -786,7 +793,11 @@ function frame(t){
      $('result').textContent=timeFmt(state.elapsed)+(pr?' · New best':'')+' · '+state.score.toLocaleString()+' points · '+state.falls+' '+(state.falls===1?'fall':'falls');
      $('finishPanel').hidden=false;clear();
     }
-   }else if(!match&&!jam&&!benchmark&&state.score>best){best=state.score;if(!shared)try{localStorage.setItem('curbline-best',best);}catch{}}
+   }else if(!match&&!jam&&!benchmark&&state.score>best){
+     best=state.score;
+     if(profileRide)book.record('street',Math.floor(best));
+     if(!shared)try{localStorage.setItem('curbline-best',best);}catch{}
+   }
    if(state.trick&&state.trick!==shown){shown=state.trick;$('feedback').textContent=shown;flash=1.85;}
    if(!state.trick)shown='';
    flash=Math.max(0,flash-d);$('feedback').style.opacity=Math.min(1,flash*2.4);
@@ -848,8 +859,9 @@ function frame(t){
 if(shared){
  $('meetCity').onclick=()=>$('places').children[0].click();
  $('meetPark').onclick=()=>$('places').children[6].click();
- crew=createCrew(scene,(seat,saved,cityTime,slot,game)=>{
-   profileRide=slot!=='local';book=garage(slot);restoreStars();
+ crew=createCrew(scene,(seat,saved,cityTime,profileBook,game)=>{
+   profileRide=!!profileBook;book=profileBook??garage();restoreStars();
+   if(profileRide){best=book.best('street');$('best').textContent=best.toLocaleString()}
    start('street');
    selectBike(game?0:saved?.bike??book.bike);state.bike=bikeIndex;
    state.x=lane(seat%4);state.z+=2.6*Math.floor(seat/4);
@@ -862,7 +874,7 @@ if(shared){
    for(const car of state.cars)car.time=cityTime;
    $('replay').hidden=true;
    requestAnimationFrame(frame);
- },()=>{if(guide.open)closeGuide();clear();camReady=false;last=0;},target=>{
+ },()=>{closeWorkshop();if(guide.open)closeGuide();clear();camReady=false;last=0;},target=>{
    if(target.park){
      lesson=-1;line=target.index;lineStart();
      if(line===2&&target.west)state.x=-state.x;

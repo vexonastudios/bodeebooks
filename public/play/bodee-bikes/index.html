@@ -1,4 +1,5 @@
-<!doctype html><html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ride a BMX through a sunset city, find ramps, and land stunts."><title>Bodee Bikes | City Bike Ride</title><link rel="stylesheet" href="style.css"><link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"></head>
+<!doctype html><html lang="en" data-playtest data-race-server="wss://bell-street-bmx-rooms.james-7f8.workers.dev/v1"><head><meta name="robots" content="noindex,nofollow"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Ride a BMX through a sunset city, find ramps, and land stunts."><title>Bodee Bikes | City Bike Ride</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="touch-icons.css"><link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"><link rel="stylesheet" href="workshop.css"><link rel="preload" href="models/pier-rider.bin" as="fetch" crossorigin>
+<script type="module" src="menu-start.js" data-entry="ride.js"></script></head>
 <body><main id="game" class="atHome" aria-label="Bodee Bikes game"><div id="stage"></div><header><div class="brand"><div class="eyebrow" id="modeLabel">BMX · STREET RIDE</div><b><img src="bodee-bikes.svg" width="426" height="82" alt="Bodee Bikes"></b></div><div class="scores"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>BEST</small><strong id="best">0</strong></div></div></header>
 <aside id="race" hidden><div><span>CHECKPOINT</span><b id="progress">0 / 4</b></div><div><span>TIME</span><b id="timer">0:00.00</b></div><div><span>BEST TIME</span><b id="record">—</b></div></aside><div id="impact" hidden aria-hidden="true"><b>WIPEOUT</b></div><section id="feedback" aria-live="polite"></section><aside class="dash"><div><strong id="speed">0</strong><small> MPH</small></div><span id="ground">ON STREET</span></aside><canvas id="map" width="140" height="140" aria-label="City minimap"></canvas>
 <footer><span><kbd>WASD</kbd> Ride</span><span><kbd>SPACE</kbd> Hop</span><span class="streetOnly"><kbd>Shift</kbd> Stand</span><span class="streetOnly"><kbd>X</kbd> Wheelie</span><span><kbd>C</kbd> View</span><div class="tools"><button id="atlas">Map</button><button id="bell">Bell</button><button id="more" title="Pause and exit options (Esc)">Menu <kbd>Esc</kbd></button><button id="view" type="button" title="Change camera (C)">Chase</button><button id="replay" type="button" title="Watch your last jump (V)" disabled>Replay</button></div></footer>
@@ -59,40 +60,6 @@
      <ol id="leaders"></ol>
    </div>
  </section>
- <section id="studio" hidden>
-   <div class="showroom">
-     <div>
-       <p id="level"></p><progress id="meter" aria-label="Progress to next color"></progress><small id="reward"></small>
-       <svg viewBox="0 0 320 178" role="img" aria-label="Your bike, helmet and jersey colors">
-        <defs>
-         <g id="tire" fill="none">
-          <circle r="44" stroke="#08151f" stroke-width="10"/>
-          <circle r="38" stroke="var(--rim)" stroke-width="4"/>
-          <path stroke="#adb7b9" stroke-width=".9" d="M0-36V36M-36 0H36M-26-26L26 26M-26 26L26-26M14-33L-14 33M-14-33L14 33M-33-14L33 14M-33 14L33-14"/>
-         </g>
-        </defs>
-        <ellipse cx="156" cy="166" rx="145" ry="7" fill="#08151f"/>
-        <use href="#tire" x="68" y="116"/><use href="#tire" x="245" y="116"/>
-        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-         <path d="M68 116L149 120 211 62 120 76 68 116M149 120L116 67M206 46L245 116" stroke="var(--bike)" stroke-width="9"/>
-         <path d="M68 112L149 107A13 13 0 0 1 149 133L68 120Z" stroke="#becece" stroke-width="2"/>
-         <path d="M206 45L208 18H187M105 65L132 66" stroke="#081522" stroke-width="9"/>
-         <circle cx="149" cy="120" r="11" stroke="#0d202d" stroke-width="6"/>
-         <path d="M149 120L164 141" stroke="#c4dddd" stroke-width="6"/>
-         <path d="M156 141H173" stroke="#061725" stroke-width="6"/>
-        </g>
-        <path fill="var(--helmet)" d="M18 42A24 24 0 1 1 66 42L74 47H45L36 54H23Z"/>
-        <path fill="var(--jersey)" d="M96 12Q107 26 118 12L140 22 134 36 124 33V55H90V33L80 36 75 22Z"/>
-        <path d="M31 28L36 24M42 27L47 23M96 33H118M96 41H118" stroke="#14242f" stroke-width="4"/>
-       </svg>
-       <div id="frames"></div>
-     </div>
-     <div><div id="tints"></div><p id="paintName" aria-live="polite"></p>
-     <button id="equip">Save &amp; ride</button><small id="savedWhere"></small></div>
-   </div>
-   <h3>Rider passport <small>+25 XP each</small></h3>
-   <div id="badges"></div>
- </section>
  <section id="rack" hidden><button id="paintBike">Open garage</button><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
  <section id="actions" hidden>
    <div id="crewPanel">
@@ -137,7 +104,7 @@
    <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Online · 2–12 riders</span></a>
    <a href="couch.html"><b>Split-screen</b><span>2 riders · One computer</span></a>
    <button id="parkPlay" type="button"><b>BMX Park</b><span>Bowls · Rails · Jam</span></button>
-   <button id="garagePlay" type="button"><b>Bike Garage</b><span id="rank">Paint · Gear · Progress</span></button>
+   <button id="garagePlay" type="button"><b>Bike Garage</b><span id="rank">Outfits · Bikes · Progress</span></button>
    <button id="play" type="button"><b>Street Ride</b><span>Tricks · 11 ramps</span></button>
    <button id="roofPlay" type="button"><b>Rooftop Run</b><span>Time trial · Four gaps</span></button>
   </nav>

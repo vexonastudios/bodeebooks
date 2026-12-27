@@ -1,0 +1,155 @@
+#familySeats li{grid-template-columns:32px minmax(0,1fr) auto}
+button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit){cursor:progress;position:relative}
+button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
+ content:"Loading…";position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;
+ background:#12383d;color:#caff79;font:800 13px system-ui
+}
+.kitLoadError{position:fixed;inset:auto 12px 12px;z-index:100;padding:12px;border-radius:10px;background:#12383d;color:white;text-align:center}
+#familySeats i{justify-self:center}
+#familySeats .teamPatch canvas{display:block;width:32px;height:20px;border-radius:5px}
+ /* One studio for the street, race lobby and split-screen. */
+.kitRoom[open] {
+ --lime:#ccff73;--teal:#84e5d4;--ink:#0c222a;--line:#35515a;
+ position:fixed;inset:0;margin:auto;padding:18px 22px 16px;
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;
+ width:min(960px,96vw);height:min(660px,95dvh);max-width:100vw;max-height:100dvh;
+ border:1px solid #477077;border-radius:22px;background:#0d242c;color:#fff9e8;
+ box-shadow:0 24px 90px #0009;overflow:hidden;text-align:left;
+ font:600 14px/1.3 system-ui,sans-serif;letter-spacing:normal;touch-action:auto;
+}
+.kitRoom,.kitRoom *{box-sizing:border-box}
+.kitRoom::backdrop{background:#04151be3}
+.kitRoom button,.kitRoom input{
+ appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;margin:0;
+ background:#193942;border:1px solid var(--line);border-radius:10px;padding:8px 12px;
+ min-height:39px;min-width:0;color:#e4f6ef;font:750 14px/1.2 system-ui,sans-serif;
+ text-align:center;cursor:pointer;touch-action:manipulation;box-shadow:none;
+}
+.kitRoom button:hover:not(:disabled){border-color:var(--teal)}
+.kitRoom button:disabled{opacity:.42;cursor:default}
+.kitRoom button[aria-pressed=true]{background:#28483f;color:var(--lime);border-color:var(--lime)}
+.kitRoom :focus-visible{outline:2px solid white;outline-offset:2px}
+.kitTop,.kitBottom,.kitTools,.kitRank,.kitCamera,.kitTabs,.kitPlate{display:flex;align-items:center;gap:8px}
+.kitTop,.kitBottom{justify-content:space-between}
+.kitTop small{font:850 11px/1 system-ui;letter-spacing:.14em;color:var(--teal)}
+.kitTop h2{font:900 32px/1.1 system-ui;letter-spacing:-.04em;margin:2px 0 0;color:#fff8e6}
+.kitTop button{font-size:18px;border-radius:50%;width:40px}
+.kitGrid{display:grid;grid-template-columns:1fr 1.03fr;gap:21px;min-height:0}
+.kitLeft,.kitRight{min-height:0;min-width:0;display:grid;gap:10px;grid-template-rows:minmax(0,1fr) auto}
+.kitStand{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:16px;border:1px solid #547b7d;
+ background:radial-gradient(ellipse at 51% 43%,#a8ded1 0%,#7fb8b4 38%,#477d86 76%,#265565);
+}
+.kitStand:before,.kitStand:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+.kitStand:before{background:linear-gradient(123deg,transparent 61%,#c6fff123 61% 66%,transparent 66% 67.5%,#c6fff119 67.5% 70%,transparent 70%),radial-gradient(#163a4828 .9px,transparent 1px) 0 0/8px 8px;mask-image:linear-gradient(25deg,black,transparent 48%,black)}
+.kitStand:after{background:radial-gradient(ellipse 44% 6% at 50% 81%,#0b27364f,transparent)}
+.kitScene{position:absolute;inset:4px 0 42px}
+.kitScene canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.kitScene canvas:active{cursor:grabbing}
+.kitNumber{position:absolute;top:12px;left:14px;font:italic 1000 28px/1 system-ui;color:#102f3b;pointer-events:none;letter-spacing:-.05em}
+.kitCamera{position:absolute;bottom:9px;justify-content:center;left:0;right:0;gap:5px}
+.kitCamera button{border-radius:20px;background:#0c2639dc;min-width:39px;border-color:#d7ffff5e}
+.kitCamera button:not([data-act=zoom]){font-size:21px;padding:2px 6px}
+.kitRank,.kitStatus,.kitStorage{font-size:12px;color:#b8d4d3}
+.kitRank b,.kitBadges .earned{color:var(--lime)}
+.kitRoom progress{width:30px;flex:1;height:9px;accent-color:var(--lime)}
+.kitRight{grid-template-rows:auto minmax(0,1fr) auto auto}
+.kitTabs{gap:3px;padding:4px;background:#081a21;border-radius:12px}
+.kitRank button{font-size:12px;min-height:32px;padding:4px 9px;color:var(--teal)}
+.kitTabs button{padding:6px 3px;flex:auto;font-size:13px;background:transparent;border-color:transparent}
+.kitTabs button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--ink)}
+.kitEdit{overflow:auto;overscroll-behavior:contain;padding:0 4px 6px;scrollbar-width:thin;scrollbar-color:#64858a transparent;touch-action:pan-y}
+.kitEdit h3{margin:12px 0 9px;font:820 16px/1.2 system-ui;color:#fff9e8}
+.kitCards,.kitParts,.kitColors,.kitBadges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kitCards button{flex-direction:column;padding:4px 4px 8px;font-size:13px;overflow:hidden}
+.kitCards button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--lime)}
+.kitCards canvas{display:block;border-radius:6px;width:100%;height:clamp(34px,7dvh,51px)}
+.kitTeams canvas{height:clamp(42px,9dvh,68px);object-fit:contain;filter:drop-shadow(0 3px 2px #04131c88)}
+.kitTeams button{background:radial-gradient(ellipse at 50% 38%,#365563,#17323b 80%)}
+.kitRoom .kitPlate input{width:70px;font-size:18px;min-height:40px;font-weight:900;background:#081a21;color:#fff;cursor:text;padding:6px}
+.kitPlate button{min-width:40px}
+.kitHelmets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.kitHelmets button{flex-direction:column;gap:2px;padding:4px 0 7px;font-size:13px}
+.kitHelmets canvas{display:block;width:100%;height:clamp(50px,11dvh,85px);object-fit:contain}
+.kitFeatures,.kitPaint,.kitCovered{display:flex;gap:7px}
+.kitPaint{margin-top:10px}
+.kitPaint i{display:block;height:15px;width:15px;border:1px solid #fff9;border-radius:6px}
+.kitFeatures button,.kitPaint button{flex:1;padding:5px 1px;font-size:13px}
+.kitFeatures button:has(canvas){flex-direction:column;gap:3px}
+.kitFeatures canvas{height:clamp(31px,5.5dvh,45px);border-radius:7px}
+.kitCovered{align-items:center;font-size:12px;color:var(--teal);margin:6px 0}
+.kitCovered button{font-size:12px;flex:none}
+.kitEdit:has(.kitFeatures) h3{margin:7px 0 5px;font-size:14px}
+.kitParts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kitParts button{padding:7px 2px;font-size:13px}
+.kitParts i{width:15px;height:15px;border-radius:5px;border:1px solid #ffffff7a}
+.kitColors{grid-template-columns:repeat(8,minmax(0,1fr));gap:11px 9px;padding:5px}
+.kitColors button{border-radius:50%;padding:0;aspect-ratio:1;width:100%;min-height:0;font-size:20px;border-color:#ffffff42}
+.kitColors button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--lime)}
+.kitColors button[aria-disabled=true]{opacity:.58;color:#051920;font-size:14px;border:2px dashed #112b36}
+.kitLocker>div{display:grid;grid-template-columns:1fr minmax(92px,32%);gap:12px;align-items:center;padding:6px 0}
+.kitLocker canvas{width:24%;height:40px;border-radius:6px}
+.kitLocker .kitIcon{width:25%;object-fit:contain}
+@media(max-width:450px){.kitLocker button:first-child{font-size:11px;gap:3px;padding:5px 2px}.kitLocker canvas{width:18%}.kitLocker .kitIcon{width:31%}}
+.kitLocker button{font-size:13px;padding:7px;justify-content:space-evenly}
+.kitLocker span{border:1px dashed #66838b;color:#9ebdbf;text-align:center;border-radius:10px;padding:16px 2px}
+.kitLocker p{font-size:13px;color:#bad6d6}
+.kitBadges{grid-template-columns:1fr 1fr;font-size:12px;color:#bbd6d7}
+.kitBadges div{padding:8px;background:#142f37;border-radius:7px}
+.kitTools button{flex:1;padding:6px 4px;font-size:13px}
+.kitTools button:first-child{flex:1.6;color:var(--teal)}
+.kitStatus{min-height:1.4em}
+.kitBottom{border-top:1px solid var(--line);padding-top:12px}
+.kitRoom #equip{background:var(--lime);color:#0e2928;font-size:16px;border:none;padding:12px 30px;white-space:nowrap}
+.kitRoom #equip:hover{background:#ddffa6}
+@media(max-width:800px),(max-height:600px){
+ .kitRoom[open]{width:99vw;height:99dvh;padding:10px;gap:8px;border-radius:12px}
+ .kitGrid{gap:10px;grid-template-columns:4fr 5fr}
+ .kitTop h2{font-size:24px;margin:0}
+ .kitTop small{display:none}
+ .kitCards,.kitColors,.kitParts,.kitPlate,.kitTools{gap:6px}
+ .kitTabs button,.kitParts button,.kitCards button{font-size:11px}
+ .kitTabs{gap:1px;padding:2px}
+ .kitTabs button{padding-inline:1px}
+ .kitHelmets canvas{height:clamp(42px,8dvh,70px)}
+ .kitRank button{min-height:26px;padding:3px 6px;font-size:11px}
+ .kitFeatures button,.kitPaint button{font-size:12px}
+ .kitFeatures,.kitPaint,.kitColors{gap:5px}
+ .kitEdit:has(.kitFeatures) h3{margin:5px 0 4px;font-size:13px}
+ .kitTools button{font-size:12px}
+ .kitRight{gap:5px}
+ .kitEdit h3{margin:6px 0;font-size:14px}
+ .kitBottom{padding-top:7px}
+ .kitRoom #equip{padding:9px 18px}
+ .kitRank,.kitStorage{font-size:11px}
+ .kitNumber{font-size:21px;top:10px}
+ .kitCamera{bottom:4px}
+ .kitCamera button{min-height:34px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ .kitRoom[open]{height:100dvh;width:100vw;border:0;border-radius:0;padding:10px 12px max(10px,env(safe-area-inset-bottom))}
+ .kitGrid{grid-template-columns:100%;grid-template-rows:clamp(155px,35dvh,350px) minmax(0,1fr);gap:8px}
+ .kitLeft{gap:5px}
+ .kitStand{border-radius:12px}
+ .kitScene{inset:0 0 34px}
+ .kitCards canvas{height:clamp(28px,5dvh,53px)}
+ .kitTeams canvas{height:clamp(34px,6dvh,56px)}
+ .kitFeatures canvas{height:30px}
+ .kitPlate button{font-size:12px;padding:6px}
+ .kitTabs button{min-height:37px}
+}
+@media(max-width:365px){
+ .kitTabs button{font-size:10px}
+ .kitRank progress{display:none}
+ .kitRank{justify-content:space-between}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .kitRoom[open]{gap:4px;padding:4px 10px}
+ .kitTop h2{font-size:19px}
+ .kitTop button{height:31px;min-height:31px;width:31px;font-size:15px}
+ .kitLeft{gap:4px}
+ .kitStatus{font-size:11px}
+ .kitTabs button,.kitTools button{min-height:32px}
+ .kitTabs{padding:1px}
+ .kitBottom{padding-top:4px}
+}

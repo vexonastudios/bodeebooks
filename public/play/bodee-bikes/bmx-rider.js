@@ -1,5 +1,8 @@
 import {teamKit,bindSuit} from './rider-kit.js';
+import {openHelmet} from './portrait.js';
+import {skinTones} from './garage.js';
 import {finishGlove} from './cockpit.js';
+import {fabric} from './fabric.js';
 import * as T from './vendor/three.module.min.js';
 
 const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
@@ -17,7 +20,9 @@ export function bendJoint(a,b,pole,upper,lower,out=V()){
 }
 // One print atlas covers the trunk, sleeves and race pants. U wraps from
 // the chest round to the centre back. The numbered panels use squad ink.
-function jerseyArt(fill,accent,num,pants){
+// Draw the weave once. Repainting a shirt should not require 32k rectangles.
+let weave;
+function jerseyArt(fill,accent,num,pants,pattern){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;
  const c=canvas.getContext('2d'),hex=n=>'#'+n.toString(16).padStart(6,'0');
  const base=hex(fill),trim=hex(accent),navy='#142131',white='#fff6e5',grey='#364455';
@@ -31,6 +36,16 @@ function jerseyArt(fill,accent,num,pants){
    c.strokeStyle=col;c.lineWidth=w;c.beginPath();
    for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
    c.stroke();
+ }
+ function piping(...points){
+   seam('#04112196',7,...points);
+   seam('#617185',3,...points);
+   c.setLineDash([5,5]);seam('#fffce5d6',1.7,...points);c.setLineDash([]);
+ }
+ function ribs(x,y,w,count){
+   for(let i=0;i<count;i++){
+     rect(x,y+4*i,w,2,'#04111d60');rect(x,y+4*i+2,w,1,'#efffff32');
+   }
  }
  function print(s,x,y,h,w,col){
    c.fillStyle=col;c.font='italic 1000 '+h+'px Arial Black, sans-serif';
@@ -47,17 +62,34 @@ function jerseyArt(fill,accent,num,pants){
  rect(0,0,1024,65,navy);
  rect(0,0,1024,24,trim);
  rect(0,0,1024,14,navy);
+ ribs(0,9,1024,7);
+ rect(0,22,1024,2,white);
+ piping(0,32,1024,32);
  // Mesh inserts down the flanks and flashes across the shoulder yoke.
  for(const x of [0,512,1024]){
    c.save();c.translate(x,0);
+   if(pattern)fabric(c,pattern,base,trim,-222,45,444,413);
    for(const s of [-1,1]){
      c.save();c.scale(s,1);
      poly(navy,0,31,258,30,258,490,151,490,184,332,187,169,129,87,0,74);
+     poly('#263a50',0,38,256,38,256,62,128,54,0,69);
+     poly(trim,2,69,123,80,139,91,0,77);
+     poly('#ffffff80',0,68,82,64,126,75,0,71);
+     for(let i=0;i<3;i++){
+       const u=52+13*i;
+       poly(i===1?white:trim,u,45,u+9,46,u+21,59,u+12,58);
+     }
      poly(trim,107,50,219,85,222,124,155,88);
      poly(white,111,57,203,103,206,119,133,81);
      poly('#0d1926',198,178,260,130,260,477,170,484,210,274);
      poly(trim,140,430,184,253,173,392);
-     seam('rgba(255,255,255,.38)',1.7,138,86,191,167,188,338,156,489);
+     piping(132,85,191,167,188,338,156,489);
+     piping(223,42,160,58,139,86);
+     seam('#ffffff77',2,177,128,204,168,207,237);
+     // Short fabric creases at the armhole and tucked waist.
+     poly('#09112838',181,176,101,148,181,192);
+     poly('#ffffff27',181,189,94,145,181,200);
+     poly('#0b172933',177,326,86,348,176,338);
      for(let y=200;y<389;y+=10)for(let j=224;j<=256;j+=8)rect(j,y,3,4,'#314150');
      c.restore();
    }
@@ -65,33 +97,66 @@ function jerseyArt(fill,accent,num,pants){
    poly(white,-189,362,0,399,189,362,186,371,0,412,-186,371);
    poly(trim,-175,381,0,417,175,381,171,400,0,431,-171,400);
    rect(-254,465,512,24,navy);
+   ribs(-254,467,512,5);piping(-254,458,254,458);
    if(x===512){
+     poly(navy,-143,97,150,97,124,153,-152,153);
+     poly(trim,-147,95,147,95,128,101,-133,101);
+     poly(white,-149,154,125,154,108,158,-128,158);
      print('B O D E E',0,131,42,222,navy);print('B O D E E',0,127,42,222,white);
      c.font='italic 1000 195px Arial Black, sans-serif';
-     c.strokeStyle=navy;c.lineWidth=24;c.lineJoin='round';c.strokeText(num||'07',0,265,258);
+     c.strokeStyle='#081626';c.lineWidth=26;c.lineJoin='round';c.strokeText(num||'07',-4,270,258);
+     c.strokeStyle=navy;c.lineWidth=21;c.strokeText(num||'07',0,265,258);
      c.strokeStyle=trim;c.lineWidth=5;c.strokeText(num||'07',0,262,258);
      c.fillStyle=white;c.fillText(num||'07',0,261,258);
-     bolts(0,442,.62,base);
+     bolts(0,446,.62,white);
    }else{
-     bolts(0,151,1.45,white);
-     print('BODEE',0,223,86,292,navy);print('BODEE',0,217,86,292,white);
-     print('R A C I N G',0,279,31,230,navy);print(num||'07',0,340,44,88,white);
+     poly(navy,-49,123,60,123,46,163,-63,163);
+     bolts(0,143,1.18,white);
+     poly('#091727',-165,177,176,177,148,251,101,251,82,291,-123,291,-110,251,-180,251);
+     poly(trim,-115,249,142,249,110,255,-123,255);
+     print('BODEE',0,217,80,284,white);
+     print('R A C I N G',-7,276,28,167,white);
+     poly(navy,-44,310,54,310,39,364,-59,364);print(num||'07',0,340,44,88,white);
    }
    c.restore();
  }
  rect(0,512,1024,216,base);
  for(const x of [256,768]){
+   if(pattern)fabric(c,pattern,base,trim,x-256,512,512,192);
    poly(navy,x-258,558,x,583,x+258,558,x+258,572,x,604,x-258,572);
    poly(white,x-258,559,x,587,x+258,559,x+258,564,x,594,x-258,564);
    poly(trim,x-258,572,x,608,x+258,572,x+258,579,x,614,x-258,579);
-   print(num||'07',x,552,30,110,white);
-   poly(navy,x-258,612,x,636,x+258,612,x+258,731,x-258,731);
+   poly(navy,x-60,530,x+69,530,x+47,571,x-78,571);
+   seam(trim,3,x-72,570,x+48,570);
+   print(num||'07',x,552,35,105,white);
+   if(!pattern)poly(navy,x-258,612,x,636,x+258,612,x+258,731,x-258,731);
+   else rect(x-256,668,512,36,trim);
+   piping(x-256,614,x,637,x+256,614);
+   for(const side of [-1,1]){
+     c.save();c.translate(x,0);c.scale(side,1);
+     poly(navy,135,602,191,615,213,675,247,703,151,703,164,650);
+     for(let i=0;i<4;i++){
+       const y=i*8;
+       seam(i===0?white:trim,4,162+y*.42,624+y,189+y*.42,629+y);
+     }
+     seam('#ffffff88',2,144,633,162,675,149,697);c.restore();
+   }
    poly(base,x-92,641,x+15,668,x+100,643,x+34,666,x+12,685);
-   bolts(x,693,1.35,white);
+   poly(navy,x-65,677,x+78,677,x+62,704,x-80,704);
+   bolts(x,691,.87,white);
  }
  rect(0,704,1024,7,base);rect(0,716,1024,14,navy);
+ piping(0,709,1024,709);ribs(0,716,1024,3);
  rect(0,730,1024,270,hex(pants));
  for(const x of [256,768]){
+   for(const side of [-1,1]){
+     c.save();c.translate(x,0);c.scale(side,1);
+     poly('#0615265c',115,744,186,751,151,849,104,891,99,936,51,881);
+     poly(base,131,762,153,759,124,811,107,828);
+     piping(171,748,135,847,94,884,102,976);
+     seam(trim,4,125,861,113,884,119,938);
+     c.restore();
+   }
    poly(navy,x-141,744,x+142,744,x+78,867,x,904,x-86,867);
    poly(grey,x-106,767,x+103,751,x+73,832,x-73,861);
    poly(base,x-105,781,x+100,754,x+97,768,x-51,798);
@@ -102,13 +167,16 @@ function jerseyArt(fill,accent,num,pants){
    poly(navy,x-53,896,x+74,913,x+52,964,x-45,974);
    bolts(x,937,1.1,trim);
  }
- for(let i=0;i<4;i++)rect(397,859+i*5,230,2,grey);
+ ribs(398,857,228,6);ribs(0,857,114,6);ribs(910,857,114,6);
  rect(0,973,1024,5,base);rect(0,981,1024,19,navy);
  // Subtle alternating twill ribs. Deterministic across peers and replays.
- for(let j=0;j<998;j+=4){
-   rect(0,j,1024,1,'rgba(0,0,0,.092)');
-   for(let i=(j%8);i<1024;i+=8)rect(i,j,3,2,'rgba(255,255,255,.095)');
+ if(!weave){
+   weave=document.createElement('canvas');weave.width=weave.height=8;
+   const ctx=weave.getContext('2d');
+   ctx.fillStyle='rgba(0,0,0,.092)';ctx.fillRect(0,0,8,1);ctx.fillRect(0,4,8,1);
+   ctx.fillStyle='rgba(255,255,255,.095)';ctx.fillRect(0,0,3,2);ctx.fillRect(4,4,3,2);
  }
+ rect(0,0,1024,998,c.createPattern(weave,'repeat'));
  const tx=new T.CanvasTexture(canvas);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4;
  return tx;
 }
@@ -132,22 +200,50 @@ function aim(bone,a,b,rest,right=X){
 function joint(mid,upper,lower){
  mid.quaternion.copy(upper.quaternion).slerp(lower.quaternion,.5);
 }
-export function createRider(parent,palette){
+export function suitColors(palette){
  const jersey=palette.jersey??0xe16940, lid=palette.helmet??0xeec559;
  const style=({you:0,max:1,ava:2,eli:3})[palette.id]??0;
- const pants=[0x242d3d,0x373c43,0x2f263e,0x433e37][style];
- const trim=[0xfac857,0xc2efff,0xf3bea6,0xede299][style];
- const wear=teamKit(jersey,lid,trim,pants);
- const k=[jersey,trim,palette.number,style].join(':');
- if(!jerseyCache.has(k))jerseyCache.set(k,new T.MeshStandardMaterial({
-   map:jerseyArt(jersey,trim,palette.number,pants),vertexColors:true,roughness:.91
- }));
- const suit=bindSuit(parent,wear,jerseyCache.get(k));
+ const pants=palette.pants??[0x242d3d,0x373c43,0x2f263e,0x433e37][style];
+ const trim=palette.trim??[0xfac857,0xc2efff,0xf3bea6,0xede299][style];
+ return {jersey,helmet:lid,trim,pants};
+}
+// Both the picker and the moving rider use this same head and pivot.
+export function riderHead(parent,palette,wear){
+ const {jersey,helmet,trim,pants}=suitColors(palette);
+ let head,dispose;
+ if(palette.shell){
+   ({head,dispose}=openHelmet(parent,{...palette,helmet,trim}));
+ }else{
+   const kit=wear??teamKit(jersey,helmet,trim,pants,palette.shoes);
+   head=kit(parent,'helmet');
+   dispose=()=>{if(!wear)kit.dispose()};
+ }
+ // The broad BMX shoulder pads need a larger head than the original rig.
+ // The open shells sit much closer to the skull than the motocross fairing.
+ if(palette.shell)head.scale.set(1.08,1.10,1.09);
+ else head.scale.set(1.01,1.055,1.005);
+ return {head,dispose};
+}
+export function createRider(parent,palette){
+ const {jersey,helmet:lid,trim,pants}=suitColors(palette);
+ const neckTone=palette.shell?skinTones[palette.skinTone??0][1]:null;
+ const wear=teamKit(jersey,lid,trim,pants,palette.shoes,neckTone);
+ const k=[jersey,trim,palette.number,pants,palette.print].join(':');
+ if(!jerseyCache.has(k))jerseyCache.set(k,{users:0,material:new T.MeshStandardMaterial({
+   map:jerseyArt(jersey,trim,palette.number,pants,palette.print),vertexColors:true,roughness:.91
+ })});
+ const entry=jerseyCache.get(k);entry.users++;
+ const suit=bindSuit(parent,wear,entry.material);
+ function dispose(){
+   suit.dispose();wear.dispose();portrait.dispose();
+   if(--entry.users===0){
+     entry.material.map.dispose();entry.material.dispose();jerseyCache.delete(k);
+   }
+ }
  const {hips,lumbar,chest,neck}=suit.bones;
- const head=wear(parent,'helmet');
- head.scale.set(.87,.926,.917);
+ const portrait=riderHead(parent,palette,wear),{head}=portrait;
  const limbs=[-1,1].map(x=>{
-   const glove=new T.Group();parent.add(glove);wear(glove,'glove');finishGlove(glove);
+   const glove=new T.Group();parent.add(glove);wear(glove,'glove',x<0);finishGlove(glove,palette.gloves,x<0);
    const bone=name=>suit.bones[name+(x<0?'.R':'.L')];
    const shoe=wear(parent,'boot'),pad=wear(parent,'guard');
    shoe.scale.set(1.04,1,1.118);pad.scale.setScalar(1.085);
@@ -196,7 +292,7 @@ export function createRider(parent,palette){
    // Look through a corner and keep sight of the landing. The helmet camera
    // uses a separate damped anchor, never the entire skeletal motion.
    head.position.copy(shoulder).add(contact.set(.026*turn,
-     .165-.02*tuck+.012*compression,.074+.033*speed+.02*tuck));
+     .176-.02*tuck+.012*compression,.074+.033*speed+.02*tuck));
    head.rotation.set(.034+.064*speed-.057*brake-.34*pitch+.34*curl-.14*superman,
      .62*steer+.26*lean+.31*tabletop,-.65*lean+.2*tabletop,'YXZ');
    aim(neck,shoulder,head.position,.158);
@@ -260,5 +356,5 @@ export function createRider(parent,palette){
    helmetView=on;suit.view(on);head.visible=!on;
    for(const l of limbs)l.shoe.visible=l.pad.visible=!on;
  }
- return {model,setHelmetView,footPitch};
+ return {model,setHelmetView,footPitch,dispose};
 }

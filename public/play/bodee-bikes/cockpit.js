@@ -1,19 +1,20 @@
 import * as T from './vendor/three.module.min.js';
 
 // The textures stay on the actual moving gloves, including through tricks.
-let leather;
-function gloveMaterial(){
- if(leather)return leather;
+const leathers=new Map();
+function gloveMaterial(color){
+ if(leathers.has(color))return leathers.get(color);
+ const dye=color?'#'+color.toString(16).padStart(6,'0'):null;
  const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
  const ctx=canvas.getContext('2d');
- ctx.fillStyle='#141f26';ctx.fillRect(0,0,384,384);
- ctx.fillStyle='#243943';
+ ctx.fillStyle=dye||'#141f26';ctx.fillRect(0,0,384,384);
+ ctx.fillStyle=dye||'#243943';
  ctx.beginPath();ctx.moveTo(55,76);ctx.lineTo(173,55);ctx.lineTo(326,91);ctx.lineTo(296,247);
  ctx.quadraticCurveTo(198,301,75,238);ctx.fill();
  ctx.fillStyle='#0d191e';ctx.fillRect(87,87,209,50);
  for(let j=0;j<4;j++){
    const x=109+j*55;
-   ctx.fillStyle='#42515a';ctx.beginPath();ctx.roundRect(x-23,79,47,77,17);ctx.fill();
+   ctx.fillStyle=dye?'#293a49':'#42515a';ctx.beginPath();ctx.roundRect(x-23,79,47,77,17);ctx.fill();
    ctx.fillStyle='#121a22';
    for(let i=0;i<3;i++)for(let k=0;k<2;k++)ctx.fillRect(x+i*9-11,112+13*k,5,6);
  }
@@ -35,7 +36,7 @@ function gloveMaterial(){
  // Knuckle vents and a diagonal, double-stitched wrist strap.
  ctx.save();ctx.translate(190,266);ctx.rotate(-.09);
  ctx.fillStyle='#111b20';ctx.fillRect(-104,-24,208,46);
- ctx.fillStyle='#3ec798';ctx.fillRect(-101,-21,202,5);
+ ctx.fillStyle=dye||'#3ec798';ctx.fillRect(-101,-21,202,5);
  ctx.fillStyle='#edf7ea';ctx.font='italic 900 25px Arial';ctx.textAlign='center';ctx.rotate(Math.PI);ctx.fillText('BODEE',0,6);
  ctx.restore();
  for(let y=150;y<246;y+=8)for(let x=121;x<262;x+=11){
@@ -49,16 +50,21 @@ function gloveMaterial(){
    ctx.fillRect(rnd()*384,rnd()*384,1+2*rnd(),1.6);
  }
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
- leather=new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.00027,roughness:.78});
+ const leather=new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.00027,roughness:.78});
+ leathers.set(color,leather);
  return leather;
 }
-export function finishGlove(glove){
- const hand=glove.children[0],g=hand.geometry,pos=g.attributes.position,uv=[];
+export function finishGlove(glove,color,mirrored=false){
+ const hand=glove.children[0],g=hand.geometry;
+ hand.material=gloveMaterial(color);
+ if(g.userData.gloveUV)return;
+ const pos=g.attributes.position,uv=[];
  for(let i=0;i<pos.count;i++){
-   uv.push(.5+pos.getX(i)*6.1,.535+pos.getZ(i)*6.5+(pos.getY(i)-.035)*1.3);
+   // Mirror the print back on the right hand so both wrist labels read forward.
+   uv.push(.5+pos.getX(i)*(mirrored?-6.1:6.1),.535+pos.getZ(i)*6.5+(pos.getY(i)-.035)*1.3);
  }
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- hand.material=gloveMaterial();
+ g.userData.gloveUV=true;
 }
 export function hardware(fork,tube,box,mesh,paint){
  const dark=0x1a2228,alloy=0x9da6ac;

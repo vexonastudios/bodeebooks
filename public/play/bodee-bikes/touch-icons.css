@@ -1,0 +1,132 @@
+.rideIcon{display:none;pointer-events:none;flex-shrink:0}
+@media(pointer:coarse),(max-width:700px){
+ #game{
+   --pad-top:max(7px,env(safe-area-inset-top));
+   --pad-bottom:max(8px,env(safe-area-inset-bottom));
+   --pad-left:max(8px,env(safe-area-inset-left));
+   --pad-right:max(8px,env(safe-area-inset-right));
+   --pad-size:44px;--pad-step:49px;--mini:56px;
+ }
+ #touch button,#controls button,#tricks button,#stunts [data-stunt],
+ #game .tools .rideTool,#quick .rideTool,#pierTools .rideTool:not([hidden]),
+ #game #crewButton.rideTool:not([hidden]),#game.inPier #stunts #moreAir:not([hidden]){
+   display:flex;flex-direction:column;align-items:center;justify-content:center;
+   min-height:var(--pad-size);min-width:var(--pad-size);padding:2px 4px;gap:1px;
+   font:800 11px/1.08 system-ui;white-space:nowrap;user-select:none;
+   border-radius:10px;touch-action:manipulation
+ }
+ #touch button,#controls button,#tricks button{touch-action:none}
+ .rideIcon{display:block;width:27px;height:21px;color:#83efdc}
+ [data-key=brake] .rideIcon{color:#ff9d88}
+ [data-key=go] .rideIcon{color:#caff79}
+ [data-key=jump] .rideIcon,[aria-pressed=true] .rideIcon{color:inherit}
+ #touch div,#controls div{gap:4px}
+ #touch button,#controls button{min-width:clamp(44px,11.8vw,51px)}
+ #touch div:first-child button,#controls div:first-child button{font-size:0}
+ [data-key=left] .rideIcon,[data-key=right] .rideIcon{color:inherit;width:27px}
+ #touch,#controls{
+   left:var(--pad-left);right:var(--pad-right);bottom:var(--pad-bottom)
+ }
+ #game #stunts{
+   left:var(--pad-left);bottom:calc(var(--pad-bottom) + var(--pad-step));
+   width:min(320px,100% - var(--pad-left) - var(--pad-right));gap:4px
+ }
+ #stunts [data-stunt],#game.inPier #stunts [data-stunt]{
+   height:var(--pad-size);padding:1px;gap:0;font-size:clamp(10px,3vw,11.5px)
+ }
+ #stunts .rideIcon{width:30px;height:22px}
+ #game.inPier #stunts #moreAir{flex:0 0 var(--pad-size);padding:1px;font-size:10px}
+ #game .dash,#game #map,#tricks{bottom:calc(var(--pad-bottom) + 2 * var(--pad-step))}
+ #game .dash{left:var(--pad-left);padding:5px 8px;border-radius:10px;line-height:1.05;max-width:35vw}
+ #game .dash strong{font-size:22px}
+ #game .dash small,#game #ground{font-size:10px}
+ #game #ground{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #game #map{right:var(--pad-right);width:var(--mini);height:var(--mini);border-radius:10px}
+ #tricks{right:calc(var(--pad-right) + var(--mini) + 5px);gap:4px}
+ #game #dock{
+   left:var(--pad-left);transform:none;bottom:calc(var(--pad-bottom) + 2 * var(--pad-step) + 55px);
+   padding:4px 8px;min-height:44px;font-size:12px
+ }
+ /* Keep each icon independent of the live label and its accessible name. */
+ #game .rideTool::before{
+   display:block;content:"";margin:0;width:25px;height:20px;flex:none;
+   background:#83efdc;mask:var(--tool-icon) center / contain no-repeat;pointer-events:none
+ }
+ #game :is(#parkMenu,#leavePocket,#bell.readyTag,#moreAir).rideTool::before{background:currentColor}
+ #game #pause.roomMenu::before{mask:none;width:19px;height:15px;background:linear-gradient(#83efdc 3px,transparent 3px) 0 0/100% 6px;margin-block:2.5px}
+ #game .rideTool:active{filter:brightness(1.35)}
+ #game .tools,#quick,#game #pierTools{gap:4px}
+ /* Reserve space for First Person, so the other tools stay put on a view change. */
+ #game #view{min-width:74px}
+ #game #quick{top:calc(var(--pad-top) + 48px);right:var(--pad-right)}
+ #game #hud{inset:var(--pad-top) var(--pad-right) auto var(--pad-left)}
+ #hud .identity,#hud .readout{padding:5px 7px;gap:2px;min-width:0}
+ #hud .readout{gap:9px;flex-shrink:0}
+ #hud .readout div{gap:1px;min-width:38px}
+ #hud .identity #raceRider,#hud .readout span{font-size:10px;letter-spacing:.04em;line-height:1.1}
+ #hud .identity #routeName,#hud .readout strong{font-size:15px;line-height:1.1}
+ #hud .identity #routeName{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #game:is(.helmetCam,.chaseCam) #progressPanel{
+   top:calc(var(--pad-top) + 48px);left:var(--pad-left);padding:4px 7px;width:min(156px,44vw)
+ }
+ #progressPanel .progressHead,#progressPanel .progressFoot,#progressPanel #splits{font-size:10px;line-height:1.15}
+ #progressPanel .progressHead strong{font-size:14px}
+ #progressPanel #ribbon{height:6px;margin:6px 4px}
+ #progressPanel #splits{min-height:0}
+ #game #callout.burst{top:calc(var(--pad-top) + 103px)}
+ /* One top row. Leave the centre of the road clear for the next jump. */
+ #game:not(.atHome)>header:not(#hud){
+   inset:var(--pad-top) auto auto var(--pad-left);height:44px;max-width:calc(100% - var(--pad-left) - var(--pad-right) - 220px);
+   flex-direction:column;align-items:stretch;justify-content:center;gap:2px;
+   background:var(--panel);border:1px solid #fff3;border-radius:10px;padding:3px 6px
+ }
+ #game .brand b,#game footer>span{display:none}
+ #game #modeLabel{font-size:10px;letter-spacing:0;max-width:100%;margin:0;line-height:1.1}
+ #game header .scores{background:none;border:0;padding:0;gap:8px}
+ #game .scores div{display:flex;align-items:baseline;gap:3px;min-width:0}
+ #game .scores small{font-size:9px;letter-spacing:0}
+ #game .scores strong{font-size:13px;line-height:1.12;overflow:hidden;text-overflow:ellipsis}
+ #game footer:has(.tools){inset:var(--pad-top) var(--pad-right) auto auto}
+ #game #pierTools{top:calc(var(--pad-top) + var(--pad-step));left:var(--pad-left);transform:none}
+ #game #crewButton{top:calc(var(--pad-top) + var(--pad-step));left:auto;right:var(--pad-right)}
+ #game.inPier #feedback{top:calc(var(--pad-top) + 98px)}
+ #game.inPier #chain{top:calc(var(--pad-top) + 140px)}
+ #game.rooftops #race{top:calc(var(--pad-top) + var(--pad-step))}
+ .contest #game #matchHud{inset:var(--pad-top) var(--pad-right) auto var(--pad-left)}
+ .contest #game footer:has(.tools){inset:calc(var(--pad-top) + 48px) auto auto var(--pad-left)}
+ .contest #game #crewButton.rideTool{display:none}
+ .contest #game #matchTarget,.playingJam #game #pierTools{top:calc(var(--pad-top) + 96px)}
+ .playingJam #game.inPier #feedback{top:calc(var(--pad-top) + 144px)}
+ .playingJam #game.inPier #chain{top:calc(var(--pad-top) + 180px)}
+ /* Tag has no trick strip. Collapse that space and keep name tags under the controls. */
+ .playingTag #game :is(#map,.dash,#tricks){bottom:calc(var(--pad-bottom) + var(--pad-step))}
+ .playingTag #game #tricks{right:calc(var(--pad-right) + var(--mini) + 5px)}
+ #game :is(.dash,#map,#tricks){z-index:2}
+ .shared #game .riderTag{z-index:1}
+}
+@media(max-width:365px){
+ #game .tools,#quick,#touch div,#controls div{gap:3px}
+ #game #view{min-width:66px;padding-inline:1px;font-size:10.5px}
+ #touch button,#controls button{padding-inline:2px}
+ #game header .scores{gap:5px}
+ #game .scores div{flex-direction:column;gap:0}
+ #game .scores strong{font-size:12px}
+ #game .scores div{align-items:flex-start}
+ #game .brand{display:none}
+ #game.inPier #stunts [data-stunt]{font-size:9.5px}
+}
+@media(min-width:580px) and (pointer:coarse),(min-width:580px) and (max-width:700px){
+ #game #stunts{width:min(320px,100% - 140px - var(--pad-left) - var(--pad-right))}
+ #tricks{bottom:calc(var(--pad-bottom) + var(--pad-step));right:var(--pad-right)}
+ #game #dock{left:calc(var(--pad-left) + 130px);bottom:calc(var(--pad-bottom) + 2 * var(--pad-step))}
+}
+@media(min-width:700px) and (pointer:coarse){
+ #game #pierTools{left:calc(var(--pad-left) + 169px);top:var(--pad-top)}
+ #game:not(.atHome)>header:not(#hud){max-width:161px}
+ #game.inPier #feedback{top:calc(var(--pad-top) + var(--pad-step))}
+ #game.inPier #chain{top:calc(var(--pad-top) + 90px)}
+ .contest #game #matchTarget{top:0;left:50%;transform:translateX(-50%);max-width:40vw}
+ .playingJam #game #pierTools{left:50%;transform:translateX(-50%);top:var(--pad-top)}
+ .playingJam #game.inPier #feedback{top:calc(var(--pad-top) + var(--pad-step))}
+ .playingJam #game.inPier #chain{top:calc(var(--pad-top) + 98px)}
+}

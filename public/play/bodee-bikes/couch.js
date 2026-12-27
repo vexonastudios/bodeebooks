@@ -4,6 +4,8 @@ import {makeSound} from './sound.js';
 import {adaptiveResolution,stats,previewLimiter,rendererOptions} from './rendering.js';
 const audio=makeSound();
 import * as T from './vendor/three.module.min.js';
+import {workshop,dressing} from './workshop.js';
+import {garage,styled} from './garage.js';
 import {makeBike} from './bmx-model.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,startCity} from './street-race.js';
@@ -25,7 +27,14 @@ catch{$('error').textContent='This browser cannot start WebGL 2. Try a browser w
 const scene=new T.Scene(), hemi=new T.HemisphereLight(0xfde4d2,0x46625f,2.5), sun=new T.DirectionalLight(0xffcc91,2.18);
 sun.position.set(-35,55,-73);scene.add(hemi,sun);
 const cams=[new T.PerspectiveCamera(66,1,.18,190),new T.PerspectiveCamera(66,1,.18,190)];
-const bikes=RIDERS.slice(0,2).map(r=>makeBike(scene,r));
+const closets=[garage(),garage('split-2')];
+const bikes=closets.map((book,i)=>{
+ const base=()=>RIDERS[i],build=()=>makeBike(scene,styled(base(),book.look));
+ $(i?'bKit':'aKit').onclick=()=>workshop(book,base,book.bike,(n,look,favorites)=>{
+   book.equip(n,look,favorites);bikes[i].dispose();bikes[i]=build();
+ },false,true);
+ return build();
+});
 if(gfx){gfx.toneMapping=T.ACESFilmicToneMapping;gfx.toneMappingExposure=1.13;}
 const sky=makeSky();scene.add(sky);
 const shades=bikes.map(()=>{const o=contactShadow();scene.add(o);return o;});
@@ -103,7 +112,7 @@ function resize(){
 const adapt=gfx&&adaptiveResolution(gfx,stage,resize);
 const redraw=previewLimiter(),measure=gfx&&stats(gfx);
 addEventListener('keydown',e=>{
- if(audio.dialog.open)return;
+ if(dressing()||audio.dialog.open)return;
  if(e.code==='Escape'&&!e.repeat&&screen==='menu'){location.assign('./');return}
  if(e.code==='Escape'&&!e.repeat&&screen==='results'){clear();show('menu');return}
  if(e.code==='Escape'&&['go','pause'].includes(screen)){e.preventDefault();if(!e.repeat)pause();return;}

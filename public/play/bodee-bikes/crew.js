@@ -8,6 +8,7 @@ import {lines,practiceLine} from './park.js';
 import {tricks} from './stunts.js';
 import {contactShadow,placeBikeShadow} from './race-art.js';
 import {RiderTrack,encodePose,moves,decodePose} from './free-pose.js';
+import {cityBook} from './profile-garage.js';
 
 export const shared=window.parent!==window&&new URLSearchParams(location.search).get('crew')==='1';
 const $=id=>document.getElementById(id);
@@ -71,7 +72,8 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    const first=!frame;frame=m;
    if(first){
      const save=m.poses[m.seat];
-     launch(m.seat,save?decodePose(save):null,m.cityTime,m.managed?m.slot??null:'local',m.contest);
+     const book=m.managed?cityBook(m.garage,data=>post('crew-garage',{serial:m.serial,data}),()=>frame.sync):null;
+     launch(m.seat,save?decodePose(save):null,m.cityTime,book,m.contest);
      $('changeRide').textContent=m.managed?'Back to Family Game Room':'Leave family ride';
    }
    if(m.contest){

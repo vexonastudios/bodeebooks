@@ -53,6 +53,7 @@ Open [Family account](https://www.bodeebooks.com/family/) as a parent and select
 - **Enable family sync** applies to all children. Reopen the activity after changing this setting. Completed BodeeFit workouts share dates and durations. Audiobooks share the latest bookmark and time spent listening. Detailed game saves and detailed workout reports stay local. Offline changes have no background upload queue.
 - The parent’s **Progress by game** and the player's **My game progress** show the same per-game totals. These start when sync is enabled. The overall game balance also includes earlier timed play. Returning to a hidden tab can start another timed session.
 - All 23 titles linked from the Hub track time for connected players. Nineteen also track best results such as scores, fastest times or levels. Bodee Bikes, Family Paintball, Tank Battle and Tiny Turbo Racers track time and sessions only. Guest games, offline LAN sessions and unmanaged launches are separate.
+- Managed Bodee Bikes races also save the rider’s garage separately from the Hub scores. Open the game on the original device and wait for “Saved to BodeeGuard” before opening the same player profile on another device.
 - Turning off sync requires confirmation. It deletes all children's optional cloud progress and leaves game usage, daily limits, profiles and local browser saves in place.
 - **Parent emails** is a separate choice for the verified address. Uncheck it to unsubscribe. This build records a preference only. There is no email sender, premium game checkout or automatic trial.
 

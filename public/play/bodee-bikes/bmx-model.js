@@ -316,6 +316,7 @@ function eye(v,aspect=1.7){
    p.z-Math.sin(heading)*side-Math.cos(heading)*reach);
 }
 function dispose(){
+ athlete.dispose();
  bike.removeFromParent();
  bike.traverse(o=>{
    if(o.isSkinnedMesh)o.skeleton.dispose();
