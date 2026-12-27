@@ -27,7 +27,9 @@
 .activities input { width: 17px; height: 17px; flex-shrink: 0; accent-color: #216c4b; }
 .editor { display: grid; gap: 14px; margin: 15px 0; }
 .editor label { font-weight: 650; font-size: .95rem; }
-.editor input:not([type="radio"]), .editor select { width: 100%; display: block; min-width: 0; border-radius: 9px; padding: 12px; border: 1px solid #adc4b9; margin-top: 6px; font: inherit; font-weight: 400; color: #133f30; background: #fff; }
+.editor input:not([type="radio"], [type="checkbox"]), .editor select { width: 100%; display: block; min-width: 0; border-radius: 9px; padding: 12px; border: 1px solid #adc4b9; margin-top: 6px; font: inherit; font-weight: 400; color: #133f30; background: #fff; }
+.syncChoice { padding: 14px 16px; background: #f1f6ee; border-radius: 12px; }
+.syncChoice small { margin: 8px 0 0 29px; }
 .panel > button, .panel .link, .actions button, .child > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; font: inherit; font-size: .94rem; font-weight: 650; border: 0; cursor: pointer; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
 .actions button:not(.link), .child > button, .panel > button:not(.link) { background: #216c4b; color: white; padding: 12px 17px; }
 .actions button:not(.link):hover, .child > button:hover { background: #164d36; }
@@ -69,7 +71,7 @@
 .option p, .membership { margin: 0; color: #415d51; line-height: 1.55; }
 .check { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; line-height: 1.5; cursor: pointer; }
 .check input { width: 19px; height: 19px; flex: none; margin-top: 2px; accent-color: #206b4a; }
-.pair { border-radius: 14px; padding: 16px; background: #edf6ee; margin-bottom: 22px; }
+.pair { border-radius: 14px; padding: 16px; background: #edf6ee; margin: 22px 0; }
 .pair p { margin: 10px 0; line-height: 1.55; }
 .code { display: block; font-size: 1.9rem; font-weight: 700; letter-spacing: .13em; font-variant-numeric: tabular-nums; padding: 10px 0; }
 

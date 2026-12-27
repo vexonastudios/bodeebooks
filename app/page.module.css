@@ -143,6 +143,10 @@
 .familyIcon { display: grid; flex: none; place-items: center; width: 64px; height: 64px; background: #d4ecdf; border-radius: 50%; }
 .familyCallout h2 { font: 600 clamp(1.36rem, 2vw, 1.75rem)/1.2 var(--font-serif); letter-spacing: -.025em; }
 .familyCallout p { margin: 8px 0 0; line-height: 1.55; font-size: .95rem; }
+.welcomeText { min-width: 0; overflow-wrap: anywhere; }
+.activityLinks { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 8px; }
+.activityLinks a { display: inline-flex; align-items: center; gap: 7px; padding-block: 8px; font-size: .9rem; color: #185338; font-weight: 650; }
+.activityLinks a:hover { text-decoration: underline; }
 .join { margin-left: auto; display: grid; gap: 7px; text-align: center; white-space: nowrap; }
 .join > a { display: inline-flex; align-items: center; justify-content: center; gap: 12px; font-size: .94rem; padding: 14px 20px; background: #196343; color: white; font-weight: 650; border-radius: 10px; }
 .join > a:hover { background: #124b34; }

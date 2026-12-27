@@ -13,7 +13,7 @@ export type ActivitySummary = {
   week?: { gameSeconds: number; sessions: number; workouts?: number; peSeconds?: number; listeningSeconds?: number };
   games?: {key:string; name:string; week:number; seconds:number; sessions:number; best?:number; unit?:string}[];
   records?: { harvest?: number; fence?: number };
-  devices?: { id: string; expiresAt: string }[];
+  devices?: { id: string; expiresAt: string | null }[];
 };
 export function duration(value: number) {
   const sec = Math.max(0, Math.floor(value));
@@ -125,7 +125,7 @@ export function PairChild({ destination }: { destination: string }) {
       <p>{link ? "The code expired. Request a new one." : "Connect this browser without signing in here. Have a parent ready on their phone."}</p>
       <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void submit()}>Get a device code</button></div>
     </> : <>
-      <p>On your phone, open <strong>www.bodeebooks.com/family/</strong>, sign in as a parent and choose <strong>Connect a device</strong> under the child’s name.</p>
+      <p>On your phone, open <strong>www.bodeebooks.com/family/</strong>, sign in as a parent and choose <strong>Connect a device</strong> under the child’s name. This browser will remember that child until you disconnect it.</p>
       <output className={styles.code} aria-label="Device code">{link.code}</output>
       <small>Expires in {left}. Only share it with your parent.</small>
       <form autoComplete="off" className={styles.editor} onSubmit={submit}>
@@ -172,7 +172,7 @@ export function Devices({child, pairing, commit, busy}: {
     </form>)}
     {error && <p role="alert">{error}</p>}
     {child.devices?.map(device=><div key={device.id} className={styles.deviceRow}>
-      <span>Browser {device.id.slice(0,6)} · expires {new Date(device.expiresAt).toLocaleString()}</span>
+      <span>Browser {device.id.slice(0,6)} · {device.expiresAt ? "Reconnect by " + new Date(device.expiresAt).toLocaleDateString() : "Remembered"}</span>
       <button type="button" className={styles.link} disabled={busy} onClick={()=>{
         if (window.confirm("Disconnect this browser and end its current game?")) commit({operation:"disconnect",deviceId:device.id,studentId:child.id},"Browser disconnected.");
       }}>Disconnect</button>

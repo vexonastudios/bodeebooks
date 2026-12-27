@@ -15,6 +15,9 @@ const companion = (origin: string | null) => familyEnabled() && (origin === HUB 
 const COOKIE = "__Host-bodee-game-profile";
 // Non-identifying hint used only to suppress analytics, never for authorization.
 const PRIVATE = "__Host-bodee-private";
+const FRESH = "__Host-bodee-refreshed";
+const RELEASED = "__Host-bodee-released";
+const BROWSER_SECONDS = 400 * 86400;
 const GAMES = {
   "family-paintball": { ledger: "family-paintball-showdown", secret: "PAINTBALL_LAUNCH_KEY", origin: "PAINTBALL_GAME_ORIGIN" },
   "tank-battle": { ledger: "tank-battle", secret: "TANK_BATTLE_LAUNCH_KEY", origin: "TANK_BATTLE_GAME_ORIGIN" },
@@ -23,6 +26,14 @@ type Grant = { id: string; availableSeconds: number; remainingSeconds: number };
 type Pairing = { credential: string; expiresIn: number };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const cookie = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
+function remember(response: NextResponse, { credential, expiresIn }: Pairing) {
+  if (!credential || !Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > BROWSER_SECONDS) throw new Error();
+  response.cookies.set(COOKIE, credential, { ...cookie, maxAge: expiresIn });
+  response.cookies.set(PRIVATE, "1", { ...cookie, httpOnly: false, maxAge: expiresIn });
+  response.cookies.set(FRESH, "1", { ...cookie, maxAge: Math.min(86400, expiresIn) });
+  response.cookies.set(RELEASED, "", { ...cookie, maxAge: 0 });
+  return response;
+}
 const isEnabled = () => familyEnabled() || process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true";
 const headers = (origin: string | null) => ({
   "Cache-Control": "private, no-store",
@@ -88,6 +99,15 @@ export async function POST(request: NextRequest) {
     action = input?.action;
     const paired = request.cookies.get(COOKIE)?.value;
     const progress = familyEnabled() && process.env.BODEE_FAMILY_PROGRESS_ENABLED === "true";
+    // Refresh only after verifying a live child connection. A parent login,
+    // progress save, time receipt or switch approval never extends this cookie.
+    function playerResponse(data: object, remembered?: boolean) {
+      const response = send(data);
+      if (paired && remembered && !request.cookies.has(FRESH)) {
+        remember(response, { credential: paired, expiresIn: BROWSER_SECONDS });
+      }
+      return response;
+    }
     if (progress && origin === BOOKS_ORIGIN && action === "device-link") {
       const key = process.env.BODEE_FAMILY_LINK_SECRET;
       if (!key || key.length < 32) return send({ error: "Device connections are unavailable." }, 404);
@@ -115,11 +135,9 @@ export async function POST(request: NextRequest) {
         typeof input.confirmation !== "string" || !/^\d{6}$/.test(input.confirmation))
         return send({ error: "Request a code here, then enter the confirmation from your parent." }, 400);
       const link = await child<Pairing>(key, { operation: "claim", proof, confirmation: input.confirmation }, "browser-link");
-      if (!link.credential || !Number.isInteger(link.expiresIn) || link.expiresIn < 1 || link.expiresIn > 604800) throw new Error();
       const response = send({ paired: true });
       response.cookies.set(name, "", { ...cookie, maxAge: 0 });
-      response.cookies.set(COOKIE, link.credential, { ...cookie, maxAge: link.expiresIn });
-      response.cookies.set(PRIVATE, "1", { ...cookie, httpOnly: false, maxAge: link.expiresIn });
+      remember(response, link);
       gameTimeChanged(response);
       return response;
     }
@@ -144,21 +162,25 @@ export async function POST(request: NextRequest) {
     }
     if (origin === BOOKS_ORIGIN && familyEnabled() && action === "reader") {
       if (!paired) return send({ player: null });
-      const result = await child<{ playerKey: string }>(paired, { action: "status" });
+      const result = await child<{ playerKey: string; remembered?: boolean }>(paired, { action: "status" });
       if (!/^[a-f0-9]{32}$/.test(result.playerKey)) throw new Error();
-      return send({ player: { key: result.playerKey, progress } });
+      return playerResponse({ player: { key: result.playerKey, progress } }, result.remembered);
     }
     // Companion sites get one nickname and an opaque local-save namespace.
     // They never dispatch a parent request, list siblings or receive a pairing.
     if (companion(origin)) {
       if (action === "player") {
-        if (!paired) return send({ player: null });
+        if (!paired) {
+          if (request.cookies.has(PRIVATE)) return send({error:"Ask a parent to reconnect this browser."},401);
+          const released = request.cookies.get(RELEASED)?.value === "1";
+          return send({ player: null, ...(released ? { disconnected: true } : {}) });
+        }
         const extras = progress && origin === HUB && process.env.BODEE_GAME_EXTRAS_ENABLED === "true";
-        const { profile, playerKey, orchardOutfit } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number };
-          playerKey: string; orchardOutfit?: boolean }>(paired, { action: "status", ...(extras ? { includeExtras: true } : {}) });
+        const { profile, playerKey, orchardOutfit, remembered } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number };
+          playerKey: string; orchardOutfit?: boolean; remembered?: boolean }>(paired, { action: "status", ...(extras ? { includeExtras: true } : {}) });
         if (!/^[a-f0-9]{32}$/.test(playerKey)) throw new Error();
-        return send({ player: { key: playerKey, name: profile.name, ...(progress ? { progress: true } : {}), ...(origin === HUB ?
-          { remainingSeconds: profile.remainingSeconds, allowed: profile.allowed, ...(extras && orchardOutfit === true ? { orchardOutfit: true } : {}) } : {}) } });
+        return playerResponse({ player: { key: playerKey, name: profile.name, ...(progress ? { progress: true } : {}), ...(origin === HUB ?
+          { remainingSeconds: profile.remainingSeconds, allowed: profile.allowed, ...(extras && orchardOutfit === true ? { orchardOutfit: true } : {}) } : {}) } }, remembered);
       }
       if (origin !== HUB || !action || !["start", "renew", "finish"].includes(action))
         return send({ error: "Open the family account to continue." }, 403);
@@ -176,7 +198,8 @@ export async function POST(request: NextRequest) {
       const { operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId } = input;
       if (!progress && !["read", "add", "minutes"].includes(operation)) return send({error:"Feature not enabled."}, 404);
       const family = await cloudApi<{options?: {pairing:boolean}}>("/games/family-account", {
-        method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId }),
+        method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId,
+          ...(progress && operation === "add" && input.sync === true ? {sync:true, syncRevision:input.syncRevision} : {}) }),
       });
       if (!progress) delete family.options;
       if (family.options && (process.env.BODEE_FAMILY_LINK_SECRET?.length ?? 0) < 32) family.options.pairing = false;
@@ -237,23 +260,29 @@ export async function POST(request: NextRequest) {
           return send({ error: "Confirm again to switch players." }, 400);
         result = await child<Pairing>(paired, { action, token: input.token, studentId: input.studentId });
       }
-      if (!result.credential || !Number.isInteger(result.expiresIn) || result.expiresIn < 1) throw new Error();
-      const response = send({ paired: true });
-      response.cookies.set(COOKIE, result.credential, { ...cookie, maxAge: result.expiresIn });
-      response.cookies.set(PRIVATE, "1", { ...cookie, httpOnly: false, maxAge: result.expiresIn });
+      const response = remember(send({ paired: true }), result);
       gameTimeChanged(response);
       return response;
     }
     if (action === "status" && !paired) return send({ profile: null });
-    if (action === "status") return send(await child<object>(paired, { action }));
+    if (action === "status") {
+      const { remembered, ...data } = await child<{ remembered?: boolean }>(paired, { action });
+      return playerResponse(data, remembered);
+    }
     if (action === "forget") {
       if (familyEnabled()) await parent();
-      if (paired) try { await child(paired, { action }); } catch (error) {
+      if (progress && paired) {
+        await cloudApi("/games/family-account", {
+          method: "POST", body: JSON.stringify({ operation:"disconnect-browser", previous:paired }),
+        });
+      } else if (paired) try { await child(paired, { action }); } catch (error) {
         if (!(error instanceof CloudApiError) || error.status !== 401) throw error;
       }
       const response = send({ forgotten: true });
       response.cookies.set(COOKIE, "", { ...cookie, maxAge: 0 });
       response.cookies.set(PRIVATE, "", { ...cookie, httpOnly: false, maxAge: 0 });
+      response.cookies.set(FRESH, "", { ...cookie, maxAge: 0 });
+      if (familyEnabled()) response.cookies.set(RELEASED, "1", { ...cookie, maxAge: BROWSER_SECONDS });
       gameTimeChanged(response);
       return response;
     }
@@ -290,10 +319,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof SyntaxError) return send({ error: "Invalid request." }, 400);
     if (error instanceof CloudApiError) {
-      const response = send({ error: "BodeeGuard: " + error.message }, error.status);
-      if (origin === BOOKS_ORIGIN && error.status === 401 && (action === "status" || action === "start"))
-        response.cookies.set(COOKIE, "", { ...cookie, maxAge: 0 });
-      return response;
+      // A stale tab must never erase a newer pairing or return a child to guest play.
+      return send({ error: "BodeeGuard: " + error.message }, error.status);
     }
     return send({ error: "BodeeGuard could not be reached. Try again shortly." }, 503);
   }

@@ -2,11 +2,15 @@
 
 Choose **Family account** on BodeeBooks, or **Manage children and game limits** in a game. After choosing a child, select Game Hub, BodeeFit or Long division. When you start in Paintball, Tank Battle or Bikes, that game is selected by default. **Sign out and open** closes the parent session and opens the selected activity. On a shared device, sign out of Google separately.
 
-Parents can use Google, an email code or a password. The [family account](https://www.bodeebooks.com/family/) lets them create a child profile, set game minutes and choose a player. The site signs the parent out before play. The browser remembers that child for up to seven days across Family Paintball, Tank Battle and Bodee Bikes.
+Parents can use Google, an email code or a password. In [Family account](https://www.bodeebooks.com/family/), add a nickname and daily game minutes. Choose whether to save family progress across devices. On the next screen, choose an activity and set a four-digit parent PIN or keep parent sign-in. The site signs the parent out before play.
 
-Choose **Play** for the current player. On a paired browser, choose **Change player** and enter the BodeeGuard parent password used to exit the Windows child app. If you set a Family Games PIN, you can use those four digits instead. Neither option signs you into the parent account. Tap the next player’s name within one minute. **Cancel** leaves the current player in place. Switching preserves the browser’s original seven-day deadline.
+The family connection stays active until the parent disconnects it. The child cookie is refreshed on verified visits and lasts up to 400 days between visits in Chrome. A private window, another browser, clearing site data or browser eviction can require reconnecting. To connect a shared device without leaving a Google session on it, use **Get a device code**.
 
-To create or change a PIN, sign in as a parent and choose **Switching players** on the child selection screen. Choose **Set a four-digit PIN** or **Change four-digit PIN**, enter it twice and save the profile. The PIN applies to this family’s paired browsers across all three games. You can remove it on the same screen. Changing the BodeeGuard parent password disables the old PIN.
+Disconnecting remotely ends family access and closes game sessions. A previously paired Game Hub prompts for reconnection when it loses the profile. To allow guest play on that browser, sign in there and use **Shared browser settings** → **Disconnect this browser**. Browser limits apply only to connected browsers. For device-wide controls, use BodeeGuard.
+
+Choose **Play** for the current player or **Switch player** on the homepage. Enter your Family Games PIN or BodeeGuard parent password, then choose the next player within one minute. Switching signs in only the chosen child and ends the previous game. **Cancel** leaves the current player in place.
+
+To create or change a PIN, sign in as a parent and choose a child. Under **Parent check for switching players**, choose **Set a four-digit PIN** or **Change four-digit PIN**, enter it twice and save the profile. The PIN applies to this family’s paired browsers. You can remove it on the same screen. Changing the BodeeGuard parent password disables the old PIN.
 
 After five unsuccessful attempts across the family, sign in as a parent and choose a child again. The current player can keep using their own time. If sign-out fails after choosing a child, **Finish signing out** retries just that step.
 

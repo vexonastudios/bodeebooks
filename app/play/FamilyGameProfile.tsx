@@ -227,7 +227,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
             <option value="" disabled>Choose a child</option>
             {children.map(child => <option key={child.id} value={child.id}>{child.name}</option>)}
           </select>
-          <p>We’ll sign you out and remember this player on this browser for up to 7 days.</p>
+          <p>We’ll sign you out and remember this player {publicFamily ? "until you disconnect this browser" : "for up to 7 days"}.</p>
           {options?.canSetPin && <>
             <label htmlFor="pin-action">Switching players</label>
             <select id="pin-action" value={pinAction} disabled={busy}
