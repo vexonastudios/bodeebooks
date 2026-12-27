@@ -18,8 +18,7 @@ type FeedbackItem = {
   appVersion: string;
   userAgent?: string;
   receivedAt: string;
-  _blobUrl: string;
-  _blobName: string;
+  id: string;
 };
 
 type GameStat = {
@@ -794,18 +793,18 @@ function FeedbackTab({ expired }: { expired: () => void }) {
 
   const handleArchive = async (item: FeedbackItem) => {
     if (!confirm("Mark this feedback as resolved and archive it?")) return;
-    setArchiving(item._blobUrl);
+    setArchiving(item.id);
     try {
       const res = await fetch("/api/feedback", {
         method: "PATCH",
         headers: { 
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ blobUrl: item._blobUrl, blobName: item._blobName, action: "archive" }),
+        body: JSON.stringify({ id: item.id, action: "archive" }),
       });
       if (res.status === 401) return expired();
       if (!res.ok) throw new Error("Failed to archive");
-      setItems(prev => prev.filter(i => i._blobUrl !== item._blobUrl));
+      setItems(prev => prev.filter(i => i.id !== item.id));
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -939,7 +938,7 @@ function FeedbackTab({ expired }: { expired: () => void }) {
             sortedFiltered.map((item) => {
               const ua = parseUA(item.userAgent);
               
-              const tplIdx = replyTemplates[item._blobUrl] || 0;
+              const tplIdx = replyTemplates[item.id] || 0;
               const tpl = QUICK_REPLIES[tplIdx];
               const mailtoSubject = encodeURIComponent(`Re: Your feedback on ${item.source}`);
               const mailtoBody = encodeURIComponent(
@@ -949,10 +948,10 @@ function FeedbackTab({ expired }: { expired: () => void }) {
                 ? `mailto:${item.email}?subject=${mailtoSubject}&body=${mailtoBody}`
                 : null;
               
-              const isArchiving = archiving === item._blobUrl;
+              const isArchiving = archiving === item.id;
 
               return (
-                <div key={item._blobUrl} style={styles.card} className="feedback-card">
+                <div key={item.id} style={styles.card} className="feedback-card">
                   <div style={styles.cardHeader}>
                     <div style={styles.cardMeta}>
                       <span style={typePillStyle(item.type)}>{item.type}</span>
@@ -992,7 +991,7 @@ function FeedbackTab({ expired }: { expired: () => void }) {
                           <select 
                             style={{ ...styles.selectInput, padding: "8px", border: "1px solid var(--border)", background: "transparent" }}
                             value={tplIdx}
-                            onChange={(e) => setReplyTemplates(prev => ({ ...prev, [item._blobUrl]: Number(e.target.value) }))}
+                            onChange={(e) => setReplyTemplates(prev => ({ ...prev, [item.id]: Number(e.target.value) }))}
                           >
                             {QUICK_REPLIES.map((r, i) => (
                               <option key={i} value={i}>{r.label}</option>
