@@ -102,7 +102,10 @@ export async function POST(request: NextRequest) {
       if (input.operation === "request") {
         const existing = request.cookies.get(name)?.value;
         const proof = existing && /^[a-f0-9]{64}$/.test(existing) ? existing : randomBytes(32).toString("hex");
-        const result = await child<{code: string; expiresAt: string}>(key, { operation: "request", proof }, "browser-link");
+        // Only the trusted server sets this expiring quota tag. Never forward a client address.
+        const network = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";
+        const bucket = createHmac("sha256",key).update("device-quota:" + Math.floor(Date.now()/300000) + ":" + network).digest("hex");
+        const result = await child<{code: string; expiresAt: string}>(key, { operation: "request", proof, bucket }, "browser-link");
         const response = send({ code: result.code, expiresAt: result.expiresAt });
         response.cookies.set(name, proof, { ...cookie, maxAge: 300 });
         return response;
@@ -130,10 +133,13 @@ export async function POST(request: NextRequest) {
       if (area === "books" && (typeof item !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(item)))
         return send({ error: "Choose an audiobook." }, 400);
       const result = await child<{ enabled: boolean; version?: number; amount?: number; revision?: number;
+        games?: {key:string;name:string;sessions:number;seconds:number;week:number;best?:number;unit?:string}[];
         entries?: { item: string; amount: number; savedAt: string }[] }>(paired,
-        { action, operation, playerKey, area, item, amount, revision, version, elapsed });
+        { action, operation, playerKey, area, item, amount, revision, version, elapsed,
+          ...(area === "games" && operation === "read" && input.summary === true ? {summary:true} : {}) });
       if (!result.enabled) return send({ enabled: false });
       return send({ enabled: true, version: result.version, amount: result.amount, revision: result.revision,
+        games: result.games?.map(({key,name,sessions,seconds,week,best,unit})=>({key,name,sessions,seconds,week,best,unit})),
         entries: result.entries?.map(({ item, amount, savedAt }) => ({ item, amount, savedAt })) });
     }
     if (origin === BOOKS_ORIGIN && familyEnabled() && action === "reader") {
@@ -161,7 +167,8 @@ export async function POST(request: NextRequest) {
       if (action === "start" && (typeof input.playerKey !== "string" || !/^[a-f0-9]{32}$/.test(input.playerKey)))
         return send({ error: "Reopen the game for this player." }, 400);
       const grant = await child<Grant>(paired, { action, gameKey: "game-hub",
-        ...(action === "start" ? { id: randomUUID(), playerKey: input.playerKey } : { id: input.id }) });
+        ...(action === "start" ? { id: randomUUID(), playerKey: input.playerKey,
+          ...(progress && typeof input.title === "string" && /^[a-z0-9-]{1,32}$/.test(input.title) ? {title:input.title} : {}) } : { id: input.id }) });
       return send(action === "finish" ? { finished: true } : { id: grant.id, remainingSeconds: grant.remainingSeconds, availableSeconds: grant.availableSeconds });
     }
     if (origin === BOOKS_ORIGIN && action === "family" && familyEnabled()) {

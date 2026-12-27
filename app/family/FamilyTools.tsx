@@ -11,6 +11,7 @@ export type FamilyOptions = {
 };
 export type ActivitySummary = {
   week?: { gameSeconds: number; sessions: number; workouts?: number; peSeconds?: number; listeningSeconds?: number };
+  games?: {key:string; name:string; week:number; seconds:number; sessions:number; best?:number; unit?:string}[];
   records?: { harvest?: number; fence?: number };
   devices?: { id: string; expiresAt: string }[];
 };
@@ -32,9 +33,20 @@ export function Week({ child }: {child: ActivitySummary}) {
       <div><Activity size={17} aria-hidden />PE workouts <b>{week.workouts} · {duration(week.peSeconds ?? 0)}</b></div>
       <div><BookOpen size={17} aria-hidden />Listening <b>{duration(week.listeningSeconds ?? 0)}</b></div>
     </>}
+    {child.games && child.games.length > 0 && <details className={styles.gameReport}>
+      <summary>Progress by game ({child.games.length})</summary>
+      <p>Game time includes all timed play. The list below starts when you turn on sync. Returning to a game after switching tabs can count as a new session.</p>
+      {child.games.map(game => <div key={game.key}>
+        <b>{game.name}</b>
+        <span>{duration(game.week)} in the last 7 days · {duration(game.seconds)} total · {game.sessions} {game.sessions === 1 ? "session" : "sessions"}</span>
+        {game.best != null && <span>Best {game.best.toLocaleString()} {game.unit}</span>}
+      </div>)}
+    </details>}
+    {!child.games && <>
     {(child.records?.harvest != null || child.records?.fence != null) && <strong>Personal bests</strong>}
     {child.records?.harvest != null && <div>Harvest Dash <b>Level {child.records.harvest} cleared</b></div>}
     {child.records?.fence != null && <div>Fence Busters <b>Best {child.records.fence.toLocaleString()}</b></div>}
+      </>}
   </section>;
 }
 
@@ -45,7 +57,7 @@ export function Preferences({ options, commit, busy }: {options: FamilyOptions; 
     <div className={styles.option}>
       <h3>Family progress</h3>
       <p>{options.sync ? "Sync is on for all children." : "Sync is off. Game limits still work across connected browsers."}</p>
-      <p>Sync audiobook bookmarks and listening time, PE workout dates and minutes, Harvest Dash levels and Fence Busters best scores. Detailed exercise history stays on this device.</p>
+      <p>Save playtime by game, supported scores and levels, audiobook bookmarks and listening time, and completed PE workouts. Detailed saves stay on each device.</p>
       <a href="/privacy/">How we protect your family’s data</a>
       <div className={styles.actions}>
         <button type="button" className={options.sync ? styles.remove : undefined} disabled={busy} onClick={() => {
