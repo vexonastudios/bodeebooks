@@ -75,7 +75,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261227-connections/);
+  assert.match(html, /cloud-workspace\.js\?v=20261227-plans/);
   assert.match(html, /cloud-monitoring\.css\?v=controls2/);
   assert.match(html, /cloud-assistant\.css\?v=20261226-dictation1/);
   assert.match(fs.readFileSync('public/guard-admin/cloud-workspace.js', 'utf8'), /cloud-assistant\.js\?v=clarity3/);
@@ -86,6 +86,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   const workspace = fs.readFileSync('public/guard-admin/cloud-workspace.js','utf8');
   assert.match(workspace, /cloud-mobile\.js\?v=clarity3/);
   assert.match(html, /cloud-mobile\.css\?v=clarity3/);
+  assert.match(workspace, /cloud-daily-plan\.js\?v=20261227-plan/);
   assert.match(workspace, /cloud-monitoring\.js\?v=20261227-connections/);
   assert.match(workspace, /cloud-notification-navigation\.js\?v=20261217-safari1/);
   assert.match(html, /cloud-reports\.css\?v=games1/);
@@ -519,7 +520,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261227-connections/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261227-plans/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=games1/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);

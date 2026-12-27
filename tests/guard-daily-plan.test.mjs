@@ -38,3 +38,15 @@ test('served parent plan omits retired Science Spelling but keeps regular Spelli
  const saved=applyFamilyPlan(snapshot,templateFromCards(familyCards),[a]);
  assert.deepEqual(saved.subjects.find(subject=>subject.id===science.id),science);
 });
+
+test('Driver’s Ed keeps the website compatibility restriction in both placement paths', async () => {
+  const {canMovePlanCard, movePlanCard} = await import('../public/guard-admin/cloud-daily-plan-model.js');
+  const card = {module:'drivers-education', placement:'scheduled', days:[1,2,3], start:'13:00', end:'16:00', limitMinutes:30};
+  const original = structuredClone(card);
+  assert.equal(canMovePlanCard(card, 'after_school'), false);
+  movePlanCard(card, 'after_school');
+  assert.deepEqual(card, original);
+  assert.equal(canMovePlanCard(card, 'unknown'), false);
+  assert.equal(canMovePlanCard(card, 'school'), true);
+  assert.equal(canMovePlanCard({...card,module:'games'}, 'after_school'), true);
+});

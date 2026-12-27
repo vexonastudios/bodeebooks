@@ -23,9 +23,14 @@ const icons = { 'drivers-education':'car-front', music: 'music', videos: 'video'
 icons.games = 'gamepad-2';
 const mediaKinds = { music: 'music', videos: 'video', audiobooks: 'audiobook', games:'family_game' };
 const defaultDays = placement => placement === 'school' ? [1,2,3,4,5] : [0,1,2,3,4,5,6];
+// The menu and drag-and-drop must use the same placement rules.
+export function canMovePlanCard(card, placement) {
+  // Older Windows clients cannot accept this assignment. Keep both controls in sync.
+  if (card.module === 'drivers-education' && placement === 'after_school') return false;
+  return card.placement !== placement && PLAN_GROUPS.some(([id]) => id === placement);
+}
 export function movePlanCard(card, placement) {
-  if (card.module === 'drivers-education' && placement === 'after_school') return;
-  if (card.placement === placement) return;
+  if (!canMovePlanCard(card, placement)) return;
   const previous = card.placement === 'blocked' ? card.previousPlacement || 'anytime' : card.placement;
   // Required work days and allowed activity days have different meanings.
   // Keep draft choices when moving back, but never carry an all-day catalog
