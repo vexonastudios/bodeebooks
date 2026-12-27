@@ -35,9 +35,10 @@ export function Week({ child }: {child: ActivitySummary}) {
     </>}
     {child.games && child.games.length > 0 && <details className={styles.gameReport}>
       <summary>Progress by game ({child.games.length})</summary>
+      <p>Game time includes all timed play. The list below starts when you turn on sync. Returning to a game after switching tabs can count as a new session.</p>
       {child.games.map(game => <div key={game.key}>
         <b>{game.name}</b>
-        <span>{duration(game.week)} this week · {duration(game.seconds)} total · {game.sessions} {game.sessions === 1 ? "session" : "sessions"}</span>
+        <span>{duration(game.week)} in the last 7 days · {duration(game.seconds)} total · {game.sessions} {game.sessions === 1 ? "session" : "sessions"}</span>
         {game.best != null && <span>Best {game.best.toLocaleString()} {game.unit}</span>}
       </div>)}
     </details>}
