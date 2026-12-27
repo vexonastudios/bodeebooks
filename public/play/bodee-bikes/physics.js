@@ -60,7 +60,7 @@ export function collide(s){
        hit=contact(s,o,x,z,radius);
        if(hit)break;
      }
-     if(!hit)for(const p of s.people){
+     if(!hit&&!s.competition)for(const p of s.people){
        if(Math.abs(x-p.x)>.75||Math.abs(z-p.z)>.75)continue;
        hit=contact(s,p,x,z,radius);
        if(hit){person=true;break}
@@ -69,7 +69,7 @@ export function collide(s){
        hit=contact(s,o,x,z,radius);
        if(hit)break;
      }
-     if(!hit&&!s.streetRace)for(let i=0;i<traffic.length;i++){
+     if(!hit&&!s.streetRace&&!s.competition)for(let i=0;i<traffic.length;i++){
        const o=traffic[i];
        if(Math.abs(z-o.z)>o.d/2+radius)continue;
        hit=contact(s,o,x,z,radius,s.cars[i].x);
@@ -148,7 +148,7 @@ function advance(s,k,d,peers){
  if(s.fakie)s.fakie=Math.max(0,s.fakie-d);
  balance(s,k,d);
  s.clock+=d;s.bell=Math.max(0,s.bell-d);
- if(!s.streetRace){
+ if(!s.streetRace&&!s.competition){
    moveTraffic(s,d);
    walk(s.people,s,d);
  }
@@ -184,14 +184,14 @@ function advance(s,k,d,peers){
  }
  if(!s.air){
    const stroke=1+(.074+.075*s.stand)*Math.sin(2*s.cadence);
-   const power=driving?s.drive*(10.2+2.55*s.stand)*spec.drive*stroke*(1-.35*(speed/20)**2):0;
+   const power=driving?(s.chasing?1.35:1)*s.drive*(10.2+2.55*s.stand)*spec.drive*stroke*(1-.35*(speed/20)**2):0;
    const drag=.33+.031*speed+.005*speed*speed+.9*s.lift;
    const brake=k.brake&&k.wheelie&&s.speed>2?4.3:k.brake?13.7+2.5*s.load-3.6*Math.abs(s.skid):0;
    const yaw=(s.turn*(s.streetRace?2.73-.041*speed:2.46-.063*speed)*spec.agility*(1-.43*s.lift)+s.skid*.92);
    const scrub=Math.abs(yaw)*speed*(.021+.066*Math.abs(s.skid));
    // The gear limits drive. Momentum earned on a descent bleeds off
    // through drag rather than vanishing as soon as the rider sits down.
-   const propelled=Math.min(speed+power*d,Math.max(speed,spec.max+s.stand));
+   const propelled=Math.min(speed+power*d,Math.max(speed,s.chasing?20:spec.max+s.stand));
    s.speed=clamp(propelled-(drag+brake+scrub)*d,0,20);
    if(!s.grind)s.a+=yaw*d;
    s.bank=follow(s.bank,clamp(Math.atan(speed*yaw/16)*.51,-.44,.44),d,10);

@@ -19,6 +19,20 @@
 <button type="button" id="coach" hidden></button>
 <div id="pierTools" hidden><button id="leavePocket" title="Return to the deck (G)" hidden>Exit bowl</button><button id="parkMenu">Park · 60s Jam</button><button id="retryLine" title="Restart this line (R)">Retry</button></div>
 <button id="crewButton" type="button" hidden>Family</button>
+<section id="matchHud" hidden aria-label="Family competition">
+ <div class="matchMeter"><strong id="matchClock"></strong><div><small id="matchMode"></small><b id="matchGoal"></b></div></div>
+ <div id="matchScores"></div>
+ <div id="matchTarget" hidden><b aria-hidden="true">↑</b><span></span></div>
+</section>
+<div id="matchSignal" hidden role="status"></div>
+<section id="matchResult" hidden aria-labelledby="matchWinner">
+ <div><small id="matchTitle"></small><h2 id="matchWinner"></h2>
+ <ol id="matchOrder"></ol>
+ <p id="matchHint"></p>
+ <button type="button" id="matchLobby">Play again · Lobby</button>
+ <button type="button" id="matchLeave">Leave room</button>
+ </div>
+</section>
 <button id="backToBike" type="button" hidden>Back to bike</button>
 <button id="dock" hidden>Bike dock</button>
 <dialog id="guide" class="ridePanel">
@@ -115,18 +129,19 @@
    <small id="nameHint">Use a nickname. Riders in your room will see it.</small>
   </div>
   <nav class="rideChoices" aria-label="Play modes">
-   <a class="raceLaunch" href="race.html?course=rally"><b>River City Rally</b><span>City race · Two shortcuts</span></a>
+   <a class="raceLaunch" href="race.html?course=cerro&amp;cup=downhill" style="grid-column:1/-1"><b>Downhill Cup</b><span>4 descents · 10.14 km</span></a>
+   <a href="race.html?course=rally"><b>River City Rally</b><span>City race · Two shortcuts</span></a>
    <a class="wildLaunch" href="race.html?course=canyon"><b>Wild Cup</b><span>4 new challenge tracks</span></a>
-   <a href="race.html"><b>Race League</b><span>Solo · 10 courses</span></a>
+   <a href="race.html"><b>Race League</b><span>Solo · 14 courses</span></a>
    <button id="riverPlay" type="button"><b>River Walk</b><span>Bridges · Secret stars</span></button>
-   <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Online · 2–4 riders</span></a>
+   <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Online · 2–12 riders</span></a>
    <a href="couch.html"><b>Split-screen</b><span>2 riders · One computer</span></a>
    <button id="parkPlay" type="button"><b>BMX Park</b><span>Bowls · Rails · Jam</span></button>
    <button id="garagePlay" type="button"><b>Bike Garage</b><span id="rank">Paint · Gear · Progress</span></button>
    <button id="play" type="button"><b>Street Ride</b><span>Tricks · 11 ramps</span></button>
    <button id="roofPlay" type="button"><b>Rooftop Run</b><span>Time trial · Four gaps</span></button>
   </nav>
-  <div class="options"><label><input type="checkbox" id="first"> First Person</label><button data-sound>Sound</button></div>
+  <div class="options"><label><input type="checkbox" id="first" checked> First Person</label><button data-sound>Sound</button></div>
   <small id="how">WASD or arrows to ride · Space to hop · Esc for menu</small>
  </section>
 </div>

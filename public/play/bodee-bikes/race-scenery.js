@@ -1,4 +1,7 @@
 import {wildThemes,buildWild} from './wild-scenery.js';
+import {buildPort,portTheme} from './descent-view.js';
+import {hillThemes} from './mountain-view.js';
+import {streetWidth} from './descent.js';
 import {netY} from './wild-cup.js';
 import {kit,lettering,storefront,packCells} from './streetscape.js';
 import * as T from './vendor/three.module.min.js';
@@ -12,6 +15,7 @@ const GEO={
  rock:new T.DodecahedronGeometry(1,0),ball:new T.IcosahedronGeometry(1,1)
 };
 export const THEMES={
+ cerro:portTheme,...hillThemes,
  ...wildThemes,
  paseo:{sky:0x94cbe1,fog:0xffddba,sun:0xffe0ad,fill:0xcbe2ed,land:0x928267,road:0x605b58,road2:0x635856,curb:0xf4cc92,mark:0xffdf91,label:0x76f7e5},
  canal:{sky:0xf2ab89,fog:0xf0b295,sun:0xffd49e,fill:0xc6e2de,land:0x7b8e7c,road:0x535e65,road2:0x5c6870,curb:0xb8c6b7,mark:0xffdda0,label:0x77f9dc},
@@ -94,13 +98,15 @@ function sign(g,string,spec={}){
 }
 function landMark(c,root,s,text,color,large){
  const p=pointAt(c,s),g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
- const w=c.half+.18,top=c.wild?6.1:c.id==='paseo'?(s===c.length?7:5.5):3.9;
+ const half=c.downhill?streetWidth(s,c):c.half;
+ const w=half+.18,top=c.downhill?7.2:c.wild?6.1:c.id==='paseo'?(s===c.length?7:5.5):3.9;
  for(const x of [-w,w]){box(g,0x213638,x,top/2,0,.30,top,.30);box(g,color,x,2.2,-.17,.31,.21,.04);}
  const banner=new T.Group();banner.userData.arch=s;g.add(banner);
  box(banner,color,0,top,0,2*w+.36,.20,.27);sign(banner,text,{y:top,z:-.18,width:large?7.2:4.4,ink:color===0xffc092?'#ffc092':color===0x8be6e5?'#a8f7f3':'#c9ff72'});
  for(let i=0;i<15;i++)for(let j=0;j<2;j++){
    if((i+j)%2===1)continue;
-   box(g,large?0xf8f0d6:color,-c.half+(i+.5)*c.half*2/15,.025,(j-.5)*.47,c.half*2/15,.042,.47);
+   const z=(j-.5)*.47;
+   box(g,large?0xf8f0d6:color,-half+(i+.5)*half*2/15,.025+(c.downhill?z*Math.tan(p.pitch):0),z,half*2/15,.042,.47);
  }
 }
 function makeRamp(c,b,root,h,soil){
@@ -158,10 +164,10 @@ function layHazards(c,root,b){
    const p=pointAt(c,h.s,h.x), g=new T.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.a;root.add(g);
    if(h.type==='boulder'){
      const stone=new T.Group();g.add(stone);stone.position.y=h.w*.5;
-     object(stone,'rock',c.id==='magma'?0x532e37:0x803518,0,0,0,1.08,1.08,1.08);
+     object(stone,'rock',c.id==='glacier'?0x548cc2:c.id==='magma'?0x532e37:0x803518,0,0,0,1.08,1.08,1.08);
      for(let i=0;i<8;i++){
        const t=i*Math.PI/4;
-       object(stone,'rock',i%2?0xba5a29:0xed894a,Math.sin(t)*.66,Math.cos(t)*.66,.23*Math.sin(3*t),.42,.42,.66,t);
+       object(stone,'rock',c.id==='glacier'?(i%2?0xc2edff:0x8ccfe7):i%2?0xba5a29:0xed894a,Math.sin(t)*.66,Math.cos(t)*.66,.23*Math.sin(3*t),.42,.42,.66,t);
      }
      mobile.push({h,g,stone});
    }else if(h.type==='sluice'){
@@ -178,14 +184,14 @@ function layHazards(c,root,b){
      strip(root,c,h.s-h.l/2,h.s+h.l/2,h.x,h.w,.025,0x347d69,0x369683);
      for(let d=-h.l/2+.75;d<h.l/2;d+=1.03)for(const side of [-1,1]){
        const q=pointAt(c,h.s+d,h.x+side*.365);
-       b.add('box',0xb0ffe2,q.x,q.y+.048,q.z,.11,.044,.83,q.a+(c.wild?-1:1)*side*.84,true);
+       b.add('box',0xb0ffe2,q.x,q.y+.048,q.z,.11,.044,.83,q.a+(c.wild||c.downhill?-1:1)*side*.84,true);
      }
    }else if(h.type==='detour'){
      strip(root,c,h.s-h.l/2,h.s+h.l/2,h.x,h.w,.030,0x438869,0x55977b);
      for(let d=-h.l/2+1;d<h.l/2;d+=2.15){
        for(const x of [-.31,.31]){
          const q=pointAt(c,h.s+d,h.x+x);
-         b.add('box',0xc1efd2,q.x,q.y+.053,q.z,.13,.037,.74,q.a+(c.wild?-1:1)*Math.sign(x)*.86,true);
+         b.add('box',0xc1efd2,q.x,q.y+.053,q.z,.13,.037,.74,q.a+(c.wild||c.downhill?-1:1)*Math.sign(x)*.86,true);
        }
      }
    }else if(h.type==='mud'){
@@ -247,7 +253,11 @@ function layHazards(c,root,b){
      box(g,0xe8aa65,0,.65,0,h.w+.035,.34,h.l*.88);
      if(c.id==='magma'){
        for(let i=-2;i<=2;i++)object(g,'rock',i%2?0xff5c19:0x522a35,i*.415,.89,.1,.37,.31,.73);
-     }else if(c.id==='paseo'){
+     }else if(c.id==='skyline'){
+       box(g,0x252140,0,.77,0,h.w,.53,h.l*.87);
+       for(let i=-1;i<=1;i++)box(g,0x46fff1,i*.67,.78,-h.l*.44,.58,.34,.04).material=material(0x74ffff,true);
+       box(g,0xff3b99,0,1.04,0,h.w,.09,h.l*.88).material=material(0xff3b99,true);
+     }else if(c.id==='paseo'||c.downhill){
        for(let i=-3;i<=3;i++)for(let j=-1;j<=1;j++)
          object(g,'ball',[0x93bf36,0xf05029,0xffb923][j+1],i*h.w*.129,.99,j*h.l*.24,.17,.16,.17);
      }else box(g,0xb65b47,0,.99,.12,h.w*.67,.14,h.l*.58);
@@ -262,13 +272,43 @@ function layHazards(c,root,b){
  return mobile;
 }
 function nextRand(seed){let v=seed;return ()=>{v=(Math.imul(v,1664525)+1013904223)>>>0;return v/4294967296;};}
+// A descent contains several kilometres of road and a private sign atlas.
+// Retire it when leaving that hill. Shared tile textures, primitives and
+// instance materials continue to serve the next course and the other views.
+export function mountTrack(scene,cache,c){
+ for(const [id,track] of cache){
+   track.root.visible=false;
+   if(!track.downhill||id===c.id)continue;
+   track.root.removeFromParent();
+   const shared=new Set([...Object.values(GEO),...matCache.values()]);
+   track.root.traverse(o=>{
+     if(!o.isMesh)return;
+     if(o.isInstancedMesh)o.dispose();
+     if(!shared.has(o.geometry))o.geometry.dispose();
+     if(!shared.has(o.material)){
+       if(o.material.isMeshBasicMaterial&&o.material.map?.isCanvasTexture)o.material.map.dispose();
+       o.material.dispose();
+     }
+   });
+   cache.delete(id);
+ }
+ if(!cache.has(c.id)){
+   const next=buildTrack(c);
+   next.downhill=c.downhill;
+   cache.set(c.id,next);scene.add(next.root);
+ }
+ const track=cache.get(c.id);
+ track.root.visible=true;
+ return track;
+}
 export function buildTrack(c){
  if(c.street)return cityTrack();
  const root=new T.Group(), signs=lettering(root),facades=[], b=batch(root), th=THEMES[c.theme], rnd=nextRand(c.id.length*373), h=c.half;
- if(c.wild){
-   buildWild(c,root,b,signs,strip,rnd);
+ if(c.wild||c.downhill){
+   if(c.downhill)buildPort(c,root,b,signs,rnd);
+   else buildWild(c,root,b,signs,strip,rnd);
    landMark(c,root,0,'START',th.mark,true);
-   c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT 0'+(i+1),th.mark,false));
+   c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT '+String(i+1).padStart(2,'0'),th.mark,false));
    landMark(c,root,c.length,'FINISH',th.mark,true);
    return finishTrack(c,root,b,signs,facades);
  }
@@ -488,7 +528,7 @@ export function buildTrack(c){
  const welcome=pointAt(c,11,-h-1.8), signRoot=new T.Group();
  signRoot.position.set(welcome.x,welcome.y,welcome.z);signRoot.rotation.y=welcome.a;root.add(signRoot);
  box(signRoot,0x273b36,0,1.15,0,.14,2.8,.16);sign(signRoot,c.title.toUpperCase(),{y:2.35,z:-.12,width:3.5,ink:'#c9ff72'});
- c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT 0'+(i+1),c.theme==='yard'?0xffc092:0x8be6e5,false));
+ c.checkpoints.forEach((s,i)=>landMark(c,root,s,'SPLIT '+String(i+1).padStart(2,'0'),c.theme==='yard'?0xffc092:0x8be6e5,false));
  landMark(c,root,c.length,'FINISH',0xc9ff72,true);
  if(c.theme==='harbor'){
    for(let s=c.length-24;s<c.length+1;s+=2.2){

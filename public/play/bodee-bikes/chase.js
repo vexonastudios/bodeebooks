@@ -1,5 +1,26 @@
 import {clamp,ease,follow} from './presentation.js';
 
+// Anchor the bottom of the rear tire in screen space. Use its depth along
+// the camera heading, so a shoulder offset or a bend doesn't change the crop.
+export function frameChase(camera,target,p,baseY,wheelY,grade=0){
+ const eye=camera.position;
+ const dx=p.x-eye.x,dz=p.z-eye.z;
+ // Limit the look into tight corners in proportion to the available width.
+ // This also keeps both elbows on screen in portrait and split-screen.
+ const ax=target.x-eye.x,az=target.z-eye.z;
+ const limit=.2*camera.aspect;
+ const side=clamp((ax*dz-az*dx)/Math.max(.01,ax*dx+az*dz),-limit,limit);
+ const tx=dx+dz*side,tz=dz-dx*side,span=Math.hypot(tx,tz);
+ const rear=.61*Math.cos(grade);
+ const rx=dx-Math.sin(p.a)*rear,rz=dz-Math.cos(p.a)*rear;
+ const depth=(rx*tx+rz*tz)/span;
+ const down=Math.atan2(eye.y-baseY+.61*Math.sin(grade),depth);
+ const tilt=down-Math.atan((2*wheelY-1)*Math.tan(camera.fov*Math.PI/360));
+ // Keep the aim point beyond the rider when a wall pushes the eye forward.
+ const reach=Math.hypot(ax,az);
+ target.set(eye.x+tx*reach/span,eye.y-Math.tan(tilt)*reach,eye.z+tz*reach/span);
+}
+
 // One rig per viewport. Filter the rotation around the rider instead of
 // trailing their world position, which adds metres of lag at racing speed.
 export function makeChase(){
@@ -25,18 +46,18 @@ export function makeChase(){
 
    // Keep the rear tire above controls without hiding the next jump.
    // A little shoulder offset reveals the frame beside the rear wheel.
-   const back=3.89+.31*zoom+.42*narrow+(split?.23:0);
-   const height=1.84+.21*zoom+.16*narrow;
-   const side=(1.06+lead*.68)*(1-.84*narrow);
+   const back=2.86+.10*zoom+.18*narrow+(split?.10:0);
+   const height=1.76+.12*zoom+.10*narrow;
+   const side=(1.10+lead*.52)*(1-.84*narrow);
    const dx=Math.sin(yaw),dz=Math.cos(yaw);
    const eye=baseY+height-dip;
    camera.position.set(p.x-dx*back+dz*side,eye,p.z-dz*back-dx*side);
-   camera.fov=58+zoom*3+narrow*8+(split?2:0);
+   camera.fov=58+zoom*2+narrow*6+(split?2:0);
    camera.near=.12;
-   const safeBottom=split?.752:.781;
-   const tilt=Math.atan2(height,back-.62)-Math.atan((2*safeBottom-1)*Math.tan(camera.fov*Math.PI/360));
-   const look=p.a+lead*.50;
-   const ahead=2.35+.6*zoom;
-   target.set(p.x+Math.sin(look)*ahead,baseY+height-Math.tan(tilt)*(back+ahead)-dip*1.45,p.z+Math.cos(look)*ahead);
+   const safeBottom=split?.805:.787;
+   const look=p.a+lead*.36;
+   const ahead=2.25+.26*zoom;
+   target.set(p.x+Math.sin(look)*ahead,baseY,p.z+Math.cos(look)*ahead);
+   frameChase(camera,target,p,baseY+(r.y-baseY)*.7-dip*.3,safeBottom);
  };
 }

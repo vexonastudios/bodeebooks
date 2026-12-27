@@ -1,3 +1,4 @@
+import {games} from './contest.js';
 import {makeChase} from './chase.js';
 import {bindName,rememberName} from './rider-name.js';
 import {benchmark,runBenchmark} from './benchmark.js';
@@ -8,15 +9,18 @@ const audio=makeSound();
 import * as T from './vendor/three.module.min.js';
 import {makePadSeats,padsInBrowser} from './pads.js';
 import {makeBike} from './bmx-model.js';
-import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming} from './presentation.js';
+import {section} from './descent.js';
+import {maxRiders,hasSpace,colours,jerseys,plate} from './roster.js';
+import {slopeCamera} from './descent-view.js';
+import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming,startingView} from './presentation.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,route} from './street-race.js';
-import {RACES as COURSES,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,wildHint,nextThreat,hazardLane,hopCue} from './race-core.js';
+import {RACES as COURSES,localCup,cupSummary,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,wildHint,nextThreat,hazardLane,hopCue} from './race-core.js';
 import {familyAvailable,makeFamilyNet} from './family-net.js';
 import {garage,styled} from './garage.js';
 import {managed,garageReady} from './guard-net.js';
 import {GhostTape,ghostAt,parseGhost} from './ghost.js';
-import {THEMES,buildTrack,trackView,moveProps} from './race-scenery.js';
+import {THEMES,mountTrack,trackView,moveProps} from './race-scenery.js';
 import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.js';
 const $=id=>document.getElementById(id), stage=$('stage');
 const soloName=managed?()=>'':bindName($('soloName')),familyName=managed?()=>'':bindName($('riderName'));
@@ -24,7 +28,7 @@ const familyMenu=$('familyMenu');
 let leaving=false,connecting=false;
 const get=(k,f)=>{try{return localStorage.getItem(k)??f;}catch{return f;}};
 const set=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
-const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.street?'rally-gold':course.id)+':'+level;
+const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.street?'rally-gold':course.id==='cerro'?'cerro-2280':course.id)+':'+level;
 const personal=(c,l)=>Number(get(keyFor(c,l),0))||0;
 const ghostKey=(c,l)=>keyFor(c,l)+':ghost';
 let trace=null, ghostOn=get('curbline-ghost','1')==='1';$('ghostOn').checked=ghostOn;
@@ -38,8 +42,11 @@ if(touchLayout.matches)$('help').textContent='Hold Pedal or turn on Auto-pedal. 
 $('familyAssist').checked=$('assist').checked=assist;
 document.querySelector('input[name=level][value='+level+']').checked=true;
 const soloGarage=managed?null:garage();
-const racers=RIDERS.map(r=>({...r,color:'#'+r.jersey.toString(16).padStart(6,'0')}));
-const placeText=['','First place!','Second place','Third place','Fourth place'];
+const racers=Array.from({length:maxRiders},(_,i)=>{
+ const r=RIDERS[i]??{...RIDERS[i%4],name:'Rider '+plate(i),number:String(i+27),jersey:jerseys[i],helmet:parseInt(colours[i].slice(1),16)};
+ return {...r,color:'#'+r.jersey.toString(16).padStart(6,'0')};
+});
+const placeText=['','First place!','Second place','Third place','Fourth place','Fifth place','Sixth place','Seventh place','Eighth place','Ninth place','Tenth place','Eleventh place','Twelfth place'];
 const NS='http://www.w3.org/2000/svg';
 let gfx;
 try{gfx=new T.WebGLRenderer(rendererOptions());}
@@ -57,7 +64,7 @@ const scene=new T.Scene(), cam=new T.PerspectiveCamera(62,1,.16,240);
 const light=new T.HemisphereLight(0xffebd6,0x425f57,2.50), sun=new T.DirectionalLight(0xffd4a1,2.25);
 sun.position.set(-35,38,-60);scene.add(light,sun);
 const sky=makeSky();scene.add(sky);
-const bikeModels=racers.map((r,i)=>makeBike(scene,!i&&soloGarage?styled(r,soloGarage.look):r));
+const bikeModels=RIDERS.map((r,i)=>makeBike(scene,!i&&soloGarage?styled(r,soloGarage.look):r));
 let ghostModel;
 function prepareGhost(){
  if(ghostModel)return;
@@ -78,12 +85,12 @@ const tags=racers.map((r,i)=>{
  draw(r.name);
 
  const o=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false,sizeAttenuation:false}));
- o.scale.set(.114,.051,1);scene.add(o);return {o,draw};
+ o.scale.set(.114,.051,1);o.visible=false;scene.add(o);return {o,draw};
 });
-const shadows=racers.map(()=>{const s=contactShadow();scene.add(s);return s;});
+const shadows=racers.map(()=>{const s=contactShadow();s.visible=false;scene.add(s);return s;});
 const tracks=new Map();
 let track, state=makeRace(chosen,level), screen='menu', last=0, acc=0, ui=0, camReady=false, resultReady=false, standingSig='';
-let view=new URLSearchParams(location.search).get('view')==='helmet'?helmetViewIndex:Math.max(0,viewNames.indexOf(get('curbline-race-camera','Chase')));
+let view=startingView(new URLSearchParams(location.search).get('view'),get('curbline-race-camera'),managed);
 const chase=makeChase();
 const target=new T.Vector3(), camPos=new T.Vector3();
 let keyState=new Set(), pointerState=new Map(), hopQueued=false;
@@ -106,10 +113,8 @@ function show(name){
  if(name!=='familyRace')$('netBanner').hidden=true;
 }
 function mount(c){
- $('game').classList.toggle('wildRace',!!c.wild);
- if(track)track.root.visible=false;
- if(!tracks.has(c.id)){const t=buildTrack(c);tracks.set(c.id,t);scene.add(t.root);}
- track=tracks.get(c.id);track.root.visible=true;
+ $('game').classList.toggle('wildRace',!!c.wild||!!c.downhill);
+ track=mountTrack(scene,tracks,c);
  courseLighting(scene,sky,light,sun,c.theme,THEMES[c.theme]);
  camReady=false;
 }
@@ -117,19 +122,53 @@ function viewButton(){
  const el=$('view');el.textContent=viewLabel(switchView(view));$('familyFirst').checked=$('first').checked=view===helmetViewIndex;
  el.setAttribute('aria-label','Switch to '+el.textContent);
 }
-function cycle(extra=false){const old=view;view=switchView(view,extra===true);if(old!==view)camReady=false;set('curbline-race-camera',viewNames[view]);viewButton();}
+function cycle(extra=false){const old=view;view=switchView(view,extra===true);if(old!==view)camReady=false;if(!managed)set('curbline-race-camera',viewNames[view]);viewButton();}
 viewButton();
 function miniRoute(c){
  const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','courseVisual');
  svg.setAttribute('viewBox','0 0 160 64');svg.setAttribute('aria-hidden','true');
  const points=[];
  if(c.street)for(const p of route)points.push([105-p.x*.64,25-p.z*.42]);
- else for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,32+p.x*.65]);}
+ else for(let i=0;i<=36;i++){const p=pointAt(c,c.length*i/36);points.push([10+i*140/36,c.downhill?54-p.y*33/c.lines[0].y:32+p.x*.65]);}
  const d=points.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ');
  const bg=document.createElementNS(NS,'rect');bg.setAttribute('width','160');bg.setAttribute('height','64');
  bg.setAttribute('fill',c.background??(c.id==='paseo'?'#593434':c.id==='yard'?'#43373a':c.id==='pines'?'#294935':c.id==='harbor'?'#283359':'#224748'));svg.appendChild(bg);
- for(const [width,color] of [[12,'#102625'],[5,c.accent??(c.id==='paseo'?'#ffc170':c.id==='yard'?'#f5bd86':c.id==='pines'?'#c9ff72':c.id==='harbor'?'#b4b2ff':'#6bffe0')]]){
-   const path=document.createElementNS(NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-linecap','round');svg.appendChild(path);
+ if(c.downhill){
+   const shape=(d,col,opacity=1)=>{
+     const path=document.createElementNS(NS,'path');
+     path.setAttribute('d',d);path.setAttribute('fill',col);path.setAttribute('opacity',opacity);svg.appendChild(path);
+   };
+   const night=c.id==='skyline',glacier=c.id==='glacier';
+   shape('M127 6a10 10 0 1 0 .1 0',night?'#fff2da':c.accent,.92);
+   if(night){
+     for(let i=0;i<17;i++){
+       const x=10*i,y=13+(i*17)%22;
+       shape('M'+x+' '+y+'h9v48h-9z','#101935');
+       for(let j=0;j<3;j++)shape('M'+(x+2)+' '+(y+3+j*5)+'h4v2h-4z',i%3?c.accent:'#62ffff',.64);
+     }
+   }else if(glacier){
+     shape('M0 42L37 12L59 31L89 4L145 45L160 31V64H0Z','#458ba7');
+     shape('M23 24L37 12L54 27L37 21L30 25L29 21ZM64 26L89 4L113 22L92 16L85 24L83 18Z','#e5faff');
+   }else if(c.id==='spillway'){
+     shape('M0 9H27L33 16V27H48L53 13H68L74 29H80V35H94L99 17H108L118 30H146V12H160V64H0Z','#bb6036');
+     shape('M0 19H23V33H41V42H70V64H0ZM105 43H134V35H160V64H105Z','#6e392c');
+   }else{
+     shape('M0 11H24V17H60V24H78V33H95V40H160V64H0Z','#387284');
+     shape('M0 29H59V24L67 16L75 24V42H0ZM85 43H101V26H105V16H108V26H112V46H85Z','#ef9253');
+     shape('M85 43H160V64H120Z','#62d8e9');
+   }
+   const terrain=document.createElementNS(NS,'path');
+   terrain.setAttribute('d',d+' L150 64 H10Z');
+   terrain.setAttribute('fill',c.accent);terrain.setAttribute('opacity','.19');svg.appendChild(terrain);
+   for(const f of c.forks){
+     const flag=document.createElementNS(NS,'path'),x=10+f.start*140/c.length;
+     const y=54-pointAt(c,f.start).y*33/c.lines[0].y;
+     flag.setAttribute('d','M'+x+' '+y+'v-12l7 3-7 3');
+     flag.setAttribute('stroke','#fff6ca');flag.setAttribute('fill','#fff6ca');svg.appendChild(flag);
+   }
+ }
+ for(const [width,color] of [[c.downhill?8:12,'#102625'],[c.downhill?3.5:5,c.accent??(c.id==='paseo'?'#ffc170':c.id==='yard'?'#f5bd86':c.id==='pines'?'#c9ff72':c.id==='harbor'?'#b4b2ff':'#6bffe0')]]){
+   const path=document.createElementNS(NS,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width',width);path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.appendChild(path);
  }
  for(const i of [0,points.length-1]){
    const dot=document.createElementNS(NS,'circle');dot.setAttribute('cx',points[i][0]);dot.setAttribute('cy',points[i][1]);
@@ -165,19 +204,25 @@ const courseButtons=COURSES.map(c=>{
  return {b,c,pb};
 });
 $('wildSeries').onclick=()=>choose(COURSES.find(c=>c.wild));
+$('hillCup').checked=new URLSearchParams(location.search).get('cup')==='downhill';
+$('hillSeries').onclick=()=>{if(!chosen.downhill)$('hillCup').checked=true;choose(courseById('cerro'));};
 $('leagueSeries').onclick=()=>choose(COURSES[0]);
 const leagueHelp=$('help').textContent;
 function menuLabels(){
  $('wildSeries').setAttribute('aria-pressed',String(!!chosen.wild));
- $('leagueSeries').setAttribute('aria-pressed',String(!chosen.wild));
+ $('hillSeries').setAttribute('aria-pressed',String(!!chosen.downhill));
+ $('leagueSeries').setAttribute('aria-pressed',String(!chosen.wild&&!chosen.downhill));
+ $('courseList').classList.toggle('descent',!!chosen.downhill);
  $('courseList').classList.toggle('wild',!!chosen.wild);
  $('help').textContent=chosen.wild?'Race against the computer here. For a family Cup, choose a Wild Cup track and the four-race format in your room.':chosen.street?'The map stays north up. Green shows the route. Gold shows Freight Court and Clock Garden shortcuts. Land inside the gold stripes for a boost. Auto-pedal leaves steering to you.':leagueHelp;
+ $('hillChoice').hidden=!chosen.downhill;
+ if(chosen.downhill)$('help').textContent='Gold is the shortcut. Take turquoise to skip gaps and hurdles. For multiplayer, choose Downhill Cup in the family room.';
  for(const {b,c,pb} of courseButtons){
-   b.hidden=!!c.wild!==!!chosen.wild;
+   b.hidden=!!c.wild!==!!chosen.wild||!!c.downhill!==!!chosen.downhill;
    b.setAttribute('aria-pressed',String(c.id===chosen.id));
    const best=personal(c,level);pb.textContent=best?'Best '+raceFormat(best):' ';
  }
- $('run').textContent='Race '+chosen.title;
+ $('run').textContent=chosen.downhill&&$('hillCup').checked?'Start Downhill Cup':'Race '+chosen.title;
  $('courseTip').textContent=chosen.info;
 }
 function choose(c){
@@ -186,7 +231,7 @@ function choose(c){
  state=makeRace(c,level);mount(c);menuLabels();
 }
 function menu(){
- clearInput();
+ soloCup=null;clearInput();
  show('menu');choose(chosen);
  $('courseList').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
 }
@@ -195,16 +240,18 @@ function clearRibbon(){
  for(const s of chosen.checkpoints){
    const tick=document.createElement('i');tick.className='tick';tick.style.left=s/chosen.length*100+'%';$('ribbon').append(tick);
  }
- return racers.map((r,i)=>{
+ return racers.slice(0,familyActive?familySnapshot.seats.length:4).map((r,i)=>{
    const el=document.createElement('i');el.className='dot'+(i?'':' player');
    el.style.setProperty('--player',r.color);$('ribbon').append(el);return el;
  });
 }
-let dots=clearRibbon();
+let dots=clearRibbon(),soloCup=null;
+$('hillCup').onchange=menuLabels;
 function begin(){
  if(!gfx||!$('soloName').reportValidity())return;
  racers[0].name=soloName()||'You';
- $('raceRider').textContent=soloName()||'BMX RACE LEAGUE';
+ if(screen==='menu')soloCup=chosen.downhill&&$('hillCup').checked?localCup(chosen,4):null;
+ $('raceRider').textContent=soloCup?'DOWNHILL CUP  ·  '+(soloCup.heat+1)+'/4':soloName()||'BMX RACE LEAGUE';
  clearInput();state=makeRace(chosen,level);acc=0;resultReady=false;standingSig='';camReady=false;
  tape.reset();trace=ghostOn?parseGhost(get(ghostKey(chosen,level),''),chosen):null;
  if(trace)prepareGhost();
@@ -221,7 +268,13 @@ function togglePause(){
    clearInput();show('ride');document.activeElement?.blur();
  }
 }
-$('run').addEventListener('click',begin);$('again').addEventListener('click',begin);
+$('run').addEventListener('click',begin);$('again').addEventListener('click',()=>{
+ if(soloCup){
+   if(soloCup.complete)soloCup=localCup(courseById(soloCup.plan[0]),4);
+   choose(courseById(soloCup.plan[soloCup.heat]));
+ }
+ begin();
+});
 $('view').addEventListener('click',()=>{cycle();$('view').blur()});$('resume').addEventListener('click',togglePause);
 $('pause').addEventListener('click',()=>screen==='familyRace'?openExit():togglePause());$('restart').addEventListener('click',begin);
 $('pick').addEventListener('click',menu);$('switch').addEventListener('click',menu);
@@ -290,6 +343,15 @@ function showFinish(){
    const xp=soloGarage.finish(chosen.id,place);
    if(xp)$('resultStats').textContent+=' · +'+xp+' Garage XP';
  }
+ $('soloCupBoard').hidden=!soloCup;
+ $('again').textContent='Race again';
+ if(soloCup){
+   // Resolve the remaining bots immediately so a winning rider can continue.
+   while(state.phase!=='results')tickRace(state,{},1/120);
+   soloCup.finish(state);
+   $('soloCupBoard').textContent=cupSummary(soloCup,racers.map(r=>r.name));
+   $('again').textContent=soloCup.complete?'Race Cup again':'Next · '+courseById(soloCup.plan[soloCup.heat]).title;
+ }
  show('result');$('again').focus({preventScroll:true});
 }
 function renderStandings(){
@@ -321,6 +383,7 @@ function renderUI(){
  });
  if(chosen.street)drawRoute($('routeMap'),r,state.riders,familyActive?familyRank:null);
  $('mph').textContent=Math.round(r.speed*2.237);
+ if(chosen.downhill)$('routeName').textContent=section(r.s,chosen);
  $('remaining').textContent=Math.min(chosen.length,Math.max(0,Math.ceil(chosen.length-r.s)))+' m to go';
  $('splits').textContent='Split '+r.checkpoint+' / '+chosen.checkpoints.length+(r.splits?.length?' · '+raceFormat(r.splits.at(-1)):'');
  if(trace){
@@ -350,10 +413,11 @@ function renderUI(){
    $('hint').hidden=state.clock<.64;
    $('hint').textContent=prompt;
    $('hint').classList.toggle('jumpNow',prompt.endsWith('NOW'));
- }else if(chosen.wild){
+ }else if(chosen.wild||chosen.downhill){
    const prompt=wildHint(chosen,r,h,state.clock);
    $('hint').hidden=!prompt||state.clock<.64;
    $('hint').textContent=prompt;
+   $('hint').classList.toggle('jumpNow',prompt.startsWith('BRAKE')||prompt==='HOP NOW');
  }else if(headingPrompt){
    const lane=hazardLane(h,state.clock);
    const side=h.w>chosen.half*1.52?'':Math.abs(lane)<1?' · Center':lane>0?' · Left':' · Right';
@@ -363,15 +427,25 @@ function renderUI(){
 function renderScene(d){
  const t=state.clock;
  moveProps(track,chosen,t);
- const riders=state.riders, main=familyActive?familySeat:0;
+ const riders=state.riders, main=familyActive&&riders[familySeat]?familySeat:0;
+ for(let i=riders.length;i<bikeModels.length;i++){
+   if(bikeModels[i])bikeModels[i].bike.visible=shadows[i].visible=tags[i].o.visible=false;
+ }
  trackView(track,riders[main].s);
  const helmet=view===helmetViewIndex&&['ride','pause','familyRace','result','familyResults'].includes(screen);
  let a=0;
  for(const r of riders){
    const participating=!familyActive||!['familyRace','familyResults'].includes(screen)||familyRank.includes(r.index);
+   if(!participating&&!bikeModels[r.index])continue;
+   bikeModels[r.index]??=makeBike(scene,racers[r.index]);
    bikeModels[r.index].bike.visible=shadows[r.index].visible=participating;
    bikeModels[r.index].setHelmetView(helmet&&r.index===main);
-   if(Math.abs(r.s-riders[main].s)>115)bikeModels[r.index].bike.visible=shadows[r.index].visible=false;
+   const gap=r.s-riders[main].s;
+   // Keep the view clear when a rider sits directly on the camera boom.
+   const behind=!chosen.street&&r.index!==main&&gap<(helmet?-.85:-6);
+   const blocks=!chosen.street&&view===0&&r.index!==main&&gap< -2.2&&gap> -5.4&&
+     Math.abs(r.l-riders[main].l-.52)<.92;
+   if(behind||blocks||Math.abs(gap)>115)bikeModels[r.index].bike.visible=shadows[r.index].visible=false;
    if(!bikeModels[r.index].bike.visible){tags[r.index].o.visible=false;continue;}
    const p=chosen.street?cityPoint(r):pointAt(chosen,r.s,r.l);
    const theta=p.a+clamp(r.vl*.061,-.34,.34);
@@ -379,7 +453,7 @@ function renderScene(d){
     wheel:r.wheel,crank:r.crank,speed:r.speed,tuck:r.tuck,compression:r.compression??0});
    const b=chosen.street?p.y:surfaceY(chosen,r.s,r.l);
    placeBikeShadow(shadows[r.index],p,b,theta,p.pitch,r.y);
-   const {o:tag}=tags[r.index], gap=r.s-riders[main].s;
+   const {o:tag}=tags[r.index];
    tag.position.set(p.x,r.y+2.05,p.z);tag.visible=r.index!==main&&['ride','familyRace'].includes(screen)&&gap>(helmet?1.6:-.6)&&gap<24&&(!chosen.street||Math.hypot(p.x-riders[main].x,p.z-riders[main].z)<26);
    if(r.index===main)a=p.a;
  }
@@ -391,12 +465,15 @@ function renderScene(d){
  }
  const r=riders[main], p=chosen.street?cityPoint(r):pointAt(chosen,r.s,r.l), narrow=cam.aspect<.8;
  $('game').classList.toggle('helmetCam',helmet);
+ $('game').classList.toggle('chaseCam',view===0);
  if(helmet){
    const c=helmetFraming(cam.aspect,p.a+clamp(r.vl*.045,-.26,.26),r.pitch,r.steer);
    bikeModels[main].eye(camPos,cam.aspect);
    cam.position.copy(camPos);camReady=true;
    target.set(cam.position.x+c.dx*6,cam.position.y+Math.tan(c.lookDown)*6,cam.position.z+c.dz*6);
-   cam.near=.065;cam.fov=c.fov;cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
+   cam.near=.065;cam.fov=c.fov;
+   if(chosen.downhill)slopeCamera(cam,target,chosen,r,p,true);
+   cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
    track.pack(cam,r,state.clock);gfx.render(scene,cam);return;
  }
  if(view===0&&screen!=='menu'){
@@ -415,6 +492,7 @@ function renderScene(d){
    else{cam.position.lerp(camPos,1-Math.exp(-d*7));cam.fov=follow(cam.fov,c.fov,d,8);}
  }
  if(chosen.street)clipStreetCamera(r,cam);
+ if(chosen.downhill&&screen!=='menu')slopeCamera(cam,target,chosen,r,p,false,view!==0);
  cam.updateProjectionMatrix();cam.lookAt(target);sky.position.copy(cam.position);
  track.pack(cam,r,state.clock);gfx.render(scene,cam);
 }
@@ -444,7 +522,7 @@ function frame(ts){
    if(state.doneAt!==null&&!resultReady)showFinish();
  }
  if(screen==='familyRace'){
-   const f=net.frame(ts);if(f&&f.riders.length===4)setNetworkFrame(f);
+   const f=net.frame(ts);if(f?.riders[familySeat])setNetworkFrame(f);
    const input=holdNetwork||familyMenu.open||leaving?{brake:true,paused:true}:{go:assist||nowKeys('go')||(driving&&pad.go),left:nowKeys('left'),right:nowKeys('right'),turn:(+nowKeys('left')-+nowKeys('right'))||(driving?pad.turn:0),brake:nowKeys('brake')||(driving&&pad.brake)};
    net.send(ts,input,hopQueued);hopQueued=false;
    const delayed=ts-net.received()>1300;
@@ -470,17 +548,20 @@ function closeWorld(){
 async function shareWorld(){
  const slot=managed?await garageReady:'local';
  if(!world||!rideReady||familySnapshot?.phase!=='free')return;
- const {seats,poses,cityTime,owner,serial}=familySnapshot;
- world.contentWindow.postMessage({type:'crew-frame',seats,poses,cityTime,owner,serial,
+ const {seats,poses,cityTime,owner,serial,contest}=familySnapshot;
+ world.contentWindow.postMessage({type:'crew-frame',seats,poses,cityTime,owner,serial,contest,
    seat:familySeat,connected:rideConnected,managed,slot},location.origin);
 }
+let citySerial;
 function openWorld(){
+ if(world&&citySerial!==familySnapshot.serial)closeWorld();
  if(!world){
+   citySerial=familySnapshot.serial;
    clearInput();show('free');famUIKey='';
-   world=document.createElement('iframe');world.id='rideWorld';world.title='Family Free Ride';
+   world=document.createElement('iframe');world.id='rideWorld';world.title=games[familySnapshot.mode]?.name||'Family Free Ride';
    notice=document.createElement('div');notice.id='rideNotice';notice.setAttribute('role','status');
    notice.textContent='Meeting your family…';
-   world.src='index.html?crew=1'+(view===helmetViewIndex?'&view=helmet':'');
+   world.src='index.html?crew=1&view='+viewNames[view].toLowerCase();
    document.body.append(world,notice);
    loadTimer=setTimeout(()=>{
      if(!world||rideReady)return;
@@ -498,7 +579,7 @@ addEventListener('message',e=>{
  const m=e.data;
  if(m?.type==='crew-ready'){
    clearTimeout(loadTimer);rideReady=true;notice.hidden=rideConnected;world.focus();shareWorld();
- }else if(m?.type==='crew-pose'&&rideConnected)net.ride(m.pose,m.serial);
+ }else if(m?.type==='crew-pose'&&rideConnected)net.ride(m.pose,m.serial,m.run);
  else if(m?.type==='crew-exit')leaveFamily();
  else if(m?.type==='crew-lobby'&&rideConnected)net.command('lobby').catch(err=>{
    if(world)world.contentWindow.postMessage({type:'crew-error',message:err.message},location.origin);
@@ -543,8 +624,8 @@ function handleRoom(snap,ticket){
  if(snap.phase==='free'){openWorld();return}
  if(world)closeWorld();
  const changed=chosen.id!==snap.course;if(changed){chosen=courseById(snap.course);mount(chosen);}
- const players=snap.seats.map((p,i)=>p?.name??(i===0?'Rider 07':RIDERS[i].name));
- const key=[snap.phase,snap.serial,snap.course,snap.level,snap.owner,JSON.stringify(snap.cup),JSON.stringify(snap.seats)].join('|');
+ const players=snap.seats.map((p,i)=>p?.name??(i===0?'Rider 07':racers[i].name));
+ const key=[snap.phase,snap.mode,snap.serial,snap.course,snap.level,snap.owner,JSON.stringify(snap.cup),JSON.stringify(snap.seats)].join('|');
  if(snap.phase==='lobby'){
    if(changed)state=makeRace(chosen,snap.level);
    if(screen!=='familyLobby'){
@@ -554,23 +635,38 @@ function handleRoom(snap,ticket){
    const me=snap.seats[familySeat], host=familySeat===snap.owner;
    $('mySeat').textContent='Riding as '+players[familySeat]+(host?' · Host':'');
    $('lobbyCode').textContent=managed?'Family race':snap.code;$('lobbyTitle').textContent=chosen.title.toUpperCase()+(snap.cup?' / CUP HEAT '+(snap.cup.heat+1)+' OF '+snap.cup.plan.length:' / FAMILY ROOM');
-   $('hostSetup').hidden=!host;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
+   const game=games[snap.mode];
+   const chooseGame=host&&!snap.cup?.locked;
+   for(const [id,mode] of [['pickTag','tag'],['pickJam','jam']]){
+     $(id).hidden=!chooseGame;$(id).setAttribute('aria-pressed',String(snap.mode===mode));
+   }
+   $('gamePreview').hidden=!game;$('pickRace').hidden=!host;
+   $('familyStart').textContent=game?'Start '+game.name:snap.cup&&chosen.downhill?'Start heat '+(snap.cup.heat+1)+'/4':'Start race';
+   if(game){
+     $('gameName').textContent=game.name+' · '+game.where+' · '+game.seconds+'s';
+     $('gameTip').textContent=game.tip;
+     $('lobbyTitle').textContent=game.name.toUpperCase()+' / FAMILY ROOM';
+   }
+   $('hostSetup').hidden=!host||!!game;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
    if(managed){
-     $('guardInvite').hidden=!host||!!snap.cup?.locked||!snap.seats.includes(null);
+     $('guardInvite').hidden=!host||!!snap.cup?.locked||!hasSpace(snap.seats);
      document.querySelector('.lobbyHelp').textContent=host?
        'Siblings join automatically when they open Bodee Bikes in Family Game Room.':
-       'Choose Ready when you’re ready to race. The host starts the race.';
+       'Choose Ready when you’re ready to play. The host starts the game.';
    }
    $('startRide').hidden=!host||!!snap.cup;
-   $('pickWild').hidden=!host||!!snap.cup?.locked||!!(chosen.wild&&snap.cup);
+   for(const [id,active] of [['pickHill',chosen.downhill],['pickWild',chosen.wild]]){
+     $(id).hidden=!chooseGame;
+     $(id).setAttribute('aria-pressed',String(!!(active&&snap.cup)));
+   }
    $('hostFormat').value=snap.cup?'cup':'single';
-   $('wildPreview').hidden=!chosen.wild;
-   $('hostFormat').options[1].textContent=chosen.wild?'Wild Cup · 4 races':'Four-course cup';
-   if(chosen.wild){
+   $('wildPreview').hidden=!!game||!chosen.wild&&!chosen.downhill;
+   $('hostFormat').options[1].textContent=chosen.downhill?'Downhill Cup':chosen.wild?'Wild Cup · 4 races':'Four-course cup';
+   if(chosen.wild||chosen.downhill){
      $('wildMap').replaceChildren(miniRoute(chosen));
      $('wildName').textContent=chosen.title+' · '+chosen.grade+' · '+chosen.length+' m';
      $('wildTip').textContent=chosen.info;
-     $('wildPlan').textContent=snap.cup?snap.cup.plan.map(id=>courseById(id).title).join(' → '):host?'Choose Wild Cup in Format to race all four tracks.':'Wild Cup · Single race';
+     $('wildPlan').textContent=snap.cup?snap.cup.plan.map(id=>courseById(id).title).join(' → '):chosen.downhill?(host?'Choose Downhill Cup to race all four descents.':'Downhill · Single race'):host?'Choose Wild Cup in Format to race all four tracks.':'Wild Cup · Single race';
    }
    for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).disabled=!!snap.cup?.locked;
    $('endCup').hidden=!host||!snap.cup?.locked;
@@ -578,14 +674,17 @@ function handleRoom(snap,ticket){
    $('familyReady').textContent=me?.ready?'Not ready':'Ready';
    const guests=snap.seats.filter(Boolean), all=guests.length>=2&&guests.every(p=>p.ready&&p.online);
    $('familyStart').disabled=!all;
-   $('lobbyNote').textContent=guests.length<2?'Ride while you wait, or invite another rider to race.':
+   $('lobbyNote').textContent=guests.length<2?(game?'Invite another rider to play.':'Ride while you wait, or invite another rider to race.'):
      all?(host?'All riders are ready.':'Ready. Waiting for the host to start.'):'Each guest needs to mark Ready before the race starts.';
-   copyStyleList('familySeats',snap.seats.map((p,i)=>p?{id:i,name:p.name,info:!p.online?'Offline':i===snap.owner?'Host':p.ready?'Ready':'Not ready'}:{id:i,name:'Open seat',info:snap.level==='off'?'Family only':'Computer if empty'}),familySeat);
+   $('mySeat').textContent+=' · '+guests.length+' / '+maxRiders+' riders';
+   const seats=snap.seats.flatMap((p,i)=>p?[{id:i,name:p.name,info:!p.online?'Offline':i===snap.owner?'Host':p.ready?'Ready':'Not ready'}]:
+     i<4&&guests.length<4?[{id:i,name:'Open seat',info:snap.level==='off'||game?'Family only':'Computer if empty'}]:[]);
+   copyStyleList('familySeats',seats,familySeat);
  }else if(snap.phase==='racing'){
    const fresh=screen!=='familyRace'||familyGen!==snap.serial;
    if(fresh){
      $('guardWelcome').hidden=true;
-     $('raceRider').textContent=players[familySeat];
+     $('raceRider').textContent=players[familySeat]+(snap.cup?' · '+(snap.cup.heat+1)+'/4':'');
      familyGen=snap.serial;holdNetwork=document.hidden;camReady=false;clearInput();trace=null;
      dots=clearRibbon();$('ghostStatus').hidden=true;$('routeName').textContent=chosen.title;
      show('familyRace');document.activeElement?.blur();
@@ -595,7 +694,7 @@ function handleRoom(snap,ticket){
    setNetworkFrame(snap);
    if(screen!=='familyResults'){show('familyResults');clearInput();}
    const own=snap.riders[familySeat], rank=snap.order.indexOf(familySeat)+1;
-   $('raceRider').textContent=players[familySeat];
+   $('raceRider').textContent=players[familySeat]+(snap.cup?' · '+(snap.cup.heat+1)+'/4':'');
    $('routeName').textContent=chosen.title;
    $('familyResultLabel').textContent=chosen.title.toUpperCase()+' / FAMILY FINISH';
    $('familyResultTitle').textContent=own.finishTime===null?'Race complete':placeText[rank];
@@ -616,7 +715,7 @@ function handleRoom(snap,ticket){
    famUIKey=sig;
    return;
  }
- if(famUIKey!==key)tags.forEach((t,i)=>t.draw(players[i]));
+ if(famUIKey!==key)players.forEach((name,i)=>tags[i].draw(name));
  famUIKey=key;
 }
 function setConnecting(value){
@@ -708,17 +807,24 @@ $('familyForm').addEventListener('keydown',e=>{
 async function roomAction(action,data={},error='lobbyError'){
  $(error).textContent='';try{await net.command(action,data);}catch(e){$(error).textContent=e.message;}
 }
+const hillGroup=document.createElement('optgroup');hillGroup.label='Downhill Cup';
 const wildGroup=document.createElement('optgroup');wildGroup.label='Wild Cup · Harder tracks';
 for(const c of COURSES){
- const o=document.createElement('option');o.value=c.id;o.textContent=c.title;
- (c.wild?wildGroup:$('hostCourse')).append(o);
+ const o=document.createElement('option');o.value=c.id;o.textContent=c.title+(c.downhill?' · '+c.length+' m':'');
+ (c.downhill?hillGroup:c.wild?wildGroup:$('hostCourse')).append(o);
 }
-$('hostCourse').append(wildGroup);
+$('hostCourse').append(hillGroup,wildGroup);
 for(const [k,v] of Object.entries({off:{label:managed?'Off':'Off (family only)'},...DIFFICULTIES})){const o=document.createElement('option');o.value=k;o.textContent=v.label;$('hostLevel').append(o);}
 for(const id of ['hostCourse','hostLevel','hostFormat'])$(id).addEventListener('change',()=>roomAction('setup',{course:$('hostCourse').value,level:$('hostLevel').value,mode:$('hostFormat').value}));
 $('startRide').onclick=()=>roomAction('ride');
+for(const [id,mode] of [['pickTag','tag'],['pickJam','jam'],['pickRace','single']]){
+ $(id).onclick=()=>{if(mode!==familySnapshot?.mode)roomAction('setup',{course:chosen.id,level:$('hostLevel').value,mode})};
+}
+$('pickHill').onclick=()=>roomAction('setup',{
+ course:chosen.downhill?chosen.id:'cerro',level:$('hostLevel').value,mode:chosen.downhill&&familySnapshot?.cup?'single':'cup'
+});
 $('pickWild').onclick=()=>roomAction('setup',{
- course:chosen.wild?chosen.id:COURSES.find(c=>c.wild).id,level:$('hostLevel').value,mode:'cup'
+ course:chosen.wild?chosen.id:COURSES.find(c=>c.wild).id,level:$('hostLevel').value,mode:chosen.wild&&familySnapshot?.cup?'single':'cup'
 });
 $('endCup').addEventListener('click',()=>roomAction('cancelCup'));
 $('familyReady').addEventListener('click',()=>roomAction('ready',{value:!familySnapshot?.seats[familySeat]?.ready}));

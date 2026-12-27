@@ -307,11 +307,12 @@ function setHelmetView(on){
 let pose;
 function eye(v,aspect=1.7){
  const p=pose,heading=p.a;
- const back=-.077+Math.max(0,1.14-aspect)*.37;
+ const slope=Math.max(-.4,Math.min(.32,p.pitch||0));
+ const back=-.113+Math.max(0,1.14-aspect)*.24;
  const side=p.roll*.83-(p.sway||0)*.68;
- const reach=back-.027*(p.load||0)+.054*(p.lift||0);
+ const reach=back+1.31*Math.sin(slope)-.027*(p.load||0)+.054*(p.lift||0);
  return v.set(p.x+Math.cos(heading)*side-Math.sin(heading)*reach,
-   p.y+1.428-.064*p.compression-.044*p.tuck+.028*(p.stand||0),
+   p.y+1.387-.056*p.compression-.04*p.tuck+.026*(p.stand||0)-.98*(1-Math.cos(slope)),
    p.z-Math.sin(heading)*side-Math.cos(heading)*reach);
 }
 function dispose(){

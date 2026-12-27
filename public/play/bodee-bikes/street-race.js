@@ -112,7 +112,10 @@ function place(r,grid){
  r.x=r.sim.x;r.z=r.sim.z;r.heading=p.a;r.y=p.z*grade;r.pitch=Math.atan(grade*Math.cos(p.a));r.s=p.at;r.resetHold=0;
  r.resetCount=(r.resetCount??-1)+1;
 }
-export function startCity(r,grid){place(r,grid)}
+export function startCity(r,grid,back=0){
+ place(r,grid);
+ r.sim.z-=back;r.z=r.sim.z;r.s-=back;r.y=r.z*grade;
+}
 // Computer riders send continuous handlebars, pedals and brake into the
 // same simulation as the human. They have no way to advance a checkpoint.
 // Use different lines on the straights. At the fork Max prefers the bypass,

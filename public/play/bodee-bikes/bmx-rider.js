@@ -159,18 +159,6 @@ export function createRider(parent,palette){
  const footPitch=[0,0];
  let helmetView=false;
  const shoulder=V(),legPole=V(),armPole=V(),ankleOffset=V(),contact=V();
- function updateWrist(l){
-   const {fore,wrist,elbow,x}=l;
-   if(helmetView){
-     fore.position.set(x*.54,.83,-.29);
-     aim(fore,wrist,fore.position,forearm);
-     fore.scale.x=fore.scale.z=.88/1.13;
-   }else{
-     fore.position.copy(elbow.position);
-     aim(fore,wrist,fore.position,forearm,l.armAxis);
-     fore.scale.x=fore.scale.z=1;
-   }
- }
  function model(p,grips,pedals){
    const {crank=0,steer=0,tuck=0,compression=0,lift=0,nose=0,load=0,roll=0,pitch=0,
      superman=0,kickOut=0,tabletop=0,feet=0,curl=0,noHands=0,release=0}=p;
@@ -248,19 +236,29 @@ export function createRider(parent,palette){
      armPole.set(x*(.96+.63*bend),-.69+.43*bend,-.68-.18*stand-.62*tabletop);
      if(x<0)armPole.lerp(contact.set(-2.5,-1,.43),tabletop);
      bendJoint(upper.position,wrist,armPole,upperArm,forearm,elbow.position);
+     // The helmet anchor rides below the visible head. Let the elbows
+     // drop alongside the chest in this view. Pivot around the actual
+     // wrist socket and keep exactly one forearm of fabric on each arm.
+     if(helmetView){
+       elbow.position.set(x*(.115+.052*bend)+steer*.045,-.09+.036*compression,
+         -.249+x*.026*steer).setLength(forearm).add(wrist);
+       upper.position.set(x*.214,1.16,-.104).sub(elbow.position).setLength(upperArm).add(elbow.position);
+     }
      // One hinge axis for both bones prevents a half-turn at deep elbow
      // flexion when the handlebars sweep past the right shoulder.
      l.armAxis.subVectors(wrist,upper.position).cross(armPole);
      if(l.armAxis.lengthSq()<.00001)l.armAxis.copy(X);
      else l.armAxis.normalize();
      aim(upper,elbow.position,upper.position,upperArm,l.armAxis);
-     updateWrist(l);joint(elbow,upper,l.fore);
+     l.fore.position.copy(elbow.position);
+     aim(l.fore,wrist,l.fore.position,forearm,l.armAxis);
+     joint(elbow,upper,l.fore);
    }
  }
  function setHelmetView(on){
    if(on===helmetView)return;
    helmetView=on;suit.view(on);head.visible=!on;
-   for(const l of limbs){l.shoe.visible=l.pad.visible=!on;updateWrist(l);}
+   for(const l of limbs)l.shoe.visible=l.pad.visible=!on;
  }
  return {model,setHelmetView,footPitch};
 }

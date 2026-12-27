@@ -22,7 +22,7 @@ export function parseGhost(serialized,course){
    const {v,frames}=JSON.parse(serialized);
    if(v!==(course.street?2:1)||!Array.isArray(frames)||frames.length<3||frames.length>limit*10+5)return null;
    if(frames[0][0]<0||frames[0][0]>300||frames.at(-1)[0]>limit*scale||frames.at(-1)[1]<(course.length-1)*scale)return null;
-   if(frames.some((f,i)=>!Array.isArray(f)||f.length!==(v===2?15:width)||f.some((x,j)=>!Number.isSafeInteger(x)||Math.abs(x)>(j===1?course.length+1:j===13?650:400)*scale)
+   if(frames.some((f,i)=>!Array.isArray(f)||f.length!==(v===2?15:width)||f.some((x,j)=>!Number.isSafeInteger(x)||Math.abs(x)>(j===1?course.length+1:j===13?650:j===3&&course.downhill?course.lines[0].y+15:400)*scale)
        ||Math.abs(f[2])>(course.half+.20)*scale||(i&&f[0]<=frames[i-1][0])))return null;
    return frames;
  }catch{return null;}

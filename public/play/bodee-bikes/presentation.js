@@ -3,6 +3,14 @@ export const ease = (a,b,x) => { const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2
 export const follow = (a,b,dt,rate) => a+(b-a)*(1-Math.exp(-dt*rate));
 export const viewNames = ['Chase','Wide','Low','Helmet'];
 export const helmetViewIndex = viewNames.indexOf('Helmet');
+// A room can pass its current view to the shared city. Never inherit
+// another rider's standalone preference in a managed session.
+export function startingView(requested,saved,shared=false){
+ const override=viewNames.findIndex(name=>name.toLowerCase()===requested);
+ if(override>=0)return override;
+ const preference=shared?-1:viewNames.indexOf(saved);
+ return preference>=0?preference:helmetViewIndex;
+}
 export const replaySpeed = .62;
 export const viewLabel=i=>i===helmetViewIndex?'First Person':viewNames[i];
 export const switchView=(i,extra=false)=>extra?(i===1?2:1):i===helmetViewIndex?0:helmetViewIndex;

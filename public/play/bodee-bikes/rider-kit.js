@@ -128,7 +128,7 @@ export function bindSuit(parent,wear,material){
  const bones=Object.values(refs);
  mesh.add(...bones);parent.add(mesh);
  mesh.bind(new T.Skeleton(bones,inverses),new T.Matrix4());
- // Restrict the helmet view to the forearms, with identical skin weights.
+ // Show just the forearms on the same rig in either view.
  // In particular, do not resubmit the torso right on the camera near plane.
  const front=new T.BufferGeometry(),indices=[];
  for(const [name,attr] of Object.entries(geo.attributes))front.setAttribute(name,attr);

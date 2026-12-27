@@ -2,13 +2,20 @@
   "git": {
     "deploymentEnabled": {
       "main": false,
+      "codex/family-web-release-20261227": false,
       "codex/release-310": false,
       "codex/bikes-auto-entry": false,
       "codex/drivers-ed-restart": false,
       "codex/family-browser-cards": false,
       "codex/bikes-rider-release-843a8b3": false,
       "codex/bikes-rally-577e7d5": false,
-      "codex/bikes-wild-a5f04c1": false
+      "codex/bikes-wild-a5f04c1": false,
+      "codex/bikes-contests-b1a6f2e": false,
+      "codex/bikes-cerro-12": false,
+      "codex/bikes-cerro-long": false,
+      "codex/bikes-downhill-15b30e5": false,
+      "codex/ask-natural-web-20261226": false,
+      "codex/guardian-close-web-380": false
     }
   },
   "redirects": [
