@@ -1,6 +1,9 @@
 import {onlineTransport} from './online.js';
 import {maxRiders} from './roster.js';
 import {managed,guardNet} from './guard-net.js';
+import {clamp,follow} from './presentation.js';
+import {downhillCup,streetWidth,keepLane} from './descent.js';
+const technicalHills=new Map(downhillCup.filter(c=>c.technical).map(c=>[c.id,c]));
 const server=()=>globalThis.document?.documentElement?.dataset?.raceServer;
 const tag=server()?'bell-street-online-seat-v1':'curbline-family-seat-v1';
 function restored(){
@@ -23,6 +26,10 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
  let ticket=null,stream=null,generation=0,seq=Date.now()*256, retry=0, pending=false, sent=0;
  let queue=[],newer=null, received=0;
  let queuedHop=false;
+ let previous=null,local=null,pose=null,credits=3;
+ function resetControls(){
+   queuedHop=false;previous=null;local=null;pose=null;credits=3;
+ }
  function base(action){return '/api/family/'+ticket.code+'/'+action;}
  async function call(url,method,payload,auth=true){
    const headers={'Content-Type':'application/json'};
@@ -34,7 +41,9 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
    return data;
  }
  function store(snapshot){
-   if(!newer||newer.value.serial!==snapshot.serial||newer.value.phase!==snapshot.phase)queue=[];
+   if(!newer||newer.value.serial!==snapshot.serial||newer.value.course!==snapshot.course||newer.value.phase!==snapshot.phase){
+     queue=[];resetControls();
+   }
    received=performance.now();newer={value:snapshot,at:received};
    queue.push(newer);
    if(queue.length>8)queue.shift();
@@ -74,14 +83,14 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
  }
  function connect(next){
    generation++;stream?.abort();ticket=next;if(!managed)save(ticket);
-   queue=[];newer=null;received=0;queuedHop=false;sent=0;
+   queue=[];newer=null;received=0;resetControls();sent=0;
    if(!endpoint){onStatus('connecting','Connecting…');read(generation);}
  }
  function disconnect(){
    generation++;stream?.abort();stream=null;ticket=null;if(!managed)save(null);
-   queue=[];newer=null;received=0;queuedHop=false;
+   queue=[];newer=null;received=0;resetControls();
  }
- function frame(now){
+ function interpolate(now){
    if(!newer)return null;
    const latest=newer.value;
    if(queue.length<2||!latest.riders.length)return latest;
@@ -104,18 +113,66 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
    });
    return {...latest,clock:blend(a.value.clock,b.value.clock,k),riders};
  }
+ function frame(now){
+   const out=interpolate(now);
+   const hill=technicalHills.get(out?.course);
+   if(!hill||!local||!ticket||out.phase!=='racing')return out;
+   const seat=ticket.seat,r=out.riders[seat],raw=newer.value.riders[seat];
+   if(!r||out.clock<0||local.paused||now-received>235||now-local.at>160||
+      r.crash||raw.crash||raw.finishTime!=null){
+     pose=null;return out;
+   }
+   // Only anticipate the local bars, weight and lateral motion. Time, distance,
+   // contact, takeoff, other bikes and scoring always come from the host.
+   pose??={at:local.at,steer:r.steer,brake:0,offset:0};
+   const dt=clamp((now-pose.at)/1000,0,.05);
+   pose.at=now;
+   pose.steer=follow(pose.steer,local.turn*.25,dt,15);
+   const delta=pose.steer-r.steer;
+   pose.brake=follow(pose.brake,local.brake&&!r.a?1:0,dt,14);
+   const anticipation=clamp(r.vl*.053+delta*(r.a?.45:1),-.42,.42);
+   pose.offset=follow(pose.offset,anticipation,dt,22);
+   const edge=streetWidth(r.s,hill)-.4;
+   let l=keepLane(r.s,clamp(r.l+pose.offset,-edge,edge),r.l,hill);
+   // Do not visually shift through a neighbour or over a raised ramp edge.
+   if(out.riders.some((b,i)=>i!==seat&&b.finishTime==null&&Math.abs(r.s-b.s)<2&&
+      Math.abs(b.l-l)<.78&&Math.abs(b.l-l)<Math.abs(b.l-r.l))||
+      !r.a&&hill.hazards.some(h=>h.type==='ramp'&&r.s>h.s-h.l&&r.s<=h.s&&
+        (Math.abs(l-h.x)<h.w/2)!==(Math.abs(r.l-h.x)<h.w/2))){
+     pose.offset=0;l=r.l;
+   }
+   const preload=clamp(1-(now-local.hopAt)/150,0,1);
+   const riders=out.riders.slice();
+   riders[seat]={...r,l,steer:pose.steer,roll:clamp(r.roll+.72*delta,-.62,.62),
+     compression:Math.max(r.compression,.35*preload,.22*pose.brake)};
+   return {...out,riders};
+ }
  function send(now,input,hop=false,force=false){
    if(!ticket||newer?.value.phase!=='racing')return;
+   const turn=input.turn??(+!!input.left-+!!input.right);
+   const technical=technicalHills.has(newer.value.course);
+   if(technical)local={at:now,turn,brake:!!input.brake,paused:input.paused,
+     hopAt:hop?now:(local?.hopAt??-Infinity)};
+   // Reserve a short burst for fast brake / turn / hop transitions. Three
+   // initial credits + 29 per second leave room below the 35/s server cap.
+   const urgent=technical&&(hop||!previous||Math.sign(turn)!==Math.sign(previous.turn)||
+     !!input.brake!==previous.brake);
+   const changed=technical&&(!previous||Math.abs(turn-previous.turn)>.12||
+     !!input.brake!==previous.brake||!!input.go!==previous.go);
    queuedHop=queuedHop||hop;
-   if(pending||!force&&now-sent<(queuedHop?34:64))return;
+   const available=Math.min(3,credits+Math.max(0,now-sent)*.029);
+   const interval=urgent?10:queuedHop||changed?34:64;
+   if(pending||!force&&(now-sent<interval||technical&&available<1))return;
+   if(technical)credits=Math.max(0,available-1);
+   if(technical)previous={turn,brake:!!input.brake,go:!!input.go};
    if(online){
-     online.input({seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,paused:input.paused||undefined,jump:queuedHop});
+     online.input({seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn,brake:!!input.brake,paused:input.paused||undefined,jump:queuedHop});
      sent=now;queuedHop=false;return;
    }
    sent=now;pending=true;
    const wasHop=queuedHop;queuedHop=false;
    const gen=generation;
-   call(base('input'),'POST',{seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn:input.turn??0,brake:!!input.brake,paused:input.paused||undefined,jump:wasHop}).catch(()=>{
+   call(base('input'),'POST',{seq:++seq,go:!!input.go,left:!!input.left,right:!!input.right,turn,brake:!!input.brake,paused:input.paused||undefined,jump:wasHop}).catch(()=>{
      if(gen===generation&&wasHop&&performance.now()-sent<170)queuedHop=true;
    }).finally(()=>{pending=false;});
  }

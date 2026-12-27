@@ -251,3 +251,10 @@ fieldset{padding:0;margin:0;min-width:0;border:0}legend{padding:0;margin:0 0 5px
 #gamePreview p{margin:6px 0;font-size:.93rem}
 #pickRace{font-size:.87rem;font-weight:750;padding:7px 10px;border:1px solid #6db5ae;border-radius:8px;background:#163d43;color:#d9f9f4}
 @media(max-width:420px){#familyLobby .roomModes button{font-size:14px;padding:9px}}
+/* The same colours are painted on the approach and the inside of a turn. */
+#game.wildRace #hint[data-action="BRAKE"]{background:#ff632f;color:#211408;border-color:#ffbc7e;box-shadow:0 3px 0 #8d351a,0 4px 14px #21140877;letter-spacing:.035em}
+#game.wildRace #hint[data-action="LEAN"]{background:#51ffd2;color:#072d27;font-weight:900}
+#game.wildRace #hint[data-action="SET"]{border-color:#ff9d66;box-shadow:inset 4px 0 #ff794b}
+#raceCue{--meter:#50f5ce;position:absolute;top:calc(100% + 5px);left:0;min-width:78%;padding:5px 10px 8px;border-radius:7px;color:var(--meter);background:linear-gradient(var(--meter),var(--meter)) left bottom/var(--charge) 4px no-repeat,#0f272af5;text-transform:uppercase;font-size:12px;letter-spacing:.07em;font-weight:900;white-space:nowrap;text-align:center}
+#raceCue.lostGrip{--meter:#ff996e}
+@media(max-width:760px){#raceCue{font-size:10px;padding:3px 6px 6px;letter-spacing:.02em;min-width:70%}}

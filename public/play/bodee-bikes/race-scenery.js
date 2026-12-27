@@ -142,9 +142,16 @@ function makeRamp(c,b,root,h,soil){
        const d=h.l/12;
        mark(side*(w-.32),side*w,n*d,(n+1)*d,0,n%2?0xffbe3d:0x101823);
      }
-     for(let t=1.8;t<h.l;t+=2.22)mark(0,side*1.66,t,t+.49,-1.04,0xffd15b);
+     for(let t=1.8;t<h.l;t+=2.22){
+       if(!c.technical||t<h.l-4.4)mark(0,side*1.66,t,t+.49,-1.04,0xffd15b);
+     }
    }
-   mark(-w+.32,w-.32,h.l-.18,h.l,0,0xffdf70);
+   if(c.technical){
+     // A double stripe begins at the pop window for a 24 m/s approach.
+     const stripe=h.l-Math.min(h.l*.55,3.8);
+     for(const t of [stripe,stripe+.45])mark(-w+.28,w-.28,t,t+.21,0,0x37f7cf);
+   }
+   mark(-w+.32,w-.32,h.l-.18,h.l,0,c.technical?0x37f7cf:0xffdf70);
    const paint=new T.BufferGeometry();
    paint.setAttribute('position',new T.Float32BufferAttribute(pos,3));
    paint.setAttribute('color',new T.Float32BufferAttribute(colors,3));paint.setIndex(faces);
