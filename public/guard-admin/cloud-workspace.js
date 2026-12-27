@@ -11,7 +11,7 @@ import { setupRecoveryBackups } from './cloud-retention.js';
 import { parentActionFeedback } from './cloud-action-feedback.js';
 import { createControlQueue, isIndependentControl, applyControlResult } from './cloud-control-queue.js?v=20261223-hosted-games';
 import { setupWeeklyActivity } from './cloud-weekly-activity.js';
-import { createConnectionRefresh } from './cloud-connection-refresh.js?v=20261119-visible1';
+import { createConnectionRefresh } from './cloud-connection-refresh.js?v=20261226-close1';
 import { setupDailyPlan } from './cloud-daily-plan.js';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
@@ -42,7 +42,7 @@ import { setupCloudGeography } from './cloud-geography.js?v=20261214-reports1';
 import { setupCloudSpanish } from './cloud-spanish.js?v=20261214-reports1';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-review';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
-import { setupMonitoring } from './cloud-monitoring.js?v=20261223-hosted-games';
+import { setupMonitoring } from './cloud-monitoring.js?v=20261226-close1';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
 import { setupCloudSpelling } from './cloud-spelling.js?v=20261005-multi1';
 import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';
@@ -458,6 +458,7 @@ function showRecovery(device) {
 setupSidebarGroups();
 const weeklyActivity = setupWeeklyActivity({ endpoint, getSnapshot: () => snapshot });
 const monitoring = setupMonitoring({
+  checkClose: () => connectionRefresh.afterClose(),
   setControls,
   editProfilePhoto: student => editStudentProfile({ student, editor, field, mutate, photoOnly: true }),
   getSnapshot: () => snapshot,

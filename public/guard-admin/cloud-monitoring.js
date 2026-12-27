@@ -119,7 +119,54 @@ function ring(model, openProgress){
   }
   box.append(svg,node('span','ring-label',`${model.done}/${model.required}`));return box;
 }
-export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editProfilePhoto,mobile,setControls=()=>{}}){
+// Status follows the computer that received the request. A policy receipt
+// or a disconnected computer does not establish that the app exited.
+export function closeFeedback(device, now) {
+  const status = device?.connection?.closeStatus;
+  const expiry = Date.parse(status?.expiresAt);
+  if (!Number.isFinite(expiry) || !Number.isFinite(now) || now - expiry > 1800000) return null;
+  const active = now < expiry;
+  const retry = 'Check that the computer is online, then try Close again.';
+  const local = 'Save work, then press Ctrl+Alt+Q on the PC and enter your parent password.';
+  const messages = {
+    expired: 'The computer treated this request as expired. Check for a BodeeGuard update. ' + local,
+    recheck: 'The computer could not confirm the request time. ' + retry,
+    repair: 'Windows protection needs repair. ' + local,
+    policy: 'The computer could not verify this request. ' + retry,
+    device: 'This request did not match the paired computer. Check the selected computer before retrying.',
+    stale: 'The computer has newer rules. Refresh and send a new Close request.',
+    rejected: 'Windows protection rejected the request. ' + retry,
+    service: 'Windows protection did not respond. ' + local,
+    busy: 'Windows protection was busy. ' + retry,
+    interrupted: 'The app stopped while closing. Check the computer and any unsaved work.',
+    'save-dialog': 'Answer the save question on the computer before closing.',
+    waiting: 'The app was still finishing its shutdown. Check the computer for unsaved work.',
+    unknown: 'The app reported a problem closing. ' + local
+  };
+  const { reason } = status;
+  const time = new Date(expiry - 120000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  if (!reason) {
+    if (active || status.received) return null;
+    return { title:'Close unconfirmed · '+time, detail:'No receipt arrived within two minutes. If the app is still open, '+retry.toLowerCase(), waiting:false };
+  }
+  const waiting = reason==='save-dialog' || reason==='waiting' || (active && ['service','busy'].includes(reason));
+  const title = waiting ? 'Close delayed' : reason==='interrupted' ? 'Close interrupted' : 'Close failed';
+  return { title:title+' · '+time, detail:Object.hasOwn(messages,reason)?messages[reason]:messages.unknown, waiting };
+}
+
+function showCloseFeedback(parent, device, now) {
+  const feedback=closeFeedback(device, now);
+  if (!feedback) return;
+  const box=node('div','cloud-action-inline cloud-close-result');
+  box.dataset.state=feedback.waiting?'pending':'error';
+  box.setAttribute('role','status');
+  const copy=node('div');
+  copy.append(node('strong','',feedback.title),node('p','',feedback.detail));
+  box.append(icon(feedback.waiting?'clock':'circle-alert'),copy);
+  parent.append(box);
+}
+
+export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,openMessages,editProfilePhoto,mobile,setControls=()=>{}}){
   const notices = parentActionFeedback();
   const gameTimeRequests = new Map(), gameTimePending = new Set();
   let screenshotExpiry = null, connectionExpiry = null;
@@ -399,7 +446,7 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
       const pair=node('div','monitor-student-actions');
       const pause=button(device?.locked?'Unlock computer':'Lock computer',device?.locked?'lock-open':'lock-keyhole',el=>run(el,()=>mutate('set-school-pause',{deviceId:device.id,locked:!device.locked}),{pending:(device?.locked?'Unlocking ':'Locking ')+student.name+'’s computer…',title:(device?.locked?'Unlock':'Lock')+' requested for '+student.name,detail:'Saved to your family account. The child app will apply it on its next sync.'}),'monitor-student-action monitor-student-action--lock');notices.bind(pause,student.id+':computer-lock');pause.disabled=!device;pause.dataset.requiresDevice=String(!!device);pause.dataset.cloudMutation='true';pause.dataset.cloudIndependent='true';
       pair.append(pause,button('Message','send',()=>openMessages(student.id),'monitor-student-action monitor-student-action--message'));actions.append(pair);notices.mount(actions,student.id+':computer-lock');card.append(actions);
-      const close=button('Close BodeeGuard','power',el=>run(el,()=>mutate('computer-command',{kind:'close',deviceId:device.id,revision:device.revision,requestId:crypto.randomUUID()}),{pending:'Sending a close request to '+student.name+'…',title:'Close request saved for '+student.name,detail:'The child app has not confirmed it closed. If BodeeGuard remains open after two minutes, refresh the dashboard and try again.',prominent:true}),'monitor-control monitor-control--close');
+      const close=button('Close BodeeGuard','power',el=>run(el,async()=>{await mutate('computer-command',{kind:'close',deviceId:device.id,revision:device.revision,requestId:crypto.randomUUID()});checkClose();},{pending:'Sending a close request to '+student.name+'…',title:'Close request saved for '+student.name,detail:'Waiting for the computer. Any reported problem will appear below Close BodeeGuard.',prominent:true}),'monitor-control monitor-control--close');
       notices.bind(close,student.id+':close');
       const parts=String(device?.app_version||'').split('.').map(Number),supportsClose=parts.length===3&&parts.every(Number.isInteger)&&(parts[0]>1||parts[0]===1&&(parts[1]>2||parts[1]===2&&parts[2]>=201));
       close.disabled=!supportsClose||!model.online;close.dataset.requiresDevice=String(supportsClose&&model.online);close.dataset.cloudMutation='true';
@@ -409,6 +456,7 @@ export function setupMonitoring({getSnapshot,mutate,navigate,openMessages,editPr
       notices.bind(sleep,student.id+':sleep');sleep.disabled=!supportsSleep||!model.online;sleep.dataset.requiresDevice=String(supportsSleep&&model.online);sleep.dataset.cloudMutation='true';
       sleep.title=!device?'Connect a computer first.':!supportsSleep?'Available after this computer updates to 1.2.265.':'Put Windows to sleep. BodeeGuard and open work remain ready when it wakes.';
       const power=node('div','monitor-power-actions');power.append(close,sleep);primary.append(button('Quick Unlock…','key-round',()=>openQuickDialog(student.id),'monitor-quick-unlock'),power);notices.mount(primary,student.id+':close');notices.mount(primary,student.id+':sleep');
+      showCloseFeedback(primary,device,now);
       if(device&&model.online&&!supportsSleep)primary.append(node('small','monitor-control-note','Remote sleep needs child app 1.2.265 or newer.'));
       if(device&&!supportsClose)primary.append(node('small','monitor-control-note','Remote close needs the latest child app.'));
       if(!device){const connect=button('Connect a computer','laptop',()=>navigate('settings'),'monitor-connect-link');card.append(connect);}
