@@ -69,7 +69,7 @@ export function setupParentExitControls({getSnapshot,mutate,node,button}) {
     const badge=node('span','cloud-overview-badge'+(pending.length?' is-attention':''),!data?'Unavailable':pending.length?pending.length+' to review':unreviewed.length?unreviewed.length+' new reports':'No new reports');
     summary.append(icon('shield-check'),intro,badge,icon('chevron-down'));
     const body=node('div','cloud-overview-body');panel.append(summary,body);root.append(panel);
-    if(!data) {body.append(node('p','cloud-note','Exit activity is not available from this service yet.'));window.lucide?.createIcons();return;}
+    if(!data) {body.append(node('p','cloud-note','Exit activity is not available from this service yet.'));window.lucide?.createIcons({ root: root });return;}
     const tools=node('div','cloud-exit-tools');
     const alert=node('p',pending.length?'cloud-exit-alert':'cloud-note',pending.length?pending.length+' possible exit '+(pending.length===1?'attempt needs':'attempts need')+' review':'Review the new reports below. Clearing a report leaves coins unchanged.');alert.setAttribute('role','status');
     const clear=button('Clear all',()=>clearReports(unreviewed),'btn btn-secondary cloud-exit-clear');clear.prepend(icon('list-checks'));
@@ -91,7 +91,7 @@ export function setupParentExitControls({getSnapshot,mutate,node,button}) {
       input.onchange=async()=>{const previous=!input.checked;input.disabled=true;state.textContent='Saving…';try {await mutate('parent-exit-settings',{studentId:student.id,showIcon:input.checked});state.textContent='Saved';}catch(error){input.checked=previous;state.textContent=error.message;}finally{input.disabled=false;}};
       label.append(input,node('span','',student.name),state);settings.append(label);
     }
-    body.append(settings);window.lucide?.createIcons();
+    body.append(settings);window.lucide?.createIcons({ root: root });
   }
   return {render};
 }

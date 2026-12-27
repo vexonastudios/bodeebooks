@@ -51,7 +51,7 @@ export function createFamilyRoster({
         (card || item.row).scrollIntoView({ block: 'nearest' });
       }, 'nav-item'));
     }
-    window.lucide?.createIcons();
+    if (created) window.lucide?.createIcons({ root: setup });
     if (created) queueMicrotask(() => assignmentConfirmation.start());
   }
 
@@ -79,6 +79,7 @@ export function createFamilyRoster({
       const actions = node('div', 'cloud-student-card-actions'); actions.append(archive, remove);
       footer.append(state, actions); wrapper.append(row, footer); list.append(wrapper);
     }
+    window.lucide?.createIcons({ root: list });
     if (!snapshot.students.length) list.append(node('p', 'cloud-panel', 'Add your first student to set up their profile and school.'));
   }
   function editStudent(student) {

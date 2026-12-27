@@ -46,7 +46,7 @@ export function parentActionFeedback(root = document.getElementById('admin-dashb
     mark.replaceChildren(glyph(entry.state === 'error' ? 'circle-alert' : 'circle-check'));
     title.textContent = entry.title; detail.textContent = entry.detail || ''; detail.hidden = !entry.detail;
     toast.hidden = false; if (toast.showPopover && !toast.matches(':popover-open')) toast.showPopover();
-    window.lucide?.createIcons(); schedule();
+    window.lucide?.createIcons({ root: toast }); schedule();
   }
   function render() {
     const now = Date.now();
@@ -61,22 +61,26 @@ export function parentActionFeedback(root = document.getElementById('admin-dashb
       const text = element('div', ''); text.append(element('strong', '', entry.title));
       if (entry.detail) text.append(element('p', '', entry.detail));
       slot.append(glyph(entry.state === 'pending' ? 'loader-circle' : entry.state === 'error' ? 'circle-alert' : 'circle-check'), text);
+      window.lucide?.createIcons({ root: slot });
+    }
+    const pendingGroups = new Set();
+    for (const entry of entries.values()) {
+      if (entry.state === 'pending') pendingGroups.add(entry.group);
     }
     for (const control of root.querySelectorAll('[data-action-feedback-control]')) {
-      const pending = [...entries.values()].some(entry=>entry.state==='pending'&&entry.group===control.dataset.actionFeedbackGroup);
+      const pending = pendingGroups.has(control.dataset.actionFeedbackGroup);
       control.dataset.actionPending = String(pending); control.setAttribute('aria-busy', String(pending));
       const label = control.querySelector('span');
       if (label && control.dataset.actionKeepLabel !== 'true') { if (!control.dataset.actionLabel) control.dataset.actionLabel = label.textContent; label.textContent = pending ? 'Saving…' : control.dataset.actionLabel; }
       if (pending) control.disabled = true;
     }
-    window.lucide?.createIcons();
   }
   const api = {
     bind(control, key, group = key) { control.dataset.actionFeedbackControl = key; control.dataset.actionFeedbackGroup = group; },
     mount(parent, key) { const slot = element('div', 'cloud-action-inline'); slot.dataset.actionFeedback = key; slot.hidden = true; slot.setAttribute('role', 'status'); slot.setAttribute('aria-atomic', 'true'); parent.append(slot); },
     render,
     begin(key, title, group = key) { const ticket = { key, id: ++serial }; for (const [other, entry] of entries) if (entry.group === group) forget(other); entries.set(key, { id: ticket.id, group, state: 'pending', title }); dismiss(); render(); return ticket; },
-    finish(ticket, title, detail = '', error = false) {
+    finish(ticket, title, detail = '', error = false, prominent = false) {
       if (entries.get(ticket.key)?.id !== ticket.id) return;
       const entry = { id: ticket.id, group: entries.get(ticket.key).group, state: error ? 'error' : 'success', title, detail };
       forget(ticket.key); entries.set(ticket.key, entry);
@@ -90,7 +94,7 @@ export function parentActionFeedback(root = document.getElementById('admin-dashb
       const inline = [...root.querySelectorAll('[data-action-feedback]')].some(slot =>
         slot.dataset.actionFeedback === ticket.key && !slot.hidden && slot.getClientRects().length > 0);
       // A slower earlier request must never replace feedback for a newer action.
-      if (ticket.id === serial && (error || !inline)) show(entry);
+      if (ticket.id === serial && (error || !inline || prominent)) show(entry);
     },
     page(text, error = false) {
       if (legacy) { legacy.hidden = true; legacy.textContent = ''; }

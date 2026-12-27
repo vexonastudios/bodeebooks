@@ -64,7 +64,7 @@ export function setupActivityLibrary({ getSnapshot, editSubject, canEdit, handwr
     });
     choices.append(choice);
     }
-    window.lucide?.createIcons();
+    window.lucide?.createIcons({ root: choices });
   }
   byId('add-subject-btn').addEventListener('click', () => { if (canEdit()) { showChoices(); picker.showModal(); } });
   byId('activity-library-picker-close').addEventListener('click', () => picker.close());
@@ -110,7 +110,7 @@ export function setupActivityLibrary({ getSnapshot, editSubject, canEdit, handwr
     if (!subjects.length) {
       const empty = element('div', 'activity-library-empty'); empty.append(icon(query || child.value ? 'search' : 'library-big'), element('h2', '', query || child.value ? 'No matching activities' : 'Start your activity library'), element('p', '', query || child.value ? 'Try a different search or choose All children.' : 'Add a school website, a built-in activity or offline work. Then organize it in Daily Plan.')); grid.append(empty);
     }
-    window.lucide?.createIcons();
+    window.lucide?.createIcons({ root: grid });
   }
   return { render };
 }

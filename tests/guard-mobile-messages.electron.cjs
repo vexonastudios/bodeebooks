@@ -109,6 +109,15 @@ async function run() {
   await win.loadURL(origin);
   await wait('document.querySelectorAll(".monitor-card").length===9');
   await wait('document.querySelectorAll(".chore-child-summary").length===9');
+  // Controls repaint frequently on a phone. Only the refreshed regions should get new SVGs.
+  await wait('!document.getElementById("cloud-refresh").disabled');
+  await js(`window.choreIcon = document.querySelector('.chore-tabs svg');
+    window.firstCard = document.querySelector('.monitor-card');
+    document.getElementById('cloud-refresh').click()`);
+  await wait('!firstCard.isConnected && document.querySelectorAll(".chore-child-summary").length===9');
+  assert.equal(await js('choreIcon.isConnected'),true,'overview refresh preserves unrelated toolbar icons');
+  assert.equal(await js('document.querySelectorAll(".chore-list .chore-card, .chore-list .chore-empty").length'),0,'closed tab skips the list');
+  assert.equal(await js('document.querySelectorAll("#overview-grid i[data-lucide], #students-list i[data-lucide], #family-school-setup i[data-lucide]").length'),0,'new controls have rendered icons');
   const visible = selector => js(`!!document.querySelector(${JSON.stringify(selector)})?.getClientRects().length`);
   await wait('document.querySelector("#tab-overview").dataset.familyDashboardActive==="true"');
   assert.equal(await visible('#parent-start-guide'),false,'active family sees daily controls before finishing the guide');
@@ -152,7 +161,11 @@ async function run() {
   await js('document.querySelector("[data-mobile-tab=overview]").click()');
   fs.mkdirSync(path.join(site,'.tmp'),{recursive:true});
   fs.writeFileSync(path.join(site,'.tmp','mobile-overview-compact.png'),(await win.webContents.capturePage()).toPNG());
-  await js('document.querySelector(".monitor-quick-unlock").click()');
+  assert.equal(await js(`(() => {
+    const badge = document.querySelector('.monitor-card svg[data-lucide]');
+    document.querySelector('.monitor-quick-unlock').click();
+    return badge.isConnected && !!document.querySelector('#cloud-quick-unlock-dialog svg');
+  })()`),true,'Quick Unlock paints the dialog without redrawing the overview');
   assert.equal(await js('document.querySelector("#cloud-quick-unlock-dialog").open'),true,'collapsed Quick Unlock opens the existing dialog');
   await js('document.querySelector("#cloud-quick-unlock-dialog").close();document.querySelector(".chore-summary").click()');
   assert.equal(await js('document.querySelector("#tab-chores").classList.contains("active")'),true);

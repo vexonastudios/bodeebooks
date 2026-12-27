@@ -254,6 +254,7 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
         node('small', '', completed ? 'Complete' : status === 'refresh-needed' ? 'Needs refresh' : 'Left to do'));
       return item;
     }));
+    window.lucide?.createIcons({ root: progressDialog });
   }
 
   function openProgress(model) {
@@ -263,7 +264,6 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
     progressDialog.showModal();
     progressBody.scrollTop = 0;
     progressClose.focus();
-    window.lucide?.createIcons();
   }
 
   const quickDialog=node('dialog','cloud-quick-dialog');quickDialog.id='cloud-quick-unlock-dialog';quickDialog.setAttribute('aria-labelledby','cloud-quick-unlock-title');
@@ -374,7 +374,9 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
     }
     choices.append(node('p','cloud-quick-empty','Unlock each game area separately until midnight in your school time zone. Your Daily Plan stays the same. Chores and computer locks still apply.'));
     const foot=node('footer','cloud-quick-dialog-footer'),status=node('p','cloud-quick-status',priorStatus),done=button('Done','check',()=>quickDialog.close(),'btn btn-secondary');
-    status.setAttribute('role','status');foot.append(status,done);shell.append(head,choices,foot);quickDialog.append(shell);notices.render();window.lucide?.createIcons();
+    status.setAttribute('role','status');foot.append(status,done);shell.append(head,choices,foot);quickDialog.append(shell);
+    window.lucide?.createIcons({ root: quickDialog });
+    notices.render();
   }
   function openQuickDialog(studentId){
     const model=monitoringChildren(getSnapshot(),connectionNow()).find(item=>item.student.id===studentId);if(!model)return;
@@ -486,7 +488,9 @@ export function setupMonitoring({getSnapshot,mutate,checkClose=()=>{},navigate,o
       if (model) renderProgress(model);
       else progressDialog.close();
     }
-    notices.render();window.lucide?.createIcons();
+    // Paint only the rebuilt controls. A document pass also replaces already-rendered SVGs.
+    for (const root of [stats, lockAll, grid]) window.lucide?.createIcons({ root });
+    notices.render();
     if(connected.length){
       const nextExpiry=Math.min(...connected.map(connectionExpiresAt))-now;
       connectionExpiry=setTimeout(()=>{render();setControls();},Math.max(0,nextExpiry)+20);
