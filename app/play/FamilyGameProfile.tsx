@@ -1,5 +1,6 @@
 "use client";
 
+import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
 import { useAuth, useClerk, UserButton } from "@clerk/nextjs";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { launchBikes } from "../../public/play/bodee-bikes/bikes-launch.js";
@@ -31,6 +32,9 @@ function LanOptions({ game, timed = false }: { game: Exclude<Game, "family-bikes
 
 export default function FamilyGameProfile(props: GameProps) {
   const { isLoaded, isSignedIn, sessionId } = useAuth();
+  useEffect(() => {
+    if (isSignedIn) return onParentExit(() => window.location.reload());
+  }, [isSignedIn]);
   if (!isLoaded) return <p role="status">Checking your family’s game time…</p>;
   // A new adult session must load its own roster. Signing out after pairing
   // must also discard the previous child's switch screen, even without a reload.
@@ -111,6 +115,34 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
     return () => controller.abort();
   }, [isSignedIn, refresh]);
 
+  // Quietly refresh only the idle player card. Never tear down a live race,
+  // parent verification, or a partially entered PIN for a clock update.
+  const idle = !!profile && !busy && !loading && !switching && !isSignedIn;
+  useEffect(() => {
+    if (!idle) return;
+    let controller: AbortController | undefined;
+    const update = async () => {
+      controller?.abort();
+      const request = controller = new AbortController();
+      try {
+        const state = await api<{ profile: Profile | null; switching?: SwitchOptions }>("status", {}, request.signal);
+        if (request.signal.aborted) return;
+        setProfile(state.profile);
+        setOptions(state.switching);
+      } catch { /* The next check or manual refresh can recover. */ }
+    };
+    const visible = () => { if (!document.hidden) void update(); };
+    const stop = onGameTimeChange(update);
+    const timer = window.setInterval(visible, 30000);
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("online", visible);
+    return () => {
+      stop(); controller?.abort(); window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("online", visible);
+    };
+  }, [idle]);
+
   async function pair(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
     if (!isSignedIn || !selected || busy) return;
@@ -130,7 +162,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         setPaired(true);
       }
       // End the adult login before handing the device to the child.
-      await signOut({ redirectUrl: preview });
+      await signOut(() => parentSignedOut(preview));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not set up the profile.");
     } finally { setBusy(false); }

@@ -1,4 +1,5 @@
 "use client";
+import {parentSignedOut} from "../shared/family-events.js";
 import {useAuth,useClerk} from "@clerk/nextjs";
 import {useRef,useState} from "react";
 import {LogOut} from "lucide-react";
@@ -12,7 +13,7 @@ export function useGuardSignOut(){
     pending.current=true;setLeaving(true);setError("");
     try{
       await stopParentPhoneNotifications({userId:userId||undefined});
-      await signOut({redirectUrl:"/guard/sign-in/"});
+      await signOut(()=>parentSignedOut("/guard/sign-in/"));
     }catch{
       setError("Could not stop this device’s alerts. Try again, or turn off BodeeGuard notifications in browser settings before signing out.");
       pending.current=false;setLeaving(false);

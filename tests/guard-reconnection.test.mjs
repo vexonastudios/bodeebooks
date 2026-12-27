@@ -137,7 +137,7 @@ test('a trusted rejected read forces renewal even just after opening; foreign fr
   const previous={window:globalThis.window,document:globalThis.document,setTimeout:globalThis.setTimeout};
   const doc=new EventTarget(),win=new EventTarget();doc.hidden=false;
   const redirects=[],posted=[],frame={postMessage:(...args)=>posted.push(args)};let renewals=0,effect,token='synthetic';
-  win.location={origin:'https://guard.example',assign:url=>redirects.push(url)};
+  win.location={origin:'https://guard.example',replace:url=>redirects.push(url)};
   globalThis.window=win;globalThis.document=doc;globalThis.setTimeout=()=>0;
   const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
   try {
@@ -160,7 +160,7 @@ test('a trusted rejected read forces renewal even just after opening; foreign fr
 test('a missing refresh token alone does not redirect a parent who is still signed in', async()=>{
   const previous={window:globalThis.window,document:globalThis.document,setTimeout:globalThis.setTimeout};
   const doc=new EventTarget(),win=new EventTarget();doc.hidden=false;const redirects=[],posted=[];let effect;
-  win.location={origin:'https://guard.example',assign:url=>redirects.push(url)};
+  win.location={origin:'https://guard.example',replace:url=>redirects.push(url)};
   globalThis.window=win;globalThis.document=doc;globalThis.setTimeout=()=>0;
   try {
     const Workspace=load('app/guard/dashboard/ParentWorkspace.tsx',{
@@ -171,4 +171,39 @@ test('a missing refresh token alone does not redirect a parent who is still sign
     Workspace({});const cleanup=effect();for(let i=0;i<12;i++)await Promise.resolve();
     assert.deepEqual(redirects,[]);assert.deepEqual(posted,[],'no false renewal success is sent');cleanup();
   }finally{Object.assign(globalThis,previous);}
+});
+
+test('explicit parent sign-out clears even a hidden conversation before redirecting', () => {
+  const previous = {window:globalThis.window, document:globalThis.document};
+  const doc = new EventTarget(), win = new EventTarget(), redirects = [];
+  doc.hidden = true;
+  doc.body = {style:{}};
+  doc.cookie = '__Secure-bb-parent-exit=previous';
+  win.cookieStore = new EventTarget();
+  const frame = {src:'workspace',contentDocument:{body:{classList:{contains:()=>true}}}};
+  win.location = {search:'',replace(url) {
+    assert.equal(doc.body.style.visibility,'hidden');
+    assert.equal(frame.src,'about:blank');
+    redirects.push(url);
+  }};
+  let effect;
+  globalThis.window = win; globalThis.document = doc;
+  try {
+    const ParentWorkspace = load('app/guard/dashboard/ParentWorkspace.tsx', {
+      react:{useRef:()=>({current:frame}),useState:()=>[true,()=>{}],useEffect:fn=>{effect ||= fn;}},
+      '@clerk/nextjs':{useAuth:()=>({isLoaded:true,isSignedIn:true,getToken:async()=> 'parent'})},
+      'next/image':{default:props=>props}, './workspace.module.css':{default:{}},
+    }).default;
+    ParentWorkspace({});
+    const cleanup = effect();
+    doc.cookie += '; __Secure-bb-game-update=some-change';
+    win.cookieStore.dispatchEvent(new Event('change'));
+    assert.equal(frame.src,'workspace');
+    doc.cookie = '__Secure-bb-parent-exit=next';
+    win.cookieStore.dispatchEvent(new Event('change'));
+    win.dispatchEvent(new Event('focus'));
+    assert.equal(redirects.length,1);
+    assert.match(redirects[0],/^\/guard\/sign-in\//);
+    cleanup();
+  } finally { Object.assign(globalThis,previous); }
 });

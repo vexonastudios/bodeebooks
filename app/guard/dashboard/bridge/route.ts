@@ -1,3 +1,4 @@
+import { gameTimeChanged } from "../../../../shared/family-events.js";
 import { auth } from "@clerk/nextjs/server";
 import { cloudApi, CloudApiError } from "../cloud-api";
 import { notificationResponse } from "../notification-cookie";
@@ -270,7 +271,10 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
   try {
     const result = await cloudApi<Record<string, unknown>>(path, { method, body: JSON.stringify(body) });
     if (path === "/notifications") return notificationResponse(result, input.operation === "unsubscribe");
-    return response(result);
+    const saved = response(result);
+    if (["game-settings", "game-add-time", "assistant-game-time-approve"].includes(String(input.action)) ||
+        (input.action === "computer-command" && input.kind === "game-unlock")) return gameTimeChanged(saved);
+    return saved;
   }
   catch (error) { return failure(error); }
 }

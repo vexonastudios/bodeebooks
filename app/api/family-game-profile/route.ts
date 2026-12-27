@@ -1,3 +1,4 @@
+import { gameTimeChanged } from "../../../shared/family-events.js";
 import { createHmac, randomUUID } from "node:crypto";
 import { currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -67,11 +68,17 @@ export async function OPTIONS(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
-  const send = (data: object, status = 200) => NextResponse.json(data, { status, headers: headers(origin) });
+  let action: string | undefined;
+  const send = (data: object, status = 200) => {
+    const response = NextResponse.json(data, { status, headers: headers(origin) });
+    if (status === 200 && action && ["start", "renew", "finish", "bikes-start", "bikes-renew", "bikes-finish"].includes(action)) {
+      gameTimeChanged(response);
+    }
+    return response;
+  };
   if (!isEnabled()) return send({ error: "Family profiles are not enabled." }, 404);
   if ((![BOOKS_ORIGIN, PLAY].includes(origin ?? "") && !companion(origin)) || request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
     return send({ error: "Open Family Games to continue." }, 403);
-  let action: string | undefined;
   try {
     const raw = await request.text();
     if (raw.length > 1024) return send({ error: "Invalid request." }, 400);
@@ -101,9 +108,11 @@ export async function POST(request: NextRequest) {
     if (origin === BOOKS_ORIGIN && action === "family" && familyEnabled()) {
       await parent();
       const { operation, studentId, revision, name, dailyMinutes, timeZone } = input;
-      return send(await cloudApi<object>("/games/family-account", {
+      const result = send(await cloudApi<object>("/games/family-account", {
         method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone }),
       }));
+      if (operation === "minutes" || operation === "add") gameTimeChanged(result);
+      return result;
     }
     if (origin === BOOKS_ORIGIN && familyEnabled() && action === "tutor-plan") {
       await parent();
@@ -161,6 +170,7 @@ export async function POST(request: NextRequest) {
       if (!result.credential || !Number.isInteger(result.expiresIn) || result.expiresIn < 1) throw new Error();
       const response = send({ paired: true });
       response.cookies.set(COOKIE, result.credential, { ...cookie, maxAge: result.expiresIn });
+      gameTimeChanged(response);
       return response;
     }
     if (action === "status" && !paired) return send({ profile: null });
@@ -172,6 +182,7 @@ export async function POST(request: NextRequest) {
       }
       const response = send({ forgotten: true });
       response.cookies.set(COOKIE, "", { ...cookie, maxAge: 0 });
+      gameTimeChanged(response);
       return response;
     }
     if (action === "lan-find" || action === "lan-prepare") {

@@ -1,5 +1,6 @@
 "use client";
 
+import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
 import { SignIn, useAuth, useClerk } from "@clerk/nextjs";
 import { Activity, ArrowRight, Gamepad2, GraduationCap, ShieldCheck, UsersRound } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -23,6 +24,9 @@ function notifyTabs() {
 export default function FamilyAccount({ from, changePlayer, tutor, practice }: { from?: string; practice?: boolean; changePlayer: boolean; tutor?: boolean }) {
   const { isLoaded, isSignedIn, sessionId } = useAuth();
   const { origin, destination, redirect } = entryPoint(tutor || practice ? "math" : from);
+  useEffect(() => {
+    if (isSignedIn) return onParentExit(() => window.location.replace("/"));
+  }, [isSignedIn]);
   const [plan, setPlan] = useState<Plan>();
   const [planError, setPlanError] = useState("");
   const [opening, setOpening] = useState(false);
@@ -172,6 +176,22 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
     return () => controller.abort();
   }, [refresh]);
 
+  // Updating balances must never reset a parent’s unfinished form.
+  useEffect(() => {
+    if (!family || busy || editing || pending) return;
+    let controller: AbortController | undefined;
+    const update = async () => {
+      controller?.abort();
+      const request = controller = new AbortController();
+      try {
+        const data = await api<Family>("family", { operation: "read" }, request.signal);
+        if (!request.signal.aborted) setFamily(data);
+      } catch { /* Keep the last successful read on a transient failure. */ }
+    };
+    const stop = onGameTimeChange(update);
+    return () => { stop(); controller?.abort(); };
+  }, [family, busy, editing, pending]);
+
   async function perform(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -205,7 +225,7 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
       await api("pair", { studentId: child.id, pin });
       setPending(target);
       notifyTabs();
-      await signOut(() => location.replace(target));
+      await signOut(() => parentSignedOut(target));
     });
   }
   const alert = error && <div role="alert" className={styles.alert}>{error}{" "}
@@ -214,7 +234,7 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
     }}>Refresh profiles</button>}
   </div>;
   if (pending) return <>{alert}<p>Finish signing out before handing the device to your child.</p>
-    <button disabled={busy} onClick={() => perform(() => signOut(() => location.replace(pending)))}>Finish signing out</button></>;
+    <button disabled={busy} onClick={() => perform(() => signOut(() => parentSignedOut(pending)))}>Finish signing out</button></>;
   function editor(child?: Student) {
     return <form className={styles.editor} onSubmit={e => save(e, child)}>
       {!child && <label>Child’s nickname<input autoComplete="off" name="name" required maxLength={40} placeholder="First name or nickname" /></label>}
@@ -226,7 +246,7 @@ function Parent({ destination, hasTutor }: { destination: Destination; hasTutor:
   }
   return <>
     <div className={styles.actions}><h2>Child profiles</h2>
-      <button className={styles.link} disabled={busy} onClick={() => perform(() => signOut({ redirectUrl: "/" }))}>Sign out</button></div>
+      <button className={styles.link} disabled={busy} onClick={() => perform(() => signOut(() => parentSignedOut("/")))}>Sign out</button></div>
     {alert}
     {saved && <p role="status">{saved}</p>}
     {!family && !error && <p role="status">Loading your family…</p>}
