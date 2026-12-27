@@ -1,3 +1,4 @@
+import { hasAbekaLessons } from './cloud-daily-plan-model.js';
 import { editSubjects, assignmentFor } from './cloud-workspace-model.js';
 
 export function quizletSubjectPreset() {
@@ -22,12 +23,14 @@ export function cloudSubjectEdit(captured, subjectId, form) {
   const siteType = ['site','local'].includes(form.get('kind')) ? form.get('kind') : null;
 
   const subject = captured.rules.subjects.find(item => item.id === subjectId), kind = siteType ? 'website' : form.get('kind');
+  const abeka = hasAbekaLessons({ kind: form.get('kind'), url: form.get('url') });
   const assignments = captured.students.flatMap(student => {
     const current = subject ? assignmentFor(subject, student.id) : null;
     if (student.archived_at) return current ? [structuredClone(current)] : [];
     const active = form.get(`assigned-${student.id}`) === 'on';
     if (!active && !current) return [];
     return [{ ...(current?.dailyPlan ? { dailyPlan: { ...current.dailyPlan, ...((current.active !== false) !== active || typeof current.dailyPlan.enabled === 'boolean' ? {enabled:active} : {}) } } : {}), studentId: student.id, active,
+      ...(abeka && (active ? form.get(`lesson-speed-${student.id}`) === 'off' : current.allowLessonSpeed === false) ? { allowLessonSpeed: false } : {}),
       dailyGoalMinutes: active ? Number(form.get(`goal-${student.id}`)) : current.dailyGoalMinutes,
       displayOrder: active ? Number(form.get(`order-${student.id}`)) : current.displayOrder ?? subject?.displayOrder ?? 0 }];
   });
@@ -137,6 +140,16 @@ export function editCloudSubject({ snapshot, editor, field, selectField, node, b
   const children = captured.students.filter(student => !student.archived_at);
   const selection = node('div', 'cloud-subject-child-actions'), selectionStatus = node('p', 'cloud-note'); selectionStatus.setAttribute('role','status');
   const childInputs = [];
+  const speedHelp = node('p', 'cloud-note', 'Turn off lesson speed changes to hide the button and keep Abeka at 1× in the updated Windows app.');
+  const speedRows = [];
+  function updateSpeedRows() {
+    const visible = hasAbekaLessons({ kind: kindField.querySelector('select').value, url: website.querySelector('input').value });
+    speedHelp.hidden = !visible;
+    for (const { enabled, speed } of speedRows) speed.hidden = !visible || !enabled.checked;
+  }
+  website.querySelector('input').addEventListener('input', updateSpeedRows);
+  kindField.querySelector('select').addEventListener('change', updateSpeedRows);
+  assignmentFields.append(speedHelp);
   const updateSelection = () => { selectionStatus.textContent = `${childInputs.filter(input => input.checked).length} of ${children.length} children assigned`; };
   const selectChildren = checked => { for (const input of childInputs) { input.checked = checked; input.dispatchEvent(new Event('change')); } };
   const all = button('All children', () => selectChildren(true)), none = button('Clear selection', () => selectChildren(false));
@@ -150,9 +163,19 @@ export function editCloudSubject({ snapshot, editor, field, selectField, node, b
     goal.querySelector('input').addEventListener('input', event => { event.target.dataset.edited = 'true'; });
     const update = () => { for (const wrapper of [goal, order]) { const input = wrapper.querySelector('input'); input.disabled = !enabled.checked; input.required = enabled.checked; } };
     const childLabel = node('label', 'cloud-subject-child'); childLabel.append(enabled, node('span', '', student.name + (student.archived_at ? ' (archived; settings retained)' : '')));
-    childInputs.push(enabled); enabled.addEventListener('change', () => { update(); updateSelection(); }); update(); row.append(childLabel, goal, order); assignmentGrid.append(row);
+    const speed = checkbox('Allow lesson speed changes', `lesson-speed-${student.id}`, current?.allowLessonSpeed !== false);
+    speed.classList.add('cloud-subject-child');
+    speed.querySelector('input').setAttribute('aria-label', `Allow lesson speed changes for ${student.name}`);
+    // An unchecked box is absent from FormData. The following fallback is
+    // read only when unchecked, so older forms without this option stay on.
+    const fallback = node('input');
+    fallback.type = 'hidden'; fallback.name = `lesson-speed-${student.id}`; fallback.value = 'off';
+    speed.append(fallback);
+    speedRows.push({ enabled, speed });
+    enabled.addEventListener('change', updateSpeedRows);
+    childInputs.push(enabled); enabled.addEventListener('change', () => { update(); updateSelection(); }); update(); row.append(childLabel, goal, order, speed); assignmentGrid.append(row);
   }
-  updateSelection();
+  updateSelection(); updateSpeedRows();
   if (subject?.assignments?.some(a => a.dailyPlan)) assignmentFields.append(node('p', 'cloud-note', 'This subject has individual Daily plan settings. Change its placement and days in Daily plan.'));
   if (!children.length) assignmentFields.append(node('p', 'cloud-note', 'Add a student before assigning this subject.'));
   if (subject?.portalProvider === 'quizlet') basics.append(node('p', 'cloud-note', 'Choose the children who may use Quizlet. You can use its home page or paste a specific Quizlet set link. Sign in to Quizlet on the child computer if needed; BodeeGuard does not create a Quizlet account or subscription.'));

@@ -1,3 +1,4 @@
+import { hasAbekaLessons } from './cloud-daily-plan-model.js';
 import { profileIcon } from './cloud-student-profile.js?v=20260910-photos1';
 const providers = [
   {value:'',label:'Choose an option'}, {value:'abeka',label:'Abeka Academy'},
@@ -18,6 +19,17 @@ export function setupMainSchool({getSnapshot,editor,field,selectField,node,butto
     name.querySelector('input').placeholder='For example, Math or BJU lessons';
     const website=field('School website','url',linked?.url || defaults[initial] || '',{type:'url',maxLength:2048});
     const select=provider.querySelector('select'); select.required=true;
+    const speed = node('input'), speedRow = node('label','cloud-schedule-toggle');
+    speed.type = 'checkbox';
+    speed.name = 'allowLessonSpeed';
+    speed.checked = linked?.assignments?.find(a => a.studentId === student.id)?.allowLessonSpeed !== false;
+    speedRow.append(speed, node('span', '', 'Allow lesson speed changes'));
+    const speedHelp = node('p','cloud-note','Turn off to hide the speed button and keep Abeka at 1× in the updated Windows app.');
+    const address = website.querySelector('input');
+    function updateSpeed() {
+      speedRow.hidden = speedHelp.hidden = speed.disabled = address.disabled || !hasAbekaLessons({url:address.value});
+    }
+    address.addEventListener('input', updateSpeed);
     function update(reset=false) {
       const value=select.value, online=value && value!=='none';
       website.hidden=!online; website.querySelector('input').disabled=!online; website.querySelector('input').required=!!online;
@@ -26,13 +38,15 @@ export function setupMainSchool({getSnapshot,editor,field,selectField,node,butto
         website.querySelector('input').value=defaults[value] || '';
         name.querySelector('input').value=value==='custom' ? '' : providers.find(p=>p.value===value)?.label || '';
       }
+      updateSpeed();
     }
     select.addEventListener('change',()=>update(true)); update();
-    editor(`${linked?'Edit':'Add'} school website for ${student.name}`,[provider,name,website,
+    editor(`${linked?'Edit':'Add'} school website for ${student.name}`,[provider,name,website,speedRow,speedHelp,
       node('p','cloud-note',linked?'Changes apply only to this child. Their Daily Plan choices are kept.':'This adds a separate school card for this child. New sites are required Mon–Fri; weekends are optional. Change required days or make a site optional in Daily Plan.'),
       node('p','cloud-note','School completion uses supported provider results or your parent review. Adding a website does not automatically verify its lessons.')],
       form=>mutate('setup-school',{studentId:student.id,revision:snapshot.rules.revision,
         operation:form.get('provider')==='none'?'primary':linked?'edit':'add',subjectId:linked?.id,
+        ...(speed.disabled ? {} : {allowLessonSpeed:form.get('allowLessonSpeed')==='on'}),
         provider:form.get('provider'),title:form.get('title'),url:form.get('url')}));
   }
   function remove(student, site) {
@@ -68,6 +82,8 @@ export function setupMainSchool({getSnapshot,editor,field,selectField,node,butto
         const info=node('div','cloud-school-info');
         let host;try{host=new URL(site.url).hostname;}catch{host='School website';}
         info.append(node('strong','',site.title),node('span','cloud-school-host',host));choice.append(symbol,info);
+        if(hasAbekaLessons(site) && site.assignments?.some(a => a.studentId === student.id && a.allowLessonSpeed === false))
+          info.append(node('span','cloud-school-label','Lesson speed locked at 1×'));
         if(site.active===false) info.append(node('span','cloud-school-label','Not allowed · see Daily Plan'));
         const actions=node('div','cloud-school-site-actions');
         for(const [label,icon,callback] of [['Edit','pencil',()=>edit(student,site)],['Remove','minus',()=>remove(student,site)]]) {

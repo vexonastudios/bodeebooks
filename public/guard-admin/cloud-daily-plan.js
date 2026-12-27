@@ -110,7 +110,13 @@ export function setupDailyPlan({ getSnapshot, mutate, navigate, editSubject, cho
     } else familyTitle.replaceChildren(icon('users-round'), document.createTextNode('Family default'));
     window.lucide?.createIcons();
   }
-  function changed(card) { changes.set(card.key, structuredClone(card)); notify('Unsaved changes'); updateControls(); }
+  function changed(card, speedOnly = false) {
+    const draft = structuredClone(card);
+    if (speedOnly && (!changes.has(card.key) || changes.get(card.key).speedOnly)) draft.speedOnly = true;
+    changes.set(card.key, draft);
+    notify('Unsaved changes');
+    updateControls();
+  }
   function openSchoolSetup() {
     if (busy) return;
     if (changes.size) { notify('Save or discard your Daily Plan changes before changing school websites.', true); return; }
@@ -176,6 +182,14 @@ export function setupDailyPlan({ getSnapshot, mutate, navigate, editSubject, cho
     const settings = make('details', 'daily-plan-card-settings'), toggle = make('summary'); toggle.append(icon('sliders-horizontal'), document.createTextNode('Times & options')); settings.append(toggle);
     settings.open = openOptions.has(card.key);
     settings.ontoggle = () => { if (settings.isConnected) { if (settings.open) openOptions.add(card.key); else openOptions.delete(card.key); } };
+    if (loadedChild !== 'family' && typeof card.allowLessonSpeed === 'boolean') {
+      const label = make('label', 'daily-plan-abeka-speed'), speed = make('input');
+      speed.type = 'checkbox';
+      speed.checked = card.allowLessonSpeed;
+      speed.onchange = () => { card.allowLessonSpeed = speed.checked; changed(card, true); };
+      label.append(speed, make('span', '', 'Allow lesson speed changes'));
+      settings.append(label, make('p', 'cloud-note', 'Turn off to hide the speed button and keep Abeka at 1× in the updated Windows app.'));
+    }
     if (card.placement === 'school' && !card.portal && !card.assignedWork) {
       const goal = make('input', 'admin-input'); goal.type = 'number'; goal.min = '1'; goal.max = '480'; goal.value = card.goal; goal.onchange = () => { card.goal = Number(goal.value); changed(card); }; settings.append(field(card.module === 'drivers-education'?'Practice goal (minutes)':'Required minutes', goal));if(card.module==='drivers-education')settings.append(make('p','cloud-note','The practice goal is separate from the maximum daily time. Passing a course day still requires its driving and questions.'));
     }

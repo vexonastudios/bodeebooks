@@ -156,3 +156,8 @@ dialog.daily-plan-course-progress {
 .daily-plan-course-confirmation { background:#211c2f; }
 .daily-plan-course-confirmation p { margin-top:6px; }
 .daily-plan-course-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.daily-plan-card-settings .daily-plan-abeka-speed {
+  display: flex; flex-direction: row; align-items: center; gap: 9px;
+  min-height: 44px; font-size: 14px; cursor: pointer;
+}
+.daily-plan-abeka-speed input { flex: 0 0 19px; width: 19px; height: 19px; accent-color: var(--plan-accent); }
