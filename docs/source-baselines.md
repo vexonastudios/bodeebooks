@@ -12,6 +12,10 @@ Public accounts use the production BodeeGuard Clerk instance and the BodeeBooks 
 
 The production build, 391 tests, six simulated browser scenarios and all 98 Bikes assets passed. A real Google account reached the parent controls from Game Hub, BodeeFit, Math Coach, BodeeGuard, Paintball, Bikes and Tank Battle. The three games returned to their own profile routes. Signing out restored the parent sign-in prompt while the prior player remained available. No child was added and no game time or paid tutoring was used.
 
+## Windows game updates · December 27, 2026 UTC
+
+The [dashboard release](https://github.com/vexonastudios/bodeebooks/commit/76796d73593b0c1005a906ab34483b857fcea80e) added per-computer game progress to Child app updates. Deployment `dpl_26o2HfzoLv7xJ8TwyiATWx6SW1jb` replaced `dpl_Baeqb5rcTQV2H7nqJ3aTZXYp6pNB`. All 378 website tests passed on the deployed source. The Bodee Bikes release check verified the managed launch and 98 assets. The live workspace loader, update panel, push client and report styles matched the source bytes. The workspace required sign-in. The parent download and recovery channel served Family Beta 1.2.381. Stable stayed at 1.2.372.
+
 ## Remote Close · December 27, 2026 UTC
 
 The [dashboard release](https://github.com/vexonastudios/bodeebooks/commit/fe5b524041c94ffd2235758a9b75337078c6ebf6) uses the Tank Battle 1.10.0 site at `d71d565f`. Deployment `dpl_Baeqb5rcTQV2H7nqJ3aTZXYp6pNB` served the new connection refresh, monitoring and workspace scripts. Each matched the reviewed Git source. The dashboard bridge required sign-in. All 384 website tests passed. Layout checks covered 320, 390 and 1200 pixels. The build retained all 98 Bodee Bikes assets.
