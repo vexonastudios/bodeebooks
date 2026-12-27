@@ -1,11 +1,12 @@
 // A managed race is entered only through the parent frame. Keep all credentials in memory.
 import {familySlot} from './garage.js';
+import {profileGarage} from './profile-garage.js';
 export let garageReady=Promise.resolve(null);
 export const managed=typeof window!=='undefined'&&window.parent!==window&&new URLSearchParams(location.search).get('guard')==='1';
 export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url,protocol)=>new WebSocket(url,protocol),frame=window){
   const byId=id=>frame.document.getElementById(id);
   const notify=type=>frame.parent.postMessage({type},'*');
-  let ws,pass,seat=null,stopped=false,leaving=false,tries=0,request=0,reconnect,last=0;
+  let ws,pass,profile,seat=null,stopped=false,leaving=false,tries=0,request=0,reconnect,last=0;
   let entering='',failed='',invitation='';
   const pending=new Map();
   const send=data=>{if(!stopped&&ws?.readyState===1)ws.send(JSON.stringify(data));};
@@ -18,7 +19,7 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
     if(stopped)return;
     stopped=true;clearTimeout(reconnect);clearInterval(ping);
     frame.removeEventListener('message',receive);ws?.close();reset();rejectPending();
-    pass=null;
+    profile?.pause();pass=null;
   }
   function end(){
     if(stopped||leaving)return;
@@ -72,7 +73,17 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
         invite.textContent='✓ Invited · waiting for family';invite.disabled=true;
       }else if(m.type==='joined'){
         const {family,player}=JSON.parse(atob(pass.split('.')[0].replaceAll('-','+').replaceAll('_','/')));
-        garageReady=familySlot(family,player);
+        const current=ws;
+        garageReady=familySlot(family,player).then(slot=>{
+          if(stopped||ws!==current||current.readyState!==1)return null;
+          if(profile)profile.resume(m.garage);
+          else profile=profileGarage(slot,m.garage,command,(text,refreshed)=>{
+            const note=byId('profileSync');
+            if(note){note.hidden=false;note.textContent=text}
+            if(profile&&refreshed)frame.dispatchEvent(new Event('bikes-profile-refresh'));
+          });
+          return profile;
+        });
         entering='';tries=0;seat=m.ticket;joined(seat);status('connected','');
       }else if(m.type==='state'){
         state(m.state);
@@ -83,11 +94,12 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
         invitation='';
       }else if(m.type==='ok'||m.type==='error'){
         const entry=pending.get(m.id);
-        if(entry){pending.delete(m.id);if(m.type==='ok')entry.resolve();else entry.reject(Error(m.message));}
+        if(entry){pending.delete(m.id);if(m.type==='ok')entry.resolve(m.garage);else entry.reject(Error(m.message));}
         else if(m.type==='error'&&entering){failed=entering;entering='';error(m.message);}
       }
     };
     ws.onclose=e=>{
+      profile?.pause();
       rejectPending();
       if(stopped||leaving)return;
       if(e.code===4001||tries>=7)return end();
@@ -108,7 +120,7 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
     return new Promise((resolve,reject)=>{
       const id=++request;
       const timeout=setTimeout(()=>{if(pending.delete(id))reject(Error('Race did not respond. Try again.'));},4500);
-      pending.set(id,{resolve:()=>{clearTimeout(timeout);resolve();},reject:err=>{clearTimeout(timeout);reject(err);}});
+      pending.set(id,{resolve:value=>{clearTimeout(timeout);resolve(value);},reject:err=>{clearTimeout(timeout);reject(err);}});
       send({...data,type:'command',id,action});
     });
   }
@@ -122,6 +134,7 @@ export function guardNet(endpoint,{joined,state,status,reset},socketFactory=(url
   async function leave(){
     if(stopped||leaving)return;
     leaving=true;
+    if(profile)await Promise.race([profile.drain(),new Promise(done=>setTimeout(done,650))]);
     // A seat request may be in flight when the parent closes the dialog.
     // WebSocket ordering puts leave immediately after that request.
     if(seat||entering)try{await command('leave');}catch{}
