@@ -2,6 +2,7 @@
   "git": {
     "deploymentEnabled": {
       "main": false,
+      "codex/family-web-release-20261227": false,
       "codex/release-310": false,
       "codex/bikes-auto-entry": false,
       "codex/drivers-ed-restart": false,

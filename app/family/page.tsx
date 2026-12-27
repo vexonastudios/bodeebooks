@@ -8,8 +8,8 @@ export const metadata = {
   referrer: "same-origin" as const,
 };
 
-export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ from?: string; switch?: string; tutor?: string }> }) {
+export default async function FamilyPage({ searchParams }: { searchParams: Promise<{ from?: string; switch?: string; tutor?: string; practice?: string }> }) {
   if (process.env.BODEE_FAMILY_ACCOUNTS_ENABLED !== "true") notFound();
   const params = await searchParams;
-  return <FamilyAccount fit={params.from === "fit"} changePlayer={params.switch === "1"} tutor={params.tutor === "1"} />;
+  return <FamilyAccount math={params.from === "math"} practice={params.practice === "1"} fit={params.from === "fit"} changePlayer={params.switch === "1"} tutor={params.tutor === "1"} />;
 }
