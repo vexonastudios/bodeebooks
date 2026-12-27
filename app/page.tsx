@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Gamepad2, Activity, ShieldCheck, UsersRound } from "lucide-react";
 import SeriesShelf from "@/components/SeriesShelf";
+import FamilyWelcome from "./FamilyWelcome";
 import { newestBooks } from "@/data/newest-books";
 import styles from "./page.module.css";
 
@@ -92,6 +93,7 @@ export default function HomePage() {
       </section>
 
       {process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true" && <div className="container">
+        <FamilyWelcome>
         <section className={styles.familyCallout} aria-labelledby="free-family-title">
           <div className={styles.familyIcon}><UsersRound aria-hidden size={32} /></div>
           <div><h2 id="free-family-title">One free account for your family</h2>
@@ -102,6 +104,7 @@ export default function HomePage() {
             <span>No card needed · <a href="/family/?from=books">Sign in</a></span>
           </div>
         </section>
+        </FamilyWelcome>
       </div>}
 
       <div id="audiobooks" className={`container ${styles.latest}`}>

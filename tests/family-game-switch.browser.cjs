@@ -67,10 +67,10 @@ async function bundle() {
 }
 
 const fixture = bundle();
-for (const engine of [chromium,webkit]) {
+for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,webkit]) {
   test(engine.name() + ' sets a PIN, signs out, and checks the parent before showing siblings', async t => {
     const {js,html} = await fixture;
-    const browser = await engine.launch();
+    const browser = await engine.launch(process.env.FAMILY_CHROME === '1' ? {channel:'chrome'} : {});
     t.after(() => browser.close());
     const context = await browser.newContext({ viewport: { width: 320, height: 700 } });
     const page = await context.newPage();
@@ -172,7 +172,7 @@ for (const engine of [chromium,webkit]) {
 
   test(engine.name() + ' keeps game conflicts separate from parent-only player changes', async t => {
     const {js,html} = await fixture;
-    const browser = await engine.launch();
+    const browser = await engine.launch(process.env.FAMILY_CHROME === '1' ? {channel:'chrome'} : {});
     t.after(() => browser.close());
     for (const game of ['family-paintball','tank-battle','family-bikes']) {
       const page = await browser.newPage({viewport:{width:360,height:760}});
