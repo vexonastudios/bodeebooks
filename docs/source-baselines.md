@@ -1,8 +1,29 @@
-# Website source baselines — October 28, 2026
+# Website release history
+
+## Family activity selection · December 27, 2026 UTC
+
+The [website and parent dashboard](https://github.com/vexonastudios/bodeebooks/commit/ed4b3fb2a87adf279e76069bd0777d69d6e78635) shipped from `codex/family-web-release-20261227`.
+Production deployment `dpl_6SQmRgDf1146eFYCam4ACH3cXD2J` replaced
+`dpl_GcB6FHF8QiqF16bLaDjvwsH5nBQ3` (01ff776). For a rollback covering both
+changes, the preceding Google sign-in release is recorded below.
+The 1,207-file Git archive had SHA-256
+`0ae2c35fee13aa2b3ea9291ed70875c2b8a43fb1f616afc5eea435b00bc7c327`.
+
+The [family account](https://www.bodeebooks.com/family/?from=books)
+opens from the header. Parents can select an activity before signing out.
+A game link selects that game by default. Keep family and game profiles on
+`www.bodeebooks.com` so the browser sends its player cookie to the family API.
+The `BODEE_FAMILY_ACCOUNTS_ENABLED` flag must be enabled at build time and runtime.
+
+The production build, 392 website tests and the 98-asset Bikes check passed.
+Six Chromium and WebKit scenarios used simulated sign-in. Live checks covered
+the homepage, each return destination, redirects from Guard, signed-out API
+restrictions, the standalone Guard page and the dashboard release ID.
+The Windows 1.2.381 recovery manifest matched the prior hash.
 
 ## Shared family accounts and Google sign-in · December 27, 2026 UTC
 
-The website and parent dashboard use [ef017e6](https://github.com/vexonastudios/bodeebooks/commit/ef017e6b31318373fb249a3f9e45f8fd4b6f7ac1) on `codex/family-web-release-20261227`. Deployment `dpl_HRXvWUkbV2PjvjLopPVEoj5YG26k` replaced `dpl_GLmwKFo8y49qBjDQkAC13eNfG2LE` (30a8ba6). The release incorporates 76796d7, the 1.2.381 game update dashboard. Check the live release before deploying again. The website and Guard both reported the same deployment. The recovery manifest SHA-256 stayed `7737c827df573c25158fbe0075d88356901786b3b7b666d4bac20c7905acad7f`.
+The initial Google sign-in deployment used [ef017e6](https://github.com/vexonastudios/bodeebooks/commit/ef017e6b31318373fb249a3f9e45f8fd4b6f7ac1) on `codex/family-web-release-20261227`. Deployment `dpl_HRXvWUkbV2PjvjLopPVEoj5YG26k` replaced `dpl_GLmwKFo8y49qBjDQkAC13eNfG2LE` (30a8ba6). The release incorporates 76796d7, the 1.2.381 game update dashboard. Check the live release before deploying again. The website and Guard both reported the same deployment. The recovery manifest SHA-256 stayed `7737c827df573c25158fbe0075d88356901786b3b7b666d4bac20c7905acad7f`.
 
 Public accounts use the production BodeeGuard Clerk instance and the BodeeBooks Google web client. Its redirect URI is `https://clerk.bodeebooks.com/v1/oauth_callback`. Keep account selection enabled for shared devices. The [privacy policy](https://www.bodeebooks.com/privacy/) is linked on the homepage and sign-in surfaces. Google shows the domain while custom branding remains unverified.
 
