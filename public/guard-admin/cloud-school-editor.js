@@ -145,7 +145,11 @@ export function editCloudSubject({ snapshot, editor, field, selectField, node, b
   function updateSpeedRows() {
     const visible = hasAbekaLessons({ kind: kindField.querySelector('select').value, url: website.querySelector('input').value });
     speedHelp.hidden = !visible;
-    for (const { enabled, speed } of speedRows) speed.hidden = !visible || !enabled.checked;
+    for (const { row, enabled, speed } of speedRows) {
+      // Unrelated or unassigned children must not submit extra form fields.
+      if (!visible || !enabled.checked) speed.remove();
+      else if (speed.parentNode !== row) row.append(speed);
+    }
   }
   website.querySelector('input').addEventListener('input', updateSpeedRows);
   kindField.querySelector('select').addEventListener('change', updateSpeedRows);
@@ -171,9 +175,9 @@ export function editCloudSubject({ snapshot, editor, field, selectField, node, b
     const fallback = node('input');
     fallback.type = 'hidden'; fallback.name = `lesson-speed-${student.id}`; fallback.value = 'off';
     speed.append(fallback);
-    speedRows.push({ enabled, speed });
+    speedRows.push({ row, enabled, speed });
     enabled.addEventListener('change', updateSpeedRows);
-    childInputs.push(enabled); enabled.addEventListener('change', () => { update(); updateSelection(); }); update(); row.append(childLabel, goal, order, speed); assignmentGrid.append(row);
+    childInputs.push(enabled); enabled.addEventListener('change', () => { update(); updateSelection(); }); update(); row.append(childLabel, goal, order); assignmentGrid.append(row);
   }
   updateSelection(); updateSpeedRows();
   if (subject?.assignments?.some(a => a.dailyPlan)) assignmentFields.append(node('p', 'cloud-note', 'This subject has individual Daily plan settings. Change its placement and days in Daily plan.'));
