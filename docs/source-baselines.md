@@ -6,7 +6,13 @@ before promotion. A Git push to main does not publish a new site.
 
 ## Family setup and shared statistics · December 27, 2026 UTC
 
-[Production source](https://github.com/vexonastudios/bodeebooks/commit/c206e8f13d2786f592c0bd16853633a8764ee5d7)
+[The private archive release](https://github.com/vexonastudios/bodeebooks/commit/c3b0b3c484990194ea06593fe441f5ad7da78dcd)
+is tagged `family-stats-archive-20261227`, deployment `dpl_97HoouN2THj9RxSitvm7jYG61FpS`.
+The archive and feedback readers use the verified private copies. Development
+commit `72f87ae` carries the same changes on top of the Game Room and Messages
+work at `14f5f82`. See the [migration notes](site-statistics.md) before rollback.
+
+[The preceding sign-in release](https://github.com/vexonastudios/bodeebooks/commit/c206e8f13d2786f592c0bd16853633a8764ee5d7)
 is tagged `family-stats-ui-20261227`, deployment `dpl_2K1r3wgGwTy4DwyKJvxBiz9B3G3L`.
 The initial statistics release was `d3f2b39`, deployment
 `dpl_CMCLxdCjxLBbCT95qjixeVJ72hV7`, based on `674d234a`. Both releases preserve
