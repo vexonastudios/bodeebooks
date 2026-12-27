@@ -284,6 +284,7 @@ test('bookstore analytics are never mounted on parent sign-in or Family Games pr
       ['www.bodeebooks.com', '/guard/sign-in/', false], ['www.bodeebooks.com', '/guard/account/', false],
       ['www.bodeebooks.com', '/play/family-paintball/', false], ['www.bodeebooks.com', '/play/tank-battle/', false],
       ['www.bodeebooks.com', '/play/family-bikes/', false],
+      ['www.bodeebooks.com', '/family/', false],
       ['www.bodeebooks.com', '/listen/book/', true], ['bodeebooks.com', '/', true],
     ]) {
       globalThis.window = { location: { hostname } };

@@ -23,6 +23,7 @@ const cookieHeader = "__Host-bodee-game-profile=" + credential;
 
 test("browser profile route exposes only scoped game passes and only to the intended origins", async (t) => {
   for (const [key, value] of Object.entries({
+    BODEE_FAMILY_ACCOUNTS_ENABLED: "false",
     BODEE_GAMES_CHILD_PROFILES_ENABLED: "true", BODEE_GAMES_TIMED_LAN_ENABLED: "true", BODEEGUARD_COMMERCIAL_API_URL: "https://test.invalid/api",
     PAINTBALL_PREVIEW_INVITES: "one-fixture-parent", PAINTBALL_LAUNCH_KEY: PAINT_KEY, TANK_BATTLE_LAUNCH_KEY: TANK_KEY,
     TANK_BATTLE_GAME_ORIGIN: play, PAINTBALL_GAME_ORIGIN: play,
@@ -32,15 +33,18 @@ test("browser profile route exposes only scoped game passes and only to the inte
     t.after(() => { if (old === undefined) delete process.env[key]; else process.env[key] = old; });
   }
   const parentCalls = [], childCalls = [];
-  let invited = false, parentSignedIn = true;
+  let billingUrl = "https://checkout.stripe.com/fixture";
+  let invited = false, parentSignedIn = true, verified = false;
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
-    if (name === "@clerk/nextjs/server") return { currentUser: async () => parentSignedIn ? { id: "test-parent" } : null };
+    if (name === "@clerk/nextjs/server") return { currentUser: async () => parentSignedIn ?
+      { id: "test-parent", primaryEmailAddress: { verification: { status: verified ? "verified" : "unverified" } } } : null };
     if (name === "@/app/guard/dashboard/cloud-api") return {
       CloudApiError,
       cloudApi: async (path, request) => {
         parentCalls.push([path, JSON.parse(request.body)]);
+        if (path.endsWith("tutor-plan")) return { url:billingUrl };
         return path.endsWith("pair") ? { credential, expiresIn: 604800 } : { profiles: [{ id, name: "Test Child" }] };
       },
     };
@@ -67,12 +71,13 @@ test("browser profile route exposes only scoped game passes and only to the inte
     assert.equal(request.redirect, "error");
     const body = JSON.parse(request.body);
     childCalls.push(body);
+    if (body.action === "tutor-launch") return Response.json({ ticket:"fixture-ticket", credential });
     if (body.action === "switch-unlock") {
       if (body.value === "9999") return Response.json({ error: "Sign in as a parent." }, { status: 429 });
       return Response.json({ token: "a".repeat(64), profiles: [{ id, name: "Sam", usage: 200 }], credential });
     }
     if (body.action === "switch-player") return Response.json({ credential: "rotated", expiresIn: 321 });
-    return Response.json(body.action === "status" ? { profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
+    return Response.json(body.action === "status" ? { playerKey: "a".repeat(32), switching: { pin: true }, profile: { name: "Test Child", allowed: true, remainingSeconds: 59 } } :
       body.action === "lan-prepare" ? { invitation: id + "." + "b".repeat(64) } :
       body.action === "finish" ? { finished: true } : { id, availableSeconds: 59, remainingSeconds: 45 });
   });
@@ -165,4 +170,51 @@ test("browser profile route exposes only scoped game passes and only to the inte
   }
   process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED = "false";
   assert.equal((await post({ action: "status" }, site, true)).status, 404);
+  const hub = "https://games.bodeebooks.com", fit = "https://fit.bodeebooks.com";
+  assert.equal((await options(hub)).status, 403);
+  process.env.BODEE_FAMILY_ACCOUNTS_ENABLED = "true";
+  invited = false;
+  const create = { action:"family", operation:"add", name:"Alex", dailyMinutes:30, householdId:"wrong", subscription:"paid" };
+  parentSignedIn = false;
+  assert.equal((await post(create)).status, 401);
+  assert.equal((await post({action:"tutor-plan",operation:"checkout"})).status,401);
+  assert.equal((await post({action:"forget"},site,true)).status, 401);
+  parentSignedIn = true;
+  assert.equal((await post(create)).status, 403);
+  verified = true;
+  assert.equal((await post(create)).status, 200);
+  assert.deepEqual(parentCalls.at(-1), ["/games/family-account", {operation:"add", name:"Alex", dailyMinutes:30}]);
+  const checkout = {action:"tutor-plan",operation:"checkout",price:"fake",returnUrl:"https://bad.invalid"};
+  assert.deepEqual(await (await post(checkout)).json(),{url:billingUrl});
+  assert.deepEqual(parentCalls.at(-1),["/games/tutor-plan",{operation:"checkout"}]);
+  billingUrl = "https://checkout.stripe.com.example.org";
+  assert.equal((await post(checkout)).status,503);
+  assert.equal((await post({action:"tutor-launch"})).status,401);
+  assert.deepEqual(await (await post({action:"tutor-launch",studentId:"other"},site,true)).json(),{ticket:"fixture-ticket"});
+  assert.deepEqual(childCalls.at(-1),{action:"tutor-launch"});
+  assert.equal((await post({action:"pair", studentId:id})).status, 200);
+  assert.equal((await options(hub+".example.org")).status, 403);
+  for (const origin of [hub,fit]) {
+    assert.equal((await options(origin)).headers.get("access-control-allow-origin"), origin);
+    for (const action of ["family","profiles","pair","forget","switch-unlock","switch-player","status","bikes-start","tutor-plan","tutor-launch"]) {
+      assert.equal((await post({action},origin,true)).status, 403);
+    }
+    assert.deepEqual(await (await post({action:"player"},origin)).json(), {player:null});
+    const res = await post({action:"player"},origin,true);
+    assert.equal(res.headers.get("access-control-allow-credentials"), "true");
+    assert.deepEqual(await res.json(), { player:{key:"a".repeat(32), name:"Test Child",
+      ...(origin === fit ? {} : { allowed:true,remainingSeconds:59 })} });
+  }
+  for (const action of ["start","renew","finish"]) {
+    const data = {action,id,gameKey:"bodee-bikes",studentId:"wrong",playerKey:"a".repeat(32)};
+    assert.equal((await post(data,fit,true)).status,403);
+    assert.equal((await post(data,hub,true)).status,200);
+    assert.equal(childCalls.at(-1).gameKey,"game-hub");
+    assert.equal(childCalls.at(-1).studentId,undefined);
+    if (action === "start") {
+      assert.notEqual(childCalls.at(-1).id,id);
+      assert.equal(childCalls.at(-1).playerKey,data.playerKey);
+      assert.equal((await post({action},hub,true)).status,400);
+    }
+  }
 });

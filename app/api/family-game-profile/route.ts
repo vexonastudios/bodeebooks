@@ -7,6 +7,10 @@ import { invitedParent, paintballPass } from "@/shared/paintball-access";
 import { lobbyURL, type HomeGame } from "@/shared/home-lan";
 
 const PLAY = "https://play.bodeebooks.com";
+const HUB = "https://games.bodeebooks.com";
+const FIT = "https://fit.bodeebooks.com";
+const familyEnabled = () => process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true";
+const companion = (origin: string | null) => familyEnabled() && (origin === HUB || origin === FIT);
 const COOKIE = "__Host-bodee-game-profile";
 const GAMES = {
   "family-paintball": { ledger: "family-paintball-showdown", secret: "PAINTBALL_LAUNCH_KEY", origin: "PAINTBALL_GAME_ORIGIN" },
@@ -16,12 +20,12 @@ type Grant = { id: string; availableSeconds: number; remainingSeconds: number };
 type Pairing = { credential: string; expiresIn: number };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const cookie = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
-const isEnabled = () => process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true";
+const isEnabled = () => familyEnabled() || process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true";
 const headers = (origin: string | null) => ({
   "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
   "Vary": "Origin",
-  ...(origin === PLAY ? { "Access-Control-Allow-Origin": PLAY, "Access-Control-Allow-Credentials": "true" } : {}),
+  ...(origin && (origin === PLAY || companion(origin)) ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true" } : {}),
 });
 
 async function parent() {
@@ -29,6 +33,11 @@ async function parent() {
   const key = process.env.PAINTBALL_LAUNCH_KEY;
   const invites = process.env.PAINTBALL_PREVIEW_INVITES;
   if (!user) throw new CloudApiError("Ask a parent to sign in first.", 401);
+  if (familyEnabled()) {
+    if (user.primaryEmailAddress?.verification?.status !== "verified")
+      throw new CloudApiError("Verify your parent email address before continuing.", 403);
+    return;
+  }
   if (!key || !invites || !invitedParent(user, invites, key, process.env))
     throw new CloudApiError("This parent is not on the private preview guest list.", 403);
 }
@@ -50,16 +59,17 @@ async function child<T>(credential: string | undefined, body: object): Promise<T
 }
 
 export async function OPTIONS(request: NextRequest) {
-  if (!isEnabled() || request.headers.get("origin") !== PLAY ||
+  const origin = request.headers.get("origin");
+  if (!isEnabled() || (origin !== PLAY && !companion(origin)) ||
       request.headers.get("access-control-request-method") !== "POST") return new Response(null, { status: 403 });
-  return new Response(null, { status: 204, headers: { ...headers(PLAY), "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type" } });
+  return new Response(null, { status: 204, headers: { ...headers(origin), "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type" } });
 }
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
   const send = (data: object, status = 200) => NextResponse.json(data, { status, headers: headers(origin) });
   if (!isEnabled()) return send({ error: "Family profiles are not enabled." }, 404);
-  if (![BOOKS_ORIGIN, PLAY].includes(origin ?? "") || !request.headers.get("content-type")?.startsWith("application/json"))
+  if ((![BOOKS_ORIGIN, PLAY].includes(origin ?? "") && !companion(origin)) || request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
     return send({ error: "Open Family Games to continue." }, 403);
   let action: string | undefined;
   try {
@@ -67,11 +77,58 @@ export async function POST(request: NextRequest) {
     if (raw.length > 1024) return send({ error: "Invalid request." }, 400);
     const input = JSON.parse(raw);
     action = input?.action;
+    const paired = request.cookies.get(COOKIE)?.value;
+    // Companion sites get one nickname and an opaque local-save namespace.
+    // They never dispatch a parent request, list siblings or receive a pairing.
+    if (companion(origin)) {
+      if (action === "player") {
+        if (!paired) return send({ player: null });
+        const { profile, playerKey } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number }; playerKey: string }>(paired, { action: "status" });
+        if (!/^[a-f0-9]{32}$/.test(playerKey)) throw new Error();
+        return send({ player: { key: playerKey, name: profile.name, ...(origin === HUB ?
+          { remainingSeconds: profile.remainingSeconds, allowed: profile.allowed } : {}) } });
+      }
+      if (origin !== HUB || !action || !["start", "renew", "finish"].includes(action))
+        return send({ error: "Open the family account to continue." }, 403);
+      if (action !== "start" && (typeof input.id !== "string" || !uuid.test(input.id)))
+        return send({ error: "Invalid game session." }, 400);
+      if (action === "start" && (typeof input.playerKey !== "string" || !/^[a-f0-9]{32}$/.test(input.playerKey)))
+        return send({ error: "Reopen the game for this player." }, 400);
+      const grant = await child<Grant>(paired, { action, gameKey: "game-hub",
+        ...(action === "start" ? { id: randomUUID(), playerKey: input.playerKey } : { id: input.id }) });
+      return send(action === "finish" ? { finished: true } : { id: grant.id, remainingSeconds: grant.remainingSeconds, availableSeconds: grant.availableSeconds });
+    }
+    if (origin === BOOKS_ORIGIN && action === "family" && familyEnabled()) {
+      await parent();
+      const { operation, studentId, revision, name, dailyMinutes, timeZone } = input;
+      return send(await cloudApi<object>("/games/family-account", {
+        method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone }),
+      }));
+    }
+    if (origin === BOOKS_ORIGIN && familyEnabled() && action === "tutor-plan") {
+      await parent();
+      if (!["read", "checkout", "manage"].includes(input.operation))
+        return send({ error: "Choose a plan option." }, 400);
+      const result = await cloudApi<{ url?: string }>("/games/tutor-plan", {
+        method: "POST", body: JSON.stringify({ operation: input.operation }),
+      });
+      if (input.operation !== "read") {
+        const url = new URL(result.url ?? "");
+        const host = input.operation === "checkout" ? "https://checkout.stripe.com" : "https://billing.stripe.com";
+        if (url.origin !== host || url.username || url.password) throw new Error();
+        return send({ url: url.href });
+      }
+      return send(result);
+    }
+    if (origin === BOOKS_ORIGIN && familyEnabled() && action === "tutor-launch") {
+      const { ticket } = await child<{ ticket: string }>(paired, { action });
+      if (!ticket) throw new Error();
+      return send({ ticket });
+    }
     if (!action || !["status", "profiles", "pair", "switch-unlock", "switch-player", "forget", "start", "renew", "finish", "lan-find", "lan-prepare", "bikes-start", "bikes-renew", "bikes-finish"].includes(action))
       return send({ error: "Choose a supported action." }, 400);
     if ((origin === PLAY) !== (action === "renew" || action === "finish"))
       return send({ error: "Open Family Games to continue." }, 403);
-    const paired = request.cookies.get(COOKIE)?.value;
     if (action.startsWith("bikes-")) {
       if (typeof input.id !== "string" || !uuid.test(input.id)) return send({ error: "Invalid race session." }, 400);
       return send(await child<object>(paired, { action: action.slice(6), id: input.id, gameKey: "bodee-bikes" }));
@@ -109,6 +166,7 @@ export async function POST(request: NextRequest) {
     if (action === "status" && !paired) return send({ profile: null });
     if (action === "status") return send(await child<object>(paired, { action }));
     if (action === "forget") {
+      if (familyEnabled()) await parent();
       if (paired) try { await child(paired, { action }); } catch (error) {
         if (!(error instanceof CloudApiError) || error.status !== 401) throw error;
       }

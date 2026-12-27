@@ -1,0 +1,150 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Offline multi-site fixture. */
+// Point BODEE_HUB_SOURCE and BODEE_FIT_SOURCE at the two static checkouts.
+// No external network, real parent credentials or live billing.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium, webkit } = require(process.env.PLAYWRIGHT_CORE_PATH || 'playwright-core');
+const esbuild = require(process.env.ESBUILD_PATH || 'esbuild');
+const hub = 'https://games.bodeebooks.com';
+const fit = 'https://fit.bodeebooks.com';
+const books = 'https://www.bodeebooks.com';
+const sources = new Map([[hub, process.env.BODEE_HUB_SOURCE], [fit, process.env.BODEE_FIT_SOURCE]]);
+
+async function bundle() {
+  const { outputFiles } = await esbuild.build({
+    write:false, bundle:true, outdir:'out', jsx:'automatic', minify:true,
+    define:{'process.env.NODE_ENV':'"production"'},
+    stdin:{ resolveDir:process.cwd(),loader:'tsx',contents:`
+      import {createRoot} from "react-dom/client";
+      import FamilyAccount from "./app/family/FamilyAccount";
+      const q = new URLSearchParams(location.search);
+      createRoot(document.getElementById("app")).render(
+        <FamilyAccount fit={q.get('from')==='fit'} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />
+      );
+    ` },
+    plugins:[{name:'fixture',setup(build) {
+      build.onResolve({filter:/^@clerk\/nextjs$/},()=>({path:'auth',namespace:'mock'}));
+      build.onLoad({filter:/.*/,namespace:'mock'},()=>({loader:'tsx',resolveDir:process.cwd(),contents:`
+        export const useAuth = () => ({isLoaded:true,isSignedIn:sessionStorage.parent==='yes',sessionId:'fixture'});
+        export const useClerk = () => ({signOut:async done => {delete sessionStorage.parent; done();}});
+        export const SignIn = ({withSignUp,forceRedirectUrl}) => withSignUp &&
+          <button onClick={()=>{sessionStorage.parent='yes';location.replace(forceRedirectUrl);}}>Fixture Google</button>;
+      `}));
+    }}],
+  });
+  const css = fs.readFileSync('app/globals.css','utf8') + outputFiles.find(f=>f.path.endsWith('.css')).text;
+  return {js:outputFiles.find(f=>f.path.endsWith('.js')).text, html:'<!doctype html><meta name="referrer" content="same-origin"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    css + '</style><main id="app"></main><script src="/fixture.js"></script>'};
+}
+const fixture = bundle();
+for (const engine of [chromium, webkit]) {
+  test(engine.name() + ' parent setup, timed play and switching BodeeFit siblings', async t => {
+    for (const dir of sources.values()) assert.ok(dir && fs.existsSync(path.join(dir,'index.html')), 'Provide the two static source paths');
+    const {js,html} = await fixture;
+    const browser = await engine.launch();
+    t.after(()=>browser.close());
+    const context = await browser.newContext({serviceWorkers:'block',viewport:{width:320,height:740}});
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    const profiles = [], calls = [], errors = [];
+    const switching = {canSetPin:true,pin:false};
+    let player = null;
+    const pick = child => { player = {name:child.name,key:child.id.repeat(32),remainingSeconds:300,allowed:true}; };
+    page.on('pageerror', error=>errors.push(error.message));
+    await context.route('**/*', async route=>{
+      const request = route.request();
+      const {origin,pathname} = new URL(request.url());
+      if (origin === books && pathname === '/family/') return route.fulfill({contentType:'text/html', body:html});
+      if (origin === books && pathname === '/fixture.js') return route.fulfill({contentType:'application/javascript',body:js});
+      if (origin === 'https://math.bodeebooks.com' && pathname === '/bodeeguard/launch') {
+        if (request.method()==='POST' && request.postData()==='ticket=one-time')
+          return route.fulfill({contentType:'text/html',body:'<p>Math Tutor opened</p>'});
+      }
+      if (origin === books && pathname === '/api/family-game-profile/') {
+        const caller = request.headers().origin;
+        if (![books,hub,fit].includes(caller)) return route.abort();
+        const headers = {'access-control-allow-origin':caller,'access-control-allow-credentials':'true',
+          'access-control-allow-methods':'POST','access-control-allow-headers':'content-type'};
+        if (request.method()==='OPTIONS') return route.fulfill({status:204,headers});
+        const body = request.postDataJSON();
+        calls.push({caller,...body});
+        const send = json=>route.fulfill({headers,json});
+        if (body.action==='player') return send({player});
+        if (body.action==='tutor-plan') return send(player ? {manage:true,active:true} : {cents:1234,questions:100});
+        if (body.action==='tutor-launch') return send({ticket:'one-time'});
+        if (body.action==='start') return send({id:'fixture-receipt',remainingSeconds:45});
+        if (body.action==='finish') return send({finished:true});
+        if (body.action==='family') {
+          if (body.operation==='add') profiles.push({id:profiles.length?'b':'a',name:body.name,dailyMinutes:body.dailyMinutes,usedSeconds:0,revision:1});
+          if (body.operation==='minutes') profiles.find(c=>c.id===body.studentId).dailyMinutes=body.dailyMinutes;
+          return send({profiles,timeZone:'America/Chicago',switching});
+        }
+        if (body.action==='pair' || body.action==='switch-player') {
+          if (body.pin==='0123') switching.pin = true;
+          pick(profiles.find(c=>c.id===body.studentId));
+          return send({});
+        }
+        if (body.action==='status') return send({profile:player,switching});
+        if (body.action==='switch-unlock' && body.value==='0123') return send({token:'temporary',profiles:[profiles[1]]});
+      }
+      if (sources.has(origin)) {
+        const file = pathname==='/' ? '/index.html' : pathname;
+        if (/^\/[\w/-]+\.(?:html|js|css|mjs)$/.test(file)) {
+          const local = path.join(sources.get(origin),file);
+          if (fs.existsSync(local)) return route.fulfill({path:local});
+        }
+      }
+      return route.abort();
+    });
+    const click = name => page.getByRole('button',{name,exact:true}).click();
+    const add = async name => {
+      await page.locator('input[name=name]').fill(name);
+      await click('Add child');
+      await page.getByText('Choose '+name,{exact:true}).waitFor();
+    };
+    await page.goto(hub+'/');
+    await page.locator('#familyLink').click();
+    await click('Fixture Google');
+    await page.getByText('Subscribe for $12.34/month').waitFor();
+    await add('Alex');
+    await click('Edit limit');
+    await page.locator('input[name=minutes]').fill('5');
+    await click('Save limit');
+    await page.getByText(/5 min daily/).waitFor();
+    await click('+ Add a child');
+    await add('Sam');
+    await click('Choose Alex');
+    await page.locator('select').selectOption('set');
+    await page.locator('[name=pin]').fill('0123');
+    await page.locator('[name=repeat]').fill('0123');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    await click('Sign out and open Game Hub');
+    await page.getByText('Alex · 5 min left today').waitFor();
+    assert.equal(await page.locator('#card-bodee-bikes .paintball-play').getAttribute('href'),books+'/play/family-bikes/');
+    assert.equal(calls.some(c=>c.action==='start'),false);
+    await page.goto(hub+'/connect4.html');
+    await page.waitForFunction(()=>!document.documentElement.inert && window.BodeeFamily?.profile?.name==='Alex');
+    assert.equal(calls.find(c=>c.action==='start').playerKey,'a'.repeat(32));
+    assert.equal(await page.evaluate(()=>window.ProfileManager.getKey('score')),'bbg_family_'+'a'.repeat(32)+'_score');
+    await page.goto(fit+'/');
+    await page.getByText('PE for Alex').waitFor({state:'attached'});
+    await page.locator('#family-switch').click();
+    assert.equal(await page.getByText('Play as Sam').count(),0);
+    await page.locator('#switch-secret').fill('0123');
+    await click('Choose player');
+    await click('Play as Sam');
+    await page.getByText('PE for Sam').waitFor({state:'attached'});
+    assert.ok(calls.filter(c=>c.caller===fit).every(c=>c.action==='player'));
+    assert.equal(calls.filter(c=>c.action==='start').length,1);
+    await page.locator('#family-account').click();
+    await click('Fixture Google');
+    await click('Choose Sam');
+    await click('Sign out and open Math Tutor');
+    await click('Open Math Tutor');
+    await page.getByText('Math Tutor opened').waitFor();
+    assert.equal(calls.filter(c=>c.action==='tutor-plan' && c.operation!=='read').length,0);
+    assert.deepEqual(errors,[]);
+  });
+}

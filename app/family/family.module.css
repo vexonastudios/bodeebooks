@@ -1,0 +1,50 @@
+.shell { max-width: 1110px; margin: auto; padding: 32px 24px 72px; color: #173d32; }
+.shell a, .link { color: #216747; text-decoration: underline; text-underline-offset: 3px; font-weight: 650; }
+.shell a.back { font-size: .9rem; text-decoration: none; }
+.layout { display: grid; grid-template-columns: 1fr minmax(370px, 480px); gap: clamp(36px, 7vw, 112px); align-items: start; margin-top: 36px; }
+.layout > * { min-width: 0; }
+.intro { margin-top: 26px; }
+.eyebrow { display: flex; align-items: center; gap: 10px; font-size: .8rem; font-weight: 750; text-transform: uppercase; letter-spacing: .09em; color: #257452; }
+.shell h1, .shell h2, .shell h3 { line-height: 1.13; color: inherit; margin: 0; overflow-wrap: anywhere; }
+.shell h1 { font-size: clamp(2.4rem, 4.7vw, 4rem); letter-spacing: -.04em; margin: 20px 0; }
+.shell h2 { font-size: 1.65rem; }
+.shell h3 { font-size: 1.23rem; }
+.intro p, .panel > p, .plans p, .child p, .panel small, .panel details { color: #465d53; line-height: 1.55; margin: 9px 0 16px; }
+.intro > p { font-size: 1.12rem; margin-bottom: 32px; }
+.feature { display: flex; gap: 16px; margin-top: 20px; }
+.feature > svg, .products svg:first-child { color: #246b4a; background: #e1f1e8; border-radius: 14px; padding: 10px; width: 46px; height: 46px; flex-shrink: 0; }
+.feature p { margin: 3px 0 0; }
+.panel, .products article { padding: clamp(18px, 3vw, 32px); background: white; border-radius: 20px; border: 1px solid #dce5dc; }
+.panel { box-shadow: 0 14px 40px #193e3010; overflow-wrap: anywhere; }
+.auth { display: flex; justify-content: center; margin-top: 18px; }
+.auth :global(.cl-rootBox), .auth :global(.cl-cardBox) { max-width: 100%; min-width: 0; box-shadow: none; }
+.actions, .products a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.editor { display: grid; gap: 14px; margin: 15px 0; }
+.editor label { font-weight: 650; font-size: .95rem; }
+.editor input, .editor select { width: 100%; display: block; min-width: 0; border-radius: 9px; padding: 12px; border: 1px solid #adc4b9; margin-top: 6px; font: inherit; font-weight: 400; color: #133f30; background: #fff; }
+.panel > button, .panel .link, .actions button, .child > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; font: inherit; font-size: .94rem; font-weight: 650; border: 0; cursor: pointer; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.actions button:not(.link), .child > button, .panel > button:not(.link) { background: #216c4b; color: white; padding: 12px 17px; }
+.actions button:not(.link):hover, .child > button:hover { background: #164d36; }
+.link { background: none; padding: 0; }
+.panel button:disabled { cursor: wait; opacity: .6; }
+.shell :focus-visible { outline: 3px solid #e7a439; outline-offset: 3px; }
+.panel small { display: block; margin: 0 0 10px; }
+.panel summary { cursor: pointer; padding-top: 14px; border-top: 1px solid #dbe5df; font-weight: 600; }
+.child { padding: 16px 0; border-top: 1px solid #dbe5df; }
+.child p { margin-top: 0; }
+.alert { color: #992a1d; padding: 10px; background: #fff2ed; border-radius: 8px; }
+.plans { border-top: 1px solid #dbe5df; padding-top: 28px; margin-top: 52px; }
+.products { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.products h3 { margin-top: 12px; }
+.products a { justify-content: start; }
+@media (max-width: 800px) {
+  .layout, .products { grid-template-columns: minmax(0,1fr); gap: 16px; margin-top: 16px; }
+  .shell { padding: 20px 14px 40px; max-width: 560px; }
+  .intro { margin: 0; }
+  .intro h1 { margin: 12px 0; font-size: 2rem; }
+  .intro > p { font-size: 1rem; margin-bottom: 4px; }
+  .feature { display: none; }
+  .panel { padding: 16px; }
+  .auth { margin-inline: -12px; }
+  .editor { grid-template-columns: minmax(0, 1fr); }
+}
