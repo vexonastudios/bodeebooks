@@ -42,7 +42,7 @@
 :root[data-theme-activity] :is(button, .btn):not(:disabled):not(.art-color):not(.key):not(.piano-key):not(.ql-toolbar button):hover {
   box-shadow: inset 0 0 0 2px var(--theme-border-strong);
 }
-:root[data-theme-activity] :is(h1,h2,h3,h4,.title,.brand,.learn-word,.sentence,.prompt,.art-title) {
+:root[data-theme-activity] :is(h1,h2,h3,h4,.title,.brand,.learn-word,.sentence,.prompt,.art-title):not(.ql-editor *) {
   color: var(--theme-text); -webkit-text-fill-color: currentColor;
 }
 :root[data-theme-activity] :is(.muted,.subtitle,.sub,.hint,.description,.empty-state,
@@ -74,11 +74,62 @@
   --text: var(--theme-text); --muted: var(--theme-text-secondary);
   --purple: var(--theme-primary); --green: var(--theme-success-text); --red: var(--theme-danger-text);
 }
-/* Keep the editor sheet and its formatting controls consistent with printed ink. */
-:root[data-theme-activity] :is(#editor-header,#editor-wrapper,.ql-toolbar,.ql-picker-options) { background: var(--paper-bg, #fff) !important; color: var(--paper-ink, #172033) !important; }
-:root[data-theme-activity] #editor-header :is(input,#doc-title) { background: var(--paper-bg, #fff) !important; color: var(--paper-ink, #172033) !important; }
-:root[data-theme-activity] .ql-editor { background: var(--paper-bg, #fff); color: var(--paper-ink, #172033); }
-:root[data-theme-activity] :is(.ql-editor, #editor-header) ::placeholder { color: #596579 !important; }
+/* Theme the Writing controls, including blank, print and confirmation states.
+   Keep the formatting tools and editable document on a light paper surface. */
+:root[data-theme-activity] #editor-header {
+  background: var(--theme-header);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+:root[data-theme-activity] #editor-header #doc-title {
+  background: var(--theme-surface-strong) !important;
+  color: var(--theme-text) !important;
+  -webkit-text-fill-color: currentColor !important;
+  caret-color: currentColor;
+  border: 1px solid var(--theme-border-strong);
+  border-radius: var(--theme-control-radius);
+  padding: 7px 10px;
+  box-sizing: border-box;
+  flex: 1 1 215px;
+}
+:root[data-theme-activity] #editor-header #doc-title::placeholder {
+  color: var(--theme-text-secondary) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+:root[data-theme-activity] :is(#save-status,.doc-item-date,#welcome-placeholder,#print-feedback,.confirm-card p) {
+  color: var(--theme-text-secondary);
+}
+:root[data-theme-activity] :is(#sidebar .doc-item,#print-printer,#confirm-modal .confirm-card) {
+  background: var(--theme-surface-strong);
+  color: var(--theme-text);
+  border-color: var(--theme-border);
+}
+:root[data-theme-activity] #sidebar :is(.doc-item:is(.active,:hover),.sidebar-tab.active) {
+  background: var(--theme-control-bg) !important;
+  border-color: var(--theme-primary) !important;
+}
+:root[data-theme-activity] #sidebar .sidebar-tab.active {
+  color: var(--theme-link) !important;
+  box-shadow: inset 0 -3px var(--theme-primary);
+}
+:root[data-theme-activity] #sidebar button.doc-item-title {
+  color: var(--theme-text) !important;
+  background: transparent !important;
+}
+:root[data-theme-activity] :is(#delete-doc-btn,#empty-trash-btn,.notebook-note-action[data-action="trash"],.notebook-note-action[data-action="remove"]) {
+  color: var(--theme-danger-text) !important;
+}
+:root[data-theme-activity] #editor-wrapper { background: var(--theme-bg); }
+:root[data-theme-activity] :is(.ql-toolbar,.ql-picker-options,.ql-editor) {
+  color-scheme: light;
+  background: var(--paper-bg, #fff) !important;
+  color: var(--paper-ink, #172033) !important;
+}
+:root[data-theme-activity] .ql-toolbar :focus-visible { outline-color: #125ec0; }
+:root[data-theme-activity] .ql-editor.ql-blank::before {
+  color: #4d5e75 !important;
+  -webkit-text-fill-color: currentColor;
+}
 
 /* Transport status is part of the activity, including loading and retry states. */
 :root[data-theme-activity] :is(#practice-status,#spelling-status,#vocabulary-cloud-status,#poems-cloud-status,#quizzes-status,#science-cloud-status,#typing-status,.module-study-label,.module-study-goal,#status) {
@@ -92,7 +143,7 @@
 :root[data-theme-activity] .activity-status[data-kind="error"] { color: var(--theme-danger-text) !important; }
 :root[data-theme-activity] :is(.activity-loader p,#score-label,#art-gallery-status,.art-gallery>p,.art-header small,header>p) { color: var(--theme-text-secondary) !important; }
 :root[data-theme-activity] :is(#typing-study-time,#mode-badge) { color: var(--theme-link) !important; }
-:root[data-theme-activity] #word-count { color: #4f46a0 !important; }
+:root[data-theme-activity] #word-count { color: var(--theme-link) !important; }
 
 :root[data-theme-activity] :is(.spanish-header,.module-study-time,.spanish-empty) { background: var(--theme-surface-strong) !important; }
 :root[data-theme-activity] :is(.spanish-header strong,.spanish-empty p,.brand small,.art-intro p,.coin-pop>div) { color: var(--theme-text-secondary) !important; }
@@ -133,7 +184,7 @@
 
 :root[class*="theme-"] .cloud-student :is(#completion-text,#typing-wpm,#streak-best) { color: var(--theme-link) !important; }
 :root[class*="theme-"] .cloud-student .schoolwork-label { background: var(--theme-surface-strong) !important; color: var(--theme-warning-text) !important; }
-:root:is(.theme-pink,.theme-sunset-gold) .cloud-student #dashboard-screen .subject-icon {
+:root:is(.theme-pink,.theme-sunset-gold,.theme-cloud-nine,.theme-mint-meadow) .cloud-student #dashboard-screen .subject-icon {
  color: color-mix(in srgb, var(--card-color) 58%, #000) !important;
 }
 :root[data-theme-activity] footer { color: var(--theme-text-secondary); }
@@ -144,6 +195,31 @@
 }
 :root[data-theme-activity] :is(#song-artist,.track-a,#budget-label,#time-budget,.player-channel,.time-lbl) { color: var(--theme-text-secondary) !important; }
 :root[data-theme-activity] :is(#tl-title,.track-t,#vol-lbl) { color: var(--theme-text) !important; }
+
+/* Student home and school share one toolbar palette. Keep the active
+   test return action distinct, including in the four light themes. */
+:root[class*="theme-"] .cloud-student :is(.dashboard-header,.subject-toolbar) {
+  color: var(--theme-text);
+}
+:root[class*="theme-"] .cloud-student .dashboard-header .header-btn svg,
+:root[class*="theme-"] .cloud-student .subject-toolbar .toolbar-clock svg {
+  color: inherit !important;
+}
+:root[class*="theme-"] .cloud-student .subject-toolbar :is(.toolbar-clock,.toolbar-speed,.toolbar-btn:not(#school-login-button)) {
+  color: var(--theme-text) !important;
+  border-color: var(--theme-border-strong) !important;
+  background: var(--theme-control-bg) !important;
+}
+:root[class*="theme-"] .cloud-student .subject-toolbar .toolbar-btn:not(#school-login-button,.assessment-active):enabled:hover {
+  background: var(--theme-surface-hover) !important;
+  border-color: var(--theme-primary) !important;
+}
+:root[class*="theme-"] .cloud-student .subject-toolbar #toolbar-school-return.assessment-active {
+  color: var(--theme-on-primary) !important;
+  background: var(--theme-primary) !important;
+  border-color: var(--theme-primary) !important;
+  box-shadow: 0 0 0 2px var(--theme-warning-text);
+}
 
 /* These mounted activities define their own local variables; inherit the desk. */
 :root[class*="theme-"] .cloud-student :is(#student-reading-panel,#student-store-panel,#student-messages-panel) {

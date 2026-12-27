@@ -2867,19 +2867,19 @@ function showStudentThemeDialog({ state, applyStudentTheme, saveTheme, onError }
     modal.className = 'theme-picker-card';
     modal.style.cssText = `
     background: var(--bg-secondary); border: 1px solid var(--border-glass);
-    border-radius: var(--radius-xl); padding: 30px; width: 720px; max-width: 92%;
-    max-height: 90vh; overflow-y: auto;
+    border-radius: var(--radius-xl); padding: clamp(14px, 3vw, 26px); width: 940px; max-width: 92%;
+    max-height: 92vh; display: flex; flex-direction: column;
     box-shadow: var(--shadow-float);
   `;
     (0, student_markup_js_1.setStudentMarkup)(modal, `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px;">
       <h2 style="margin:0; font-size:1.5rem; color:var(--text-primary);">Customize Your Desk</h2>
-      <button id="close-settings" aria-label="Close theme chooser" style="background:none; border:none; color:var(--text-muted); cursor:pointer;">
+      <button id="close-settings" aria-label="Close theme chooser" style="background:var(--theme-control-bg); border:1px solid var(--theme-border-strong); color:var(--theme-text); cursor:pointer; min-height:44px; min-width:44px; border-radius:12px;">
         <i data-lucide="x" style="width:24px;height:24px;"></i>
       </button>
     </div>
-    <p style="color:var(--text-secondary); margin-bottom:20px;">Choose a complete desk style. Hover to preview the whole room, then click to keep it.</p>
-    <div id="theme-grid" style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin-bottom:8px;">
+    <p style="color:var(--text-secondary); margin-bottom:10px;">Point or tab to preview. Choose a theme to save it.</p>
+    <div id="theme-grid">
     </div>
     <p id="theme-save-status" role="status"></p>
   `);
@@ -2927,7 +2927,10 @@ function showStudentThemeDialog({ state, applyStudentTheme, saveTheme, onError }
         { id: 'purple', name: 'Cosmic Station', icon: '🪐', color: '#a855f7', description: 'Star fields, violet glass, and galaxy glow', preview: 'radial-gradient(circle,#fff 0 1px,transparent 1.5px) 0 0/24px 24px,radial-gradient(circle at 25% 30%,#7e22ce,transparent 38%),#090619' },
         { id: 'aurora', name: 'Aurora Drift', icon: '🌌', color: '#22d3ee', description: 'Icy lights, glassy borders, and a northern glow', preview: 'radial-gradient(circle at 20% 10%,#67e8f9 0 12%,transparent 13%),radial-gradient(circle at 80% 90%,#38bdf8 0 8%,transparent 9%),linear-gradient(155deg,#021827,#092c45)' },
         { id: 'crimson', name: 'Crimson Forge', icon: '🔥', color: '#ef4444', description: 'Bold red accents on warm, moody studio panels', preview: 'linear-gradient(30deg,rgba(248,113,113,.24) 12%,transparent 13% 87%,rgba(251,191,36,.24) 88%),linear-gradient(145deg,#22070f,#4d101b)' },
-        { id: 'sunset-gold', name: 'Sunset Gold', icon: '🌅', color: '#f59e0b', description: 'Soft apricot dusk with golden sunshine highlights', preview: 'radial-gradient(circle at 18% 12%,#fbbf24 0 15%,transparent 16%),radial-gradient(circle at 85% 85%,#f97316 0 12%,transparent 13%),linear-gradient(155deg,#31110b,#7a2505)' }
+        { id: 'sunset-gold', name: 'Sunset Gold', icon: '🌅', color: '#f59e0b', description: 'Soft apricot dusk with golden sunshine highlights', preview: 'radial-gradient(circle at 18% 12%,#fbbf24 0 15%,transparent 16%),radial-gradient(circle at 85% 85%,#f97316 0 12%,transparent 13%),linear-gradient(155deg,#ffe8cf,#ffbe78)' },
+        { id: 'cloud-nine', name: 'Cloud Nine', icon: '☁️', color: '#125ec0', description: 'Sky blue, fluffy clouds and soft white cards', preview: 'radial-gradient(circle at 20% 38%,white 0 9%,transparent 10%),radial-gradient(circle at 28% 42%,white 0 7%,transparent 8%),linear-gradient(150deg,#86cdff,#e4edff)' },
+        { id: 'mint-meadow', name: 'Mint Meadow', icon: '🍀', color: '#09674f', description: 'Fresh mint, little clovers and cream paper', preview: 'radial-gradient(circle at 86% 88%,#fff3be,transparent 55%),linear-gradient(120deg,#8ed8bd,#f4fae7)' },
+        { id: 'turbo-track', name: 'Turbo Track', icon: '🏁', color: '#e2fc38', description: 'Neon yellow stripes on a charcoal racetrack', preview: 'linear-gradient(115deg,transparent 50%,#e2fc38 50% 53%,transparent 53% 56%,#e2fc38 56% 63%,transparent 63%),repeating-conic-gradient(#30333d 0 25%,#17191e 0 50%) 0 0/22px 22px' }
     ];
     const grid = document.getElementById('theme-grid');
     themes.forEach(t => {
@@ -2937,11 +2940,12 @@ function showStudentThemeDialog({ state, applyStudentTheme, saveTheme, onError }
         btn.style.cssText = `
       --choice-color:${t.color}; background:var(--theme-surface); border:1px solid ${isActive ? t.color : 'var(--theme-border)'};
       border-radius:16px; padding:0; cursor:pointer; color:var(--theme-text);
-      display:flex; flex-direction:column; transition:all .2s;
+      display:flex; flex-direction:column; transition:box-shadow .15s;
     `;
         btn.dataset.theme = t.id;
+        btn.setAttribute('aria-pressed', String(isActive));
         (0, student_markup_js_1.setStudentMarkup)(btn, `
-      <div style="height:72px;width:100%;background:${t.preview};position:relative;border-bottom:1px solid rgba(127,127,127,.2);">
+      <div style="height:clamp(48px, 8vh, 72px);flex:none;width:100%;background:${t.preview};position:relative;border-bottom:1px solid rgba(127,127,127,.2);">
         <span style="position:absolute;right:10px;top:9px;font-size:25px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25));">${t.icon}</span>
         <div style="position:absolute;left:10px;right:44px;bottom:10px;display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:5px;">
           <span style="height:18px;background:${t.color};border-radius:5px;opacity:.9;"></span>
@@ -2950,13 +2954,20 @@ function showStudentThemeDialog({ state, applyStudentTheme, saveTheme, onError }
         </div>
       </div>
       <span style="padding:11px 12px 2px;font-weight:800;font-size:.9rem;width:100%;color:var(--theme-text);">${isActive ? '✓ ' : ''}${t.name}</span>
-      <span style="padding:0 12px 12px;font-size:.68rem;line-height:1.35;color:var(--theme-text-secondary);width:100%;">${t.description}</span>
+      <span style="padding:0 12px 12px;font-size:.78rem;line-height:1.35;color:var(--theme-text-secondary);width:100%;">${t.description}</span>
     `);
-        btn.addEventListener('mouseenter', () => applyStudentTheme(t.id));
-        btn.addEventListener('mouseleave', () => {
-            if (overlay.isConnected)
+        const preview = () => {
+            if (!saving && overlay.isConnected)
+                applyStudentTheme(t.id);
+        };
+        const resetPreview = () => {
+            if (!saving && overlay.isConnected)
                 applyStudentTheme(originalTheme);
-        });
+        };
+        btn.addEventListener('mouseenter', preview);
+        btn.addEventListener('mouseleave', resetPreview);
+        btn.addEventListener('focus', preview);
+        btn.addEventListener('blur', resetPreview);
         btn.onclick = async () => {
             if (saving)
                 return;
@@ -3010,7 +3021,10 @@ exports.STUDENT_THEME_IDS = new Set([
     'purple',
     'aurora',
     'crimson',
-    'sunset-gold'
+    'sunset-gold',
+    'cloud-nine',
+    'mint-meadow',
+    'turbo-track'
 ]);
 function normalizeStudentTheme(theme) {
     return exports.STUDENT_THEME_IDS.has(theme) ? theme : 'default';

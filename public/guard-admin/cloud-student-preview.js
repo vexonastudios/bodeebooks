@@ -1,4 +1,4 @@
-const themes = new Set(['default','pink','teal','dark-green','orange','purple','aurora','crimson','sunset-gold']);
+const themes = new Set(['default','pink','teal','dark-green','orange','purple','aurora','crimson','sunset-gold','cloud-nine','mint-meadow','turbo-track']);
 const modules = new Set(['dashboard','spelling','vocabulary']);
 export function setupStudentPreview({getSnapshot,endpoint='/guard/dashboard/bridge/'}) {
   const toolbar=document.getElementById('overview-actions');if(!toolbar)return;
