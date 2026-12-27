@@ -1,0 +1,17 @@
+# Site statistics
+
+The staff page is at /admin/ with a shortcut from /stats/ on www.bodeebooks.com. Guard staff can follow the link on their product dashboard. Access still requires the website admin password. The login exchanges it for a 30-minute, host-only, HTTP-only session. Sign-out revokes the session. Keep ADMIN_PASSWORD and DATABASE_URL server-side. Production and preview environments must have their own settings and separate databases. The read endpoints have no cross-origin access.
+
+## Release and rollback
+
+Apply migrations/20261227_site_stats.sql once to the same database as Family before promoting the website. It adds only a private schema. Check the reports against a temporary branch first. Test /api/site-stats/ with and without a session and verify that unauthorized responses contain no totals. Run the family browser fixtures, node --test tests/site-stats.test.mjs and the production build with the Bikes checks. Publish the website before switching the standalone static sites to the new counter. Keep the exact source and prior release IDs. If a standalone site needs rollback, restore just that site. Avoid re-enabling the old public writer. Never include a local environment file, credentials or test records in deployment archives.
+
+## Measurement
+
+One row per site and UTC day. The server validates section, event, origin and bounded durations, then increments totals in one write. A visitor can generate repeated events. Treat them as estimated traffic, never as purchase evidence. The book site uses a route observer for client navigation. The standalone sites use a small same-origin script. Each sends a credential-free POST to the www analytics endpoint with no referrer. Count top-level document views only. Ignore hidden tabs, frames and opt-out signals. BodeeFit counts a finished routine once when saved, excluding early exits. Visible seconds are sampled once a minute, when hidden and on exit. Offline, blocked and abruptly closed pages can be missed. Time represents visible pages, not attention or listening time.
+
+Eligible browsers remember the last UTC day locally for each section. A first visit today with a previous day within 28 days is a return. Browser-days are not people. Several sections, browsers or devices can count the same person. Family, Guard and managed bookstore routes skip this comparison. No roster, score, email, URL, query, lesson ID, cookie or visitor ID is part of the new traffic payload.
+
+Authenticated totals are computed separately in SQL from current households and existing product records. Each household counts once per active day across games with time charged, synced PE, recorded math usage and Guard schoolwork. First-week retention uses signups in the selected period old enough to have seven complete UTC days, with activity on at least one of days 1 through 7. These records can expire or be deleted. Family counts include test households. Subscribers count households with an active, unexpired recorded subscription. Never rely on dashboard numbers or plan labels to grant access. Product APIs check access at use.
+
+Earlier blob reports are available in Archive. Older data used a different definition and must not be added to current totals. No new analytics or feedback is written to public blobs. Historical files require a separate reviewed retirement after archival. New feedback goes to the private feedback table, separate from reporting.

@@ -12,5 +12,5 @@ export default async function FamilyPage({ searchParams }: { searchParams: Promi
   if (process.env.BODEE_FAMILY_ACCOUNTS_ENABLED !== "true") notFound();
   const params = await searchParams;
   const pairing = process.env.BODEE_FAMILY_PROGRESS_ENABLED === "true" && (process.env.BODEE_FAMILY_LINK_SECRET?.length ?? 0) >= 32;
-  return <FamilyAccount pairing={pairing} from={params.from} practice={params.practice === "1"} changePlayer={params.switch === "1"} tutor={params.tutor === "1"} />;
+  return <FamilyAccount gameExtras={process.env.BODEE_GAME_EXTRAS_ENABLED === "true" && process.env.BODEE_FAMILY_PROGRESS_ENABLED === "true"} pairing={pairing} from={params.from} practice={params.practice === "1"} changePlayer={params.switch === "1"} tutor={params.tutor === "1"} />;
 }

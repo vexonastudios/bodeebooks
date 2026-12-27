@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_GUARD_RELEASE: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || "local" },
   async redirects() {
     return [
+      { source: "/stats/", destination: "/admin/", permanent: false },
       { source: "/bmx/", destination: "/play/bodee-bikes/race.html?family=1", permanent: false },
       { source: "/play/bell-street-bmx/", destination: "/play/bodee-bikes/", permanent: false },
       { source: "/play/bell-street-bmx/bell-street.svg", destination: "/play/bodee-bikes/bodee-bikes.svg", permanent: false },
@@ -17,7 +18,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/play/bodee-bikes/", destination: "/play/bodee-bikes/index.html" }];
   },
   async headers() {
-    return [{ source: "/play/bodee-bikes/:path*", headers: [
+    return [{ source: "/admin/:path*", headers: [
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+    ] }, { source: "/play/bodee-bikes/:path*", headers: [
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
       { key: "X-Content-Type-Options", value: "nosniff" }
     ] }, { source: "/guard-parent-sw.js", headers: [

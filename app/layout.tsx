@@ -1,3 +1,4 @@
+import SiteCounts from "@/components/SiteCounts";
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Lora, Inter } from "next/font/google";
@@ -91,6 +92,7 @@ export default function RootLayout({
       <head />
       <body>
         <PublicSiteAnalytics />
+        <SiteCounts />
         <ClerkProvider>
           <Navbar familyEnabled={familyEnabled} />
           <main>{children}</main>

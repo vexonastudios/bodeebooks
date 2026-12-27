@@ -1,4 +1,6 @@
-import { put, list, copy, del } from "@vercel/blob";
+import { adminHeaders, authorized } from "@/shared/admin-session";
+import { database } from "@/shared/stats-db";
+import { list, del } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 
 const ALLOWED_ORIGINS = [
@@ -13,8 +15,8 @@ function corsHeaders(origin: string | null) {
     origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   return {
     "Access-Control-Allow-Origin": allowed,
-    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
   };
 }
 
@@ -40,30 +42,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const clean = (s: unknown, max: number) => typeof s === "string" ? s.trim().slice(0,max) : "";
+    if (message.length>12000) return NextResponse.json({error:"Message too long."},{status:413,headers});
     const submission = {
-      source: source || "Unknown",
-      type: type || "General",
-      name: name || "Anonymous",
-      email: email || "",
-      message: message.trim(),
-      submittedAt: submittedAt || new Date().toISOString(),
-      appVersion: appVersion || "unknown",
-      userAgent: userAgent || "",
-      receivedAt: new Date().toISOString(),
+      source:clean(source,120) || "Unknown", type:clean(type,80) || "General",
+      name:clean(name,160) || "Anonymous", email:clean(email,320), message:message.trim(),
+      submittedAt:clean(submittedAt,40) || new Date().toISOString(), appVersion:clean(appVersion,40),
+      userAgent:clean(userAgent,480), receivedAt:new Date().toISOString()
     };
-
-    // Store as a uniquely-named blob
-    const timestamp = Date.now();
-    const blobName = `feedback/${timestamp}-${Math.random().toString(36).slice(2, 8)}.json`;
-
-    await put(blobName, JSON.stringify(submission, null, 2), {
-      access: "public",
-      contentType: "application/json",
-    });
+    await database()`INSERT INTO bodee_stats.feedback (details) VALUES (${JSON.stringify(submission)}::jsonb)`;
 
     return NextResponse.json({ ok: true }, { status: 200, headers });
-  } catch (err) {
-    console.error("[feedback POST]", err);
+  } catch {
+    console.error("[feedback POST] request failed");
     return NextResponse.json(
       { error: "Internal server error." },
       { status: 500, headers }
@@ -73,22 +64,9 @@ export async function POST(req: NextRequest) {
 
 // ── GET — List all feedback (admin only) ─────────────────────────────────
 export async function GET(req: NextRequest) {
-  const origin = req.headers.get("origin");
-  const headers = corsHeaders(origin);
-
-  // Check admin token
-  const auth = req.headers.get("authorization") || "";
-  const token = auth.replace("Bearer ", "").trim();
-  const adminPassword = process.env.ADMIN_PASSWORD || "";
-
-  if (!adminPassword || token !== adminPassword) {
-    return NextResponse.json(
-      { error: "Unauthorized." },
-      { status: 401, headers }
-    );
-  }
-
+  const headers = adminHeaders;
   try {
+    if (!await authorized(req)) return NextResponse.json({error:"Please sign in."},{status:401,headers});
     const { blobs } = await list({ prefix: "feedback/" });
 
     // Fetch each blob's content
@@ -106,10 +84,14 @@ export async function GET(req: NextRequest) {
         })
     );
 
-    const items = feedbackItems.filter(Boolean);
+    const current = await database()`SELECT id, details FROM bodee_stats.feedback WHERE archived_at IS NULL ORDER BY submitted_at DESC`;
+    const items = [
+      ...current.map(row => ({...row.details, _blobUrl:row.id, _blobName:"private"})),
+      ...feedbackItems.filter(Boolean),
+    ];
     return NextResponse.json({ items, total: items.length }, { status: 200, headers });
-  } catch (err) {
-    console.error("[feedback GET]", err);
+  } catch {
+    console.error("[feedback GET] request failed");
     return NextResponse.json(
       { error: "Failed to load feedback." },
       { status: 500, headers }
@@ -119,22 +101,9 @@ export async function GET(req: NextRequest) {
 
 // ── PATCH — Archive feedback ─────────────────────────────────────────────
 export async function PATCH(req: NextRequest) {
-  const origin = req.headers.get("origin");
-  const headers = corsHeaders(origin);
-
-  // Check admin token
-  const auth = req.headers.get("authorization") || "";
-  const token = auth.replace("Bearer ", "").trim();
-  const adminPassword = process.env.ADMIN_PASSWORD || "";
-
-  if (!adminPassword || token !== adminPassword) {
-    return NextResponse.json(
-      { error: "Unauthorized." },
-      { status: 401, headers }
-    );
-  }
-
+  const headers = adminHeaders;
   try {
+    if (!await authorized(req)) return NextResponse.json({error:"Please sign in."},{status:401,headers});
     const body = await req.json();
     const { blobUrl, blobName, action } = body;
 
@@ -145,19 +114,24 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    // Example blobName: "feedback/172348123-abcde.json"
-    // Move to: "archived-feedback/172348123-abcde.json"
-    const newPath = blobName.replace("feedback/", "archived-feedback/");
-
-    // 1. Copy to new path
-    await copy(blobUrl, newPath, { access: "public" });
-
-    // 2. Delete original
-    await del(blobUrl);
+    if (blobName === "private" && typeof blobUrl === "string" && /^[a-f0-9-]{36}$/.test(blobUrl)) {
+      await database()`UPDATE bodee_stats.feedback SET archived_at=now() WHERE id=${blobUrl}::uuid`;
+    } else {
+      if (typeof blobName !== "string" || !/^feedback\/[\w.-]+\.json$/.test(blobName))
+        return NextResponse.json({error:"Unknown submission."},{status:400,headers});
+      const { blobs } = await list({prefix:blobName});
+      const existing = blobs.find(b => b.pathname===blobName && b.url===blobUrl);
+      if (!existing) return NextResponse.json({error:"Unknown submission."},{status:404,headers});
+      const legacy = await fetch(existing.url, {cache:"no-store"});
+      if (!legacy.ok) throw new Error("Archive unavailable");
+      const details = await legacy.json();
+      await database()`INSERT INTO bodee_stats.feedback(details,archived_at) VALUES(${JSON.stringify(details)}::jsonb,now())`;
+      await del(existing.url);
+    }
 
     return NextResponse.json({ ok: true }, { status: 200, headers });
-  } catch (err) {
-    console.error("[feedback PATCH]", err);
+  } catch {
+    console.error("[feedback PATCH] request failed");
     return NextResponse.json(
       { error: "Internal server error during archive." },
       { status: 500, headers }

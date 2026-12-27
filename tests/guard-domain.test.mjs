@@ -309,6 +309,7 @@ test('bookstore analytics are never mounted on parent sign-in or Family Games pr
   try {
     for (const [hostname, pathname, enabled, cookie = ''] of [
       ['guard.bodeebooks.com', '/', false], ['guard.bodeebooks.com', '/account/', false],
+      ['www.bodeebooks.com', '/admin/', false], ['www.bodeebooks.com','/stats/',false],
       ['www.bodeebooks.com', '/guard/sign-in/', false], ['www.bodeebooks.com', '/guard/account/', false],
       ['www.bodeebooks.com', '/play/family-paintball/', false], ['www.bodeebooks.com', '/play/tank-battle/', false],
       ['www.bodeebooks.com', '/play/family-bikes/', false],
@@ -324,7 +325,7 @@ test('bookstore analytics are never mounted on parent sign-in or Family Games pr
       });
       const html = renderToStaticMarkup(Component());
       assert.equal(html.includes('googletagmanager'), enabled);
-      assert.equal(html.includes('bodee-analytics.js'), enabled);
+      assert.equal(html.includes('bodee-analytics.js'), false);
     }
   } finally { globalThis.window = previous; }
 });

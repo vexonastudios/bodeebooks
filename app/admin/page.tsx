@@ -1,5 +1,6 @@
 "use client";
 
+import SiteDashboard from "./SiteDashboard";
 import { useState, useEffect, useCallback } from "react";
 import { Shield, RefreshCw, LogOut, Mail, Inbox, AlertCircle, CheckCircle, Download, Monitor, Smartphone, Globe, ChevronDown, BarChart3, MessageSquare, Activity, Clock, Users, Gamepad2, TrendingUp, Zap } from "lucide-react";
 
@@ -239,7 +240,7 @@ const styles: Record<string, React.CSSProperties> = {
   topbar: {
     background: "var(--bg-card)",
     borderBottom: "1px solid var(--border)",
-    padding: "0 32px",
+    padding: "0 clamp(12px, 4vw, 32px)",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -261,7 +262,7 @@ const styles: Record<string, React.CSSProperties> = {
     gap: "6px",
     transition: "all 0.15s"
   },
-  content: { padding: "32px", maxWidth: "1100px", margin: "0 auto" },
+  content: { padding: "clamp(12px, 4vw, 32px)", maxWidth: "1170px", margin: "0 auto" },
   statsRow: { display: "flex", gap: "16px", marginBottom: "32px", flexWrap: "wrap" as const },
   statCard: {
     background: "var(--bg-card)",
@@ -358,19 +359,20 @@ const QUICK_REPLIES = [
 // Analytics Tab Component
 // ═══════════════════════════════════════════════════════════════════════════
 
-function AnalyticsTab({ token }: { token: string }) {
+function AnalyticsTab({ expired }: { expired: () => void }) {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [range, setRange] = useState(7);
+  const [range, setRange] = useState(30);
 
   const fetchAnalytics = useCallback(async (days: number) => {
     setLoading(true);
     setError("");
     try {
       const res = await fetch(`/api/analytics?range=${days}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
       });
+      if (res.status === 401) return expired();
       if (!res.ok) throw new Error("Failed to load analytics");
       const json = await res.json();
       setData(json);
@@ -379,7 +381,7 @@ function AnalyticsTab({ token }: { token: string }) {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [expired]);
 
   useEffect(() => {
     fetchAnalytics(range);
@@ -426,6 +428,7 @@ function AnalyticsTab({ token }: { token: string }) {
             { label: "7 Days", days: 7 },
             { label: "30 Days", days: 30 },
             { label: "90 Days", days: 90 },
+            { label: "1 Year", days: 365 },
           ].map(({ label, days }) => (
             <button
               key={days}
@@ -760,7 +763,7 @@ function AnalyticsTab({ token }: { token: string }) {
 // Feedback Tab Component (extracted from original)
 // ═══════════════════════════════════════════════════════════════════════════
 
-function FeedbackTab({ token }: { token: string }) {
+function FeedbackTab({ expired }: { expired: () => void }) {
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<FeedbackItem[]>([]);
   const [error, setError] = useState("");
@@ -769,16 +772,14 @@ function FeedbackTab({ token }: { token: string }) {
   const [archiving, setArchiving] = useState<string | null>(null);
   const [replyTemplates, setReplyTemplates] = useState<Record<string, number>>({});
 
-  const fetchFeedback = useCallback(async (t: string) => {
+  const fetchFeedback = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const res = await fetch("/api/feedback", {
-        headers: { Authorization: `Bearer ${t}` },
+        cache: "no-store",
       });
-      if (res.status === 401) {
-        return;
-      }
+      if (res.status === 401) return expired();
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Unknown error");
       setItems(data.items || []);
@@ -787,11 +788,9 @@ function FeedbackTab({ token }: { token: string }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [expired]);
 
-  useEffect(() => {
-    if (token) fetchFeedback(token);
-  }, [token, fetchFeedback]);
+  useEffect(() => { void fetchFeedback(); }, [fetchFeedback]);
 
   const handleArchive = async (item: FeedbackItem) => {
     if (!confirm("Mark this feedback as resolved and archive it?")) return;
@@ -801,10 +800,10 @@ function FeedbackTab({ token }: { token: string }) {
         method: "PATCH",
         headers: { 
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}` 
         },
         body: JSON.stringify({ blobUrl: item._blobUrl, blobName: item._blobName, action: "archive" }),
       });
+      if (res.status === 401) return expired();
       if (!res.ok) throw new Error("Failed to archive");
       setItems(prev => prev.filter(i => i._blobUrl !== item._blobUrl));
     } catch (e: any) {
@@ -825,10 +824,13 @@ function FeedbackTab({ token }: { token: string }) {
         item.appVersion || "unknown",
         item.name,
         item.email,
-        `"${item.message.replace(/"/g, '""')}"`,
+        item.message,
         ua.os,
         ua.browser
-      ].join(",");
+      ].map(field => {
+        const value=String(field || "");
+        return '"' + (/^\s*[=+@-]/.test(value) ? "'" : "") + value.replace(/"/g,'""') + '"';
+      }).join(",");
     });
     const csv = [headers.join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -1031,45 +1033,57 @@ function FeedbackTab({ token }: { token: string }) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export default function AdminPage() {
-  const [token, setToken] = useState<string>("");
   const [inputPw, setInputPw] = useState("");
   const [loginError, setLoginError] = useState("");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<"analytics" | "feedback">("analytics");
+  const [activeTab, setActiveTab] = useState<"sites" | "analytics" | "feedback">("sites");
 
-  // On mount, check localStorage for saved token
-  useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      setToken(saved);
-      setIsLoggedIn(true);
-    }
+  const expire = useCallback(() => {
+    setIsLoggedIn(false);
+    setLoginError("Your session ended. Sign in again to view reports.");
   }, []);
+  useEffect(() => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* private mode */ }
+    const abort = new AbortController();
+    fetch("/api/admin-session/", {cache:"no-store",signal:abort.signal})
+      .then(res => { if (res.ok && !abort.signal.aborted) setIsLoggedIn(true); }).catch(()=>{});
+    return ()=>abort.abort();
+  }, []);
+  useEffect(()=>{
+    if (!isLoggedIn) return;
+    const check = async () => {
+      if (document.hidden) return;
+      const res = await fetch("/api/admin-session/",{cache:"no-store"}).catch(()=>null);
+      if (!res?.ok) expire();
+    };
+    const interval = setInterval(check,60000);
+    document.addEventListener("visibilitychange",check);
+    return ()=>{clearInterval(interval);document.removeEventListener("visibilitychange",check);};
+  },[isLoggedIn, expire]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputPw.trim()) return;
     setLoading(true);
     setLoginError("");
-    const res = await fetch("/api/feedback", {
-      headers: { Authorization: `Bearer ${inputPw.trim()}` },
-    });
+    const res = await fetch("/api/admin-session/", {
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:inputPw}),
+    }).catch(()=>null);
+    setInputPw("");
     setLoading(false);
-    if (res.ok) {
-      localStorage.setItem(STORAGE_KEY, inputPw.trim());
-      setToken(inputPw.trim());
-      setIsLoggedIn(true);
-    } else {
-      setLoginError("Incorrect password.");
-    }
+    if (res?.ok) { setActiveTab("sites"); setIsLoggedIn(true); }
+    else setLoginError(res?.status===429 ? "Too many attempts. Try again in ten minutes." :
+      res?.status===401 ? "Incorrect password." : "Sign-in is unavailable. Please try again.");
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setToken("");
+  const handleLogout = async () => {
     setIsLoggedIn(false);
-    setInputPw("");
+    setLoginError("");
+    setLoading(true);
+    const res = await fetch("/api/admin-session/", {method:"DELETE"}).catch(()=>null);
+    if (!res?.ok) setLoginError("Could not confirm sign-out. Close this browser and clear site data.");
+    setLoading(false);
   };
 
   // ── Login Screen ──────────────────────────────────────────────────────────
@@ -1116,7 +1130,7 @@ export default function AdminPage() {
     display: "flex",
     alignItems: "center",
     gap: "6px",
-    padding: "10px 20px",
+    padding: "12px clamp(9px, 2vw, 20px)",
     fontSize: "14px",
     fontWeight: isActive ? 700 : 500,
     color: isActive ? "var(--green)" : "var(--text-muted)",
@@ -1159,16 +1173,21 @@ export default function AdminPage() {
         <div style={{
           background: "var(--bg-card)",
           borderBottom: "1px solid var(--border)",
-          padding: "0 32px",
+          padding: "0 clamp(12px, 4vw, 32px)",
           display: "flex",
-          gap: "4px",
+          gap: "4px", overflowX:"auto",
         }}>
+          <button
+            style={tabStyle(activeTab === "sites")}
+            onClick={() => setActiveTab("sites")}
+            className="tab-btn"
+          ><BarChart3 size={16} /> Statistics</button>
           <button
             style={tabStyle(activeTab === "analytics")}
             onClick={() => setActiveTab("analytics")}
             className="tab-btn"
           >
-            <BarChart3 size={16} /> Analytics
+            <Clock size={16} /> Archive
           </button>
           <button
             style={tabStyle(activeTab === "feedback")}
@@ -1180,8 +1199,9 @@ export default function AdminPage() {
         </div>
 
         <div style={styles.content}>
-          {activeTab === "analytics" && <AnalyticsTab token={token} />}
-          {activeTab === "feedback" && <FeedbackTab token={token} />}
+          {activeTab === "sites" && <SiteDashboard expired={expire} />}
+          {activeTab === "analytics" && <><p style={{marginBottom:16}}>Earlier traffic reports · These figures use the previous counting method.</p><AnalyticsTab expired={expire} /></>}
+          {activeTab === "feedback" && <FeedbackTab expired={expire} />}
         </div>
       </div>
     </>
