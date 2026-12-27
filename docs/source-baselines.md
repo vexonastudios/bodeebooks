@@ -4,6 +4,22 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Abeka lesson speed · Windows Family Beta 1.2.383
+
+The dashboard uses [674d234a](https://github.com/vexonastudios/bodeebooks/commit/674d234a39b7306079d1c4a711d40e5befe50aef). Production deployment `dpl_3Tjosb3nPBDGXhKZifZYBDz8xtTc`
+replaced `dpl_8WiTJs7CvfxD1zuAkFitdtUCZ1qw`. The release retains paired family
+browsers and all 106 Bodee Bikes assets from `dfd7cfa`. Both the current
+Bikes export and the Windows launcher passed the website release check.
+
+The parent can edit Abeka under Students or use a child's Daily Plan.
+The switch defaults on. The updated Windows app applies restrictions after
+policy sync. The API at `dpl_5WAuvQUMxd9cToQj6QijWTDEDR8p` supports both existing
+assignments and child-specific speed choices. No schema change was required.
+
+The parent dashboard build, two-child policy checks and five live dashboard
+asset comparisons passed. Stable stayed on 1.2.372. Keep the signed recovery
+feed and Family Beta download at 1.2.383 or newer when deploying the next site.
+
 ## Remembered family browsers · December 27, 2026 UTC
 
 | Service | Released source | Verified live deployment | Previous deployment |
