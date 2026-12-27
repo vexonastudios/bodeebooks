@@ -71,7 +71,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
     assert.equal(request.redirect, "error");
     const body = JSON.parse(request.body);
     childCalls.push(body);
-    if (body.action === "tutor-launch") return Response.json({ ticket:"fixture-ticket", credential });
+    if (body.action === "tutor-launch" || body.action === "math-practice") return Response.json({ ticket:"fixture-ticket", credential });
     if (body.action === "switch-unlock") {
       if (body.value === "9999") return Response.json({ error: "Sign in as a parent." }, { status: 429 });
       return Response.json({ token: "a".repeat(64), profiles: [{ id, name: "Sam", usage: 200 }], credential });
@@ -192,11 +192,14 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.equal((await post({action:"tutor-launch"})).status,401);
   assert.deepEqual(await (await post({action:"tutor-launch",studentId:"other"},site,true)).json(),{ticket:"fixture-ticket"});
   assert.deepEqual(childCalls.at(-1),{action:"tutor-launch"});
+  assert.equal((await post({action:"math-practice"})).status,401);
+  assert.deepEqual(await (await post({action:"math-practice",scope:"chat",studentId:"other"},site,true)).json(),{ticket:"fixture-ticket"});
+  assert.deepEqual(childCalls.at(-1),{action:"math-practice"});
   assert.equal((await post({action:"pair", studentId:id})).status, 200);
   assert.equal((await options(hub+".example.org")).status, 403);
   for (const origin of [hub,fit]) {
     assert.equal((await options(origin)).headers.get("access-control-allow-origin"), origin);
-    for (const action of ["family","profiles","pair","forget","switch-unlock","switch-player","status","bikes-start","tutor-plan","tutor-launch"]) {
+    for (const action of ["family","profiles","pair","forget","switch-unlock","switch-player","status","bikes-start","tutor-plan","tutor-launch","math-practice"]) {
       assert.equal((await post({action},origin,true)).status, 403);
     }
     assert.deepEqual(await (await post({action:"player"},origin)).json(), {player:null});

@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
       }
       return send(result);
     }
-    if (origin === BOOKS_ORIGIN && familyEnabled() && action === "tutor-launch") {
+    if (origin === BOOKS_ORIGIN && familyEnabled() && (action === "tutor-launch" || action === "math-practice")) {
       const { ticket } = await child<{ ticket: string }>(paired, { action });
       if (!ticket) throw new Error();
       return send({ ticket });

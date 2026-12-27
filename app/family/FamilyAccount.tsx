@@ -13,6 +13,7 @@ type Student = { id: string; name: string; planned: boolean; dailyMinutes: numbe
 type Family = { profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions };
 type BrowserState = { profile: { name: string } | null; switching?: SwitchOptions };
 type Plan = { cents?: number; questions?: number; active?: boolean; manage?: boolean; included?: boolean; canceling?: boolean };
+const practicePath = "/family/?practice=1";
 const tutorPath = "/family/?tutor=1";
 
 function notifyTabs() {
@@ -22,9 +23,9 @@ function notifyTabs() {
   channel.close();
 }
 
-export default function FamilyAccount({ fit, changePlayer, tutor }: { fit: boolean; changePlayer: boolean; tutor?: boolean }) {
+export default function FamilyAccount({ fit, changePlayer, tutor, practice, math }: { math?: boolean; practice?: boolean; fit: boolean; changePlayer: boolean; tutor?: boolean }) {
   const { isLoaded, isSignedIn, sessionId } = useAuth();
-  const destination = fit ? fitness : games;
+  const destination = math ? practicePath : fit ? fitness : games;
   const [plan, setPlan] = useState<Plan>();
   const [planError, setPlanError] = useState("");
   const [opening, setOpening] = useState(false);
@@ -47,7 +48,7 @@ export default function FamilyAccount({ fit, changePlayer, tutor }: { fit: boole
     }
   }
   return <div className={styles.shell}>
-    {!isSignedIn && <a className={styles.back} href={destination}>← Back to {fit ? "BodeeFit" : "Game Hub"}</a>}
+    {!isSignedIn && <a className={styles.back} href={math ? "https://math.bodeebooks.com/" : destination}>← Back to {math ? "Math Coach" : fit ? "BodeeFit" : "Game Hub"}</a>}
     <div className={styles.layout}>
       <div className={styles.intro}>
         <div className={styles.eyebrow}><UsersRound aria-hidden /> BodeeBooks family account</div>
@@ -59,7 +60,7 @@ export default function FamilyAccount({ fit, changePlayer, tutor }: { fit: boole
       <section className={styles.panel} aria-label="Family access">
         {!isLoaded ? <p role="status">Checking sign-in…</p> : isSignedIn ?
           <Parent key={sessionId} destination={destination} hasTutor={!!plan?.active} /> :
-          tutor ? <Tutor /> :
+          tutor || practice ? <Tutor practice={!!practice} /> :
           <Entry destination={destination} changePlayer={changePlayer} />}
       </section>
     </div>
@@ -80,7 +81,7 @@ export default function FamilyAccount({ fit, changePlayer, tutor }: { fit: boole
                 {plan.canceling && " Your plan ends after this billing period."}</p>
               <button className={styles.link} disabled={opening} onClick={() => billing("manage")}>Manage subscription</button>
             </> : plan ? <>
-              <p>Math Coach is available through BodeeGuard with a monthly AI allowance.</p>
+              <p>Choose a child above for free long division practice. AI tutoring is available through BodeeGuard.</p>
               <a href="/guard/">Explore BodeeGuard <ArrowRight size={16} /></a>
             </> : !planError && <p>Checking plans…</p>}
           {planError && <p role="alert">{planError}</p>}
@@ -109,24 +110,24 @@ function Entry({ destination, changePlayer }: { destination: string; changePlaye
         switched={() => { notifyTabs(); location.replace(destination); }} />
     </div>;
   }
-  const redirect = destination === fitness ? "/family/?from=fit" : "/family/";
+  const redirect = destination === practicePath ? "/family/?from=math" : destination === fitness ? "/family/?from=fit" : "/family/";
   return <>
     <h2>Parent sign-in</h2>
     <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
-      "Use your Google account or email to get started for free. Already use BodeeGuard? Use the same parent email."}</p>
+      "Sign in or create a free account. Already use BodeeGuard? Use the same parent email."}</p>
     <div className={styles.auth}>
       <SignIn routing="hash" withSignUp forceRedirectUrl={redirect} signUpForceRedirectUrl={redirect} />
     </div>
   </>;
 }
 
-function Tutor() {
+function Tutor({ practice }: { practice: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function launch() {
     setBusy(true);
     try {
-      const { ticket } = await api<{ ticket: string }>("tutor-launch");
+      const { ticket } = await api<{ ticket: string }>(practice ? "math-practice" : "tutor-launch");
       const form = document.createElement("form");
       form.method = "POST";
       form.action = "https://math.bodeebooks.com/bodeeguard/launch";
@@ -144,11 +145,11 @@ function Tutor() {
     }
   }
   return <>
-    <h2>Math Tutor</h2>
+    <h2>{practice ? "Long division practice" : "Math Tutor"}</h2>
     <p>Open Math Coach for the child selected on this browser. Lessons use no game time.</p>
-    <button disabled={busy} onClick={launch}>Open Math Tutor</button>
+    <button disabled={busy} onClick={launch}>{practice ? "Start practice" : "Open Math Tutor"}</button>
     {error && <p role="alert">{error}</p>}
-    <p><a href="/family/">Parent sign-in and billing</a></p>
+    <p><a href={practice ? "/family/?from=math" : "/family/"}>Parent sign-in</a></p>
   </>;
 }
 
@@ -162,7 +163,7 @@ function Parent({ destination, hasTutor }: { destination: string; hasTutor: bool
   const [editing, setEditing] = useState("");
   const [saved, setSaved] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const appName = destination === fitness ? "BodeeFit" : "Game Hub";
+  const appName = destination === practicePath ? "long division practice" : destination === fitness ? "BodeeFit" : "Game Hub";
   useEffect(() => {
     const controller = new AbortController();
     api<Family>("family", { operation: "read" }, controller.signal).then(data => {
@@ -198,7 +199,7 @@ function Parent({ destination, hasTutor }: { destination: string; hasTutor: bool
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const target = hasTutor && submitter?.getAttribute("value") === "tutor" ? tutorPath : destination;
+    const target = submitter?.getAttribute("value") === "practice" ? practicePath : hasTutor && submitter?.getAttribute("value") === "tutor" ? tutorPath : destination;
     void perform(async () => {
       const pin = pinMode === "set" ? form.get("pin") : pinMode === "remove" ? null : undefined;
       if (pinMode === "set" && (!pin || pin !== form.get("repeat"))) throw new Error("Enter the same four digits twice.");
@@ -251,6 +252,7 @@ function Parent({ destination, hasTutor }: { destination: string; hasTutor: bool
               {["pin", "repeat"].map((name, i) => <label key={name}>{i ? "Confirm PIN" : "New PIN"}<input type="password" name={name}
                 inputMode="numeric" pattern="[0-9]{4}" required maxLength={4} autoComplete="new-password" /></label>)}</>}
             <div className={styles.actions}><button disabled={busy}>Sign out and open {appName}</button>
+              {!hasTutor && destination !== practicePath && <button value="practice" disabled={busy}>Sign out and open long division practice</button>}
               {hasTutor && <button value="tutor" disabled={busy}>Sign out and open Math Tutor</button>}
               <button type="button" className={styles.link} disabled={busy} onClick={() => setEditing("")}>Cancel</button></div>
           </form> : <button disabled={busy} onClick={() => { setEditing("use-" + child.id); setPinMode("keep"); }}>Choose {child.name} <ArrowRight size={16} /></button>}
