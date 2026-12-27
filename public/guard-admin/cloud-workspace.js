@@ -44,7 +44,7 @@ import { setupCloudGeography } from './cloud-geography.js?v=20261214-reports1';
 import { setupCloudSpanish } from './cloud-spanish.js?v=20261214-reports1';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-review';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
-import { setupMonitoring } from './cloud-monitoring.js?v=20261227-overview';
+import { setupMonitoring } from './cloud-monitoring.js?v=20261227-connections';
 import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
 import { setupCloudSpelling } from './cloud-spelling.js?v=20261005-multi1';
 import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';
@@ -406,14 +406,15 @@ const connectionRefresh = createConnectionRefresh({
     const response = await fetch(endpoint, {method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(10000)]),body:JSON.stringify({action:'connection-status'})});
     if (!response.ok) throw new Error('Connection check unavailable');
     const status = await response.json(); signal.throwIfAborted();
-    snapshot = applyConnectionStatus(snapshot, status);
+    const connectionFrom = snapshot;
+    snapshot = applyConnectionStatus(connectionFrom, status);
     updateProgress.render();
     reports.updateComputers();
-    monitoring.render();
+    monitoring.render({ connectionFrom });
     renderComputers();
     screenshots.update(snapshot); setControls();
   },
-  onError: () => { monitoring.render(); setControls(); },
+  onError: () => { monitoring.render({ connectionFrom: snapshot }); setControls(); },
 });
 let pushTicketController=null;
 const livePush=window.CloudPush.createCloudPushClient({
