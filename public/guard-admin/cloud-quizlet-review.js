@@ -82,7 +82,7 @@ export function setupQuizletReview({getSnapshot,endpoint,node,button}) {
     root.hidden=!snapshot||!destination;
     active=!root.hidden&&currentTab===(relevant?'overview':'settings');if(!active)generation++;
     subtitle.textContent=relevant?'Optional review of questions children send to Ask Quizlet.':'Optional settings and saved history for families using Quizlet.';
-    context.hidden=relevant;context.textContent='Quizlet is not currently allowed for any child. Allow it in Daily Plan to show this panel on Overview. You can still manage review settings and saved history here.';
+    context.hidden=relevant;context.textContent='Quizlet is not currently allowed for any child. Allow it in Daily Plan to show this panel in Controls. You can still manage review settings and saved history here.';
     const selected=select.value,students=snapshot?.students?.filter(s=>!s.archived_at)||[];
     if([...select.options].map(o=>`${o.value}:${o.textContent}`).join('|')!==students.map(s=>`${s.id}:${s.name}`).join('|')) {
       select.replaceChildren(...students.map(s=>{const option=node('option','',s.name);option.value=s.id;return option;}));

@@ -1,4 +1,4 @@
-import { ASSISTANT_AREAS, assistantInlineRuns, assistantReplyModel } from './cloud-assistant-reply.js';
+import { ASSISTANT_AREAS, assistantInlineRuns, assistantReplyModel } from './cloud-assistant-reply.js?v=clarity3';
 import { setupAssistantDictation } from './cloud-assistant-dictation.js';
 
 // The cloud adapter reuses the desktop presentation, not its LAN endpoints,

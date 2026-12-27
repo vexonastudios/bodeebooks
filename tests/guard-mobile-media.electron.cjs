@@ -150,7 +150,7 @@ const server = http.createServer(async (req, res) => {
     const wait = async code => { for (let i = 0; i < 160; i++) { if (await evalJs(code)) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw Error('Timed out: ' + code); };
     const waitWrite = async predicate => { for (let i = 0; i < 160; i++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 50)); } throw Error('Timed out waiting for media save'); };
     await win.loadURL(origin);
-    await wait('document.querySelectorAll(".mobile-media-choice").length===4');
+    await wait('document.querySelectorAll(".mobile-media-choice").length===5');
     if (process.env.BODEE_AUDIO_PICKER) {
       const press = selector => evalJs('document.querySelector('+JSON.stringify(selector)+').click()');
       for (const kind of ['music','audiobooks']) {
@@ -625,20 +625,45 @@ const server = http.createServer(async (req, res) => {
       console.log(kind+' library and individual child picker passed');
     }
     await evalJs("window.fixtureNavigate('mobile-add')");
+    assert.deepEqual(await evalJs(`Array.from(document.querySelectorAll('.mobile-video-choices .mobile-media-open'), button => {
+      const rect = button.getBoundingClientRect();
+      return [button.querySelector('strong').textContent, rect.top >= 0 && rect.bottom < document.querySelector('[data-mobile-tab="mobile-add"]').getBoundingClientRect().top];
+    })`), [['Learning videos',true],['Free-time videos',true]], 'Both video choices are visible before scrolling');
     assert.deepEqual(await evalJs('[...document.querySelectorAll(".mobile-schoolwork-copy strong")].map(el=>el.textContent)'),
-      ['Spelling', 'Vocabulary', 'Poems', 'Worksheets', 'Learning videos']);
+      ['Spelling', 'Vocabulary', 'Poems', 'Worksheets']);
     assert.equal(await evalJs('document.querySelector(".mobile-schoolwork-choices").getBoundingClientRect().top < document.querySelector(".mobile-media-choices").getBoundingClientRect().top'), true);
     if (process.env.BODEE_CAPTURE) {
       const folder = path.join(site, '.tmp', 'mobile-media-ui'); fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(path.join(folder, 'add-media.png'), await win.webContents.capturePage().then(image => image.toPNG()));
     }
+    for (const width of [320,390]) {
+      win.setContentSize(width, width===320 ? 690 : 844);
+      await wait('innerWidth==='+width);
+      await evalJs('document.querySelector(".mobile-video-choices [data-schoolwork-kind=learning-videos] button").click()');
+      await wait('document.querySelector("#tab-learning-videos.active .learning-link-form")');
+      assert.equal(await evalJs(`document.querySelector('#learning-video-url').getBoundingClientRect().top < document.querySelector('[data-mobile-tab="mobile-add"]').getBoundingClientRect().top`),true,'School link entry fits on phone');
+      assert.equal(await evalJs('document.querySelector("#tab-learning-videos").scrollWidth<=document.querySelector(".main-content").clientWidth+1'),true);
+      await evalJs('document.querySelector(".video-hub-back").click()');
+      await wait('document.querySelector("#tab-mobile-add.active")');
+    }
+    win.setContentSize(1280,900);
+    await wait('innerWidth===1280 && !document.body.classList.contains("cloud-mobile")');
+    await evalJs('window.fixtureNavigate("learning-videos")');
+    for (const id of ['videos','learning-videos']) {
+      assert.equal(await evalJs('document.querySelector(".tab-content.active .video-destination[aria-current=page]").disabled'),true);
+      await evalJs('document.querySelector(".tab-content.active .video-destination:not(:disabled)").click()');
+      await wait(`document.getElementById('tab-${id}').classList.contains('active')`);
+    }
+    win.setContentSize(390,844);
+    await wait('innerWidth===390 && document.body.classList.contains("cloud-mobile")');
+    await evalJs("window.fixtureNavigate('mobile-add')");
     for (const kind of ['spelling', 'vocabulary', 'poems', 'worksheets', 'learning-videos']) {
       await evalJs(`document.querySelector('[data-schoolwork-kind="${kind}"] .mobile-schoolwork-open').click()`);
       await wait(`document.getElementById('tab-${kind}').classList.contains('active')`);
       await evalJs("window.fixtureNavigate('mobile-add')");
     }
     assert.equal(await evalJs('document.getElementById("tab-mobile-add").scrollWidth<=document.querySelector(".main-content").clientWidth+1'), true);
-    assert.deepEqual(await evalJs('[...document.querySelectorAll(".mobile-media-copy strong")].map(el=>el.textContent)'), ['Videos', 'Music', 'Audiobooks', 'White Noise']);
+    assert.deepEqual(await evalJs('[...document.querySelectorAll(".mobile-media-copy strong")].map(el=>el.textContent)'), ['Learning videos', 'Free-time videos', 'Music', 'Audiobooks', 'White Noise']);
     for (const [kind, input, audience] of [['videos', 'video-yt-url', 'video-global-input'], ['music', 'music-yt-url', 'music-all-students-input'], ['audiobooks', 'ab-youtube-url', 'ab-global']]) {
       await evalJs(`document.querySelector('[data-media-kind="${kind}"] .mobile-media-open').click()`);
       await wait(`document.getElementById('tab-${kind}').classList.contains('mobile-media-add')&&document.getElementById('tab-${kind}').classList.contains('active')`);

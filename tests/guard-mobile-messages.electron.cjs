@@ -196,6 +196,14 @@ async function run() {
     return [...document.querySelectorAll('#tab-mobile-more [data-more-item]')].filter(row => row.getClientRects().length).map(row => row.dataset.moreItem);
   })()`);
   const toolsBeforeSearch = await filterTools('');
+  assert.ok((await filterTools('overview')).includes('overview'));
+  assert.ok((await filterTools('grades')).includes('grades'));
+  assert.deepEqual(await filterTools('school lesson videos'),['learning-videos']);
+  assert.deepEqual(await filterTools('entertainment videos'),['videos']);
+  for (const [id, name] of [['overview','Controls'],['grades','Papers']]) {
+    const labels = await js(`['.sidebar [data-tab="${id}"]','[data-more-item="${id}"] .mobile-more-label','[data-mobile-tab="${id}"]','#tab-${id} h1'].map(selector=>document.querySelector(selector)?.textContent.trim())`);
+    assert.ok(labels.every(label=>label?.includes(name)), JSON.stringify(labels));
+  }
   assert.deepEqual(await filterTools('  PAIR computer '), ['approve-computer']);
   assert.equal((await filterTools('coins')).length, 1);
   assert.deepEqual(await filterTools('unlisted tool'), []);
