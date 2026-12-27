@@ -1,5 +1,57 @@
 import * as T from './vendor/three.module.min.js';
 
+// The Blender file uses separate planar patches for vents and stripes.
+// Fit them to the actual baked shell once, including the far-side grille
+// that otherwise floats clear of the silhouette at three-quarter angles.
+function fitHelmetTrim(g,slots){
+ const pos=g.attributes.position,idx=g.index.array;
+ // Islands in the export occupy contiguous spans. Track the last vertex
+ // reached by each triangle to recover them without hard-coded vertex IDs.
+ const ends=new Uint16Array(pos.count),panels=[];
+ for(let i=0;i<idx.length;i+=3){
+   const a=idx[i],b=idx[i+1],c=idx[i+2],k=Math.min(a,b,c);
+   ends[k]=Math.max(ends[k],a,b,c);
+ }
+ const point=new T.Vector3();
+ for(let first=0;first<pos.count;){
+   let last=first;
+   const box=new T.Box3();
+   for(let j=first;j<=last;j++){
+     last=Math.max(last,ends[j]);
+     box.expandByPoint(point.fromBufferAttribute(pos,j));
+   }
+   panels.push({first,last,slot:slots[first],...box});
+   first=last+1;
+ }
+ function surface(panel){
+   const triangles=[];
+   for(let i=0;i<idx.length;i+=3)if(idx[i]>=panel.first&&idx[i]<=panel.last){
+     triangles.push([0,1,2].map(k=>new T.Vector3().fromBufferAttribute(pos,idx[i+k])));
+   }
+   return triangles;
+ }
+ const jaw=panels.find(p=>p.slot===1&&p.min.y<-.12);
+ const lid=panels.find(p=>p.slot===1&&p.max.y>.13);
+ if(!jaw||!lid)return;
+ const chin=surface(jaw),crown=surface(lid),hit=new T.Vector3(),ray=new T.Ray();
+ for(const {first,last,slot,min,max} of panels){
+   const lower=slot===4&&min.z>.10&&max.y<-.07;
+   const upper=(slot===4&&max.z<-.12&&min.y>0)||([0,4,6].includes(slot)&&max.y>.07);
+   if(!lower&&!upper)continue;
+   for(let i=first;i<=last;i++){
+     point.fromBufferAttribute(pos,i);
+     if(lower)ray.origin.set(0,point.y,.03);
+     else ray.origin.set(0,.024,-.01);
+     ray.direction.subVectors(point,ray.origin).normalize();
+     for(const [a,b,c] of lower?chin:crown){
+       if(!ray.intersectTriangle(a,b,c,false,hit))continue;
+       hit.addScaledVector(ray.direction,lower?.0013:slot===6?.0038:.002);
+       pos.setXYZ(i,hit.x,hit.y,hit.z);break;
+     }
+   }
+ }
+}
+
 // Exported by tools/build-rider.py. All paint variants share positions,
 // normals, UVs and indices. Only the colour attribute varies by uniform.
 export function parseKit(buffer){
@@ -41,6 +93,7 @@ export function parseKit(buffer){
    g.setAttribute('position',new T.BufferAttribute(xyz,3));
    g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
    g.setAttribute('uv',new T.BufferAttribute(uv,2,true));
+   if(name==='helmet')fitHelmetTrim(g,slots);
    // Smooth the print seam at the centre of the chest.
    if(name==='suit'){
      const seam=new Map(),norm=g.attributes.normal;
@@ -70,45 +123,90 @@ async function load(){
 }
 const kit=await load();
 const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.86});
-const lacquer=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.08,side:T.DoubleSide});
-export function teamKit(jersey,lid,trim,pants){
+// A shared strip of mirrored sky, buildings and road in the wraparound lens.
+// Keeping this static avoids a scene capture for every racer in the field.
+function mirroredLens(){
+ const w=256,h=128,data=new Uint8Array(w*h*4);
+ const bands=[0x090d25,0x153d66,0x149abe,0x0a486a,0xffe4b4,0x42f2fe,0x2a97e9,0x382b76,0x121733].map(n=>new T.Color(n));
+ const tint=new T.Color(),shade=new T.Color(0x0c1f39),white=new T.Color(0xffffff);
+ for(let i=0;i<w;i++){
+   const a=i/w*2-1,b=Math.abs(a);
+   const block=Math.floor(i/13),height=.05+.11*Math.abs(Math.sin(block*81));
+   for(let j=0;j<h;j++){
+     const t=j/h,sky=t+.16*a*a-.035*a,k=Math.min(7.99,Math.max(0,sky*8));
+     tint.copy(bands[Math.floor(k)]).lerp(bands[Math.floor(k)+1],k%1);
+     if(sky>.35&&sky<.35+height*b&&b>.18)tint.lerp(shade,.88);
+     if(Math.abs(b-.054-.62*(.37-sky))<.009&&sky<.37)tint.lerp(white,.45);
+     if(Math.abs(a-.51+.45*t)<.045||Math.abs(a-.6+.45*t)<.009)tint.lerp(white,.76*t);
+     tint.multiplyScalar(1-.75*b*b);
+     if(i<20&&j>108)tint.copy(white);
+     tint.convertLinearToSRGB();
+     const o=(j*w+i)*4;
+     data[o]=255*tint.r;data[o+1]=255*tint.g;data[o+2]=255*tint.b;data[o+3]=255;
+   }
+ }
+ const map=new T.DataTexture(data,w,h);
+ map.colorSpace=T.SRGBColorSpace;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
+ map.generateMipmaps=true;map.needsUpdate=true;return map;
+}
+const lacquer=new T.MeshStandardMaterial({map:mirroredLens(),vertexColors:true,roughness:.3,metalness:.08,side:T.DoubleSide});
+export function teamKit(jersey,lid,trim,pants,shoes,neckTone=null){
  const colors=[jersey,lid,trim,pants,0x101a29,0x384961,0xfff5da,0x28cdef,0x0a4776,0x98fbff,0xb58056,0xa0afbf];
- const key=colors.slice(0,4).join();
- return (parent,name)=>{
+ const used=new Set();
+ function wear(parent,name,mirrored=false){
    const {g,slots,paint}=kit.get(name);
+   // The padded seat and upper neck are vertex painted on the Blender rig.
+   // Separate these colours when two different riders are in the same scene.
+   const key=name==='suit'?[pants,neckTone].join():name==='glove'?mirrored:[jersey,lid,trim,pants,shoes].join();
    if(!paint.has(key)){
      const geo=new T.BufferGeometry().setIndex(g.index);
      for(const [attr,data] of Object.entries(g.attributes))geo.setAttribute(attr,data);
      const ink=colors.map(c=>new T.Color(c)),rgb=new Float32Array(slots.length*3);
      const pos=g.attributes.position,normal=g.attributes.normal,tone=new T.Color();
+     if(name==='helmet')geo.setAttribute('uv',g.attributes.uv.clone());
+     if(name==='suit'&&neckTone!=null)geo.setAttribute('position',pos.clone());
      slots.forEach((s,i)=>{
        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
        tone.copy(ink[s]);
-       if(name==='suit'&&s===6){
+       if(name==='boot'&&s===4&&shoes)tone.setHex(shoes);
+       else if(name==='suit'&&s===4&&neckTone!=null&&y>1.55){
+         // Narrow the seal above the collar on uncovered riders. Never
+         // mutate the shared Blender positions or the full-face version.
+         const scale=y<1.56?.83:.76;
+         geo.attributes.position.setXYZ(i,x*scale,y,z*scale);
+         const front=Math.max(0,normal.getZ(i));
+         if(y>1.56)tone.setHex(neckTone).multiplyScalar((y>1.61?.21:.65)-.12*front);
+       }else if(name==='suit'&&s===6){
          // Occlusion at the armpit, between the thighs and inside the folds.
          const inner=Math.max(0,-Math.sign(x)*normal.getX(i));
          tone.setScalar(1-.28*inner-.16*Math.max(0,-normal.getY(i)));
        }else if(name==='helmet'){
-         if([7,8,9].includes(s)&&z>.045){
-           // Cylindrical mirrored lens with a cool horizon and bright sky.
-           const a=Math.min(1,Math.abs(x)/.13);
-           const t=T.MathUtils.clamp((y+.069-.036*a*a)/(.087-.042*a*a),0,1);
-           tone.setHex(0x101a3a).lerp(ink[8],Math.sin(t*Math.PI));
-           tone.lerp(ink[7],Math.pow(Math.sin(Math.PI*t),5));
-           tone.lerp(ink[9],Math.exp(-Math.pow((t-.73)*8,2))*.88);
-           tone.multiplyScalar(1.2-.62*a);
-         }else if(s===1){
-           tone.multiplyScalar(.72+.34*Math.max(0,normal.getY(i)));
+         if(s===7&&z>.045){
+           const a=Math.asin(T.MathUtils.clamp(x/.143,-1,1))/1.105;
+           const t=(y+.026-.021*a*a)/(.09*(1-.48*a*a))+.5;
+           geo.attributes.uv.setXY(i,.5+a*.4,T.MathUtils.clamp(t,0,1));
+           tone.setScalar(1);
+         }else{
+           geo.attributes.uv.setXY(i,.025,.97);
+           if(s===1)tone.multiplyScalar(.62+.45*Math.max(0,normal.getY(i)));
+           if(s===0&&z<.03)tone.lerp(ink[2],Math.pow(.5+.5*Math.cos(x*166),6)*.75);
          }
        }
        tone.toArray(rgb,i*3);
      });
-     geo.setAttribute('color',new T.BufferAttribute(rgb,3));paint.set(key,geo);
+     geo.setAttribute('color',new T.BufferAttribute(rgb,3));paint.set(key,{geo,users:0,key,paint});
    }
-   const part=new T.Mesh(paint.get(key),name==='helmet'?lacquer:cloth);
+   const entry=paint.get(key);
+   if(!used.has(entry)){entry.users++;used.add(entry)}
+   const part=new T.Mesh(entry.geo,name==='helmet'?lacquer:cloth);
    part.name=name;
    parent.add(part);return part;
  };
+ wear.dispose=()=>{
+   for(const e of used)if(--e.users===0){e.geo.dispose();e.paint.delete(e.key)}
+   used.clear();
+ };
+ return wear;
 }
 
 // Bones are evaluated in rider-local space by the bike solver. Inverse binds
@@ -139,5 +237,5 @@ export function bindSuit(parent,wear,material){
    if(cuff(a)||cuff(b)||cuff(c))indices.push(a,b,c);
  }
  front.setIndex(indices);
- return {bones:refs,view:on=>{mesh.geometry=on?front:geo}};
+ return {bones:refs,view:on=>{mesh.geometry=on?front:geo},dispose:()=>front.dispose()};
 }

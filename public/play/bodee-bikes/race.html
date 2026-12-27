@@ -5,7 +5,8 @@
 <meta name="description" content="Race BMX solo, in split screen or with up to 12 riders in a private room.">
 <title>Bodee Bikes | BMX Race League</title>
 <link rel="stylesheet" href="race.css">
-<link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"></head><body>
+<link rel="stylesheet" href="touch-icons.css">
+<link rel="icon" href="bodee-icon.svg" type="image/svg+xml"><link rel="stylesheet" href="games-link.css"><link rel="stylesheet" href="workshop.css"></head><body>
 <main id="game" aria-label="Bodee Bikes Race League">
 <div id="stage"></div>
 <header id="hud" hidden>
@@ -32,7 +33,7 @@
 <footer id="keys" hidden><span><kbd>WASD</kbd> ride</span><span><kbd>SPACE</kbd> hop</span><span><kbd>C</kbd> view</span><span><kbd>Esc</kbd> menu</span></footer>
 <section id="menu" class="overlay">
  <div class="panel menuPanel">
-  <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><div class="links"><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
+  <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><div class="links"><button id="soloKit" type="button">Outfit</button><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
   <label class="soloRider">Rider nickname <input id="soloName" maxlength="18" placeholder="Optional" autocomplete="off" spellcheck="false"></label>
   <div class="series" role="group" aria-label="Course series"><button id="leagueSeries">Race League</button><button id="wildSeries">Wild Cup</button><button id="hillSeries">Downhill Cup</button></div>
   <div id="courseList" class="courseList" role="group" aria-label="Courses"></div>
@@ -99,7 +100,7 @@
    <label for="hostLevel">Computer riders<select id="hostLevel"></select></label>
    <label for="hostFormat">Format<select id="hostFormat"><option value="single">Single race</option><option value="cup">Four-course cup</option></select></label>
   </div>
-  <div class="actions"><button id="familyReady" class="primary" type="button" hidden>Ready</button>
+  <div class="actions"><button id="lobbyKit" type="button" disabled>Outfit</button><button id="familyReady" class="primary" type="button" hidden>Ready</button>
    <button id="familyStart" class="primary" type="button" hidden>Start race</button>
    <button id="endCup" type="button" hidden>End cup</button><button id="familyLeave" type="button">Leave room</button><button id="lobbyHome" class="homeLink" type="button">Main menu</button></div>
   <p id="lobbyNote" aria-live="polite"></p><p id="lobbyError" class="fieldError" role="alert"></p>

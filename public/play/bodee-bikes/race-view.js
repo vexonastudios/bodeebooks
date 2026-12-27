@@ -1,3 +1,4 @@
+import {addTouchIcons,addMenuIcons} from './touch-icons.js';
 import {games} from './contest.js';
 import {makeChase} from './chase.js';
 import {bindName,rememberName} from './rider-name.js';
@@ -18,7 +19,10 @@ import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,route} from './street-race.js';
 import {RACES as COURSES,localCup,cupSummary,RIDERS,DIFFICULTIES,makeRace,tickRace,positions,courseById,pointAt,surfaceY,raceFormat,wildHint,nextThreat,hazardLane,hopCue} from './race-core.js';
 import {familyAvailable,makeFamilyNet} from './family-net.js';
-import {garage,styled} from './garage.js';
+import {fabric} from './fabric.js';
+import {suitColors} from './bmx-rider.js';
+import {workshop,dressing,closeWorkshop} from './workshop.js';
+import {garage,styled,plateOf} from './garage.js';
 import {managed,garageReady} from './guard-net.js';
 import {GhostTape,ghostAt,parseGhost} from './ghost.js';
 import {THEMES,mountTrack,trackView,moveProps} from './race-scenery.js';
@@ -42,7 +46,7 @@ let assist=get('curbline-auto',touchLayout.matches?'1':'0')==='1';
 if(touchLayout.matches)$('help').textContent='Hold Pedal or turn on Auto-pedal. Use the arrows to change your line, Brake to slow down, and Hop for beams. Opponents are computer-controlled.';
 $('familyAssist').checked=$('assist').checked=assist;
 document.querySelector('input[name=level][value='+level+']').checked=true;
-const soloGarage=managed?null:garage();
+let soloGarage=managed?null:garage();
 const racers=Array.from({length:maxRiders},(_,i)=>{
  const r=RIDERS[i]??{...RIDERS[i%4],name:'Rider '+plate(i),number:String(i+27),jersey:jerseys[i],helmet:parseInt(colours[i].slice(1),16)};
  return {...r,color:'#'+r.jersey.toString(16).padStart(6,'0')};
@@ -65,7 +69,21 @@ const scene=new T.Scene(), cam=new T.PerspectiveCamera(62,1,.16,240);
 const light=new T.HemisphereLight(0xffebd6,0x425f57,2.50), sun=new T.DirectionalLight(0xffd4a1,2.25);
 sun.position.set(-35,38,-60);scene.add(light,sun);
 const sky=makeSky();scene.add(sky);
-const bikeModels=RIDERS.map((r,i)=>makeBike(scene,!i&&soloGarage?styled(r,soloGarage.look):r));
+const equipped=racers.map((_,i)=>i?0:soloGarage?.look??0);
+const paint=i=>styled(racers[i],equipped[i]);
+const jerseyColor=i=>'#'+paint(i).jersey.toString(16).padStart(6,'0');
+racers[0].color=jerseyColor(0);
+const bikeModels=RIDERS.map((_,i)=>makeBike(scene,paint(i)));
+function dress(i,look=0){
+ if(equipped[i]===look)return;
+ equipped[i]=look;racers[i].color=jerseyColor(i);
+ bikeModels[i]?.dispose();bikeModels[i]=null;
+ shadows[i].visible=tags[i].o.visible=false;
+}
+$('soloKit').hidden=managed;
+$('soloKit').onclick=()=>workshop(soloGarage,()=>racers[0],soloGarage.bike,(n,look,favorites)=>{
+ soloGarage.equip(n,look,favorites);dress(0,soloGarage.look);tags[0].draw(racers[0].name);
+},false,true);
 let ghostModel;
 function prepareGhost(){
  if(ghostModel)return;
@@ -101,6 +119,7 @@ const humanNames={beam:'HOP THE BEAM',mud:'AVOID MUD',cart:'WATCH THE CART',gate
 const nowKeys=(key)=>[...keyState].some(code=>controlsByCode[code]===key)||[...pointerState.values()].includes(key);
 function clearInput(){hopQueued=false;keyState.clear();pointerState.clear();document.querySelectorAll('[data-down]').forEach(b=>b.removeAttribute('data-down'));}
 function show(name){
+ if(screen!==name)closeWorkshop();
  if(screen!==name&&familyMenu.open)familyMenu.close();
  screen=name;
  $('routeMap').hidden=!chosen.street||!['ride','familyRace','pause'].includes(name);
@@ -110,6 +129,7 @@ function show(name){
   controls:['ride','familyRace'].includes(name),progressPanel:['ride','familyRace'].includes(name),keys:name==='ride'}))$(id).hidden=!condition;
  if(!['ride','familyRace'].includes(name)){$('hint').hidden=true;$('callout').textContent='';}
  $('pause').textContent=name==='familyRace'?'Menu':'Pause';
+ $('pause').classList.toggle('roomMenu',name==='familyRace');
  $('pause').title=name==='familyRace'?'Race menu (Esc)':'Pause and exit options (Esc)';
  if(name!=='familyRace')$('netBanner').hidden=true;
 }
@@ -228,6 +248,8 @@ function menuLabels(){
  $('courseTip').textContent=chosen.info;
 }
 function choose(c){
+ if(!managed&&soloGarage.persistent)soloGarage=garage();
+ racers.forEach((_,i)=>dress(i,i?0:soloGarage?.look));
  familyActive=false;tags.forEach((t,i)=>t.draw(racers[i].name));
  chosen=c;set('curbline-course',c.id);
  state=makeRace(c,level);mount(c);menuLabels();
@@ -287,6 +309,8 @@ for(const id of ['assist','familyAssist'])$(id).addEventListener('change',e=>{
  set('curbline-auto',assist?'1':'0');
 });
 $('ghostOn').addEventListener('change',()=>{ghostOn=$('ghostOn').checked;set('curbline-ghost',ghostOn?'1':'0');});
+addTouchIcons($('controls'));
+addMenuIcons($('quick'));
 for(const b of document.querySelectorAll('[data-key]')){
  b.addEventListener('pointerdown',e=>{
    if(!['ride','familyRace'].includes(screen))return;e.preventDefault();b.setPointerCapture(e.pointerId);
@@ -296,7 +320,7 @@ for(const b of document.querySelectorAll('[data-key]')){
  for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,release);
 }
 addEventListener('keydown',e=>{
- if(audio.dialog.open||$('history').open||familyMenu.open)return;
+ if(dressing()||audio.dialog.open||$('history').open||familyMenu.open)return;
  if(e.code==='Escape'&&!['ride','pause'].includes(screen)){
    e.preventDefault();
    if(e.repeat||connecting||leaving)return;
@@ -451,7 +475,7 @@ function renderScene(d){
  for(const r of riders){
    const participating=!familyActive||!['familyRace','familyResults'].includes(screen)||familyRank.includes(r.index);
    if(!participating&&!bikeModels[r.index])continue;
-   bikeModels[r.index]??=makeBike(scene,racers[r.index]);
+   bikeModels[r.index]??=makeBike(scene,paint(r.index));
    bikeModels[r.index].bike.visible=shadows[r.index].visible=participating;
    bikeModels[r.index].setHelmetView(helmet&&r.index===main);
    const gap=r.s-riders[main].s;
@@ -625,11 +649,37 @@ function copyStyleList(id,data,own,ranking=false){
  $(id).replaceChildren(...data.map((d,i)=>{
    const row=document.createElement('li');if(d.id===own)row.className='you';
    const swatch=document.createElement('i');swatch.className='swatch';swatch.style.setProperty('--player',racers[d.id].color);
+   if(id==='familySeats'&&familySnapshot.seats[d.id]){
+     const palette=paint(d.id),cv=document.createElement('canvas');
+     cv.width=96;cv.height=60;cv.setAttribute('aria-hidden','true');
+     const trim='#'+suitColors(palette).trim.toString(16).padStart(6,'0');
+     fabric(cv.getContext('2d'),palette.print,racers[d.id].color,trim,0,0,96,60);
+     swatch.className='teamPatch';swatch.append(cv);
+   }
    const name=document.createElement('strong');name.textContent=d.name+(d.id===own?' (you)':'');
    const label=document.createElement('span');label.textContent=d.info;
    if(ranking){const place=document.createElement('b');place.textContent=i+1;row.append(place);}
    row.append(swatch,name,label);return row;
  }));
+}
+// Only the equipped paint code leaves the device. Wait for the authenticated
+// profile before reading a closet, and ignore a late result after a room change.
+let closetRequest=0;
+async function lobbyCloset(){
+ const generation=++closetRequest,seat=familySeat;
+ const button=$('lobbyKit');button.disabled=true;
+ const slot=managed?await garageReady:'local';
+ if(generation!==closetRequest||screen!=='familyLobby'||familySeat!==seat)return;
+ const book=garage(slot);
+ if(!managed)soloGarage=book;
+ const publish=()=>{
+   if((familySnapshot.seats[seat]?.look??0)!==book.look)roomAction('outfit',{look:book.look});
+ };
+ button.disabled=false;
+ button.onclick=()=>workshop(book,()=>racers[seat],book.bike,(n,look,favorites)=>{
+   book.equip(n,look,favorites);publish();
+ },managed,true);
+ publish();
 }
 function handleRoom(snap,ticket){
  if(!ticket||leaving)return;
@@ -640,10 +690,11 @@ function handleRoom(snap,ticket){
  const changed=chosen.id!==snap.course;if(changed){chosen=courseById(snap.course);mount(chosen);}
  const players=snap.seats.map((p,i)=>p?.name??(i===0?'Rider 07':racers[i].name));
  const key=[snap.phase,snap.mode,snap.serial,snap.course,snap.level,snap.owner,JSON.stringify(snap.cup),JSON.stringify(snap.seats)].join('|');
+ if(famUIKey!==key)racers.forEach((_,i)=>dress(i,snap.seats[i]?.look));
  if(snap.phase==='lobby'){
    if(changed)state=makeRace(chosen,snap.level);
    if(screen!=='familyLobby'){
-     state=makeRace(chosen,snap.level);show('familyLobby');clearInput();$('lobbyCode').focus();
+     state=makeRace(chosen,snap.level);show('familyLobby');clearInput();$('lobbyCode').focus();lobbyCloset();
    }
    if(famUIKey===key)return;
    const me=snap.seats[familySeat], host=familySeat===snap.owner;
@@ -691,7 +742,7 @@ function handleRoom(snap,ticket){
    $('lobbyNote').textContent=guests.length<2?(game?'Invite another rider to play.':'Ride while you wait, or invite another rider to race.'):
      all?(host?'All riders are ready.':'Ready. Waiting for the host to start.'):'Each guest needs to mark Ready before the race starts.';
    $('mySeat').textContent+=' · '+guests.length+' / '+maxRiders+' riders';
-   const seats=snap.seats.flatMap((p,i)=>p?[{id:i,name:p.name,info:!p.online?'Offline':i===snap.owner?'Host':p.ready?'Ready':'Not ready'}]:
+   const seats=snap.seats.flatMap((p,i)=>p?[{id:i,name:p.name+(plateOf(p.look)?' #'+paint(i).number:''),info:!p.online?'Offline':i===snap.owner?'Host':p.ready?'Ready':'Not ready'}]:
      i<4&&guests.length<4?[{id:i,name:'Open seat',info:snap.level==='off'||game?'Family only':'Computer if empty'}]:[]);
    copyStyleList('familySeats',seats,familySeat);
  }else if(snap.phase==='racing'){
