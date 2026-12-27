@@ -10,6 +10,7 @@ import * as T from './vendor/three.module.min.js';
 import {makePadSeats,padsInBrowser} from './pads.js';
 import {makeBike} from './bmx-model.js';
 import {section} from './descent.js';
+import {raceCue} from './cerro.js';
 import {maxRiders,hasSpace,colours,jerseys,plate} from './roster.js';
 import {slopeCamera} from './descent-view.js';
 import {cameraSettings,clamp,follow,viewNames,helmetViewIndex,helmetFraming,startingView} from './presentation.js';
@@ -28,7 +29,7 @@ const familyMenu=$('familyMenu');
 let leaving=false,connecting=false;
 const get=(k,f)=>{try{return localStorage.getItem(k)??f;}catch{return f;}};
 const set=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
-const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.street?'rally-gold':course.id==='cerro'?'cerro-2280':course.id)+':'+level;
+const keyFor=(course,level)=>'curbline-race:'+(course.id==='yard'?'yard-fork':course.street?'rally-gold':course.technical?course.id+'-p6':course.id)+':'+level;
 const personal=(c,l)=>Number(get(keyFor(c,l),0))||0;
 const ghostKey=(c,l)=>keyFor(c,l)+':ghost';
 let trace=null, ghostOn=get('curbline-ghost','1')==='1';$('ghostOn').checked=ghostOn;
@@ -216,7 +217,8 @@ function menuLabels(){
  $('courseList').classList.toggle('wild',!!chosen.wild);
  $('help').textContent=chosen.wild?'Race against the computer here. For a family Cup, choose a Wild Cup track and the four-race format in your room.':chosen.street?'The map stays north up. Green shows the route. Gold shows Freight Court and Clock Garden shortcuts. Land inside the gold stripes for a boost. Auto-pedal leaves steering to you.':leagueHelp;
  $('hillChoice').hidden=!chosen.downhill;
- if(chosen.downhill)$('help').textContent='Gold is the shortcut. Take turquoise to skip gaps and hurdles. For multiplayer, choose Downhill Cup in the family room.';
+ if(chosen.technical)$('help').textContent='Hold Brake on orange, release at the target speed. Hop on the mint ramp stripe for extra lift. Gold takes the shortcut, turquoise the bypass.';
+ else if(chosen.downhill)$('help').textContent='Gold is the shortcut. Take turquoise to skip gaps and hurdles. For multiplayer, choose Downhill Cup in the family room.';
  for(const {b,c,pb} of courseButtons){
    b.hidden=!!c.wild!==!!chosen.wild||!!c.downhill!==!!chosen.downhill;
    b.setAttribute('aria-pressed',String(c.id===chosen.id));
@@ -336,7 +338,7 @@ function showFinish(){
  $('resultLabel').textContent=chosen.title.toUpperCase()+' / '+DIFFICULTIES[level].label.toUpperCase();
  $('resultTitle').textContent=placeText[place];
  const winner=positions(state)[0], behind=winner.finishTime===null?0:r.finishTime-winner.finishTime;
- $('resultStats').textContent=raceFormat(r.finishTime)+' · '+(pb?'New personal best · ':'')+(r.airFinish?'Airborne finish · ':'')+(behind>0&&behind<.5?behind.toFixed(2)+' s off first · ':'')+r.clears+' clean '+(r.clears===1?'hop':'hops')+' · '+r.faults+' '+(r.faults===1?'clip':'clips');
+ $('resultStats').textContent=raceFormat(r.finishTime)+' · '+(pb?'New personal best · ':'')+(r.airFinish?'Airborne finish · ':'')+(behind>0&&behind<.5?behind.toFixed(2)+' s off first · ':'')+(chosen.technical?(r.apexes||0)+' clean turns · ':'')+r.clears+' clean '+(r.clears===1?'hop':'hops')+' · '+r.faults+' '+(r.faults===1?'clip':'clips');
  if(chosen.street)$('resultStats').textContent+=' · '+(r.boosts??0)+'/2 gold landings';
  $('mySplits').textContent='Splits  ·  '+r.splits.map(raceFormat).join('  /  ');
  if(soloGarage&&r.finishTime!=null){
@@ -382,6 +384,15 @@ function renderUI(){
    dots[i].style.left=clamp(x.s/chosen.length*100,0,100)+'%';
  });
  if(chosen.street)drawRoute($('routeMap'),r,state.riders,familyActive?familyRank:null);
+ const cue=chosen.technical?raceCue(r):'';
+ const meter=$('raceCue');
+ meter.hidden=!cue;
+ if(cue){
+   if(meter.textContent!==cue)meter.textContent=cue;
+   meter.classList.toggle('lostGrip',r.slide>.45);
+   const power=r.slide>.45?r.slide:r.sling>0?r.sling/.82:r.draft;
+   meter.style.setProperty('--charge',Math.round(100*(power||0))+'%');
+ }
  $('mph').textContent=Math.round(r.speed*2.237);
  if(chosen.downhill)$('routeName').textContent=section(r.s,chosen);
  $('remaining').textContent=Math.min(chosen.length,Math.max(0,Math.ceil(chosen.length-r.s)))+' m to go';
@@ -405,6 +416,10 @@ function renderUI(){
  const h=nextThreat(chosen,r,state.clock);
  const dist=h?h.s-r.s:0, headingPrompt=h&&dist>1.6&&dist<Math.max(16,r.speed*1.30)&&r.noticeUntil<state.clock;
  const hop=hopCue(chosen,r,h,state.clock);
+ const hint=$('hint');
+ const prompt=chosen.wild||chosen.downhill?wildHint(chosen,r,h,state.clock):'';
+ const action=chosen.technical?prompt.split(' ')[0]:'';
+ if(hint.dataset.action!==action)hint.dataset.action=action;
  $('hint').hidden=!headingPrompt;$('hint').classList.toggle('jumpNow',hop);
  if(screen==='familyRace'&&r.finishTime!==null){
    $('hint').hidden=false;$('hint').classList.remove('jumpNow');$('hint').textContent='Waiting for the other riders…';
@@ -414,7 +429,6 @@ function renderUI(){
    $('hint').textContent=prompt;
    $('hint').classList.toggle('jumpNow',prompt.endsWith('NOW'));
  }else if(chosen.wild||chosen.downhill){
-   const prompt=wildHint(chosen,r,h,state.clock);
    $('hint').hidden=!prompt||state.clock<.64;
    $('hint').textContent=prompt;
    $('hint').classList.toggle('jumpNow',prompt.startsWith('BRAKE')||prompt==='HOP NOW');
@@ -698,7 +712,7 @@ function handleRoom(snap,ticket){
    $('routeName').textContent=chosen.title;
    $('familyResultLabel').textContent=chosen.title.toUpperCase()+' / FAMILY FINISH';
    $('familyResultTitle').textContent=own.finishTime===null?'Race complete':placeText[rank];
-   $('familyResultNote').textContent=own.finishTime===null?'You did not finish.':raceFormat(own.finishTime)+' · '+(own.airFinish?'Airborne finish · ':'')+own.clears+' clean '+(own.clears===1?'hop':'hops')+' · Splits '+(own.splits??[]).map(raceFormat).join(' / ');
+   $('familyResultNote').textContent=own.finishTime===null?'You did not finish.':raceFormat(own.finishTime)+' · '+(own.airFinish?'Airborne finish · ':'')+(chosen.technical?(own.apexes||0)+' clean turns · ':'')+own.clears+' clean '+(own.clears===1?'hop':'hops')+' · Splits '+(own.splits??[]).map(raceFormat).join(' / ');
    $('rematch').hidden=familySeat!==snap.owner;
    $('rematch').textContent=snap.cup?(snap.cup.complete?'Back to lobby':'Next cup race'):'Open rematch';
    $('cupBoard').hidden=!snap.cup;

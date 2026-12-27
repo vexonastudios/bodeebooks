@@ -25,7 +25,7 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   const net = join(site, bundle, 'guard-net.js');
   const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(net, current);
-  assert.equal(check({ site }), 98);
+  assert.equal(check({ site }), 99);
   const { maxRiders } = await import(new URL('../' + bundle + '/roster.js', import.meta.url));
   assert.equal(maxRiders, 12);
   assert.match(readFileSync(join(site, 'app/play/family-bikes/page.tsx'), 'utf8'), /2–12 players/);
@@ -41,6 +41,9 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   assert.match(lobby, /id="pickHill"[^>]*>Downhill Cup/);
   const hills = tracks.cupPlan(tracks.courseById('cerro'));
   assert.deepEqual(hills, ['cerro', 'glacier', 'spillway', 'skyline']);
+  assert.ok(hills.every(id => tracks.courseById(id).technical));
+  const racing = await import(new URL('../' + bundle + '/cerro.js', import.meta.url));
+  assert.equal(racing.raceCue({ tow: 1, draft: 0.9 }), 'Draft · Pull out');
   assert.deepEqual(hills.map(id => tracks.courseById(id).checkpoints.length), [10, 12, 12, 14]);
   assert.equal(hills.reduce((meters, id) => meters + tracks.courseById(id).length, 0), 10140);
   const chase = await import(new URL('../' + bundle + '/chase.js', import.meta.url));

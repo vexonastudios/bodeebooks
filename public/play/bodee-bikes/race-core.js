@@ -4,6 +4,7 @@ import {bikeContact,brace,glance} from './bike-contact.js';
 import {collide} from './physics.js';
 import {cityCourse,startCity,rideCity,scoreCity,grade} from './street-race.js';
 import {clamp, follow} from './presentation.js';
+import {cornerAt,cornerLoad,updateDraft} from './cerro.js';
 export const RIDERS=[
  {id:'you',name:'You',number:'07',jersey:0xff7146,helmet:0xffdc67,bike:0x4ce3b6,skin:0xc68f66},
  {id:'max',name:'Max',number:'12',jersey:0x51b6ed,helmet:0x99ebff,bike:0x388dda,skin:0x996345,pace:1,skill:1,lane:-2.05},
@@ -277,14 +278,19 @@ function tickRider(state,r,k,d){
  const stopped=r.speed<.01, prevS=r.s, prevL=r.l, prevAir=r.air;
  const turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
  r.beforeS=prevS;
- const wantHop=!!k.jump&&!r.jumpDown;r.jumpDown=!!k.jump;
+ const tech=c.technical;
+ const pressed=!!k.jump&&!r.jumpDown;r.jumpDown=!!k.jump;
+ if(tech)r.hopBuffer=pressed?.12:Math.max(0,(r.hopBuffer||0)-d);
+ let wantHop=tech?r.hopBuffer>0:pressed;
  const prevGround=surfaceY(c,prevS,prevL), road=pointAt(c,prevS,prevL),slope=road.pitch;
  const curve=pointAt(c,prevS+3,prevL).a-pointAt(c,prevS-2,prevL).a;
  const hill=c.downhill,half=hill?streetWidth(prevS,c):c.half;
  r.boost=Math.max(0,r.boost-d);r.slow=Math.max(0,r.slow-d);r.crash=Math.max(0,r.crash-d);
  const human=state.humans?state.humans.includes(r.index):r.index===0;
  const difficulty=human?1:diff.scale*prof.pace;
- const cap=hill?29.4*difficulty:(17.1+(r.boost>0?3.4:0))*difficulty;
+ const bend=tech&&cornerAt(prevS,c);
+ const load=tech?cornerLoad(r,bend,d):0;
+ const cap=hill?(29.4+(tech&&r.sling>0?1.4:0))*difficulty:(17.1+(r.boost>0?3.4:0))*difficulty;
  const mud=c.hazards.some(h=>h.type==='mud'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
  const detour=c.hazards.some(h=>h.type==='detour'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
  const shoulder=Math.abs(prevL)>half-.76;
@@ -303,16 +309,30 @@ function tickRider(state,r,k,d){
      if(prevS-steps.s<.28)feedback(r,now,'STAIRS');
    }
    if(!r.air&&shoulder)accel-=v*.28;
-   if(!r.air&&Math.abs(curve)>.10)accel-=Math.max(0,v-17)*Math.abs(curve)*2;
+   if(tech){
+     if(!r.air){
+       accel-=r.slide*(10+v*.76)+load*Math.max(0,v-16)*.22;
+       if(k.go&&!k.brake&&!r.crash)accel+=(r.tow||0)*2.2+(r.sling>0?5:0);
+     }
+     if(k.brake||r.crash){r.draft=0;r.sling=0;r.tow=0}
+     r.dive=follow(r.dive||0,k.brake&&!r.air?Math.min(1,v/12):0,d,10);
+   }else if(!r.air&&Math.abs(curve)>.10)accel-=Math.max(0,v-17)*Math.abs(curve)*2;
  }else if(shoulder)accel-=r.speed*.38;
  if(mud)accel-=r.speed*.72;if(detour)accel-=6.1+Math.max(0,r.speed-12)*2.6;
  if(r.crash>0)accel-=7;if(r.slow>0)accel-=2.1;
- if(k.brake)accel-=r.air?3.5:15.5;
+ if(k.brake)accel-=r.air?(tech?0:3.5):tech?17.3:15.5;
  r.speed=clamp(r.speed+accel*d,0,cap);
- const drift=hill?clamp(curve*r.speed*r.speed*.063,-12,12)*(k.brake?.54:1):curve*r.speed*.20*(c.theme==='pines'?1.3:1)*(r.air?.62:1);
+ let drift=hill?clamp(curve*r.speed*r.speed*.063,-12,12)*(k.brake?.54:1):curve*r.speed*.20*(c.theme==='pines'?1.3:1)*(r.air?.62:1);
+ if(tech)drift=drift*(r.air?.32:.66)+(bend?bend[1]*load*r.slide*9:0);
  const lateral=turn*(r.air?3.55:mud?4.55:5.1+Math.min(2.45,r.speed*.15))-drift;
- r.vl=follow(r.vl,stopped?0:lateral,d,r.air?3.5:7.6);
+ r.vl=follow(r.vl,stopped?0:lateral,d,r.air?3.5:tech?9.2-r.slide*5.6:7.6);
  r.s+=r.speed*d/road.distanceScale*(hill?Math.cos(slope)/clamp(1-r.l*curve/(5*road.distanceScale),.82,1.2):1);
+ if(bend&&r.lastApex!==bend[0]&&prevS<bend[0]&&r.s>=bend[0]&&!r.air&&!r.crash&&r.slide<.22&&
+    r.l*bend[1]>.55&&r.speed>=bend[2]-3&&r.speed<bend[2]+2.1){
+   r.lastApex=bend[0];r.apexes=(r.apexes||0)+1;
+   r.boost=Math.max(r.boost,.72);
+   feedback(r,now,'CLEAN APEX');
+ }
  const edge=hill?streetWidth(r.s,c)-.4:c.half-.22;
  r.l=clamp(r.l+r.vl*d,-edge,edge);
  if(hill){
@@ -328,7 +348,7 @@ function tickRider(state,r,k,d){
  if(Math.abs(r.l)>=edge-.001){
    if(hill&&r.vl*r.l>0){
      if(Math.abs(r.vl)>3.2&&now>(r.wallUntil??0)){
-       r.faults++;r.speed*=.67;r.slow=.32;r.wallUntil=now+.82;
+       r.faults++;r.speed*=tech?clamp(.93-.044*Math.abs(r.vl),.52,.78):.67;r.slow=.32;r.wallUntil=now+.82;
        r.crash=.13;feedback(r,now,'WALL CLIP');
      }
      r.vl*=-.2;
@@ -353,33 +373,53 @@ function tickRider(state,r,k,d){
    r.air=true;r.vy=0;
  }
  const ramp=c.hazards.find(h=>h.type==='ramp'&&prevS<h.s&&r.s>=h.s&&Math.abs(r.l-h.x)<=h.w/2);
+ // Save a well-timed hop on the ramp face for the lip. A plain roll-on
+ // still launches automatically, including the 22 m crossing.
+ if(tech&&wantHop&&!r.air&&!ramp&&c.hazards.some(h=>h.type==='ramp'&&h.s>prevS&&h.s-prevS<r.speed*.16&&Math.abs(r.l-h.x)<h.w/2)){
+   r.popUntil=now+.21;r.hopBuffer=0;wantHop=false;
+ }
  if(!r.air&&(wantHop||ramp)&&r.speed>2.3&&r.crash<=0){
    r.air=true;
+   const pop=tech&&ramp&&(wantHop||r.popUntil>=now);
+   if(tech){r.hopBuffer=0;r.popUntil=-1;r.flightFaults=r.faults}
    if(ramp&&!hill){r.boost=Math.max(.7,r.boost);r.speed=Math.min(20.5,r.speed+1.35)}
    r.vy=hill?r.speed*Math.sin(slope)+(ramp?4.55+r.speed*.12+(ramp.kick??0):5.75):ramp?5.25+r.speed*.095:5.45+r.speed*.047;r.y=prevGround;r.jumps++;r.tuck=.16;
    if(hill&&ramp)r.takeoff=ramp.s;
-   if(ramp&&r.index===0)feedback(r,now,'KICKER');
+   if(pop)r.vy+=1.05;
+   if(ramp&&(r.index===0||tech))feedback(r,now,pop?'LIP POP':'KICKER');
  }
  if(r.air){
    r.vy-=14.3*d;r.y+=r.vy*d;
-   r.pitch=clamp(r.vy*.029,-.25,.27);
+   const pitch=clamp(r.vy*.029,-.25,.27);
+   r.pitch=tech?follow(r.pitch,pitch-(k.brake?.09:0),d,15):pitch;
    if(r.vy<=0&&r.y<=ground){
-     r.air=false;r.y=ground;r.vy=0;r.compression=1;
+     const impact=-r.vy+r.speed*Math.sin(slope);
+     r.air=false;r.y=ground;r.vy=0;r.compression=tech?clamp(impact*.115,.32,1):1;
      if(r.takeoff!=null){
        const flight=c.steps.find(f=>f.s===r.takeoff);
        if(flight&&r.s>=flight.s+flight.span){
-         r.clears++;feedback(r,now,Math.round(r.s-r.takeoff)+' M  ·  CLEAN LANDING');
+         const meters=Math.round(r.s-r.takeoff);
+         if(tech&&(Math.abs(r.vl)>2.8||r.flightFaults!==r.faults||shoulder)){
+           r.speed*=.89;feedback(r,now,'WIDE LANDING');
+         }else{
+           r.clears++;
+           if(tech){r.speed=Math.min(cap,r.speed+1.15);r.boost=Math.max(r.boost,.45)}
+           feedback(r,now,meters+' M  ·  CLEAN LANDING');
+         }
        }
        r.takeoff=null;
      }
    }
  }else{
    r.y=ground;
-   r.pitch=follow(r.pitch,clamp(Math.atan2(ground-prevGround,Math.max(.01,r.s-prevS)),-.34,.34),d,10);
+   r.pitch=follow(r.pitch,clamp(Math.atan2(ground-prevGround,Math.max(.01,r.s-prevS)),-.34,.34)-(tech?r.dive*.067:0),d,10);
  }
  r.tuck=follow(r.tuck,r.air?clamp(.42+r.vy*.041,.2,.76):0,d,10);
  r.compression=Math.max(0,(r.compression??0)-d*4.0);
- r.steer=follow(r.steer,.25*turn,d,10);r.roll=follow(r.roll,turn*.29+curve*.16+(r.crash?-.22:0),d,9);
+ const lean=tech&&bend&&!r.air?bend[1]*load*clamp(r.speed/22,0,1)*.31:0;
+ r.steer=follow(r.steer,.25*turn,d,tech?15:10);
+ const roll=turn*(tech?.23:.29)+curve*.16+lean+(r.crash?-.22:0);
+ r.roll=follow(r.roll,tech?clamp(roll,-.62,.62):roll,d,9);
  r.crank+=k.go&&!k.brake&&!r.air&&r.speed>.3?d*Math.min(9,2.4+r.speed*.38):0;
  r.wheel+=r.speed*d/.319;r.maxSpeed=Math.max(r.maxSpeed,r.speed);
  for(const h of c.hazards){
@@ -513,6 +553,7 @@ export function tickRace(s,input,d){
  if(dt<=0)return;
  const t=Math.max(0,old);
  const participating=s.entries?s.entries.map(i=>s.riders[i]):s.riders;
+ if(s.course.technical)updateDraft(participating,s.course,dt);
  for(const r of participating){
    const human=s.humans?s.humans.includes(r.index):!r.index;
    const keys=s.humans?(input[r.index]??{brake:true,paused:true}):input;
