@@ -23,7 +23,7 @@ export function guardRoute(value: string, method = "GET", redirectLegacy = false
   // The family API and the paired player cookie belong to www, even for
   // parents following a relative account link on the Guard subdomain.
   if (read && (guard || url.origin === "https://bodeebooks.com") &&
-      /^\/(?:family|play\/(?:family-paintball|family-bikes|tank-battle))\/?$/.test(url.pathname)) {
+      /^\/(?:family|listen\/[^/]+|play\/(?:family-paintball|family-bikes|tank-battle))\/?$/.test(url.pathname)) {
     return { kind: "redirect", url: BOOKS_ORIGIN + url.pathname + url.search };
   }
   const legacyPath = url.pathname.replace(/^\/guard(?=\/|$)/, "");

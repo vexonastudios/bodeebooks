@@ -34,9 +34,6 @@ interface ListenClientProps {
 export default function ListenClient({ book, prevBook, nextBook }: ListenClientProps) {
   const playerRef = useRef<YoutubePlayerHandle>(null);
   const [activeChapter, setActiveChapter] = useState(-1);
-  const [playerReady, setPlayerReady] = useState(false);
-
-  const handlePlayerReady = useCallback(() => setPlayerReady(true), []);
 
   const handleChapterClick = useCallback((index: number) => {
     setActiveChapter(index);
@@ -110,9 +107,9 @@ export default function ListenClient({ book, prevBook, nextBook }: ListenClientP
 
             {/* Player */}
             <YoutubePlayer
+              key={book.youtubeVideoId}
               ref={playerRef}
               videoId={book.youtubeVideoId}
-              onReady={handlePlayerReady}
             />
 
             {/* Description */}

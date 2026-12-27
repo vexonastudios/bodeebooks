@@ -10,8 +10,9 @@ const subscribe = () => () => {};
 export default function PublicSiteAnalytics() {
   const pathname = usePathname();
   const onBooks = useSyncExternalStore(subscribe,
-    () => ["www.bodeebooks.com", "bodeebooks.com"].includes(window.location.hostname), () => false);
-  if (!onBooks || /^\/(?:guard|family|play\/(?:family-paintball|tank-battle|family-bikes))(?:\/|$)/.test(pathname || "")) return null;
+    () => ["www.bodeebooks.com", "bodeebooks.com"].includes(window.location.hostname) &&
+      !window.document?.cookie?.split("; ").includes("__Host-bodee-private=1"), () => false);
+  if (!onBooks || /^\/(?:guard|family|listen|play\/(?:family-paintball|tank-battle|family-bikes))(?:\/|$)/.test(pathname || "")) return null;
   return <>
     <Script src="https://www.googletagmanager.com/gtag/js?id=G-JLFF3WR5NW" strategy="afterInteractive" />
     <Script id="google-analytics" strategy="afterInteractive">{`
