@@ -119,11 +119,13 @@ export function PairChild({ destination }: { destination: string }) {
     finally { setBusy(false); }
   }
   return <div className={styles.pair}>
-    <h3>On a child’s device?</h3>
     {!link || !left ? <>
-      <p>{link ? "The code expired. Request a new one." : "Connect this browser without signing in here. Have a parent ready on their phone."}</p>
-      <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void submit()}>Get a device code</button></div>
+      <div className={styles.actions}><strong>On a child’s device?</strong>
+        <button type="button" disabled={busy} onClick={() => void submit()}>Get a device code</button>
+      </div>
+      <small>{link ? "The code expired. Request a new one." : "A parent can approve this browser from their phone."}</small>
     </> : <>
+      <h3>Connect a child’s device</h3>
       <p>On your phone, open <strong>www.bodeebooks.com/family/</strong>, sign in as a parent and choose <strong>Connect a device</strong> under the child’s name. This browser will remember that child until you disconnect it.</p>
       <output className={styles.code} aria-label="Device code">{link.code}</output>
       <small>Expires in {left}. Only share it with your parent.</small>

@@ -141,7 +141,7 @@ function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boo
     {pairing && state && !state.profile && <PairChild destination={destination} />}
     <h2>Parent sign-in</h2>
     <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
-      "Use your BodeeGuard email if you already have an account."}</p>
+      "Use the same Google account or email across BodeeBooks and BodeeGuard."}</p>
     <div className={styles.auth}>
       <SignIn routing="hash" withSignUp forceRedirectUrl={redirect} signUpForceRedirectUrl={redirect} />
     </div>
