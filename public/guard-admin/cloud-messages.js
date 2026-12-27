@@ -297,8 +297,26 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
     if (anchor && thread.contains(anchor)) thread.scrollTop += anchor.getBoundingClientRect().top - top;
   }
 
+  function retainLoadedHistory(result) {
+    if (cursor === undefined) return; // The user has not opened an older page.
+    // A live reply can push a row off the latest page while the older cursor
+    // already points past it. Keep only the prefix before the first shared row.
+    const first = result.messages[0];
+    const overlap = first && result.nextBefore ? page.messages.findIndex(message => message.id === first.id) : -1;
+    if (overlap < 0) {
+      // A complete replacement or a gap needs the server's new history cursor.
+      older = [];
+      cursor = undefined;
+    } else if (overlap > 0) {
+      const now = Date.now();
+      const prefix = page.messages.slice(0, overlap).filter(message => !message.expiresAt || Date.parse(message.expiresAt) > now);
+      older = older.concat(prefix);
+    }
+  }
+
   function showLatest(child, result) {
     if (!result.notModified) {
+      retainLoadedHistory(result);
       page = result;
       if (child !== FAMILY && !groupId(child)) {
         for (const message of result.messages || []) {
