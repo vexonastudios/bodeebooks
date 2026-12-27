@@ -4,6 +4,28 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Family setup and shared statistics · December 27, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/c206e8f13d2786f592c0bd16853633a8764ee5d7)
+is tagged `family-stats-ui-20261227`, deployment `dpl_2K1r3wgGwTy4DwyKJvxBiz9B3G3L`.
+The initial statistics release was `d3f2b39`, deployment
+`dpl_CMCLxdCjxLBbCT95qjixeVJ72hV7`, based on `674d234a`. Both releases preserve
+the existing Guard dashboard and Bikes assets. Development received these
+changes separately in `0e7028d` and `9857f9a` to retain its newer work.
+
+The [site statistics dashboard](site-statistics.md) is at /stats/. Family
+setup links to existing plan controls. New billing remains off. The companion
+releases verified against the live domains were as follows.
+
+| Site | Source | Production deployment |
+| --- | --- | --- |
+| Games | `a730ce7` | `dpl_HXeW7ufSYKELzxKBzbDcAUCperQi` |
+| BodeeFit | `3bcc970` | `dpl_3AsSuaArJfNotciVodYueMNwSL12` |
+| Math | `afebfae` | `dpl_ELJmTBYaYbCeqyrK1PwAEdMKKAXx` |
+| Handwriting | `4fa6d96` | `dpl_HcdZLYgHsBzozatsRZtBXDzH4ZYQ` |
+| Grammar | `4fa6d96` | `dpl_5f5SsqMssuPcACyf1TuWAi23iC6p` |
+| Roman Numerals | `4fa6d96` | `dpl_En3SdMcjQWrYDGEyE3FpdoeWFJ9Z` |
+
 ## Abeka lesson speed · Windows Family Beta 1.2.383
 
 The dashboard uses [674d234a](https://github.com/vexonastudios/bodeebooks/commit/674d234a39b7306079d1c4a711d40e5befe50aef). Production deployment `dpl_3Tjosb3nPBDGXhKZifZYBDz8xtTc`
