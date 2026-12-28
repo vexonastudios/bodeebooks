@@ -38,6 +38,7 @@ export function guardRoute(value: string, method = "GET", redirectLegacy = false
   if (read && (url.pathname === "/guard" || url.pathname === "/guard/")) return { kind: "redirect", url: BOOKS_ORIGIN + "/guard/" + url.search };
   if (url.pathname === "/") url.pathname = "/guard/dashboard/";
   else if (read && /^\/test-3-review\/?$/.test(url.pathname)) url.pathname = "/guard/test-3-review/";
+  else if (read && /^\/math-review\/?$/.test(url.pathname)) url.pathname = "/guard/math-review/";
   else if (appRoute.test(url.pathname)) url.pathname = "/guard" + url.pathname;
   else return null;
   // POSTs are rewritten within the SAME origin, never redirected across hosts.

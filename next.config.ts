@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex, nofollow" }
     ] }, { source: "/test-3-review/offline.js", headers: [
       { key: "Service-Worker-Allowed", value: "/test-3-review" }
+    ] }, { source: "/math-review/:path*", headers: [
+      { key: "X-Robots-Tag", value: "noindex, nofollow" }
+    ] }, { source: "/math-review/offline.js", headers: [
+      { key: "Service-Worker-Allowed", value: "/math-review" }
     ] }, { source: "/guard-admin/:path*", headers: [
       { key: "Cache-Control", value: "public, max-age=0, must-revalidate" }
     ] }, { source: "/guard-admin/family-games/v1/:file*", headers: [

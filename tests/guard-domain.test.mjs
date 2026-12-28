@@ -14,6 +14,20 @@ compiled._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
 }).outputText, filename);
 const { guardRoute, guardReturnPath, GUARD_ORIGIN, BOOKS_ORIGIN } = compiled.exports;
 
+test('algebra and geography have independent read-only review routes on Guard', () => {
+  for (const slug of ['math-review', 'test-3-review']) {
+    for (const path of ['/' + slug, '/' + slug + '/']) {
+      for (const method of ['GET', 'HEAD']) {
+        assert.deepEqual(guardRoute(GUARD_ORIGIN + path + '?quiz-update=1', method),
+          { kind: 'rewrite', url: GUARD_ORIGIN + '/guard/' + slug + '/?quiz-update=1' });
+      }
+      assert.equal(guardRoute(GUARD_ORIGIN + path, 'POST'), null);
+      assert.equal(guardRoute(BOOKS_ORIGIN + path), null);
+    }
+    assert.equal(guardRoute(GUARD_ORIGIN + '/' + slug + '/offline.js'), null);
+  }
+});
+
 test('parent root and clean routes reuse the existing authenticated application', () => {
   assert.deepEqual(guardRoute(GUARD_ORIGIN + '/'), { kind: 'rewrite', url: GUARD_ORIGIN + '/guard/dashboard/' });
   for (const route of ['/account/', '/dashboard/', '/admin/', '/support/', '/sign-in/', '/sign-in/factor-one/', '/sign-up/verify-email-address/', '/activate/?userCode=ABCD-1234', '/download/windows/']) {
