@@ -21,7 +21,7 @@ export async function increment(event: Count) {
 export async function report(days: Days) {
   const sql = database();
   const today = new Date().toISOString().slice(0, 10);
-  const [traffic, [family], steps] = await sql.transaction([
+  const [traffic, [family], steps, sources] = await sql.transaction([
     sql`SELECT day::text, site, views::int, seconds::int, first_days::int AS first,
       return_days::int AS returning, workouts::int, updated_at AS "updatedAt"
       FROM bodee_stats.daily WHERE day BETWEEN ${today}::date - ${days * 2 - 1}::int AND ${today}::date
@@ -89,7 +89,20 @@ export async function report(days: Days) {
     FROM adoption, bounds`,
     sql`SELECT step, sum(attempts)::int AS count FROM bodee_stats.onboarding
       WHERE day BETWEEN ${today}::date - ${days - 1}::int AND ${today}::date GROUP BY step`,
+    sql`WITH entries AS (
+      SELECT source,sum(starts)::int AS visits FROM bodee_stats.arrivals
+      WHERE day BETWEEN ${today}::date - ${days - 1}::int AND ${today}::date GROUP BY source
+    ), joins AS (
+      SELECT a.source,count(*)::int AS signups,
+        count(*) FILTER (WHERE EXISTS (SELECT FROM cloud_students s WHERE s.household_id=h.id
+          AND s.deleted_at IS NULL))::int AS profiled
+      FROM bodee_stats.signup_sources a JOIN commercial_households h ON h.id=a.household_id
+      WHERE timezone('UTC',h.created_at)::date BETWEEN ${today}::date - ${days - 1}::int AND ${today}::date
+      GROUP BY a.source
+    )
+    SELECT source,coalesce(visits,0) AS visits,coalesce(signups,0) AS signups,coalesce(profiled,0) AS profiled
+    FROM entries FULL JOIN joins USING(source) ORDER BY visits DESC,source`,
   ], {readOnly:true});
   const onboarding = Object.fromEntries(steps.map(row=>[row.step,row.count]));
-  return {today, days, traffic, family, onboarding};
+  return {today, days, traffic, family, onboarding, sources};
 }

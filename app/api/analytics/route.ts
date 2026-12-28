@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminHeaders, authorized } from "@/shared/admin-session";
 import { database, increment } from "@/shared/stats-db";
 import { parseStep } from "@/shared/onboarding";
-import { knownOrigin, parseCount } from "@/shared/site-stats";
+import { knownOrigin, parseArrival, parseCount } from "@/shared/site-stats";
 
 function cors(origin: string) {
   return {
@@ -31,6 +31,15 @@ export async function POST(req: NextRequest) {
   if (!raw || raw.length>200) return respond(400);
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return respond(400); }
+  const arrival = parseArrival(origin,body);
+  if (arrival) {
+    try {
+      await database()`INSERT INTO bodee_stats.arrivals AS a (site,source,starts)
+        VALUES (${arrival.site},${arrival.source},1)
+        ON CONFLICT(day,site,source) DO UPDATE SET starts=a.starts+1`;
+      return respond(204);
+    } catch { return respond(503); }
+  }
   const milestone = parseStep(origin,body);
   if (milestone) {
     try {

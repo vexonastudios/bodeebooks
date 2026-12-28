@@ -143,3 +143,8 @@
 .products .badge { position:absolute; top:26px; right:18px; background:#f3f4ee; color:#40574f; font-size:.77rem; padding:6px 9px; font-weight:650; border-radius:9px; }
 .products button { overflow-wrap:anywhere; }
 @media(min-width:801px) and (max-width:1000px) { .products article { padding:18px; } .products .badge { font-size:.72rem; right:12px; } }
+
+.signedIn :is(form, [id]) { scroll-margin-top:94px; }
+.signedIn .child h3 { overflow-wrap:anywhere; }
+.signedIn .intro h1 { font-size:clamp(2rem,4.1vw,3rem); }
+.signedIn .shortcuts { gap:10px 18px; }

@@ -56,13 +56,13 @@ export default function FamilyWelcome({ children }: { children: ReactNode }) {
 
   if (state === "guest" && !isSignedIn) return children;
   const player = typeof state === "object" ? state : null;
-  const title = isSignedIn ? "Your family account" : player ? "Welcome back, " + player.name + "!" :
+  const title = isSignedIn ? "Your family dashboard" : player ? "Welcome back, " + player.name + "!" :
     state === "offline" ? "We couldn’t check your game time" : "Ask a parent to reconnect";
   return <section className={styles.familyCallout} aria-labelledby="returning-title">
     <div className={styles.familyIcon}><UsersRound aria-hidden size={32} /></div>
     <div className={styles.welcomeText}>
       <h2 id="returning-title">{title}</h2>
-      {isSignedIn ? <p>Choose a player, manage connected devices or check progress.</p> :
+      {isSignedIn ? <p>See everyone’s week, set daily limits and connect a child’s device.</p> :
         player ? <p>{player.allowed ? timeLeft(player.remainingSeconds) + " of game time left today." :
           player.remainingSeconds <= 0 ? "You’ve used today’s game time. You can still listen to a book or do PE." :
           "Games are paused. You can still listen to a book or do PE."}</p> :
@@ -76,7 +76,7 @@ export default function FamilyWelcome({ children }: { children: ReactNode }) {
       {!isSignedIn && player ? <>
         <a href="https://games.bodeebooks.com/"><Gamepad2 aria-hidden size={19}/>{player.allowed ? "Continue playing" : "My game progress"}</a>
         <span><a href="/family/?from=books&switch=1">Switch player</a></span>
-      </> : <a href="/family/?from=books">{isSignedIn ? "Manage family" : "Family account"} <ArrowRight size={17} aria-hidden /></a>}
+      </> : <a href="/family/?from=books">{isSignedIn ? "Open family dashboard" : "Family account"} <ArrowRight size={17} aria-hidden /></a>}
     </div>
   </section>;
 }
