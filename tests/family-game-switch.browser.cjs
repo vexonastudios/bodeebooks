@@ -119,7 +119,8 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await fit();
     await page.getByLabel('Confirm PIN').fill('0123');
     await button('Save and use this profile').click();
-    await button('Play as Alex →').waitFor();
+    await button('Play Paintball').waitFor();
+    await page.getByRole('heading',{name:'Alex’s game time'}).waitFor();
     await button('Change player').click();
     const field = page.getByLabel('Family Games PIN',{exact:true});
     await field.fill('1111');
@@ -130,9 +131,9 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await fit();
     await field.fill('0123');
     await button('Choose player').click();
-    await button('Play as Sam').waitFor();
+    await button('Use Sam’s profile').waitFor();
     await button('Cancel').click();
-    await button('Play as Alex →').waitFor();
+    await button('Play Paintball').waitFor();
     const other = await page.context().newPage();
     other.setDefaultTimeout(5000);
     await other.route('**/*', route => {
@@ -143,14 +144,15 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
       return route.fulfill({json:{switching,profile:{...current,allowed:true,remainingSeconds:300,usedSeconds:0,dailyMinutes:5}}});
     });
     await other.goto('https://family.test/play/tank-battle/?profiles=1');
-    await other.getByRole('button',{name:'Play as Alex →'}).waitFor();
+    await other.getByRole('heading',{name:'Alex’s game time'}).waitFor();
+    await other.getByRole('button',{name:'Play Tank Battle'}).waitFor();
     await page.bringToFront();
     await button('Change player').click();
     await field.fill('0123');
     await button('Choose player').click();
-    await button('Play as Sam').click();
-    await button('Play as Sam →').waitFor();
-    await other.getByRole('button',{name:'Play as Sam →'}).waitFor();
+    await button('Use Sam’s profile').click();
+    await page.getByRole('heading',{name:'Sam’s game time'}).waitFor();
+    await other.getByRole('heading',{name:'Sam’s game time'}).waitFor();
     await other.close();
     assert.deepEqual(actions,['profiles','pair','status','switch-unlock','switch-unlock','switch-unlock','switch-player','status']);
     assert.equal(await page.evaluate(()=>sessionStorage.parent),undefined);
@@ -159,15 +161,97 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await button('Use parent password').click();
     await page.getByLabel('BodeeGuard parent password').fill('synthetic-password');
     await button('Choose player').click();
-    await button('Play as Alex').waitFor();
+    await button('Use Alex’s profile').waitFor();
     await fit();
     await button('Cancel').click();
     await button('Change player').click();
     await button('Sign in to reset PIN').click();
     await button('Email me a code').waitFor();
     await button('Back to Sam').click();
-    await button('Play as Sam →').waitFor();
+    await page.getByRole('heading',{name:'Sam’s game time'}).waitFor();
     assert.equal(actions.filter(a=>a==='pair').length,1);
+  });
+
+  test(engine.name() + ' explains a shared schedule lock and restores play on mobile', async t => {
+    const {js,html} = await fixture;
+    const browser = await engine.launch(process.env.FAMILY_CHROME === '1' ? {channel:'chrome'} : {});
+    t.after(() => browser.close());
+    const games = {'family-paintball':'Paintball','tank-battle':'Tank Battle','family-bikes':'Bodee Bikes'};
+    for (const [game, name] of Object.entries(games)) {
+      const page = await browser.newPage({viewport:{width:320,height:680},hasTouch:true});
+      page.setDefaultTimeout(5000);
+      const profile = {name:'Alex', allowed:false, reason:'This activity is outside its allowed days or hours.',
+        remainingSeconds:3600, usedSeconds:0, dailyMinutes:60};
+      const calls = [];
+      const url = 'https://family.test/play/' + game + '/?public=1';
+      await page.route('**/*', route => {
+        const req = route.request(), path = new URL(req.url()).pathname;
+        if (path === '/fixture.js') return route.fulfill({body:js,contentType:'text/javascript'});
+        if (path === '/play/' + game + '/') return route.fulfill({body:html,contentType:'text/html'});
+        if (path !== '/api/family-game-profile/') return route.abort();
+        const {action} = req.postDataJSON();
+        calls.push(action);
+        if (action==='profiles') return route.fulfill({json:{profiles:[{...profile,id:'a'}]}});
+        if (action==='pair') return route.fulfill({json:{paired:true}});
+        if (action==='status') return route.fulfill({json:{profile}});
+        if (action==='start' || action==='bikes-start') {
+          profile.allowed=false;
+          profile.reason='Outside family game hours';
+          return route.fulfill({status:403,json:{error:'BodeeGuard: '+profile.reason}});
+        }
+        return route.abort();
+      });
+      const button = name => page.getByRole('button',{name,exact:true});
+      const locked = async () => {
+        await button('Check again').waitFor();
+        assert.equal(await page.getByRole('button',{name:/^Play /}).count(),0);
+        assert.equal(await page.locator('a[href^="/play/"], summary').count(),0);
+        assert.equal(await page.getByText(/left today/).count(),0);
+        assert.equal(await page.getByRole('link',{name:'Manage children and game limits'}).getAttribute('href'),'/family/?from='+game);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      };
+      await page.addInitScript(()=>{sessionStorage.parent='yes';});
+      await page.goto(url);
+      await page.getByText('Outside game hours').waitFor();
+      await button('Use this profile').tap();
+      await locked();
+      await page.getByText(/All Family Games are locked/).waitFor();
+      await button('Check again').tap();
+      await page.getByText(/still locked/).waitFor();
+      assert.deepEqual(calls,['profiles','pair','status','status']);
+      profile.allowed=true;
+      profile.reason='';
+      await button('Check again').tap();
+      const play = button('Play '+name);
+      await play.waitFor();
+      assert.equal(await page.getByText(/still locked|Outside game hours/).count(),0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      const other = page.getByRole('navigation',{name:'Other games'});
+      assert.equal(await other.getByRole('link').count(),2);
+      for (const [id,label] of Object.entries(games)) {
+        if (id!==game) assert.equal(await other.getByRole('link',{name:label}).getAttribute('href'),
+          '/play/'+id+'/'+(id==='family-bikes'?'':'?profiles=1'));
+      }
+      // Simulate the end of the allowed window just as the player taps Play.
+      await play.tap();
+      await locked();
+      assert.deepEqual(calls.slice(-2),[game==='family-bikes'?'bikes-start':'start','status']);
+      profile.reason='Daily game time used';
+      profile.remainingSeconds=0;
+      profile.usedSeconds=3600;
+      await button('Check again').tap();
+      await page.getByText('No game time left').waitFor();
+      await locked();
+      profile.reason='Finish today’s required schoolwork';
+      await button('Check again').tap();
+      await page.getByText(profile.reason).waitFor();
+      await locked();
+      await button('Change player').tap();
+      await page.getByText('Parent password form').waitFor();
+      await button('Back to Alex').tap();
+      await locked();
+      await page.close();
+    }
   });
 
   test(engine.name() + ' keeps game conflicts separate from parent-only player changes', async t => {
@@ -202,7 +286,8 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
       const button = name => page.getByRole('button',{name,exact:true});
       const fit = async () => assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1));
       await page.goto('https://family.test/play/' + game + '/?profiles=1');
-      await button('Play as Alex →').click();
+      const launch = button('Play '+({'family-bikes':'Bodee Bikes','family-paintball':'Paintball','tank-battle':'Tank Battle'})[game]);
+      await launch.click();
       await page.getByText(/45 seconds/).waitFor();
       await fit();
       await button('Change player').click();
@@ -213,7 +298,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
       await button('Password').click();
       await page.getByText('Parent password form').waitFor();
       await button('Back to Alex').click();
-      await button('Play as Alex →').waitFor();
+      await launch.waitFor();
       assert.deepEqual(calls.map(c=>c.action),['status',game==='family-bikes'?'bikes-start':'start']);
       await button('Change player').click();
       await page.getByLabel('Parent email address').fill('parent@example.test');
@@ -227,10 +312,11 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
       await button('Use this profile').click();
       if (game === 'tank-battle') {
         await page.getByText(/parent account is still open/).waitFor();
-        assert.equal(await button('Play as Sam →').count(),0);
+        assert.equal(await launch.count(),0);
         await button('Finish signing out').click();
       }
-      await button('Play as Sam →').waitFor();
+      await page.getByRole('heading',{name:'Sam’s game time'}).waitFor();
+      await launch.waitFor();
       assert.equal(await page.evaluate(()=>sessionStorage.parent),undefined);
       assert.equal(await page.getByLabel('Parent email address').count(),0);
       assert.equal(await page.getByLabel('Child profile').count(),0);

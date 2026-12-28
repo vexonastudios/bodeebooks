@@ -14,9 +14,9 @@ export default function FamilyBikesPage() {
     <div className={styles.content}>
       <p className={styles.badge}>Family Game Room · 2–12 players</p>
       <h1><Image unoptimized src="/play/bodee-bikes/bodee-bikes.svg" alt="Bodee Bikes" width={426} height={82} /></h1>
-      <p className={styles.intro}>Tap Outfit in the lobby to choose your gear. To bring your bike and progress to a new device, open the game on your original device first. Wait for “Saved to BodeeGuard”, then use the same player profile on the new device.</p>
       {publicFamily || process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true" ? <FamilyGameProfile publicFamily={publicFamily} game="family-bikes" /> :
         <p>Browser profiles are currently unavailable. Open Bodee Bikes in the Windows Family Game Room.</p>}
+      <p className={styles.intro}>Tap Outfit in the lobby to choose your gear. To bring your bike and progress to a new device, open the game on your original device first. Wait for “Saved to BodeeGuard”, then use the same player profile on the new device.</p>
     </div>
   </section>;
 }

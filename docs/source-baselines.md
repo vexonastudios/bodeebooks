@@ -4,6 +4,21 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Mobile Family Games controls · December 28, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/f99c5101604a3f3e759c4e9232c641bafed72c79)
+is tagged `family-game-status-20261228`. Deployment `dpl_85YK3RWjPGvqa1vEGGak3uag3Jbf`
+replaced `dpl_9ZBdcYfXtpFNgYaRouTiPfmBaepp` from `b410f41`. Development
+commit `5d33b0a` carries the same changes. The game pages show why play
+is locked and offer **Check again**. The family account also shows the
+restriction when choosing a player. Game limits and permissions are unchanged.
+
+All 410 release tests and eight browser tests passed. The release check
+verified 108 Bodee Bikes assets. On the public site, Chrome at 375 px with
+a simulated profile showed the lock above the fold for Bodee Bikes, Paintball
+and Tank Battle. Rechecking restored the game’s Play button when the
+profile became eligible. The published launcher matched the staged bundle.
+
 ## Parent dashboard update controls · December 28, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/269f2c94d5bece5a2666254029b6eaeda081df75)
