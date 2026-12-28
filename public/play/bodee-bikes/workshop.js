@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import {contactShadow,placeBikeShadow} from './race-art.js';
 import {suitColors,riderHead} from './bmx-rider.js';
 import {makeBike} from './bmx-model.js';
-import {helmets,faces,skinTones,haircuts,hairTones,trait,setTrait,colors,parts,names,prints,kits,applyKit,tint,repaint,goals,styled,printOf,plateOf,setPrint,setPlate} from './garage.js';
+import {helmets,faces,skinTones,haircuts,hairTones,trait,setTrait,isGirl,setGirl,colors,parts,names,prints,kits,applyKit,tint,repaint,goals,styled,printOf,plateOf,setPrint,setPlate} from './garage.js';
 import {bikes,finds} from './district.js';
 import {fabric,jerseySample} from './fabric.js';
 
@@ -28,7 +28,7 @@ function preview(stage){
  const centre=new T.Vector3(),samples=new Map();
  function sample(palette,expression=false){
    const {shell,helmet,jersey,trim,face,hair,hairTone,skinTone}=palette;
-   const key=[expression,shell,helmet,jersey,trim,face,hair,hairTone,skinTone].join();
+   const key=[expression,shell,helmet,jersey,trim,face,hair,hairTone,skinTone,palette.girl].join();
    if(samples.has(key)){
      const cached=samples.get(key);
      if(!cached.isConnected)return cached;
@@ -58,13 +58,13 @@ function preview(stage){
    const width=Math.round(w*scale),height=Math.round(h*scale);
    if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
    const closeUp=Math.max(.207,.28*h/w);
-   const size=zoom&&portrait?closeUp:zoom?Math.max(.63,.65*h/w):Math.max(1.02,1.15*h/w);
+   const size=zoom&&portrait?closeUp:zoom?Math.max(.63,.65*h/w):Math.max(1.02+bike.rise*.54,1.15*h/w);
    camera.left=-size*w/h;camera.right=-camera.left;
    camera.top=size;camera.bottom=-size;camera.updateProjectionMatrix();
    if(zoom&&portrait){
      bike.body.getObjectByName('helmet').getWorldPosition(centre);
      centre.y-=.009;
-   }else centre.set(0,zoom?1.28:.87,zoom?.12:0);
+   }else centre.set(0,zoom?1.28+bike.rise:.87+bike.rise*.5,zoom?.12:0);
    camera.position.set(5*Math.sin(angle),zoom&&portrait?.18:1.24,-5*Math.cos(angle)).add(centre);
    camera.lookAt(centre);
    renderer.render(scene,camera);
@@ -78,11 +78,15 @@ function preview(stage){
  };
  return {
    sample,
+   showRider(){
+     zoom=true;portrait=false;angle=1.07;draw();
+   },
    focus(tab){
      const next=tab==='Helmets'||tab==='Face';
-     if(next&&tab!==activeTab){zoom=true;angle=tab==='Face'?Math.PI+.12:Math.PI+.69}
+     if(next&&(tab!==activeTab||!portrait)){zoom=true;angle=tab==='Face'?Math.PI+.12:Math.PI+.69}
      if(!next&&portrait){zoom=true;angle=-.65}
      if(tab==='Bike'||tab==='Colors')zoom=false;
+     if(tab==='Bike'&&tab!==activeTab)angle=1.16;
      if((tab==='Outfits'||tab==='Prints')&&tab!==activeTab)zoom=true;
      activeTab=tab;portrait=next;draw();return zoom;
    },
@@ -175,7 +179,7 @@ export function workshop(book,base,current,save,managed,racing=false){
    tab=name;part=index??(tab==='Bike'?0:2);
    act('zoom').textContent=view.focus(index==null?tab:'Helmets')?'Full bike':'Zoom in';
    act('passport').setAttribute('aria-pressed',tab==='Passport');
-   drawEditor();status('');edit.scrollTop=0;
+   drawEditor();status(tab==='Bike'&&!racing?bikes[bike].hint:'');edit.scrollTop=0;
  }
  function drawEditor(){
    const focus=edit.contains(document.activeElement)?[...edit.querySelectorAll('button')].indexOf(document.activeElement):-1;
@@ -183,6 +187,14 @@ export function workshop(book,base,current,save,managed,racing=false){
    const palette=styled(base(bike),look);
    Object.assign(palette,suitColors(palette));
    for(const b of find('.kitTabs').children)b.setAttribute('aria-pressed',b.textContent===tab);
+   if(tab==='Outfits'||tab==='Face'){
+     const choose=row('kitFeatures kitRider');
+     const label=document.createElement('strong');label.textContent='Rider';choose.append(label);
+     for(const girl of [false,true])button(choose,girl?'Girl':'Boy',isGirl(look)===girl,()=>{
+       view.showRider();act('zoom').textContent='Full bike';
+       change(setGirl(look,girl),girl?'Ponytail · Choose a hair color in Face':'Boy rider');
+     });
+   }
    if(tab==='Outfits'){
      const list=row('kitCards kitTeams','Team kits');
      for(const kit of kits){
@@ -246,7 +258,7 @@ export function workshop(book,base,current,save,managed,racing=false){
    }else if(tab==='Face'){
      if(!palette.shell){
        const message=row('kitCovered');
-       message.textContent='Choosing a feature switches Full face to Park Star so you can see it.';
+       message.textContent=palette.girl?'Choose a face or skin tone to switch to Park Star.':'Choosing a feature switches Full face to Park Star so you can see it.';
        button(message,'Choose helmet',false,()=>chooseTab('Helmets'));
      }
      const options=(label,key,items,swatches=false)=>{
@@ -256,7 +268,11 @@ export function workshop(book,base,current,save,managed,racing=false){
          const name=swatches?item[0]:item;
          const b=button(group,swatches?'':name,current===i,()=>{
            const next=setTrait(look,key,i);
-           change(palette.shell?next:setTrait(next,'shell',1),palette.shell?name:'Park Star fitted to show your face');
+           const pony=palette.girl&&key.startsWith('hair');
+           const keep=palette.shell||pony;
+           if(pony){view.showRider();act('zoom').textContent='Full bike'}
+           else act('zoom').textContent=view.focus('Face')?'Full bike':'Zoom in';
+           change(keep?next:setTrait(next,'shell',1),keep?name:'Park Star fitted to show your face');
          });
          b.setAttribute('aria-label',label+' · '+name);b.title=name;
          if(key==='face')b.prepend(view.sample({...palette,shell:palette.shell||1,face:i},true));
@@ -284,10 +300,26 @@ export function workshop(book,base,current,save,managed,racing=false){
      }
    }else{
      if(tab==='Bike'&&!racing){
-       const frames=row('kitParts','Bike model');
-       bikes.forEach((spec,i)=>button(frames,spec.name,i===bike,()=>change(look,['All-round handling','Quick starts · wide turns','Extra airtime · tight turns'][i],i)));
+       const stats=row('kitStats');
+       for(const [label,key] of [['Speed','max'],['Start','drive'],['Turn','agility'],['Coast','drag'],['Brake','brakes'],['Hop','hop']]){
+         const values=bikes.map(spec=>spec[key]),min=Math.min(...values),max=Math.max(...values);
+         const rating=(values[bike]-min)/(max-min);
+         const points=1+Math.round(4*(key==='drag'?1-rating:rating));
+         const stat=document.createElement('span'),meter=document.createElement('i');
+         stat.textContent=label;stat.setAttribute('role','img');
+         stat.setAttribute('aria-label',label+' '+points+' out of 5');
+         meter.style.setProperty('--rating',points*20+'%');
+         stat.append(meter);stats.append(stat);
+       }
+       const frames=row('kitParts kitFrames');
+       frames.setAttribute('role','group');frames.setAttribute('aria-label','Bike model');
+       bikes.forEach((spec,i)=>{
+         const b=button(frames,spec.name,i===bike,()=>change(look,spec.hint,i));
+         b.style.setProperty('--paint',hex(spec.bike));b.title=spec.hint;
+       });
      }
-     const choices=row('kitParts',tab==='Bike'?'Bike paint':'Gear colors');
+     const models=tab==='Bike'&&!racing;
+     const choices=row('kitParts',models?'':tab==='Bike'?'Bike paint':'Gear colors');
      for(const i of tab==='Bike'?[0,1]:[2,4,3,5,6,7]){
        const b=button(choices,names[i],i===part,()=>{part=i;
          act('zoom').textContent=view.focus(i===3?'Helmets':tab)?'Full bike':'Zoom in';
@@ -296,7 +328,12 @@ export function workshop(book,base,current,save,managed,racing=false){
        const chip=document.createElement('i');chip.style.background=hex(palette[parts[i]]??({gloves:0x141f26,shoes:0x101a29,rim:0x394454}[parts[i]]));
        b.prepend(chip);
      }
-     const list=row('kitColors',names[part]+' · '+colors[tint(look,part)][0]);
+     const paint=colors[tint(look,part)][0];
+     if(models){
+       const finish=document.createElement('span');finish.textContent=paint;
+       choices.append(finish);
+     }
+     const list=row('kitColors',models?'':names[part]+' · '+paint);
      for(const n of [0,1,2,3,8,9,10,11,12,13,14,15,4,5,6,7]){
        const [name,col,xp]=colors[n],locked=xp>book.xp;
        const label=names[part]+' · '+name+(locked?' · '+xp+' XP':'');

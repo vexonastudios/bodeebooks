@@ -1,3 +1,4 @@
+import {bikes} from './bikes.js';
 // No names or credentials belong in a save. Family keys are stable across
 // renewed tickets and seat changes, scoped to one family and one player.
 export async function familySlot(family,player){
@@ -54,21 +55,27 @@ let capacity=1;
 for(const [key,options] of Object.entries(traits)){offsets[key]=capacity;capacity*=options.length}
 export const maxLook=tag+capacity*portraitUnit-1;
 if(!Number.isSafeInteger(maxLook))throw Error('Outfit exceeds the pose channel');
-export const validLook=n=>Number.isSafeInteger(n)&&n>=0&&(n<=4095||n>=tag&&n<=maxLook);
-export const tint=(look,i)=>look>=tag?Math.floor(look/16**i)%16:Math.floor((look||0)/8**i)%8;
-export const printOf=look=>Math.floor((look||0)/printUnit)%8;
-export const plateOf=look=>look>=tag?Math.floor((look-tag)/plateUnit)%100:0;
-const extend=look=>look>=tag?look:parts.reduce((v,_,i)=>v+tint(look,i)*16**i,tag);
+// Another portrait radix would overflow a safe integer. Only tagged looks
+// use the sign for the girl rider. Every previous code keeps its meaning.
+export const validLook=n=>Number.isSafeInteger(n)&&((n>=0&&n<=4095)||(Math.abs(n)>=tag&&Math.abs(n)<=maxLook));
+export const tint=(look,i)=>Math.abs(look)>=tag?Math.floor(Math.abs(look)/16**i)%16:Math.floor((look||0)/8**i)%8;
+export const printOf=look=>Math.floor(Math.abs(look||0)/printUnit)%8;
+export const plateOf=look=>Math.abs(look)>=tag?Math.floor((Math.abs(look)-tag)/plateUnit)%100:0;
+const extend=look=>Math.abs(look)>=tag?Math.abs(look):parts.reduce((v,_,i)=>v+tint(look,i)*16**i,tag);
+export const isGirl=look=>look<0;
+export const setGirl=(look,on)=>on?-extend(look):Math.abs(look);
+const edit=(look,delta)=>(isGirl(look)?-1:1)*(extend(look)+delta);
 export function trait(look,key){
- return look>=tag?Math.floor(Math.floor((look-tag)/portraitUnit)/offsets[key])%traits[key].length:0;
+ const value=Math.abs(look);
+ return value>=tag?Math.floor(Math.floor((value-tag)/portraitUnit)/offsets[key])%traits[key].length:0;
 }
 export function setTrait(look,key,index){
  if(!Object.hasOwn(traits,key)||!Number.isInteger(index)||index<0||index>=traits[key].length)return look;
- return extend(look)+(index-trait(look,key))*offsets[key]*portraitUnit;
+ return edit(look,(index-trait(look,key))*offsets[key]*portraitUnit);
 }
-export const repaint=(look,i,n)=>extend(look)+(n-tint(look,i))*16**i;
-export const setPrint=(look,n)=>extend(look)+(n-printOf(look))*printUnit;
-export const setPlate=(look,n)=>extend(look)+(n-plateOf(look))*plateUnit;
+export const repaint=(look,i,n)=>edit(look,(n-tint(look,i))*16**i);
+export const setPrint=(look,n)=>edit(look,(n-printOf(look))*printUnit);
+export const setPlate=(look,n)=>edit(look,(n-plateOf(look))*plateUnit);
 export function applyKit(look,[,pattern,...swatches]){
  return swatches.reduce((v,n,i)=>repaint(v,i+2,n),setPrint(look,pattern));
 }
@@ -76,7 +83,8 @@ export function styled(base,look){
  const result={...base};
  if(!validLook(look))return result;
  parts.forEach((part,i)=>{const n=tint(look,i);if(n)result[part]=colors[n][1]});
- if(look>=tag+portraitUnit)for(const key of Object.keys(traits))result[key]=trait(look,key);
+ if(isGirl(look))result.girl=true;
+ if(Math.abs(look)>=tag+portraitUnit)for(const key of Object.keys(traits))result[key]=trait(look,key);
  if(printOf(look))result.print=printOf(look);
  if(plateOf(look))result.number=String(plateOf(look)).padStart(2,'0');
  return result;
@@ -102,7 +110,7 @@ export function garage(slot='local',store){
    if(!validLook(look))return 0;
    return parts.every((_,i)=>colors[tint(look,i)][2]<=earned.size*25)?look:0;
  };
- const bike=n=>[0,1,2].includes(n)?n:0;
+ const bike=n=>Number.isInteger(n)&&n>=0&&n<bikes.length?n:0;
  const closet=list=>Array.from({length:3},(_,i)=>{
    const entry=Array.isArray(list)?list[i]:null;
    return entry!=null&&entry===valid(entry)?entry:null;

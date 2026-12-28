@@ -1,5 +1,5 @@
 import {teamKit,bindSuit} from './rider-kit.js';
-import {openHelmet} from './portrait.js';
+import {openHelmet,ponytail} from './portrait.js';
 import {skinTones} from './garage.js';
 import {finishGlove} from './cockpit.js';
 import {fabric} from './fabric.js';
@@ -222,9 +222,15 @@ export function riderHead(parent,palette,wear){
  // The open shells sit much closer to the skull than the motocross fairing.
  if(palette.shell)head.scale.set(1.08,1.10,1.09);
  else head.scale.set(1.01,1.055,1.005);
- return {head,dispose};
+ const tail=palette.girl?ponytail(head,{...palette,trim}):null;
+ return {head,tail,dispose(){
+   if(tail){tail.geometry.dispose();tail.material.dispose()}
+   dispose();
+ }};
 }
 export function createRider(parent,palette){
+ // Drop bars encourage a lower tuck, swept bars a more upright back.
+ const posture=palette.style==='road'?.14:palette.style==='cruiser'||palette.style==='wheelie'?-.125:0;
  const {jersey,helmet:lid,trim,pants}=suitColors(palette);
  const neckTone=palette.shell?skinTones[palette.skinTone??0][1]:null;
  const wear=teamKit(jersey,lid,trim,pants,palette.shoes,neckTone);
@@ -241,7 +247,7 @@ export function createRider(parent,palette){
    }
  }
  const {hips,lumbar,chest,neck}=suit.bones;
- const portrait=riderHead(parent,palette,wear),{head}=portrait;
+ const portrait=riderHead(parent,palette,wear),{head,tail}=portrait;
  const limbs=[-1,1].map(x=>{
    const glove=new T.Group();parent.add(glove);wear(glove,'glove',x<0);finishGlove(glove,palette.gloves,x<0);
    const bone=name=>suit.bones[name+(x<0?'.R':'.L')];
@@ -276,7 +282,7 @@ export function createRider(parent,palette){
    hips.rotation.set(.19+.18*stand+.27*bend-.18*lift+superman, .073*sweep*pedal-.15*tabletop,
      .048*weight-.108*lean,'YXZ');
    const turn=steer*.36+lean*.11;
-   const hinge=.569+.031*stand+.117*speed+.121*push+.23*bend-.13*lift+.096*brake;
+   const hinge=.569+.031*stand+.117*speed+.121*push+.23*bend-.13*lift+.096*brake+posture*(1-stand);
    const tilt=hinge*(1-superman)+1.19*superman;
    const reach=(hinge+.205+.133*bend-.145*tabletop+.09*nose)*(1-superman)+1.416*superman;
    lumbar.position.copy(pelvis);
@@ -295,6 +301,13 @@ export function createRider(parent,palette){
      .176-.02*tuck+.012*compression,.074+.033*speed+.02*tuck));
    head.rotation.set(.034+.064*speed-.057*brake-.34*pitch+.34*curl-.14*superman,
      .62*steer+.26*lean+.31*tabletop,-.65*lean+.2*tabletop,'YXZ');
+   if(tail){
+     // Drive the swing from recorded pose channels so a replay and a
+     // sibling see the same movement without streaming extra bones.
+     const wind=clamp((p.speed||0)/18);
+     tail.rotation.set(.43*wind+.13*tuck-.21*compression-.1*brake+.048*wind*Math.sin(2*crank),
+       .16-.79*steer-.55*lean+.064*wind*sweep,-.25*lean,'YXZ');
+   }
    aim(neck,shoulder,head.position,.158);
    for(let i=0;i<2;i++){
      const l=limbs[i],{x,thigh,knee,shin,pad,upper,elbow,glove,shoe,wrist,ankle}=l;

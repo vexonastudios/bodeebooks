@@ -44,7 +44,7 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    row.style.setProperty('--rider',colours[id]);$('crewList').append(row);
    follow.onclick=()=>{if(peers[id].p)watch(id);};
    meet.onclick=()=>{if(peers[id].p)onMeet(meetingPoint(peers[id].p));};
-   return {id,label,row,follow,meet,point:new T.Vector3(),models:[],track:new RiderTrack()};
+   return {id,label,row,follow,meet,point:new T.Vector3(),track:new RiderTrack()};
  });
  function watch(id){
    watched=id;
@@ -139,16 +139,14 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
      if(r.model)r.model.bike.visible=visible;
      if(r.shadow)r.shadow.visible=visible;
      if(!visible){r.label.hidden=true;continue;}
-     if(r.look!==p.look){
-       for(const m of r.models)m?.dispose();
-       r.models=[];r.model=null;r.look=p.look;
-     }
-     if(r.model!==r.models[p.bike]||!r.model){
-       if(r.model)r.model.bike.visible=false;
-       r.model=r.models[p.bike]??=makeBike(group,styled(uniform(p.bike,r.id),p.look));
+     // Keep a single rig per seat even when every sibling tries all nine bikes.
+     if(!r.model||r.look!==p.look||r.bikeIndex!==p.bike){
+       r.model?.dispose();r.look=p.look;r.bikeIndex=p.bike;
+       r.model=makeBike(group,styled(uniform(p.bike,r.id),p.look));
        if(!r.shadow){r.shadow=contactShadow();group.add(r.shadow);}
      }
      r.model.bike.visible=true;r.model.body.visible=p.rest!==2;
+     p.rise=r.model.rise;
      r.model.model(p);
      const h=groundAt(p.x,p.z).h;
      placeBikeShadow(r.shadow,p,h,p.a,p.lift||p.nose?0:p.pitch);
@@ -161,7 +159,7 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    for(const r of peers){
      const p=r.p;
      if(!p||!r.model?.bike.visible||watched===r.id){r.label.hidden=true;continue}
-     const v=r.point.set(p.x,p.y+2.06,p.z).project(camera);
+     const v=r.point.set(p.x,p.y+2.06+p.rise,p.z).project(camera);
      r.label.hidden=!(v.z<1&&v.z>0&&Math.abs(v.x)<.96&&Math.abs(v.y)<.96);
      if(!r.label.hidden)r.label.style.transform='translate('+Math.round(innerWidth*(1+v.x)/2)+'px,'+Math.round(innerHeight*(1-v.y)/2)+'px) translate(-50%,-100%)';
    }

@@ -25,7 +25,7 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   const net = join(site, bundle, 'guard-net.js');
   const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(net, current);
-  assert.equal(check({ site }), 106);
+  assert.equal(check({ site }), 108);
   for (const [page, entry] of [['index', 'ride'], ['race', 'race-view'], ['couch', 'couch']]) {
     const html = readFileSync(join(site, bundle, page + '.html'), 'utf8');
     assert.ok(html.includes('src="menu-start.js" data-entry="' + entry + '.js"'));
@@ -54,6 +54,20 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   assert.equal(remote.look, look);
   assert.equal(garage.trait(remote.look, 'shell'), 5);
   assert.equal(garage.trait(remote.look, 'face'), 3);
+  const { bikes } = await import(new URL('../' + bundle + '/bikes.js', import.meta.url));
+  assert.deepEqual(bikes.slice(3).map(b => b.name), [
+    'Tall Bike', 'Road Racer', 'Trail MTB', 'Beach Cruiser', 'Fat Bike', 'Wheelie Bike',
+  ]);
+  for (const bike of bikes.keys()) {
+    const girl = bike % 2 === 0;
+    const rider = garage.setGirl(garage.setPlate(look, 40 + bike), girl);
+    const saved = garage.cleanGarage({bike, look: rider, favorites: [rider]});
+    const sibling = pose.decodePose(JSON.parse(JSON.stringify(pose.encodePose(saved))));
+    assert.equal(sibling.bike, bike);
+    assert.equal(sibling.look, rider);
+    assert.equal(garage.isGirl(sibling.look), girl);
+    assert.equal(saved.favorites[0], rider);
+  }
   assert.match(lobby, /id="pickTag"[^>]*>Bike Tag/);
   assert.match(lobby, /id="pickJam"[^>]*>Trick Jam/);
   const tracks = await import(new URL('../' + bundle + '/race-core.js', import.meta.url));
@@ -105,10 +119,10 @@ for (const action of ['create', 'join', 'resume']) {
     directory(action);
     directory(action);
     assert.deepEqual(sent.slice(1), [{ type: action }]);
-    const { cleanGarage, familySlot, setPlate } = await import(new URL('../' + bundle + '/garage.js', import.meta.url));
+    const { cleanGarage, familySlot, setPlate, setGirl } = await import(new URL('../' + bundle + '/garage.js', import.meta.url));
     const slot = await familySlot('a'.repeat(32), 'b'.repeat(32));
     assert.match(slot, /^family-[a-f0-9]{32}$/);
-    const data = cleanGarage({look: setPlate(0, 42), bike: 2, badges: ['park']});
+    const data = cleanGarage({look: setGirl(setPlate(0, 42), true), bike: 8, badges: ['park']});
     socket.onmessage({ data: JSON.stringify({ type: 'joined', ticket: { seat: 1 }, garage: {revision: 3, data} }) });
     const profile = await client.garageReady;
     assert.deepEqual(profile.snapshot(), data);
@@ -118,7 +132,7 @@ for (const action of ['create', 'join', 'resume']) {
     const write = sent.at(-1);
     assert.deepEqual(write, {type: 'command', id: 1, action: 'garage', revision: 3, data: profile.snapshot()});
     assert.equal(write.data.look, data.look);
-    assert.equal(write.data.bike, 2);
+    assert.equal(write.data.bike, 8);
     assert.deepEqual(write.data.badges, ['bridge', 'park']);
     socket.onmessage({data: JSON.stringify({type: 'ok', id: write.id, garage: {revision: 4, data: write.data}})});
     await saving;

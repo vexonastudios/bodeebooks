@@ -72,6 +72,9 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
 .kitHelmets button{flex-direction:column;gap:2px;padding:4px 0 7px;font-size:13px}
 .kitHelmets canvas{display:block;width:100%;height:clamp(50px,11dvh,85px);object-fit:contain}
 .kitFeatures,.kitPaint,.kitCovered{display:flex;gap:7px}
+.kitRider{align-items:center;margin-top:3px}
+.kitRider strong{margin-right:6px;font-size:14px}
+.kitEdit:has(.kitRider) h3{margin:7px 0 5px;font-size:14px}
 .kitPaint{margin-top:10px}
 .kitPaint i{display:block;height:15px;width:15px;border:1px solid #fff9;border-radius:6px}
 .kitFeatures button,.kitPaint button{flex:1;padding:5px 1px;font-size:13px}
@@ -81,6 +84,12 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
 .kitCovered button{font-size:12px;flex:none}
 .kitEdit:has(.kitFeatures) h3{margin:7px 0 5px;font-size:14px}
 .kitParts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kitStats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:3px 0 9px;color:#b8d4d3;font-size:12px}
+.kitStats i{display:block;margin-top:4px;height:6px;border-radius:2px;background:linear-gradient(to right,var(--teal) var(--rating),#38555c var(--rating));mask:repeating-linear-gradient(to right,black 0 calc(20% - 3px),transparent calc(20% - 3px) 20%)}
+.kitFrames button:before{content:'';width:7px;height:14px;transform:skew(-14deg);border-radius:2px;background:var(--paint);flex:none}
+.kitFrames button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--lime)}
+.kitFrames+.kitParts{margin:10px 0 6px;align-items:center;color:#b8d4d3;font-size:12px;text-align:center}
+.kitFrames~.kitColors{gap:7px 9px}
 .kitParts button{padding:7px 2px;font-size:13px}
 .kitParts i{width:15px;height:15px;border-radius:5px;border:1px solid #ffffff7a}
 .kitColors{grid-template-columns:repeat(8,minmax(0,1fr));gap:11px 9px;padding:5px}
@@ -118,6 +127,8 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
  .kitEdit:has(.kitFeatures) h3{margin:5px 0 4px;font-size:13px}
  .kitTools button{font-size:12px}
  .kitRight{gap:5px}
+ .kitStats{font-size:11px;gap:5px;padding:1px 0 7px}
+ .kitFrames+.kitParts{margin:6px 0 2px}
  .kitEdit h3{margin:6px 0;font-size:14px}
  .kitBottom{padding-top:7px}
  .kitRoom #equip{padding:9px 18px}
@@ -139,6 +150,7 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
  .kitTabs button{min-height:37px}
 }
 @media(max-width:365px){
+ .kitFrames button:before{display:none}
  .kitTabs button{font-size:10px}
  .kitRank progress{display:none}
  .kitRank{justify-content:space-between}
