@@ -4,6 +4,22 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Parent dashboard update controls · December 28, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/269f2c94d5bece5a2666254029b6eaeda081df75)
+is tagged `guard-updates-385`. Deployment `dpl_9FcDjwnZ47tNu1Xd62viv84rBpzB`
+replaced `dpl_CatSDkdLS9kxnjV19UkR4ZYBShzM` from `1066030`. The dashboard
+shows what is delaying a Windows update. Parents can select **Install when
+online** for a disconnected, eligible PC and cancel a pending request.
+The same dashboard change is on development at `026e60c`.
+
+The release retained the mobile controls and saved bike choices in the
+production source. All 410 website tests passed. The release check verified
+108 Bodee Bikes assets. Both changed dashboard scripts and five Bodee Bikes
+files matched production after promotion. Family Beta and its recovery feed
+serve 1.2.385. Stable stayed on 1.2.372. Signed-out installer requests
+redirected to sign-in.
+
 ## Family dashboard and traffic sources · December 28, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/09c0644a016e52e67e44ff3a1acf0098dd1ba016)
