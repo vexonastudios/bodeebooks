@@ -4,6 +4,16 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Game Room and Messages · December 28, 2026 UTC
+
+[The parent dashboard release](https://github.com/vexonastudios/bodeebooks/commit/c7b415c003fbbcb9a43bb513c7889b0a02920eec)
+is tagged `guard-continuity-384`. Deployment `dpl_D764WxfwTxkDQLHeKkeYHznGG4bb`
+replaced `dpl_97HoouN2THj9RxSitvm7jYG61FpS`. It restores the Game Room on a quick
+return and keeps incoming messages in order while parents load older history.
+The release builds on `c3b0b3c4` and retains the family setup, archive and
+Bodee Bikes changes. The family broadcast test now covers a shared send and
+retry. The production build, website tests and dashboard checks passed.
+
 ## Family setup and shared statistics · December 27, 2026 UTC
 
 [The private archive release](https://github.com/vexonastudios/bodeebooks/commit/c3b0b3c484990194ea06593fe441f5ad7da78dcd)
