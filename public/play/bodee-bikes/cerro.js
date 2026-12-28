@@ -10,7 +10,7 @@ export function brakingDistance(v,limit){
  // about 16 m/s² on this slope, with a little more room on steep approaches.
  return 9+Math.max(0,v*v-limit*limit)/31;
 }
-export function cornerLoad(r,bend,dt){
+export function cornerLoad(r,bend,dt,slide=1){
  const d=bend?bend[0]-r.s:Infinity;
  const weight=ease(13,4,d)*ease(-10,-2,d);
  const inside=bend?r.l*bend[1]:0;
@@ -18,7 +18,7 @@ export function cornerLoad(r,bend,dt){
  // Lateral demand grows with v². Overloading the tires costs grip even
  // after the apex, so waiting until the middle to brake is expensive.
  const excess=Math.max(0,weight*(r.speed/limit)**2-1);
- const load=r.air?0:clamp(excess*1.6,0,1);
+ const load=r.air?0:clamp(excess*1.6*slide,0,1);
  const slip=r.slide||0;
  r.slide=follow(slip,load,dt,load>slip?16:2.32);
  return weight;

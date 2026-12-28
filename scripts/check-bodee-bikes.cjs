@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const website = '3b8edbabc70e58935291987864bc04c46f23b50d';
 const game = 'a246c2bcc84b4e05aecd9e800b0ece11b7c271d0';
-const expected = 'c46215f6bcff9b39c1fb532c4e51c56ec742455eddcf234151e0c5fdc077f465';
+const expected = 'de65ad0cf1684b6b953ddeed1e30839258e4a01fe18556c7670fe35d9f95f34e';
 const publicDir = 'public/play/bodee-bikes';
 
 function history(root, revision, label) {

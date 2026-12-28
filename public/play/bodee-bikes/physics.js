@@ -1,4 +1,5 @@
 import {launchAt,returnArc,railHeight,rails,rideRail,deck,inPark} from './park.js';
+import {raceBikes} from './bikes.js';
 import {nearby, createWalkers, walk, traffic, trafficX, moveTraffic, pavement, groundAt, ramps, rampLocal, bikes} from './district.js';
 export {groundAt, ramps, lots} from './district.js';
 import {clamp, follow} from './presentation.js';
@@ -157,7 +158,7 @@ function advance(s,k,d,peers){
  s.jumpWas=!!k.jump;
  const jump=s.buffer>0&&!s.air&&!s.bail;
  if(jump)s.buffer=0;
- const spec=bikes[s.bike],turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
+ const spec=(s.streetRace?raceBikes:bikes)[s.bike],turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
  const speed=s.speed;
  s.turn=follow(s.turn,turn,d,turn?spec.response:23);
  s.braking=!!k.brake&&speed>.15&&!s.air;

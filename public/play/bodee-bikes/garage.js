@@ -1,4 +1,4 @@
-import {bikes} from './bikes.js';
+import {validBike} from './bikes.js';
 // No names or credentials belong in a save. Family keys are stable across
 // renewed tickets and seat changes, scoped to one family and one player.
 export async function familySlot(family,player){
@@ -110,7 +110,7 @@ export function garage(slot='local',store){
    if(!validLook(look))return 0;
    return parts.every((_,i)=>colors[tint(look,i)][2]<=earned.size*25)?look:0;
  };
- const bike=n=>Number.isInteger(n)&&n>=0&&n<bikes.length?n:0;
+ const bike=n=>validBike(n)?n:0;
  const closet=list=>Array.from({length:3},(_,i)=>{
    const entry=Array.isArray(list)?list[i]:null;
    return entry!=null&&entry===valid(entry)?entry:null;

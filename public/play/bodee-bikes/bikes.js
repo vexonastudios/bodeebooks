@@ -1,8 +1,9 @@
 import {colours,jerseys,plate} from './roster.js';
-// The lobby preview and both local and remote Free Ride models share seat colors.
+// The studio, Free Ride and the race grid share the same paint and plate.
 export const uniform=(bike,seat)=>({...bikes[bike],jersey:jerseys[seat],helmet:Number('0x'+colours[seat].slice(1)),number:plate(seat)});
+export const validBike=id=>Number.isInteger(id)&&id>=0&&id<bikes.length;
 
-// Indices are persisted in garages and sent in Free Ride poses. Append only.
+// Indices are persisted in garages, room seats and Free Ride poses. Append only.
 // Rise moves the complete rider triangle above the stock wheelbase (metres).
 // Max and limit are seated gearing and absolute speed in m/s. The other
 // coefficients are relative to the original Mint BMX, except response rates.
@@ -30,3 +31,24 @@ export const bikes=[
   drive:1.2,highGear:.76,hop:1.10,agility:1.14,max:17.3,drag:1.06,brakes:.98,slide:1.24,
   response:22,liftRate:17,liftAngle:.61,manual:.94,balance:1.32,cadence:1.11,spin:1.09}
 ].map(spec=>({...standard,...spec}));
+
+// Race gearing keeps the field close enough to draft. Match each frame's
+// strengths without making the Free Ride speed spread decide the race.
+// Only the model index comes from a player. Both race engines use this table.
+const raceHints={
+ trail:'Strong brakes · smooth on stairs',
+ wheelie:'Quick starts · sharp turns · higher hops',
+ cruiser:'Easy steering · long coasts'
+};
+export const raceBikes=bikes.map(b=>{
+ const scale=(key,amount)=>1+(b[key]-1)*amount;
+ const tall=b.rise>0,cruiser=b.style==='cruiser';
+ return {...b,hint:raceHints[b.style]??b.hint,
+   max:19+(b.max-19)*.13,limit:20,
+   drive:scale('drive',.48),highGear:scale('highGear',.34),
+   agility:scale('agility',.42),response:17+(b.response-17)*.55,
+   brakes:scale('brakes',.55),hop:scale('hop',.33),
+   drag:cruiser?.76:scale('drag',.32),
+   slide:tall?.78:scale('slide',.52)
+ };
+});

@@ -41,6 +41,7 @@ button[aria-busy=true]:is(.rideChoices button,.garageBar button,#soloKit,#aKit,#
 }
 #familySeats i{justify-self:center}
 #familySeats .teamPatch canvas{display:block;width:32px;height:20px;border-radius:5px}
+.raceBike{display:block;margin-top:2px;color:#a4e6ee;font:650 12px/1.2 system-ui;letter-spacing:0}
  /* One studio for the street, race lobby and split-screen. */
 .kitRoom[open] {
  --lime:#ccff73;--teal:#84e5d4;--ink:#0c222a;--line:#35515a;

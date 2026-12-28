@@ -38,6 +38,7 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   const lobby = readFileSync(join(site, bundle, 'race.html'), 'utf8');
   assert.match(lobby, /id="lobbyKit"[^>]*>Outfit &amp; rider/);
   assert.match(lobby, /id="lobbyBike"[^>]*>Choose bike/);
+  assert.match(lobby, /Race \+ Free Ride/);
   const home = readFileSync(join(site, bundle, 'index.html'), 'utf8');
   assert.match(home, /id="garagePlay"[^>]*><b>Choose rider/);
   assert.match(home, /id="bikePlay"[^>]*><b>Choose bike/);
@@ -63,7 +64,11 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   assert.equal(remote.look, look);
   assert.equal(garage.trait(remote.look, 'shell'), 5);
   assert.equal(garage.trait(remote.look, 'face'), 3);
-  const { bikes } = await import(new URL('../' + bundle + '/bikes.js', import.meta.url));
+  const { bikes, raceBikes, validBike } = await import(new URL('../' + bundle + '/bikes.js', import.meta.url));
+  assert.deepEqual(raceBikes.map(b => b.name), bikes.map(b => b.name));
+  assert.ok(raceBikes[1].drive > raceBikes[0].drive);
+  assert.equal(validBike(bikes.length), false);
+  assert.equal(validBike(0), true);
   assert.deepEqual(bikes.slice(3).map(b => b.name), [
     'Tall Bike', 'Road Racer', 'Trail MTB', 'Beach Cruiser', 'Fat Bike', 'Wheelie Bike',
   ]);

@@ -3,7 +3,8 @@ import {contactShadow,placeBikeShadow} from './race-art.js';
 import {suitColors,riderHead} from './bmx-rider.js';
 import {makeBike} from './bmx-model.js';
 import {helmets,faces,skinTones,haircuts,hairTones,trait,setTrait,isGirl,setGirl,colors,parts,names,prints,kits,applyKit,tint,repaint,goals,styled,printOf,plateOf,setPrint,setPlate} from './garage.js';
-import {bikes,finds} from './district.js';
+import {finds} from './district.js';
+import {bikes,raceBikes} from './bikes.js';
 import {fabric,jerseySample} from './fabric.js';
 
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
@@ -136,6 +137,7 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
  const find=s=>el.querySelector(s),act=id=>find('[data-act="'+id+'"]');
  const edit=find('.kitEdit'),view=preview(find('.kitScene')),undo=[];
  const initial=book.favorites;
+ const lineup=lobby?raceBikes:bikes;
  let bike=current,look=book.look,favorites=initial,tab='Outfits',part=2;
  const next=colors.find(c=>c[2]>book.xp);
  find('#level').textContent='Level '+(1+colors.filter(c=>c[2]&&c[2]<=book.xp).length)+' · '+book.xp+' XP';
@@ -179,8 +181,8 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
    tab=name;part=index??(tab==='Bike'?0:2);
    act('zoom').textContent=view.focus(index==null?tab:'Helmets')?'Full bike':'Zoom in';
    act('passport').setAttribute('aria-pressed',tab==='Passport');
-   drawEditor();status(tab==='Bike'&&!racing?bikes[bike].hint:'');edit.scrollTop=0;
-   find('#kitTitle').textContent=tab==='Bike'&&!racing?(lobby?'Free Ride bike':'Choose bike'):'Rider studio';
+   drawEditor();status(tab==='Bike'&&!racing?lineup[bike].hint:'');edit.scrollTop=0;
+   find('#kitTitle').textContent=tab==='Bike'&&!racing?(lobby?'Race + Free Ride':'Choose bike'):'Rider studio';
  }
  function drawEditor(){
    const focus=edit.contains(document.activeElement)?[...edit.querySelectorAll('button')].indexOf(document.activeElement):-1;
@@ -303,7 +305,7 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
      if(tab==='Bike'&&!racing){
        const stats=row('kitStats');
        for(const [label,key] of [['Speed','max'],['Start','drive'],['Turn','agility'],['Coast','drag'],['Brake','brakes'],['Hop','hop']]){
-         const values=bikes.map(spec=>spec[key]),min=Math.min(...values),max=Math.max(...values);
+         const values=lineup.map(spec=>spec[key]),min=Math.min(...values),max=Math.max(...values);
          const rating=(values[bike]-min)/(max-min);
          const points=1+Math.round(4*(key==='drag'?1-rating:rating));
          const stat=document.createElement('span'),meter=document.createElement('i');
@@ -314,7 +316,7 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
        }
        const frames=row('kitParts kitFrames');
        frames.setAttribute('role','group');frames.setAttribute('aria-label','Bike model');
-       bikes.forEach((spec,i)=>{
+       lineup.forEach((spec,i)=>{
          const b=button(frames,spec.name,i===bike,()=>change(look,spec.hint,i));
          b.style.setProperty('--paint',hex(spec.bike));b.title=spec.hint;
        });
