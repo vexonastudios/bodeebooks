@@ -3,7 +3,8 @@ import {tagGrid,cityLimit,cityEdge,jamStart,jamStep,jamInput,firstLine,exitPipe,
 import {moves} from './free-pose.js';
 import {parkLane as lane} from './roster.js';
 import {makeChase} from './chase.js';
-import {shared,createCrew,uniform,meetingPoint} from './crew.js';
+import {shared,createCrew,meetingPoint} from './crew.js';
+import {uniform} from './bikes.js';
 import {lines,deck,standings,inPark,currentPocket,deckExit} from './park.js';
 import {makePark} from './park-view.js';
 import {nickname} from './rider-name.js';
@@ -217,7 +218,8 @@ let ride;
 let book=garage(shared||benchmark?null:'local'),profileRide=false;
 const baseBike=i=>shared?uniform(i,crew.seat):bikes[i];
 function rank(){
- $('rank').textContent=book.xp+' XP · Outfits & bikes';
+ $('rank').textContent=book.xp+' XP';
+ $('bikePlay').querySelector('span').textContent=bikes.length+' bikes & colors';
 }
 rank();
 let bikeIndex=0;
@@ -446,6 +448,7 @@ addEventListener('keydown',e=>{
    if(!shared&&e.code==='KeyP'&&mode==='street'){startPhoto();return}
    if(!shared&&e.code==='KeyT'&&mode==='street'){changeTime();return}
  }
+ if(parked&&mapping[e.code]==='go')parked=false;
  if(parked){if(e.code==='Escape'){e.preventDefault();panel('actions')}return}
  if(e.code==='KeyB'&&!e.repeat&&mode==='street')ringBell();
  if(e.code==='KeyF'&&!e.repeat)setView(switchView(view,true));
@@ -459,7 +462,13 @@ addEventListener('keyup',e=>{if(mapping[e.code])keys[mapping[e.code]]=false;});
 function clear(){keys={};jumpTap=false;document.querySelectorAll('[data-down]').forEach(b=>b.removeAttribute('data-down'));}
 addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
 for(const b of document.querySelectorAll('[data-key]')){
- b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true;if(b.dataset.key==='jump')jumpTap=true;b.setAttribute('data-down','');});
+ b.addEventListener('pointerdown',e=>{
+   e.preventDefault();b.setPointerCapture(e.pointerId);
+   const key=b.dataset.key;
+   if(key==='go')parked=false;
+   if(key==='jump')jumpTap=true;
+   keys[key]=true;b.setAttribute('data-down','');
+ });
  const up=()=>{keys[b.dataset.key]=false;b.removeAttribute('data-down');};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
 }
 const guide=$('guide');
@@ -469,12 +478,12 @@ let line=0,results=[],result='',jam=null,parkScene;
 const scoresKey='bodee-pier-jam-1';
 if(!shared)try{results=standings(JSON.parse(localStorage.getItem(scoresKey)))}catch{}
 const tips=[
- 'Queue up to 3 tricks. Tap More for a tailwhip. Hold Pedal and land another move before the combo runs out.',
- 'Hold Pedal to air both walls. Release it at the lip to ride out.',
+ 'Queue up to 3 tricks. Tap More for a tailwhip. Keep pedaling and land another move before the combo runs out.',
+ 'Pedal up both walls. Let go at the lip to ride out.',
  'Ride straight onto the orange rails. Hop off early for a barspin.',
- 'Follow the green EXIT arrows to ride out. Tap Exit bowl or press G for the deck. Hold Pedal on the other walls for tricks.',
- 'Ride toward the city and flip over the gap. Release Pedal after landing.',
- 'Hold Pedal to go back and forth. Queue a trick before each lip.',
+ 'Follow the green EXIT arrows to ride out. Tap Exit bowl or press G for the deck. Pedal up the other walls for tricks.',
+ 'Ride toward the city and flip over the gap. Coast after landing.',
+ 'Keep pedaling to go back and forth. Queue a trick before each lip.',
  'Start easy · Hold Stand and pedal across all three rollers.',
  'Take the red ridge head on. Try a tabletop, then land straight.',
  'Keep pedaling around the walls. Hold Spin briefly for a 180 or longer for a 360. Follow green to exit.'
@@ -488,10 +497,10 @@ function selectLine(i){
 lines.forEach((l,i)=>$('lines').append(action(l.name,()=>selectLine(i))));
 let lesson=-1,passed=false;
 const lessons=[
- [0,'Tap Barspin, then hold Pedal to land it',s=>s.lastMoves?.includes('bars')],
+ [0,'Tap Barspin, then pedal to land it',s=>s.lastMoves?.includes('bars')],
  [0,'Pick Backflip + Barspin, then pedal',s=>s.lastMoves?.includes('back')&&s.lastMoves.includes('bars')],
  [2,'Pedal straight to grind both rails',s=>s.grinds>=2],
- [3,'Tap More, pick Tailwhip and hold Pedal',s=>s.lastMoves?.includes('whip')]
+ [3,'Tap More, pick Tailwhip and pedal',s=>s.lastMoves?.includes('whip')]
 ];
 function nextLesson(){
  if(++lesson===lessons.length){lesson=-1;state.trick='Trick school complete!';return}
@@ -536,8 +545,10 @@ function retry(){
  else reset();
 }
 $('riverPlay').onclick=()=>{start();$('places').children[7].click()};
-$('garagePlay').onclick=()=>{start();$('places').children[8].click();panel('studio')};
+$('garagePlay').onclick=()=>openStudio('Outfits',true);
+$('bikePlay').onclick=()=>openStudio('Bike',true);
 $('openGarage').onclick=$('paintBike').onclick=()=>panel('studio');
+$('openBike').onclick=()=>panel('bike');
 $('parkPlay').onclick=()=>{start();line=0;lineStart()};
 $('retryLine').onclick=retry;
 $('parkMenu').onclick=$('openPark').onclick=()=>panel('session');
@@ -610,16 +621,21 @@ function closeGuide(){guide.close();clear();last=0;document.activeElement?.blur(
 // The managed launcher disallows form submission, including dialog forms.
 $('resumeRide').onclick=closeGuide;
 guide.onclose=()=>{clear();last=0};
+function openStudio(tab,fromHome=false){
+ workshop(book,baseBike,bikeIndex,(i,look,favorites)=>{
+   if(look!==book.look){ride?.dispose();ride=null}
+   book.equip(i,look,favorites);
+   if(fromHome){start();$('places').children[8].click()}
+   selectBike(i);state.bike=i;
+   parked=false;camReady=false;rank();closeGuide();
+   state.trick=profileRide?'Bike equipped':book.persistent?'Bike saved':'Bike changed · Ride only';
+ },profileRide,{tab});
+}
 function panel(which){
  if(match&&(match.stage==='done'||!(which==='actions'||which==='session'&&match.kind==='jam')))return;
  if(!started||replayTime!==null||state.done||photo)return;
  clear();
- if(which==='studio')return workshop(book,baseBike,bikeIndex,(i,look,favorites)=>{
-   if(look!==book.look){ride?.dispose();ride=null}
-   book.equip(i,look,favorites);selectBike(i);state.bike=i;
-   parked=false;camReady=false;rank();closeGuide();
-   state.trick=profileRide?'Bike equipped':book.persistent?'Bike saved':'Bike changed · Ride only';
- },profileRide);
+ if(which==='studio'||which==='bike')return openStudio(which==='bike'?'Bike':'Outfits');
  for(const id of ['actions','rack','travel','session'])$(id).hidden=id!==which;
  if(which==='session')showSession();
  $('restartRide').textContent=jam||match?'Retry line':'Restart ride';

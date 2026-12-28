@@ -32,7 +32,7 @@ const bikes=closets.map((book,i)=>{
  const base=()=>RIDERS[i],build=()=>makeBike(scene,styled(base(),book.look));
  $(i?'bKit':'aKit').onclick=()=>workshop(book,base,book.bike,(n,look,favorites)=>{
    book.equip(n,look,favorites);bikes[i].dispose();bikes[i]=build();
- },false,true);
+ },false,{racing:true});
  return build();
 });
 if(gfx){gfx.toneMapping=T.ACESFilmicToneMapping;gfx.toneMappingExposure=1.13;}

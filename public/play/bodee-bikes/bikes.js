@@ -1,3 +1,7 @@
+import {colours,jerseys,plate} from './roster.js';
+// The lobby preview and both local and remote Free Ride models share seat colors.
+export const uniform=(bike,seat)=>({...bikes[bike],jersey:jerseys[seat],helmet:Number('0x'+colours[seat].slice(1)),number:plate(seat)});
+
 // Indices are persisted in garages and sent in Free Ride poses. Append only.
 // Rise moves the complete rider triangle above the stock wheelbase (metres).
 // Max and limit are seated gearing and absolute speed in m/s. The other

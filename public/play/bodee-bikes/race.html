@@ -28,13 +28,13 @@
  <div class="progressFoot"><span id="ghostStatus" hidden></span><span id="splits"></span></div>
 </aside>
 <div id="controls" hidden aria-label="On-screen bike controls">
- <div><button data-key="left" type="button" aria-label="Steer left">◀</button><button data-key="right" type="button" aria-label="Steer right">▶</button></div>
- <div><button data-key="brake" type="button">BRAKE</button><button data-key="go" type="button">PEDAL</button><button data-key="jump" class="primary" type="button">HOP</button></div>
+ <div><button data-key="left" type="button" aria-label="Steer left">LEFT</button><button data-key="right" type="button" aria-label="Steer right">RIGHT</button></div>
+ <div><button data-key="brake" type="button">BRAKE</button><button data-key="go" type="button"><span>HOLD TO GO</span></button><button data-key="jump" type="button">HOP</button></div>
 </div>
 <footer id="keys" hidden><span><kbd>WASD</kbd> ride</span><span><kbd>SPACE</kbd> hop</span><span><kbd>C</kbd> view</span><span><kbd>Esc</kbd> menu</span></footer>
 <section id="menu" class="overlay">
  <div class="panel menuPanel">
-  <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><div class="links"><button id="soloKit" type="button">Outfit</button><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
+  <div class="menuHead"><div><div class="eyebrow">BODEE BIKES / SOLO</div><h1>Race league<span>.</span></h1><p>Four riders. One finish line. Pick your course.</p></div><div class="menuLinks"><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a><div class="links"><button id="soloKit" data-icon="helmet" type="button">Choose rider</button><button id="records">My records</button><button data-sound>Sound</button></div><a class="quietLink" href="./couch.html">Split-screen race</a><a class="quietLink homeLink" href="./">Main menu</a></div></div>
   <label class="soloRider">Rider nickname <input id="soloName" maxlength="18" placeholder="Optional" autocomplete="off" spellcheck="false"></label>
   <div class="series" role="group" aria-label="Course series"><button id="leagueSeries">Race League</button><button id="wildSeries">Wild Cup</button><button id="hillSeries">Downhill Cup</button></div>
   <div id="courseList" class="courseList" role="group" aria-label="Courses"></div>
@@ -83,16 +83,21 @@
  <div class="panel compact">
   <div class="eyebrow" id="lobbyTitle">FAMILY ROOM</div><h2 id="lobbyCode" tabindex="-1"></h2>
   <p class="ridingAs" id="mySeat"></p>
+  <nav class="garageBar" aria-label="My garage">
+   <button id="lobbyKit" data-icon="helmet" type="button" disabled>Outfit &amp; rider<span>Boy, girl &amp; gear</span></button>
+   <button id="lobbyBike" data-icon="bike" type="button" disabled>Choose bike<span>For Free Ride</span></button>
+  </nav>
+  <small id="profileSync" role="status" hidden></small>
   <p id="guardWelcome" role="status" hidden></p>
   <p class="lobbyHelp">Other riders can go to <b>bodeebooks.com/bmx</b> and join with this code. Only share it with people you know.</p>
   <ol id="familySeats"></ol>
   <button type="button" hidden id="guardInvite">Invite siblings</button>
   <div class="roomModes">
-   <button type="button" id="pickTag" hidden>Bike Tag <span>City chase · 90s</span></button>
-   <button type="button" id="pickJam" hidden>Trick Jam <span>BMX park · 60s</span></button>
-   <button type="button" id="startRide" hidden>Family Free Ride <span>City + BMX Park  ›</span></button>
-   <button type="button" id="pickHill" hidden>Downhill Cup <span>4 descents · 10.14 km  ›</span></button>
-   <button type="button" id="pickWild" hidden>Wild Cup <span>4 challenge races  ›</span></button>
+   <button type="button" id="pickTag" data-icon="family" hidden>Bike Tag <span>City chase · 90s</span></button>
+   <button type="button" id="pickJam" data-icon="ramp" hidden>Trick Jam <span>BMX park · 60s</span></button>
+   <button type="button" id="startRide" data-icon="city" hidden>Family Free Ride <span>City + BMX Park  ›</span></button>
+   <button type="button" id="pickHill" data-icon="downhill" hidden>Downhill Cup <span>4 descents · 10.14 km  ›</span></button>
+   <button type="button" id="pickWild" data-icon="cup" hidden>Wild Cup <span>4 challenge races  ›</span></button>
   </div>
   <div id="gamePreview" hidden><strong id="gameName"></strong><p id="gameTip"></p><button id="pickRace" type="button">Back to racing</button></div>
   <div id="wildPreview" hidden><div id="wildMap"></div><div><strong id="wildName"></strong><p id="wildTip"></p><small id="wildPlan"></small></div></div>
@@ -101,10 +106,10 @@
    <label for="hostLevel">Computer riders<select id="hostLevel"></select></label>
    <label for="hostFormat">Format<select id="hostFormat"><option value="single">Single race</option><option value="cup">Four-course cup</option></select></label>
   </div>
-  <div class="actions"><button id="lobbyKit" type="button" disabled>Outfit</button><button id="familyReady" class="primary" type="button" hidden>Ready</button>
+  <div class="actions"><button id="familyReady" class="primary" type="button" hidden>Ready</button>
    <button id="familyStart" class="primary" type="button" hidden>Start race</button>
    <button id="endCup" type="button" hidden>End cup</button><button id="familyLeave" type="button">Leave room</button><button id="lobbyHome" class="homeLink" type="button">Main menu</button></div>
-  <p id="lobbyNote" aria-live="polite"></p><small id="profileSync" role="status" hidden></small><p id="lobbyError" class="fieldError" role="alert"></p>
+  <p id="lobbyNote" aria-live="polite"></p><p id="lobbyError" class="fieldError" role="alert"></p>
  </div>
 </section>
 <section id="familyResults" class="overlay" hidden>

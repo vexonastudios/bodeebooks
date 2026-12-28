@@ -11,7 +11,8 @@ export const places = [
  {name:'Freight Court',x:25.5,z:10,a:0,caption:'Pump ramps • bike dock'},
  {name:'North Pier',x:0,z:78,a:0,caption:'Marina • bike dock'},entrance,
  {name:'River Walk',x:124,z:-58,a:0,caption:'Sun bridge • promenade jump'},
- {name:'Río Cycles',x:126,z:-21,a:Math.PI/2,caption:'Garage • café balconies'},
+ // Ride along the promenade. The dock is directly across the path to the west.
+ {name:'Río Cycles',x:126,z:-21,a:0,caption:'Garage • café balconies'},
  {name:'Mission Plaza',x:124,z:57,a:Math.PI,caption:'Bell tower • north garage'}
 ];
 export const finds = [

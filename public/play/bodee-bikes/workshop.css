@@ -1,10 +1,44 @@
 #familySeats li{grid-template-columns:32px minmax(0,1fr) auto}
-button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit){cursor:progress;position:relative}
-button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
+button[aria-busy=true]:is(.rideChoices button,.garageBar button,#soloKit,#aKit,#bKit){cursor:progress;position:relative}
+button[aria-busy=true]:is(.rideChoices button,.garageBar button,#soloKit,#aKit,#bKit)::after{
  content:"Loading…";position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;
  background:#12383d;color:#caff79;font:800 13px system-ui
 }
 .kitLoadError{position:fixed;inset:auto 12px 12px;z-index:100;padding:12px;border-radius:10px;background:#12383d;color:white;text-align:center}
+.choiceIcon{pointer-events:none;flex:none;display:block;width:100%;height:auto;grid-row:1/3;grid-column:1}
+.garageBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 14px;clear:both}
+:is(#intro,#familyLobby) .garageBar button{
+ --tile:#8cebd6;display:grid;grid-template-columns:clamp(30px,8vw,43px) 1fr;gap:3px 9px;
+ align-items:center;align-content:center;min-height:65px;padding:10px 12px;
+ border-radius:12px;border:1px solid #fff5;background:var(--tile);color:#092e35;
+ text-align:left;font:900 17px/1.15 system-ui;letter-spacing:-.03em;box-shadow:inset 0 -3px #06262e20
+}
+:is(#intro,#familyLobby) .garageBar [data-icon=bike]{--tile:#a2dcff;color:#102d47}
+.garageBar b{font-weight:inherit}
+.garageBar button span{font-size:13px;font-weight:650;letter-spacing:0}
+.garageBar button:hover{filter:brightness(1.1)}
+.garageBar button:disabled{opacity:.62}
+.garageBar button:active{transform:translateY(1px)}
+#familyLobby .roomModes button[data-icon]:not([hidden]){
+ display:grid;grid-template-columns:25px 1fr;column-gap:7px;align-items:center
+}
+#familyLobby .roomModes #startRide{grid-column:1/-1}
+#familyLobby .roomModes .choiceIcon{color:#87ebda}
+#familyLobby .roomModes button[hidden]{display:none}
+#familyLobby .roomModes button span{grid-column:2}
+#familyLobby .roomModes button[aria-pressed=true]:after{right:5px;top:3px}
+#soloKit .choiceIcon,#aKit .choiceIcon,#bKit .choiceIcon{display:inline-block;vertical-align:middle;width:22px;margin-right:6px;--tile:#18363d}
+#familyLobby .garageBar{margin-bottom:7px}
+#familyLobby #profileSync:not([hidden]){display:block;color:#b0f1d5;margin:0 0 8px}
+@media(max-width:480px){
+ :is(#intro,#familyLobby) .garageBar button{font-size:15px;gap:3px 6px;padding:8px;min-height:61px}
+ .garageBar button span{font-size:12px}
+}
+@media(max-width:370px){
+ :is(#intro,#familyLobby) .garageBar button{font-size:14px;grid-template-columns:24px 1fr;gap:3px 5px;padding:7px 6px}
+ .garageBar button span{font-size:11.5px}
+ #familyLobby .roomModes button[data-icon]:not([hidden]){grid-template-columns:19px 1fr;column-gap:5px;padding:8px 6px}
+}
 #familySeats i{justify-self:center}
 #familySeats .teamPatch canvas{display:block;width:32px;height:20px;border-radius:5px}
  /* One studio for the street, race lobby and split-screen. */

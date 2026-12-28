@@ -2,7 +2,8 @@ import * as T from './vendor/three.module.min.js';
 import {matchDisplay} from './contest-view.js';
 import {styled} from './garage.js';
 import {makeBike} from './bmx-model.js';
-import {bikes,places} from './district.js';
+import {places} from './district.js';
+import {uniform} from './bikes.js';
 import {groundAt} from './physics.js';
 import {lines,practiceLine} from './park.js';
 import {tricks} from './stunts.js';
@@ -13,8 +14,7 @@ import {cityBook} from './profile-garage.js';
 export const shared=window.parent!==window&&new URLSearchParams(location.search).get('crew')==='1';
 const $=id=>document.getElementById(id);
 const post=(type,data={})=>parent.postMessage({type,...data},location.origin);
-import {colours,jerseys,maxRiders,plate} from './roster.js';
-export const uniform=(bike,seat)=>({...bikes[bike],jersey:jerseys[seat],helmet:Number('0x'+colours[seat].slice(1)),number:plate(seat)});
+import {colours,maxRiders} from './roster.js';
 const text=(el,s)=>{if(el.textContent!==s)el.textContent=s};
 // Only travel to hand-authored starts. A peer may be airborne, on a
 // narrow rail or at the bottom of a bowl.

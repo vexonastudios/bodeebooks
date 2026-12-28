@@ -128,7 +128,7 @@ const template=`
  </div>
  <div class="kitBottom"><div class="kitStorage"></div><button id="equip"></button></div>`;
 
-export function workshop(book,base,current,save,managed,racing=false){
+export function workshop(book,base,current,save,managed,{racing=false,lobby=false,tab:startTab='Outfits'}={}){
  if(dressing())return;
  const el=room=document.createElement('dialog');
  el.className='kitRoom';el.setAttribute('aria-labelledby','kitTitle');
@@ -148,7 +148,7 @@ export function workshop(book,base,current,save,managed,racing=false){
  }
  syncStatus();
  const refresh=managed?setInterval(syncStatus,600):null;
- find('#equip').textContent=racing?'Save outfit':'Save & ride';
+ find('#equip').textContent=racing?'Save outfit':lobby?'Save choices':'Save & ride';
  const status=message=>find('.kitStatus').textContent=message;
  function button(parent,label,selected,click){
    const b=document.createElement('button');b.type='button';b.textContent=label;
@@ -180,6 +180,7 @@ export function workshop(book,base,current,save,managed,racing=false){
    act('zoom').textContent=view.focus(index==null?tab:'Helmets')?'Full bike':'Zoom in';
    act('passport').setAttribute('aria-pressed',tab==='Passport');
    drawEditor();status(tab==='Bike'&&!racing?bikes[bike].hint:'');edit.scrollTop=0;
+   find('#kitTitle').textContent=tab==='Bike'&&!racing?(lobby?'Free Ride bike':'Choose bike'):'Rider studio';
  }
  function drawEditor(){
    const focus=edit.contains(document.activeElement)?[...edit.querySelectorAll('button')].indexOf(document.activeElement):-1;
@@ -369,5 +370,6 @@ export function workshop(book,base,current,save,managed,racing=false){
  act('cancel').onclick=()=>el.close();
  find('#equip').onclick=()=>{save(bike,look,favorites===initial?undefined:favorites);el.close()};
  el.onclose=()=>{clearInterval(refresh);view.dispose();el.remove();if(room===el)room=null};
- el.showModal();update();status('Drag to turn your rider');
+ el.showModal();update(false);chooseTab(startTab);
+ if(startTab==='Outfits')status('Drag to turn your rider');
 }

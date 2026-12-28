@@ -36,7 +36,16 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   const { games } = await import(new URL('../' + bundle + '/contest.js', import.meta.url));
   assert.deepEqual([games.tag.seconds, games.jam.seconds], [90, 60]);
   const lobby = readFileSync(join(site, bundle, 'race.html'), 'utf8');
-  assert.match(lobby, /id="lobbyKit"[^>]*>Outfit/);
+  assert.match(lobby, /id="lobbyKit"[^>]*>Outfit &amp; rider/);
+  assert.match(lobby, /id="lobbyBike"[^>]*>Choose bike/);
+  const home = readFileSync(join(site, bundle, 'index.html'), 'utf8');
+  assert.match(home, /id="garagePlay"[^>]*><b>Choose rider/);
+  assert.match(home, /id="bikePlay"[^>]*><b>Choose bike/);
+  for (const page of [home, lobby]) {
+    assert.match(page, /data-key="go"[^>]*>(?:<span>)?HOLD TO GO/);
+  }
+  const { places } = await import(new URL('../' + bundle + '/district.js', import.meta.url));
+  assert.equal(places.find(place => place.name === 'Río Cycles')?.a, 0);
   assert.match(lobby, /touch-icons\.css/);
   const garage = await import(new URL('../' + bundle + '/garage.js', import.meta.url));
   const pose = await import(new URL('../' + bundle + '/free-pose.js', import.meta.url));

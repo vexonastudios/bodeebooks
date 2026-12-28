@@ -1,11 +1,12 @@
 .rideIcon{display:none;pointer-events:none;flex-shrink:0}
+.touchHelp{display:none}
 @media(pointer:coarse),(max-width:700px){
  #game{
    --pad-top:max(7px,env(safe-area-inset-top));
    --pad-bottom:max(8px,env(safe-area-inset-bottom));
    --pad-left:max(8px,env(safe-area-inset-left));
    --pad-right:max(8px,env(safe-area-inset-right));
-   --pad-size:44px;--pad-step:49px;--mini:56px;
+   --pad-size:44px;--pad-step:49px;--drive-step:55px;--mini:56px;
  }
  #touch button,#controls button,#tricks button,#stunts [data-stunt],
  #game .tools .rideTool,#quick .rideTool,#pierTools .rideTool:not([hidden]),
@@ -17,18 +18,34 @@
  }
  #touch button,#controls button,#tricks button{touch-action:none}
  .rideIcon{display:block;width:27px;height:21px;color:#83efdc}
- [data-key=brake] .rideIcon{color:#ff9d88}
- [data-key=go] .rideIcon{color:#caff79}
- [data-key=jump] .rideIcon,[aria-pressed=true] .rideIcon{color:inherit}
+ [data-key=jump] .rideIcon{color:#ffe389}
+ [aria-pressed=true] .rideIcon{color:inherit}
  #touch div,#controls div{gap:4px}
- #touch button,#controls button{min-width:clamp(44px,11.8vw,51px)}
- #touch div:first-child button,#controls div:first-child button{font-size:0}
- [data-key=left] .rideIcon,[data-key=right] .rideIcon{color:inherit;width:27px}
+ #touch button,#controls button{min-width:clamp(44px,11.8vw,54px);min-height:calc(var(--drive-step) - 5px);box-shadow:inset 0 -3px #0003}
+ :is(#touch,#controls) div:first-child button{min-width:clamp(44px,13.5vw,64px)}
+ :is(#touch,#controls) [data-key=brake]{color:#ffb8a9;background:#432726;border-color:#f69481}
+ :is(#touch,#controls) [data-key=go]{
+   min-width:clamp(68px,21vw,96px);color:#102d21;background:#c4ff6a;border-color:#efffc8;
+   font-weight:900;letter-spacing:-.02em;box-shadow:inset 0 -3px #37600040,0 1px 8px #10201380
+ }
+ :is(#touch,#controls) :is([data-key=brake],[data-key=go]) .rideIcon{color:inherit}
+ [data-key=go] .rideIcon{stroke-width:3.8}
+ #controls [data-key=go].automatic{background:#81e7d6;border-color:#b7fff3}
+ #game :is(#touch,#controls) button[data-down]{
+   color:#0c2b29;background:#a0f9f2;border-color:#fff;box-shadow:inset 0 2px 4px #093b3f55
+ }
+ #game :is(#touch,#controls) button[data-down] .rideIcon{color:inherit}
+ #game :is(#touch,#controls) [data-key=go][data-down]{background:#81ef77}
+ #game :is(#touch,#controls) [data-key=brake][data-down]{background:#ff9982;color:#331c18}
+ #actions .touchHelp{display:block;color:#fff9e8}
+ #actions .touchHelp b{color:#c4ff6a}
+ #actions .touchHelp b:last-child{color:#ffa692}
+ #actions .keyboardHelp{display:none}
  #touch,#controls{
    left:var(--pad-left);right:var(--pad-right);bottom:var(--pad-bottom)
  }
  #game #stunts{
-   left:var(--pad-left);bottom:calc(var(--pad-bottom) + var(--pad-step));
+   left:var(--pad-left);bottom:calc(var(--pad-bottom) + var(--drive-step));
    width:min(320px,100% - var(--pad-left) - var(--pad-right));gap:4px
  }
  #stunts [data-stunt],#game.inPier #stunts [data-stunt]{
@@ -36,7 +53,7 @@
  }
  #stunts .rideIcon{width:30px;height:22px}
  #game.inPier #stunts #moreAir{flex:0 0 var(--pad-size);padding:1px;font-size:10px}
- #game .dash,#game #map,#tricks{bottom:calc(var(--pad-bottom) + 2 * var(--pad-step))}
+ #game .dash,#game #map,#tricks{bottom:calc(var(--pad-bottom) + var(--drive-step) + var(--pad-step))}
  #game .dash{left:var(--pad-left);padding:5px 8px;border-radius:10px;line-height:1.05;max-width:35vw}
  #game .dash strong{font-size:22px}
  #game .dash small,#game #ground{font-size:10px}
@@ -44,8 +61,8 @@
  #game #map{right:var(--pad-right);width:var(--mini);height:var(--mini);border-radius:10px}
  #tricks{right:calc(var(--pad-right) + var(--mini) + 5px);gap:4px}
  #game #dock{
-   left:var(--pad-left);transform:none;bottom:calc(var(--pad-bottom) + 2 * var(--pad-step) + 55px);
-   padding:4px 8px;min-height:44px;font-size:12px
+   left:var(--pad-left);transform:none;bottom:calc(var(--pad-bottom) + var(--drive-step) + var(--pad-step) + 55px);
+   padding:4px 8px;min-height:44px;font-size:12px;background:#10343a;color:#aff4e1;border:1px solid #75d8bb
  }
  /* Keep each icon independent of the live label and its accessible name. */
  #game .rideTool::before{
@@ -99,7 +116,7 @@
  .playingJam #game.inPier #feedback{top:calc(var(--pad-top) + 144px)}
  .playingJam #game.inPier #chain{top:calc(var(--pad-top) + 180px)}
  /* Tag has no trick strip. Collapse that space and keep name tags under the controls. */
- .playingTag #game :is(#map,.dash,#tricks){bottom:calc(var(--pad-bottom) + var(--pad-step))}
+ .playingTag #game :is(#map,.dash,#tricks){bottom:calc(var(--pad-bottom) + var(--drive-step))}
  .playingTag #game #tricks{right:calc(var(--pad-right) + var(--mini) + 5px)}
  #game :is(.dash,#map,#tricks){z-index:2}
  .shared #game .riderTag{z-index:1}
@@ -107,7 +124,7 @@
 @media(max-width:365px){
  #game .tools,#quick,#touch div,#controls div{gap:3px}
  #game #view{min-width:66px;padding-inline:1px;font-size:10.5px}
- #touch button,#controls button{padding-inline:2px}
+ #touch button,#controls button{padding-inline:2px;font-size:10px}
  #game header .scores{gap:5px}
  #game .scores div{flex-direction:column;gap:0}
  #game .scores strong{font-size:12px}
@@ -117,8 +134,8 @@
 }
 @media(min-width:580px) and (pointer:coarse),(min-width:580px) and (max-width:700px){
  #game #stunts{width:min(320px,100% - 140px - var(--pad-left) - var(--pad-right))}
- #tricks{bottom:calc(var(--pad-bottom) + var(--pad-step));right:var(--pad-right)}
- #game #dock{left:calc(var(--pad-left) + 130px);bottom:calc(var(--pad-bottom) + 2 * var(--pad-step))}
+ #tricks{bottom:calc(var(--pad-bottom) + var(--drive-step));right:var(--pad-right)}
+ #game #dock{left:calc(var(--pad-left) + 130px);bottom:calc(var(--pad-bottom) + var(--drive-step) + var(--pad-step))}
 }
 @media(min-width:700px) and (pointer:coarse){
  #game #pierTools{left:calc(var(--pad-left) + 169px);top:var(--pad-top)}

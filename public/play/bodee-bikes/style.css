@@ -69,16 +69,21 @@
 /* Home and pause navigation */
 .atHome > :is(header,footer,.dash,#feedback,#touch,#tricks,#map){display:none!important}
 #intro{overflow:auto;place-items:safe center;padding:clamp(10px,3vw,20px)}
-#intro .card{width:min(100%,530px);background:#081d21ed;padding:clamp(16px,3.3vw,32px)}
+#intro .card{width:min(100%,530px);background:#081d21f2;padding:clamp(14px,3.3vw,23px)}
 #intro h1{font-size:clamp(2.9rem,11.8vw,5.85rem);letter-spacing:-.08em}
-.profile{margin:1.35rem 0 .95rem;display:grid;grid-template-columns:auto 1fr;gap:5px 14px;align-items:center}
+.profile{margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;align-items:center}
 .profile label{font-weight:800}
 .profile input{background:#19373e;border:1px solid #ffffff4a;border-radius:8px;padding:9px 11px;color:white;font:600 1rem system-ui;width:100%;min-width:0}
 .profile input::placeholder{color:#adc6ca}
 #intro small{letter-spacing:0;color:#bdd0d0;font-size:.81rem;font-weight:550;margin-top:8px}
 #intro .profile small{grid-column:1/-1;margin:0}
-.rideChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-#intro .rideChoices>*{display:grid;align-content:center;gap:3px;background:#1c383e;color:var(--white);border-radius:10px;text-align:left;border:1px solid #ffffff2c;padding:12px 13px;font-size:1rem;text-decoration:none}
+.garageHeading{display:flex;align-items:center;justify-content:space-between;clear:both;margin:13px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#a3ebde}
+#rank{color:#cef982;letter-spacing:.04em}
+.rideChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#intro .rideChoices>*{display:grid;grid-template-columns:28px 1fr;align-items:center;align-content:center;gap:2px 10px;background:#1c383e;color:var(--white);border-radius:10px;text-align:left;border:1px solid #ffffff2c;padding:9px 12px;font-size:1rem;text-decoration:none;line-height:1.18;min-height:54px}
+.rideChoices .choiceIcon{color:#88e3d5}
+.rideChoices :is(.raceLaunch,.wildLaunch) .choiceIcon{color:inherit}
+.rideChoices #parkPlay .choiceIcon{color:#ffbd57}
 #intro .rideChoices .wildLaunch{background:#ffbd57;color:#321e15}
 #intro .rideChoices .raceLaunch{background:#c9ff72;color:#142d24}
 #intro .rideChoices .familyLaunch{background:#194344;border-color:#72d6c780}
@@ -94,8 +99,39 @@
 #more kbd{font-size:.74rem;margin-left:3px}
 #modeLabel{max-width:49vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(pointer:coarse),(max-width:700px){#more kbd{display:none}}
-@media(max-width:470px){.profile{grid-template-columns:1fr;margin-top:1em}.rideChoices{gap:7px}#intro .rideChoices>*{padding:10px}.rideChoices b{font-size:.96rem}.rideChoices span{font-size:.78rem}#intro .eyebrow{font-size:.68rem}}
-@media(max-height:550px) and (min-width:580px){#intro .card{width:min(100%,680px);padding:14px 19px}#intro h1{font-size:2.4rem}#intro .eyebrow{display:none}.profile{margin:.6rem 0;grid-template-columns:auto 1fr 1.2fr}#intro .profile small{grid-column:auto}.rideChoices{grid-template-columns:repeat(4,minmax(0,1fr))}#intro .rideChoices>*{padding:8px}#intro #how{display:none}#intro .options{margin-top:7px}}
+@media(pointer:coarse){#intro #how{display:none}}
+@media(max-width:470px){
+ .profile,.options{font-size:.9rem}.rideChoices{gap:7px}
+ #intro .rideChoices>*{padding:8px;grid-template-columns:24px 1fr;column-gap:7px}
+ .rideChoices b{font-size:.92rem;letter-spacing:-.025em}.rideChoices span{font-size:.75rem}#intro .eyebrow{font-size:.68rem}
+}
+@media(max-width:370px){
+ #intro{padding:8px}#intro .card{padding:12px}
+ #intro .rideChoices>*{grid-template-columns:21px 1fr;padding:7px 6px;column-gap:5px}
+ .rideChoices b{font-size:.85rem}.rideChoices span{font-size:.72rem}
+ .rideChoices .familyLaunch span{font-size:.67rem}
+}
+@media(min-width:550px) and (max-height:830px){
+ #intro{padding:9px}
+ #intro .card{padding:15px 19px}
+ #intro .rideChoices>*{padding-block:6px}
+ #intro .profile,#intro .options{margin-top:9px}
+ #intro .garageHeading{margin-top:6px}
+ #intro .garageBar{margin-bottom:10px}
+ #intro h1 img{width:min(100%,354px)}
+}
+@media(max-height:550px) and (min-width:580px){
+ #intro .card{width:min(100%,810px);padding:10px 14px}#intro h1{font-size:2.4rem}#intro .eyebrow{display:none}
+ #intro .menuTop{margin-bottom:0}
+ #intro .garageBar{margin:5px 0 8px}
+ #intro .garageBar button[data-icon]{min-height:49px;padding:6px 11px;grid-template-columns:33px 1fr;font-size:15px}
+ .profile{margin:.6rem 0;grid-template-columns:auto 1fr 1.2fr}#intro .profile small{grid-column:auto}
+ .rideChoices{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+ #intro .rideChoices>*{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:5px 3px;text-align:center}
+ .rideChoices .choiceIcon{width:23px}
+ .rideChoices b{font-size:clamp(.8rem,1.8vw,.94rem)}.rideChoices span{display:none}
+ #intro #how{display:none}#intro .options{margin-top:7px}
+}
 #intro h1 img,.brand img{display:block;width:100%;height:auto}
 .brand img{width:clamp(150px,21vw,238px);filter:drop-shadow(0 1px 4px #071415ba)}
 @media(max-width:520px){.brand img{width:clamp(105px,39vw,170px)}}
@@ -128,7 +164,7 @@
 @media(max-height:480px) and (pointer:fine) and (min-width:701px){
  #stunts{bottom:16px}
 }
-#intro .rideChoices #parkPlay{grid-column:1/-1;border-color:#ffba58;background:#513721;color:#ffedce}
+#intro .rideChoices #parkPlay{border-color:#ffba58;background:#513721;color:#ffedce}
 #pierTools{position:absolute;z-index:3;top:24px;left:50%;transform:translateX(-50%);display:flex;gap:4px}
 #pierTools button,#session button{font:800 .91rem system-ui;border-radius:9px;border:1px solid #ffffff42;background:#132e36;color:#fff9de;min-height:41px;padding:6px 11px;white-space:nowrap}
 #pierTools #parkMenu,#session #runJam{background:#ffbf54;color:#172829}
@@ -161,7 +197,6 @@
 @media(max-height:490px) and (min-width:580px){
  #pierTools{top:60px;left:8px;transform:none}
  #pierTools button{font-size:.78rem;padding:5px 7px;min-height:36px}
- #intro .rideChoices #parkPlay{grid-row:2}
 }
 @media(max-height:480px){
  header .scores{padding:4px 9px;gap:12px}
@@ -228,13 +263,15 @@
 #crewList .meetPeer{background:#215764;border-left:0}
 #crewList button{font-size:14px;overflow-wrap:anywhere}
 @media(max-width:520px){#backToBike{font-size:12px;white-space:normal;width:max-content}}
-#intro .rideChoices #parkPlay{grid-column:auto;grid-row:auto}
-#intro .rideChoices #garagePlay,#openGarage,#paintBike{background:#19514c;color:#b1ffdf;border-color:#3b9386}
+#openGarage,#openBike,#paintBike{background:#19514c;color:#b1ffdf;border-color:#3b9386}
+.ridePanel [data-icon]{--tile:#19514c;display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 7px;min-height:46px}
+.ridePanel .choiceIcon{width:24px}
+#actions #openPark{grid-column:1/-1}
 #places{grid-template-columns:repeat(2,1fr)}
 #places button{padding:9px;font-size:.92rem}
 #places small{font-size:.75rem;margin-top:3px}
 /* Timed games replace the single-player totals. */
-.contest :is(#game header,#crewList,.meet,#atlas,#dock,#openGarage,#learn,#watch,#rank),
+.contest :is(#game header,#crewList,.meet,#atlas,#dock,#openGarage,#openBike,#learn,#watch,#rank),
 .playingTag :is(#openPark,#restartRide,#stunts,#retryLine){display:none!important}
 .contest #crewButton{left:16px;top:92px}
 #matchHud{inset:16px 16px auto;position:absolute;pointer-events:none;z-index:3;color:#fff;font-variant-numeric:tabular-nums;--mode:#e1c0ff}

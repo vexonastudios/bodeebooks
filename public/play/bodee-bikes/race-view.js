@@ -22,6 +22,7 @@ import {familyAvailable,makeFamilyNet} from './family-net.js';
 import {fabric} from './fabric.js';
 import {suitColors} from './bmx-rider.js';
 import {workshop,dressing,closeWorkshop} from './workshop.js';
+import {uniform} from './bikes.js';
 import {garage,styled,plateOf} from './garage.js';
 import {managed,garageReady} from './guard-net.js';
 import {GhostTape,ghostAt,parseGhost} from './ghost.js';
@@ -43,7 +44,7 @@ let chosen=courseById(COURSES.some(c=>c.id===deepCourse)?deepCourse:get('curblin
 if(!Object.hasOwn(DIFFICULTIES,level))level='club';
 const touchLayout=matchMedia('(pointer:coarse),(max-width:650px)');
 let assist=get('curbline-auto',touchLayout.matches?'1':'0')==='1';
-if(touchLayout.matches)$('help').textContent='Hold Pedal or turn on Auto-pedal. Use the arrows to change your line, Brake to slow down, and Hop for beams. Opponents are computer-controlled.';
+if(touchLayout.matches)$('help').textContent='Hold the green GO button or turn on Auto-pedal. Steer with the arrows, hold Brake to slow down and tap Hop for beams.';
 $('familyAssist').checked=$('assist').checked=assist;
 document.querySelector('input[name=level][value='+level+']').checked=true;
 let soloGarage=managed?null:garage();
@@ -83,7 +84,7 @@ function dress(i,look=0){
 $('soloKit').hidden=managed;
 $('soloKit').onclick=()=>workshop(soloGarage,()=>racers[0],soloGarage.bike,(n,look,favorites)=>{
  soloGarage.equip(n,look,favorites);dress(0,soloGarage.look);tags[0].draw(racers[0].name);
-},false,true);
+},false,{racing:true});
 let ghostModel;
 function prepareGhost(){
  if(ghostModel)return;
@@ -306,10 +307,17 @@ for(const radio of document.querySelectorAll('input[name=level]'))radio.addEvent
 for(const id of ['assist','familyAssist'])$(id).addEventListener('change',e=>{
  assist=e.target.checked;
  $('familyAssist').checked=$('assist').checked=assist;
+ showPedalMode();
  set('curbline-auto',assist?'1':'0');
 });
 $('ghostOn').addEventListener('change',()=>{ghostOn=$('ghostOn').checked;set('curbline-ghost',ghostOn?'1':'0');});
 addTouchIcons($('controls'));
+function showPedalMode(){
+ const go=$('controls').querySelector('[data-key="go"]');
+ go.querySelector('span').textContent=assist?'AUTO-PEDAL':'HOLD TO GO';
+ go.classList.toggle('automatic',assist);
+}
+showPedalMode();
 addMenuIcons($('quick'));
 for(const b of document.querySelectorAll('[data-key]')){
  b.addEventListener('pointerdown',e=>{
@@ -678,7 +686,8 @@ addEventListener('bikes-profile-refresh',()=>{
 });
 async function lobbyCloset(){
  const generation=++closetRequest,seat=familySeat;
- const button=$('lobbyKit');button.disabled=true;
+ const button=$('lobbyKit'),bikeButton=$('lobbyBike');
+ button.disabled=bikeButton.disabled=true;
  const profile=managed?await garageReady:null;
  if(generation!==closetRequest||screen!=='familyLobby'||familySeat!==seat)return;
  let book=managed?profile?.book():garage();
@@ -687,13 +696,15 @@ async function lobbyCloset(){
  const publish=()=>{
    if((familySnapshot.seats[seat]?.look??0)!==book.look)roomAction('outfit',{look:book.look});
  };
- button.disabled=false;
- button.onclick=()=>{
+ button.disabled=bikeButton.disabled=false;
+ const edit=tab=>{
    if(managed)book=profile.book();
-   workshop(book,()=>racers[seat],book.bike,(n,look,favorites)=>{
+   workshop(book,i=>uniform(i,seat),book.bike,(n,look,favorites)=>{
      book.equip(n,look,favorites);publish();
-   },managed,true);
+   },managed,{lobby:true,tab});
  };
+ button.onclick=()=>edit('Outfits');
+ bikeButton.onclick=()=>edit('Bike');
  publish();
 }
 function handleRoom(snap,ticket){
