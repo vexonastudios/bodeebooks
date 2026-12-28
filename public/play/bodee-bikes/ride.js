@@ -213,7 +213,7 @@ roofs.forEach((p,i)=>{
  }
 });
 roofKit.flush();
-const rides=[];
+let ride;
 let book=garage(shared||benchmark?null:'local'),profileRide=false;
 const baseBike=i=>shared?uniform(i,crew.seat):bikes[i];
 function rank(){
@@ -223,11 +223,12 @@ rank();
 let bikeIndex=0;
 let model,eye,setHelmetView;
 function selectBike(i){
+ if(ride&&i===bikeIndex)return;
+ ride?.dispose();
  bikeIndex=i;
- rides[i]??=makeBike(scene,styled(baseBike(i),book.look));
- rides[i].bike.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
- rides.forEach((b,n)=>b.bike.visible=n===i);
- ({model,eye,setHelmetView}=rides[i]);
+ ride=makeBike(scene,styled(baseBike(i),book.look));
+ ride.bike.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
+ ({model,eye,setHelmetView}=ride);
 }
 if(!shared)selectBike(book.bike);
 const found=new Set();
@@ -307,7 +308,7 @@ function livePose(s,d){
 }
 function clearCamera(p){
  if(mode!=='street')return;
- origin.set(p.x,p.y+.9,p.z);
+ origin.set(p.x,p.y+.9+p.rise,p.z);
  if(p.z>96){
    // A chase camera below the lip would look through the concrete.
    for(let i=1;i<=8;i++){
@@ -324,21 +325,21 @@ function adjustCamera(p,d,clip){
  const dx=Math.sin(p.a),dz=Math.cos(p.a), rightX=dz,rightZ=-dx;
  if(flipCam){
    // Level three-quarter cutaway. Never roll the player's horizon upside down.
-   const range=cam.aspect<.82?4.6:3.3;
+   const range=(cam.aspect<.82?4.6:3.3)+p.rise*.55;
    // Hold a fixed world side during a lip return instead of whipping the
    // camera through the same 180 as the frame.
    const yaw=state.vert?.a??p.a;
    const u=Math.sin(yaw),v=Math.cos(yaw);
    const back=state.vert?1.4:1.95;
-   cam.position.set(p.x-back*u+v*range,p.y+1.55,p.z-back*v-u*range);
+   cam.position.set(p.x-back*u+v*range,p.y+1.55+p.rise*.5,p.z-back*v-u*range);
    clearCamera(p);cam.fov=62;cam.near=.12;cam.updateProjectionMatrix();
-   cam.lookAt(p.x+dx*.36,p.y+.85,p.z+dz*.36);camReady=false;return;
+   cam.lookAt(p.x+dx*.36,p.y+.85+p.rise*.5,p.z+dz*.36);camReady=false;return;
  }
  if(started&&!clip&&!parked&&view===helmetViewIndex){
    const v=eye(desired,cam.aspect);
    const street=mode==='street',motion=street&&!reduced.matches;
    // Let the frame pitch under the eyes and filter kerb steps.
-   const slope=p.pitch-(p.lift||0)*.42;
+   const slope=p.pitch-(p.lift||0)*(bikes[bikeIndex].liftAngle-.06);
    if(!camReady){gazePitch=slope;eyeHeight=v.y;}
    gazePitch=follow(gazePitch,slope,d,10);
    eyeHeight=clamp(follow(eyeHeight,v.y,d,21),v.y-.085,v.y+.085);
@@ -350,7 +351,7 @@ function adjustCamera(p,d,clip){
      cam.position.y=eyeHeight+.052+(motion?.005*Math.sin(2*p.crank)*Math.min(1,p.speed/7):0);
    }
    clearCamera(p);camReady=true;
-   const down=c.lookDown-(street?(cam.aspect<.8?.006:.062):0);
+   const down=c.lookDown-(street?(cam.aspect<.8?.006:.062):0)-p.rise*.065;
    target.set(cam.position.x+c.dx*6,cam.position.y+Math.tan(down)*6,cam.position.z+c.dz*6);
    cam.fov=c.fov+(motion?ease(4,20,p.speed)*3.7:0);cam.near=.052;cam.updateProjectionMatrix();cam.lookAt(target);
    if(motion)cam.rotateZ(-clamp(p.roll*.105,-.045,.045));
@@ -371,8 +372,8 @@ function adjustCamera(p,d,clip){
    c.back=Math.cos(orbit)*radius;c.side=-Math.sin(orbit)*radius;
    c.up=1.48;c.lead=.25;c.target=.91;c.fov=narrow?70:59;
  }
- desired.set(p.x-dx*c.back+rightX*c.side,p.y+c.up,p.z-dz*c.back+rightZ*c.side);
- target.set(p.x+dx*c.lead,p.y+c.target,p.z+dz*c.lead);
+ desired.set(p.x-dx*c.back+rightX*c.side,p.y+c.up+p.rise*.5,p.z-dz*c.back+rightZ*c.side);
+ target.set(p.x+dx*c.lead,p.y+c.target+p.rise*.5,p.z+dz*c.lead);
  if(!camReady){cam.position.copy(desired);cam.fov=c.fov;camReady=true;}
  else{cam.position.lerp(desired,1-Math.exp(-d*(clip?10:7)));cam.fov=follow(cam.fov,c.fov,d,9);}
  // Clip after interpolation: a smooth turn can cut through a corner
@@ -614,10 +615,7 @@ function panel(which){
  if(!started||replayTime!==null||state.done||photo)return;
  clear();
  if(which==='studio')return workshop(book,baseBike,bikeIndex,(i,look,favorites)=>{
-   if(look!==book.look){
-     for(const m of rides)m?.dispose();
-     rides.length=0;
-   }
+   if(look!==book.look){ride?.dispose();ride=null}
    book.equip(i,look,favorites);selectBike(i);state.bike=i;
    parked=false;camReady=false;rank();closeGuide();
    state.trick=profileRide?'Bike equipped':book.persistent?'Bike saved':'Bike changed · Ride only';
@@ -816,7 +814,7 @@ function frame(t){
    wasAir=s.air;
  }
  audio.update(s,{active:started&&!paused&&replayTime===null,street:mode==='street',pedal:keys.go,braking:keys.brake,finish:s.done});
- rides[bikeIndex].body.visible=!parked;
+ ride.body.visible=!parked;
  flipCam=started&&!clip&&!photo&&s.air&&
    (s.vert&&view===helmetViewIndex||s.move==='back'||s.move==='front'||s.doneMoves?.some(id=>id==='back'||id==='front')||
     inPark(s)&&(s.move||s.doneMoves?.length||Math.abs(s.spin)>.3));
@@ -830,6 +828,7 @@ function frame(t){
    const active=highlighted.split(' ');
    for(const b of stuntButtons)b.setAttribute('aria-pressed',String(active.includes(b.dataset.stunt)));
  }
+ pose.rise=ride.rise;
  model(pose);
  const surface=mode==='roof'?roofAt(pose.x,pose.z):groundAt(pose.x,pose.z);
  sh.visible=!!surface;
@@ -837,14 +836,15 @@ function frame(t){
    surface.r||surface.ramp||mode==='street'&&pose.z>96?pose.pitch:0);
  if(watching){
    const p=watching;
-   desired.set(p.x-Math.sin(p.a)*4.2+Math.cos(p.a)*2.15,p.y+2.1,p.z-Math.cos(p.a)*4.2-Math.sin(p.a)*2.15);
+   desired.set(p.x-Math.sin(p.a)*4.2+Math.cos(p.a)*2.15,p.y+2.1+p.rise*.65,p.z-Math.cos(p.a)*4.2-Math.sin(p.a)*2.15);
    if(!camReady||cam.position.distanceToSquared(desired)>100)cam.position.copy(desired);
    else cam.position.lerp(desired,1-Math.exp(-d*9));
-   camReady=true;cam.near=.12;cam.fov=59;cam.updateProjectionMatrix();clearCamera(p);cam.lookAt(p.x,p.y+.91,p.z);
+   camReady=true;cam.near=.12;cam.fov=59;cam.updateProjectionMatrix();clearCamera(p);cam.lookAt(p.x,p.y+.91+p.rise*.5,p.z);
  }else if(photo){
    const a=pose.a+Number($('orbit').value)*Math.PI/180,l=Number($('zoom').value);
-   cam.position.set(pose.x-Math.sin(a)*l,pose.y+1.2+l*.13,pose.z-Math.cos(a)*l);
-   clearCamera(pose);cam.fov=53;cam.updateProjectionMatrix();cam.lookAt(pose.x,pose.y+.88,pose.z);
+   const focus=pose.y+pose.rise*.5;
+   cam.position.set(pose.x-Math.sin(a)*l,focus+1.2+l*.13,pose.z-Math.cos(a)*l);
+   clearCamera(pose);cam.fov=53;cam.updateProjectionMatrix();cam.lookAt(pose.x,focus+.88,pose.z);
  }else adjustCamera(pose,d,clip);
  if(mode==='roof')for(const sign of roofSigns)sign.visible=pose.z<sign.position.z||pose.z>sign.position.z+16;
  const showPark=mode==='street'&&(watching||pose).z>15;

@@ -31,6 +31,8 @@
 #travel{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:14px}
 #plan{width:100%;border-radius:14px}
 #places,#cycles,#actions{display:grid;gap:6px;margin:8px 0}
+#cycles{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rack #cycles button{padding:8px 3px;font-size:.86rem;text-align:center;min-height:42px}
 #places button,#cycles button{text-align:left;font-size:1rem}#places small{display:block;font-weight:500;letter-spacing:0;color:#b9d6d3}
 #actions{grid-template-columns:1fr 1fr}#actions p{grid-column:1/-1;line-height:1.5;margin:.45em 0;color:#d7ebe6}
 #findCount{color:var(--glow);font-weight:800;margin:0 0 8px}

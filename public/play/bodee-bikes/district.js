@@ -25,11 +25,7 @@ export const finds = [
  {x:106,z:0,name:'Bell bridge star'}
 ];
 export const docks=[{x:-6.9,z:-69},{x:-28,z:-38},{x:22.8,z:10},{x:-6.9,z:78},{x:130,z:-21},{x:130,z:68}];
-export const bikes=[
- {name:'Mint BMX',bike:0x3ef7bd,jersey:0xe9532d,helmet:0xffce53,number:'07',drive:1,hop:1,agility:1,max:19},
- {name:'Comet • sprint',bike:0xff5431,jersey:0x3c86db,helmet:0xfff3db,number:'22',drive:1.15,hop:.93,agility:.88,max:19.75},
- {name:'Grape • air',bike:0xb785ff,jersey:0x8145c4,helmet:0x6df1c4,number:'31',drive:.92,hop:1.17,agility:1.09,max:18.4}
-];
+export {bikes} from './bikes.js';
 export const ramps=[
  {x:0,z:-40,w:7,l:7,h:1.6,a:0},
  {x:0,z:22,w:8,l:10,h:2.5,a:0},

@@ -333,7 +333,7 @@ export function portraitGeometry(palette){
        return [x,y,z];
      },(u,v)=>strand(u,v,i));
    }
-   if(hair===2)for(const s of [-1,1]){
+   if(hair===2&&!palette.girl)for(const s of [-1,1]){
      // Three interleaved strands pass alternately in front and behind.
      for(let i=0;i<3;i++)patch(detailed?10:5,detailed?52:12,(u,v)=>{
        const t=u*TAU,p=v*PI*4.6+i*TAU/3,r=12-5*v;
@@ -414,6 +414,55 @@ export function portraitGeometry(palette){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  geo.computeVertexNormals();
  return geo;
+}
+
+// A single mesh attached at the nape, below the rear edge of the shell.
+// Bunch the locks into the elastic, then let them separate towards the tips.
+export function ponytail(head,{hair=0,hairTone=0,trim,studio,shell}){
+ const points=[],dyes=[],indices=[];
+ const base=color(hairTones[hairTone][1]);
+ const shine=base.clone().lerp(color(0xffcc93),.075);
+ function strand(path,radius,tint,steps,sides){
+   const curve=new T.CatmullRomCurve3(path.map(a=>new T.Vector3(...a)));
+   for(let j=0;j<=steps;j++){
+     const t=j/steps,centre=curve.getPoint(t),tangent=curve.getTangent(t);
+     const across=new T.Vector3(1,0,0).cross(tangent).normalize();
+     const lateral=new T.Vector3().crossVectors(tangent,across);
+     for(let k=0;k<sides;k++){
+       const a=k*TAU/sides,r=radius(t,a),i=points.length/3;
+       const pt=centre.clone().addScaledVector(lateral,r*cos(a)).addScaledVector(across,r*sin(a));
+       points.push(pt.x*.001,pt.y*.001,pt.z*.001);
+       const dye=tint(t,a);dyes.push(dye.r,dye.g,dye.b);
+       if(j){
+         const next=k===sides-1?i+1-sides:i+1;
+         indices.push(i-sides,i,next,next,next-sides,i-sides);
+       }
+     }
+   }
+ }
+ const root=[[0,0,20],[0,-2,-21],[0,0,-46],[0,-2,-64]];
+ strand(root,t=>35-16*t,()=>base,6,10);
+ strand([[0,0,-37],[0,0,-48],[0,-1,-60]],t=>27+3*sin(t*PI),
+   t=>color(t<.21||t>.79?ink:trim),6,12);
+ const braid=hair===2,curls=hair===1;
+ for(let i=0;i<3;i++){
+   const phase=i*TAU/3;
+   const path=Array.from({length:15},(_,j)=>{
+     const t=j/14,r=7+14*sin(PI*t),a=phase+t*(braid?13:curls?6:1.55);
+     return [9*t+r*cos(a),-4+36*sin(PI*t)-178*t*t+sin(a)*r,
+       -55-191*t+19*t*t*t+sin(a)*r*t-(i-1)*14*t];
+   });
+   strand(path,(t,a)=>(13+(braid?6:15)*sin(PI*t))*(1-.82*t**4)*(1+.077*sin(a*5+t*3)),
+     (t,a)=>shine.clone().lerp(base,.55+.38*sin(5*a+t*4+i)).multiplyScalar(.91+.24*cos(a*3+t*2)),
+     studio?28:16,studio?14:8);
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(dyes,3));
+ geo.setIndex(indices);geo.computeVertexNormals();
+ const tail=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.69,side:T.DoubleSide}));
+ tail.name='Ponytail';tail.position.set(0,shell?-.057:-.075,shell?-.104:-.124);head.add(tail);
+ return tail;
 }
 
 // Share a skin texture among active riders, and release it with the last rig.

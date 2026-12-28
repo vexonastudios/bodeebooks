@@ -1,13 +1,19 @@
+import {bikes} from './bikes.js';
 // A rounded footprint reaches the ends of the tires and both grips.
 // Heights are tire contact heights, in metres. The narrower upper part
 // represents the rider above the bike. A sufficiently high jump clears it.
 export function bikeContact(a,b){
  const x=a.x-b.x,z=a.z-b.z,y=a.y-b.y;
- if(x*x+z*z>3.77||Math.abs(y)>=1.68)return null;
+ if(x*x+z*z>3.77)return null;
+ // The lower rider sets jump clearance. Raising the airborne rider's
+ // saddle does not raise the bottoms of their wheels.
+ const rise=bikes[(y>0?b:a).bike]?.rise??0;
+ if(Math.abs(y)>=1.68+rise)return null;
  const ha=(a.a||0)+(a.airSpin||0),hb=(b.a||0)+(b.airSpin||0);
  const ax=Math.sin(ha),az=Math.cos(ha),bx=Math.sin(hb),bz=Math.cos(hb);
- const al=y<-.76?.24:.58,bl=y>.76?.24:.58;
- const width=Math.abs(y)>.76?.68:.78;
+ const aboveFrame=Math.abs(y)>.76+rise;
+ const al=aboveFrame&&y<0?.24:.58,bl=aboveFrame&&y>0?.24:.58;
+ const width=aboveFrame?.68:.78;
  let depth=Infinity,nx=0,nz=0;
  // The separating axes for two capsules are the normals of both
  // segments and the directions between their endpoint pairs.
@@ -56,7 +62,7 @@ export function glance(s,nx,nz){
 
 export function freeContact(s,peers){
  if(!peers?.length)return;
- const p={x:s.x,y:s.y,z:s.z,a:s.a+s.skid*.22,airSpin:s.air?s.spin:0,path:s.a-s.slip,speed:s.speed};
+ const p={x:s.x,y:s.y,z:s.z,bike:s.bike,a:s.a+s.skid*.22,airSpin:s.air?s.spin:0,path:s.a-s.slip,speed:s.speed};
  for(const other of peers){
    const hit=bikeContact(p,other);
    if(!hit)continue;
