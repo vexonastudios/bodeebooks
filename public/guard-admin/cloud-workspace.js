@@ -29,7 +29,7 @@ import { setupMobileBack } from './cloud-mobile-back.js?v=20261221-mobile-back';
 import { setupCloudMobile } from './cloud-mobile.js?v=20261217-safari1';
 import { setupCloudCalendar } from './cloud-calendar.js?v=20261125-first-day';
 import { setupCloudReports } from './cloud-reports.js?v=20261221-guardian-recovery';
-import { setupUpdateProgress } from './cloud-update-progress.js?v=games1';
+import { setupUpdateProgress } from './cloud-update-progress.js?v=20261228-restarts';
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
@@ -72,7 +72,7 @@ const computerRows = new Map();
 const updateProgress = setupUpdateProgress({
   async sendCommand(data) {
     if (!usable) throw Error('Wait for the dashboard to reconnect.');
-    // Delivery only. No settings mutation, overview reload or background retry.
+    // Explicit update requests use the existing authenticated dashboard bridge.
     let result, response;
     try {
       response = await fetch(endpoint, { method:'POST', credentials:'same-origin', cache:'no-store',
@@ -80,7 +80,9 @@ const updateProgress = setupUpdateProgress({
         body:JSON.stringify({action:'computer-command', ...data}) });
       result = await response.json();
     } catch { throw Error('Request unconfirmed. Check the computer’s status before trying again.'); }
-    if (!response.ok || result.delivery !== 'sent') throw Error(result.error || 'Request not sent. Check the connection and try again.');
+    const expected = data.kind === 'update-queue' ? 'queued' : data.kind === 'update-cancel' ? 'cancelled' : 'sent';
+    if (!response.ok || result.delivery !== expected) throw Error(result.error || 'Request not sent. Check the connection and try again.');
+    return result;
   },
   getSnapshot: () => snapshot, connectionState, now: () => monitoring.connectionNow(),
   refreshReports: () => reports.updateComputers()

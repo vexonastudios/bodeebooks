@@ -39,6 +39,26 @@ test('update buttons use the signed-in parent bridge and never select an install
   assert.equal(calls.length,4);
 });
 
+test('offline update and cancellation forward the version and request ID only within the authenticated dashboard', async () => {
+  const calls = [], expiresAt = Date.now() + 48 * 3600000;
+  const api = async (path, init) => {
+    const body = JSON.parse(init.body);
+    calls.push({path, body});
+    return body.kind === 'update-queue' ? {delivery:'queued', expiresAt} : {delivery:'cancelled'};
+  };
+  const route = load('bridge/route.ts', {api});
+  const selection = {deviceId, studentId:crypto.randomUUID(), requestId:crypto.randomUUID(), target:'1.2.385'};
+  for (const kind of ['update-queue','update-cancel']) {
+    const input = {action:'computer-command',kind,...selection,householdId:'ignored',url:'ignored',channel:'ignored',expiresAt:1};
+    const expected = kind === 'update-queue' ? {delivery:'queued', expiresAt} : {delivery:'cancelled'};
+    assert.deepEqual(await (await route.POST(request(input))).json(),expected);
+    assert.deepEqual(calls.at(-1),{path:'/computers/command',body:{kind,...selection}});
+    assert.equal((await route.POST(request(input,{requestOrigin:'https://foreign.example'}))).status,403);
+    assert.equal((await load('bridge/route.ts',{api,authenticated:false}).POST(request(input))).status,401);
+  }
+  assert.equal(calls.length,2);
+});
+
 test('chores forwards the selected date and scope without caller-controlled refunds', async () => {
   const calls = [];
   const route = load('bridge/route.ts', { api: async (path, init) => {
@@ -75,7 +95,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=games1/);
+  assert.match(html, /cloud-workspace\.js\?v=20261228-restarts/);
   assert.match(html, /cloud-assistant\.css\?v=20261226-dictation1/);
   assert.match(fs.readFileSync('public/guard-admin/cloud-workspace.js', 'utf8'), /cloud-assistant\.js\?v=20261226-ask2/);
   assert.equal((html.match(/cloud-economy-controls\.css/g) || []).length, 1);
@@ -94,7 +114,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   }
   assert.match(workspace, /cloud-approved-apps\.js\?v=20261215-access1/);
   assert.match(workspace, /cloud-push-client\.js\?v=games1/);
-  assert.match(workspace, /cloud-update-progress\.js\?v=games1/);
+  assert.match(workspace, /cloud-update-progress\.js\?v=20261228-restarts/);
   assert.match(workspace, /cloud-song-requests\.js\?v=20261223-song-review/);
   assert.match(workspace, /cloud-economy\.js\?v=20261223-inline-gift/);
   const songs = fs.readFileSync('public/guard-admin/cloud-song-requests.js','utf8');
@@ -516,7 +536,7 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=games1/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261228-restarts/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=games1/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
