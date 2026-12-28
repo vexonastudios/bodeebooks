@@ -4,6 +4,20 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Family onboarding statistics · December 28, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/e208f01b4543daf87e466f9227ecd20a1f219e35)
+is tagged `family-setup-stats-bikes-20261228`. Deployment `dpl_CGCaTuJbWXp6oVX4yGqxdr2Nza3g`
+replaced `dpl_Bayw5vjxm9FGYbBxZxYnKkqXAjzJ` and includes that release's
+Bikes changes at `517f040`. All 108 Bikes assets were checked. The onboarding
+changes are also on development at `be545aa`. Verify the actual serving
+deployment when preparing a new release.
+
+The [dashboard](site-statistics.md) includes household activation and
+anonymous step totals. The historical archive reads only private storage.
+The 157 former public copies were retired after verification and all original
+links returned 404.
+
 ## Game Room and Messages · December 28, 2026 UTC
 
 [The parent dashboard release](https://github.com/vexonastudios/bodeebooks/commit/c7b415c003fbbcb9a43bb513c7889b0a02920eec)
