@@ -4,6 +4,22 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Inline update confirmations · December 28, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/b9a2893ff2593fb75ee1cf30c0c4225d876a2077)
+is tagged `guard-inline-updates-20261228`. Deployment `dpl_CZKWHBfCwLX4McTWKmae34Yz79pz`
+replaced `dpl_85YK3RWjPGvqa1vEGGak3uag3Jbf` from `f99c510`. Development
+commit `41e5e19` carries the same change. In Overview and Reports, the
+selected computer shows an inline review for queuing an update, installing
+when ready and restarting the app. A changed target invalidates the review.
+
+All 410 release tests and the isolated reports check passed. We tested the
+staged and live assets in Chromium at 360 and 1,250 pixels and WebKit at
+390 pixels with simulated computers. The production build verified 108
+Bodee Bikes assets. The two dashboard scripts, stylesheet and five served
+game files matched the release. Family Beta stayed on 1.2.385 and Stable
+on 1.2.372. No Windows or service release was made.
+
 ## Mobile Family Games controls · December 28, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/f99c5101604a3f3e759c4e9232c641bafed72c79)
