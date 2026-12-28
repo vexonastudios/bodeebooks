@@ -4,6 +4,32 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Family dashboard and traffic sources · December 28, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/09c0644a016e52e67e44ff3a1acf0098dd1ba016)
+is tagged `family-overview-20261228`. Deployment `dpl_9yF7vRwEgGxZ3F32xDkm5H1RMr8v`
+replaced `dpl_CGCaTuJbWXp6oVX4yGqxdr2Nza3g`. The 1,248-file archive had SHA-256
+`eb60bb027fd7966e6abac0c383bc4cdfd5e0f291905031b3b2ff87a90788004f`.
+The same changes are on development at `7c318bf`. Production retains the
+108-asset Bikes release. Verify the actual serving revision before any promotion.
+
+The homepage invitation, family setup guide and weekly totals use existing parent
+and child access controls. Progress sync stays optional. No billing setting changed.
+The additive migration `20261228_sources.sql` supports the private source report.
+Chrome checks covered the existing Google test account, player persistence on sign-out,
+each public site and a single cross-site arrival. First setup, the second browser,
+and sibling data used fixtures. The dashboard was also tested with aggregate data
+read from production. Source attribution starts with this release.
+
+| Site | Source | Production deployment |
+| --- | --- | --- |
+| games.bodeebooks.com | `c04631fa07c145d3acbd98e23edbcea5b28f60e2` | `dpl_Ca5JWk4K3cNF7GnSd5uZ4X7M8LPP` |
+| fit.bodeebooks.com | `201475d9511608a418ec507f8f9fe66a60c2215d` | `dpl_Fp76T33mNpLrcb8NNBbwp1AsJfXt` |
+| math.bodeebooks.com | `043bb9a2176900273dd4dedd6e9f46560b465c80` | `dpl_4Qkz4cXy2ViVx45QNrpbgEkyH34u` |
+| letters.bodeebooks.com | `5dd817c0076dd9cba4d58dd4eceeb39968915d4d` | `dpl_G3Dn3dUsaTxfk8TJYEbuVDo8bFKb` |
+| grammar.bodeebooks.com | `5dd817c0076dd9cba4d58dd4eceeb39968915d4d` | `dpl_DntRHNgKspNkT7oEWA9DykTnHD8g` |
+| numerals.bodeebooks.com | `5dd817c0076dd9cba4d58dd4eceeb39968915d4d` | `dpl_GkZxemf2DPC3n7DVFWPA8ogxgPXB` |
+
 ## Family onboarding statistics · December 28, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/e208f01b4543daf87e466f9227ecd20a1f219e35)
