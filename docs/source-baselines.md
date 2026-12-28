@@ -4,6 +4,23 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Algebra I practice · December 28, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/d79ea9a6a39f5ad6299e2f9b6bed8a9367723095)
+is tagged `algebra-review-20261228`. Deployment `dpl_3jy45tiDPk338V9WUSoKTFLpEhaW`
+replaced `dpl_CZKWHBfCwLX4McTWKmae34Yz79pz` from `b9a2893`. Development
+commit `c22749f` adds the same [Math review](https://guard.bodeebooks.com/math-review/).
+The two tests use separate device saves and a math-only offline cache.
+The geography page was verified unchanged. Keep question order and answer
+indices stable for saved attempts, and bump both page and worker revisions
+when changing the exam.
+
+All 414 release tests passed. Chrome and WebKit verified saved progress,
+grading, retries, zoom and offline reopening. Chrome exercised all 84 main
+and 84 alternate questions and 12 graphs on the public site. The release
+check verified 108 Bikes assets. Production dashboard and Bikes script
+samples matched the release source.
+
 ## Inline update confirmations · December 28, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/b9a2893ff2593fb75ee1cf30c0c4225d876a2077)
