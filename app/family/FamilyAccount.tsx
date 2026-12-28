@@ -2,9 +2,10 @@
 
 import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
 import { SignIn, useAuth, useClerk } from "@clerk/nextjs";
-import { Activity, ArrowRight, Gamepad2, GraduationCap, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
+import { Activity, ArrowRight, Gamepad2, GraduationCap, LockKeyhole, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
+import { gameRestriction } from "../play/game-restriction";
 import { recordSignup } from "@/shared/record-signup";
 import game from "../play/family-game-profile.module.css";
 import { activityChoices, entryPoint, type Destination } from "./activities";
@@ -14,6 +15,15 @@ import FamilyOverview from "./FamilyOverview";
 import styles from "./family.module.css";
 
 type Student = ActivitySummary & { remainingSeconds?: number; id: string; name: string; planned: boolean; dailyMinutes: number; usedSeconds: number; revision: number; reason: string };
+
+function GameLimitNotice({ reason }: { reason: string }) {
+  const { title, detail } = gameRestriction(reason, true);
+  return <div className={styles.gameLock}>
+    <LockKeyhole aria-hidden size={17} />
+    <span><strong>{title}</strong> · {detail}</span>
+  </div>;
+}
+
 type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions };
 type BrowserState = { profile: { name: string } | null; switching?: SwitchOptions };
 type Plan = { cents?: number; questions?: number; active?: boolean; manage?: boolean; included?: boolean; canceling?: boolean };
@@ -356,8 +366,8 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
             {child.planned ? <a href="/guard/dashboard/">Edit in Daily Plan</a> :
               <button className={styles.link} disabled={busy} onClick={() => setEditing(child.id)}>Edit limit</button>}</div>
           <p>{child.dailyMinutes} min daily · {duration(child.usedSeconds)} used today</p>
-          {child.remainingSeconds !== undefined && <div className={styles.balance}><strong>{duration(child.remainingSeconds)} left today</strong><progress aria-label={child.name + " game time left"} value={child.remainingSeconds} max={Math.max(1, child.dailyMinutes * 60, child.usedSeconds + child.remainingSeconds)} /></div>}
-          {child.reason && <small>Games · {child.reason}</small>}
+          {child.reason && <GameLimitNotice reason={child.reason} />}
+          {child.remainingSeconds !== undefined && <div className={styles.balance}><strong>{duration(child.remainingSeconds)} {child.reason ? "unused today" : "left today"}</strong><progress aria-label={child.name + " game time left"} value={child.remainingSeconds} max={Math.max(1, child.dailyMinutes * 60, child.usedSeconds + child.remainingSeconds)} /></div>}
           {editing !== "use-" + child.id && <Week child={child} />}
           {editing === child.id ? editor(child) : editing === "use-" + child.id ?
             <form data-select className={styles.editor} autoComplete="off" onSubmit={e => connect(e, child)}>

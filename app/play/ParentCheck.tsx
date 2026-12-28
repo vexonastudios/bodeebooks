@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ShieldCheck, UserRoundCheck } from "lucide-react";
 import styles from "./family-game-profile.module.css";
 
 export type SwitchOptions = { pin: boolean; password: boolean; locked: boolean; canSetPin: boolean };
@@ -87,7 +88,7 @@ export function ParentCheck({ options, cancel, signIn, switched }: {
     {approval ? <div className={styles.picker}>
       {approval.profiles.length === 0 && <p>No other active children on this family account.</p>}
       {approval.profiles.map(child => <button type="button" key={child.id} disabled={busy}
-        onClick={() => choose(child.id)}>Play as {child.name}</button>)}
+        onClick={() => choose(child.id)}><UserRoundCheck size={19} aria-hidden />Use {child.name}’s profile</button>)}
     </div> : !needsLogin && <>
       <p>Parents can approve one switch here. Your dashboard stays signed out.</p>
       <form onSubmit={confirm} className={styles.check} autoComplete="off">
@@ -98,7 +99,7 @@ export function ParentCheck({ options, cancel, signIn, switched }: {
           placeholder={usePin ? "4 digits" : "Parent password"} aria-describedby="switch-help" />
         <p id="switch-help">{usePin ? "Enter the four digits you chose for Family Games." :
           "Use the password you enter to exit BodeeGuard on your child’s computer."}</p>
-        <button disabled={busy}>{busy ? "Checking…" : "Choose player"}</button>
+        <button disabled={busy}><ShieldCheck size={19} aria-hidden />{busy ? "Checking…" : "Choose player"}</button>
       </form>
     </>}
     {error && <p className={styles.error} role="alert">{error}</p>}

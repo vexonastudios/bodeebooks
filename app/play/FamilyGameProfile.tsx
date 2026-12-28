@@ -2,6 +2,7 @@
 
 import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
 import { useAuth, useClerk, UserButton } from "@clerk/nextjs";
+import { Bike, ChevronRight, CircleUserRound, Clock, Crosshair, LoaderCircle, LockKeyhole, Play, RefreshCw, ShieldCheck, SlidersHorizontal, Swords, UserRoundCheck, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { launchBikes } from "../../public/play/bodee-bikes/bikes-launch.js";
 import "../../public/play/bodee-bikes/bikes-launch.css";
@@ -9,12 +10,29 @@ import HomeLanGames from "@/components/HomeLanGames";
 import GuardParentSignIn from "@/components/GuardParentSignIn";
 import { ParentCheck, api, gameOpen, type SwitchOptions } from "./ParentCheck";
 import { familyAccountUrl } from "../family/activities";
+import { gameRestriction } from "./game-restriction";
 import styles from "./family-game-profile.module.css";
 
 type Game = "family-paintball" | "tank-battle" | "family-bikes";
 type Profile = { name: string; allowed: boolean; reason: string; remainingSeconds: number; usedSeconds: number; dailyMinutes: number };
 type Student = Profile & { id: string };
-const stamp = (seconds: number) => `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+function stamp(seconds: number) {
+  if (seconds % 60 === 0) return `${seconds / 60} min`;
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+const games = {
+  "family-bikes": { name: "Bodee Bikes", icon: Bike, href: "/play/family-bikes/" },
+  "family-paintball": { name: "Paintball", icon: Crosshair, href: "/play/family-paintball/?profiles=1" },
+  "tank-battle": { name: "Tank Battle", icon: Swords, href: "/play/tank-battle/?profiles=1" },
+};
+
+function GameLock({ reason, parent = false }: { reason: string; parent?: boolean }) {
+  const { title, detail } = gameRestriction(reason, parent);
+  return <div className={styles.lock} role="status">
+    <strong><LockKeyhole size={20} aria-hidden />{title}</strong>
+    <p>{detail}</p>
+  </div>;
+}
 
 type GameProps = { game: Game; timedLan?: boolean; publicFamily?: boolean };
 
@@ -60,6 +78,8 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
   const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState("");
   const [playError, setPlayError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [feedback, setFeedback] = useState("");
 
   useEffect(() => {
     // The cookie is shared across games. Never broadcast names, PINs or credentials.
@@ -67,6 +87,8 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
       closeRace.current?.();
       closeRace.current = null;
       setBusy(false);
+      setChecking(false);
+      setFeedback("");
       setLoading(true);
       setPlayError("");
       setRefresh(value => value + 1);
@@ -129,8 +151,21 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         if (request.signal.aborted) return;
         setProfile(state.profile);
         setOptions(state.switching);
-      } catch { /* The next check or manual refresh can recover. */ }
+        if (!state.profile?.allowed) setPlayError("");
+        const result = state.profile?.allowed ? "Game time updated." : "Checked just now. Games are still locked.";
+        setFeedback(checking && state.profile ? result : "");
+      } catch {
+        if (checking && !request.signal.aborted) setFeedback("Couldn’t check game time. Check your connection and try again.");
+      } finally {
+        if (checking && !request.signal.aborted) setChecking(false);
+      }
     };
+    // Keep the card in place for a manual check. A player change cancels
+    // the pending request, just as it does for automatic updates.
+    if (checking) {
+      void update();
+      return () => controller?.abort();
+    }
     const visible = () => { if (!document.hidden) void update(); };
     const stop = onGameTimeChange(update);
     const timer = window.setInterval(visible, 30000);
@@ -141,7 +176,14 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("online", visible);
     };
-  }, [idle]);
+  }, [idle, checking]);
+
+  function checkTime() {
+    if (!idle) return;
+    setChecking(true);
+    setFeedback("");
+    setPlayError("");
+  }
 
   async function pair(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
@@ -168,10 +210,18 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
     } finally { setBusy(false); }
   }
 
+  function launchFailed(message: string) {
+    setPlayError(message);
+    setBusy(false);
+    // The schedule can close between the last status check and a launch.
+    if (message.startsWith("BodeeGuard: ")) setRefresh(value => value + 1);
+  }
+
   async function start() {
-    if (busy || !profile?.allowed || switching || isSignedIn) return;
+    if (busy || checking || !profile?.allowed || switching || isSignedIn) return;
     setBusy(true);
     setPlayError("");
+    setFeedback("");
     setError("");
     try {
       if (game === "family-bikes") {
@@ -179,9 +229,8 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           request: (action: string, id: string) => api("bikes-" + action, { id }),
           finished: (reason: string) => {
             closeRace.current = null;
-            setBusy(false);
-            if (reason) setPlayError(reason);
-            else setRefresh(value => value + 1);
+            if (reason) launchFailed(reason);
+            else { setBusy(false); setRefresh(value => value + 1); }
           },
         });
         return;
@@ -199,17 +248,18 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
       document.body.append(form);
       form.submit();
     } catch (e) {
-      setPlayError(e instanceof Error ? e.message : "Could not open the game.");
-      setBusy(false);
+      launchFailed(e instanceof Error ? e.message : "Could not open the game.");
     }
   }
 
   if (loading) return <p role="status">Checking your family’s game time…</p>;
   const status = new URLSearchParams(window.location.search).get("session");
+  const chosen = children.find(child => child.id === selected);
+  const extraSeconds = profile ? profile.remainingSeconds - Math.max(0, profile.dailyMinutes * 60 - profile.usedSeconds) : 0;
   return <>
     <section className={styles.card} aria-label="Shared Family Games time">
-      <p className={styles.eyebrow}>BodeeGuard · Family Games</p>
-      {status && !isSignedIn && !switching && <p role="status">{status === "ended" ? "Game time ended or play was paused. Check your time below." :
+      {(!profile || switching) && <p className={styles.eyebrow}>BodeeGuard · Family Games</p>}
+      {status && !isSignedIn && !switching && (!profile || profile.allowed) && <p role="status">{status === "ended" ? "Game time ended or play was paused. Check your time below." :
         status === "connection" ? "The game closed because it couldn’t check your time. Try again when you’re connected." :
         status === "game-error" ? "The game couldn’t load. Your session was closed." :
         status === "lan-join" ? "That timed LAN invitation can’t be reopened. Choose the Windows game again." :
@@ -227,6 +277,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
             <option value="" disabled>Choose a child</option>
             {children.map(child => <option key={child.id} value={child.id}>{child.name}</option>)}
           </select>
+          {chosen?.allowed === false && <GameLock reason={chosen.reason} parent />}
           <p>We’ll sign you out and remember this player {publicFamily ? "until you disconnect this browser" : "for up to 7 days"}.</p>
           {options?.canSetPin && <>
             <label htmlFor="pin-action">Switching players</label>
@@ -247,38 +298,49 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
             </>}
             {pinAction === "remove" && <p>This removes the PIN from all your family’s paired browsers.</p>}
           </>}
-          <button type="submit" disabled={busy || !selected}>{busy ? "Setting up…" : pinAction === "keep" ? "Use this profile" : "Save and use this profile"}</button>
+          <button type="submit" disabled={busy || !selected}><UserRoundCheck size={19} aria-hidden />{busy ? "Setting up…" : pinAction === "keep" ? "Use this profile" : "Save and use this profile"}</button>
         </form>}
         {children.length === 0 && !error && <p>{publicFamily ? <a href={familyAccount}>Add a child to your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
       </> : profile && !switching ? <>
-        <h2>{profile.name}’s game time</h2>
-        <p className={styles.clock}>{stamp(profile.remainingSeconds)} <span>left today</span></p>
-        <p>{stamp(profile.usedSeconds)} used · {profile.dailyMinutes} min daily allowance, plus any time you’ve earned.</p>
-        <p>Family games on this account share this time.</p>
-        {!profile.allowed && <p className={styles.error}>{profile.reason}</p>}
+        <h2 className={styles.player}><CircleUserRound aria-hidden size={27} />{profile.name}’s game time</h2>
+        {!profile.allowed && <GameLock reason={profile.reason} />}
+        <div className={styles.time}>
+          {profile.allowed && <strong><Clock size={18} aria-hidden />{stamp(profile.remainingSeconds)} left today</strong>}
+          <span>{stamp(profile.usedSeconds)} used · {profile.dailyMinutes} min daily limit</span>
+          {extraSeconds > 0 && <span>{stamp(extraSeconds)} extra time remaining</span>}
+        </div>
         {profile.allowed && playError && <div role="alert" className={styles.playError}>
           {playError === gameOpen ? <>
             <strong>{gameOpen}</strong>
             <p>Close it in the other tab or on the other device, then play again as {profile.name}. A browser game can take up to 45 seconds to clear.</p>
           </> : playError}
         </div>}
-        <button type="button" disabled={busy || !profile.allowed} onClick={start}>{busy ? "Opening…" : `Play as ${profile.name} →`}</button>
-        <button type="button" className={styles.refresh} disabled={busy} onClick={() => setRefresh(value => value + 1)}>Refresh time</button>
-        {game !== "family-bikes" && timedLan && profile.allowed && <LanOptions game={game} timed />}
-        <div className={styles.links}>
-          {game !== "family-bikes" && <a href="/play/family-bikes/">Play Bodee Bikes</a>}
-          {game === "family-bikes" && <a href="/play/family-paintball/?profiles=1">Play Paintball instead</a>}
-          <a href={game === "tank-battle" ? "/play/family-paintball/?profiles=1" : "/play/tank-battle/?profiles=1"}>{game === "tank-battle" ? "Play Paintball instead" : "Play Tank Battle instead"}</a>
+        <div className={styles.actions}>
+          {profile.allowed && <button type="button" disabled={busy || checking} onClick={start}>
+            {busy ? <><LoaderCircle className={styles.spin} size={20} aria-hidden />Opening…</> :
+              <><Play size={19} fill="currentColor" aria-hidden />Play {games[game].name}</>}
+          </button>}
+          <button type="button" disabled={busy || checking} onClick={checkTime} aria-label={profile.allowed ? "Refresh time" : undefined} title={profile.allowed ? "Refresh time" : undefined}>
+            <RefreshCw size={19} className={checking ? styles.spin : undefined} aria-hidden />
+            {!profile.allowed && (checking ? "Checking…" : "Check again")}
+          </button>
         </div>
-        <div className={styles.switchPlayer}>
-          <strong>Someone else playing?</strong>
-          {publicFamily && <div className={styles.links}><a href={familyAccount}>Manage children and game limits</a></div>}
-          <p>A parent confirms the switch so each child uses their own game time.</p>
-          <button type="button" disabled={busy} onClick={() => {
+        <div role="status" className={styles.feedback}>{feedback}</div>
+        {game !== "family-bikes" && timedLan && profile.allowed && <LanOptions game={game} timed />}
+        {profile.allowed && <nav className={styles.otherGames} aria-label="Other games">
+          <p>Other games share this time</p>
+          {Object.entries(games).map(([key, { name, href, icon: Icon }]) => key !== game &&
+            <a key={key} href={href}><Icon size={20} aria-hidden />{name}</a>)}
+        </nav>}
+        <div className={styles.tools}>
+          <h3><ShieldCheck size={16} aria-hidden />Parent controls</h3>
+          <button type="button" disabled={busy || checking} onClick={() => {
             setError("");
             setPlayError("");
+            setFeedback("");
             setSwitching(options && !options.locked && (options.pin || options.password) ? "check" : "login");
-          }}>Change player</button>
+          }}><UsersRound size={19} aria-hidden />Change player<ChevronRight size={17} aria-hidden /></button>
+          {publicFamily && <a href={familyAccount}><SlidersHorizontal size={19} aria-hidden />Manage children and game limits<ChevronRight size={17} aria-hidden /></a>}
         </div>
       </> : profile && switching === "check" && options ? <ParentCheck options={options}
         cancel={() => setSwitching(null)} signIn={() => setSwitching("login")}

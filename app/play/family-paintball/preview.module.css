@@ -23,6 +23,7 @@
 .home a:hover { background:#ffecbe; }
 .note { font-size: 15px; color: #d3e3ee; margin-top: 17px; }
 @media(max-width: 760px) {
-  .field { background-image: linear-gradient(#07172bd9,#07172bf7), url("/paintball-menu_key_art.png"); }
+  .field { padding: 24px 16px 36px; background-image: linear-gradient(#07172bd9,#07172bf7), url("/paintball-menu_key_art.png"); }
+  .badge { margin: 14px 0 10px; }
   .content { margin: auto; }
 }
