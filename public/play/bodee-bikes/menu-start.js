@@ -3,7 +3,7 @@
 export function holdMenu(menu, loading) {
  let pending;
  function choose(event) {
-   const button=event.target.closest('.rideChoices button,#intro .garageBar button,#soloKit,#aKit,#bKit');
+   const button=event.target.closest('.rideChoices button,#intro .garageBar button,.raceGarage button');
    if(!button||button.disabled)return;
    event.preventDefault();
    event.stopImmediatePropagation();

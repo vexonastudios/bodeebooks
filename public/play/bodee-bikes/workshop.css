@@ -1,6 +1,6 @@
 #familySeats li{grid-template-columns:32px minmax(0,1fr) auto}
-button[aria-busy=true]:is(.rideChoices button,.garageBar button,#soloKit,#aKit,#bKit){cursor:progress;position:relative}
-button[aria-busy=true]:is(.rideChoices button,.garageBar button,#soloKit,#aKit,#bKit)::after{
+button[aria-busy=true]:is(.rideChoices button,.garageBar button,.raceGarage button){cursor:progress;position:relative}
+button[aria-busy=true]:is(.rideChoices button,.garageBar button,.raceGarage button)::after{
  content:"Loading…";position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;
  background:#12383d;color:#caff79;font:800 13px system-ui
 }
@@ -27,7 +27,25 @@ button[aria-busy=true]:is(.rideChoices button,.garageBar button,#soloKit,#aKit,#
 #familyLobby .roomModes button[hidden]{display:none}
 #familyLobby .roomModes button span{grid-column:2}
 #familyLobby .roomModes button[aria-pressed=true]:after{right:5px;top:3px}
-#soloKit .choiceIcon,#aKit .choiceIcon,#bKit .choiceIcon{display:inline-block;vertical-align:middle;width:22px;margin-right:6px;--tile:#18363d}
+.raceGarage:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#soloGarage{margin:8px 0}
+.raceGarage button{
+ --tile:#8cebd6;display:grid;grid-template-columns:29px 1fr;align-items:center;align-content:center;gap:2px 8px;
+ background:var(--tile);border:1px solid #fff6;color:#092e35;text-align:left;border-radius:10px;
+ font:850 15px/1.15 system-ui;letter-spacing:-.025em;padding:7px 10px;min-height:50px;box-shadow:inset 0 -2px #06262e20
+}
+.raceGarage button[data-icon=bike]{--tile:#a2dcff;color:#102d47}
+.raceGarage button:hover{filter:brightness(1.08)}
+.raceGarage small{font:650 12px/1.15 system-ui;letter-spacing:0}
+@media(max-width:760px){
+ .keyCards .raceGarage{grid-template-columns:1fr}
+}
+.keyCards .raceGarage button{grid-template-columns:24px 1fr;gap:2px 6px;padding:6px 7px;font-size:14px}
+.keyCards .raceGarage small{font-size:11px}
+@media(max-width:430px){
+ #soloGarage button{grid-template-columns:24px 1fr;gap:2px 6px;padding:6px 7px;font-size:14px}
+ #soloGarage small{font-size:11px}
+}
 #familyLobby .garageBar{margin-bottom:7px}
 #familyLobby #profileSync:not([hidden]){display:block;color:#b0f1d5;margin:0 0 8px}
 @media(max-width:480px){

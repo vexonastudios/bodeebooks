@@ -1,7 +1,7 @@
 import {wildCup,netY} from './wild-cup.js';
 import {downhillCup,descentHint,downhillPilot,stairsAt,streetWidth,forkAt,keepLane} from './descent.js';
 import {bikeContact,brace,glance} from './bike-contact.js';
-import {raceBikes} from './bikes.js';
+import {raceBikes,validBike} from './bikes.js';
 import {collide} from './physics.js';
 import {cityCourse,startCity,rideCity,scoreCity,grade} from './street-race.js';
 import {clamp, follow} from './presentation.js';
@@ -167,9 +167,11 @@ export function surfaceY(c,s,l){
 function newRider(i){
  return {index:i,s:-1-(i%2)*1.3,l:[0,-2.15,2.25,4.01][i%4],speed:0,vl:0,y:0,vy:0,air:false,pitch:0,crash:0,tuck:0,spin:0,roll:0,steer:0,wheel:0,crank:0,jumpDown:false,boost:0,slow:0,finishTime:null,airFinish:false,faults:0,jumps:0,clears:0,passed:new Set(),checkpoint:0,splits:[],notice:'',noticeUntil:0,maxSpeed:0};
 }
-export function makeRace(course=COURSES[0],level='club',size=RIDERS.length){
+export function makeRace(course=COURSES[0],level='club',size=RIDERS.length,bikeIds=[]){
  const state={course,level:Object.hasOwn(DIFFICULTIES,level)?level:'club',clock:-3,phase:'staging',riders:Array.from({length:size},(_,i)=>newRider(i)),doneAt:null};
  for(const r of state.riders){
+   // Rally builds its city simulator here and reads the same frame on resets.
+   r.bike=validBike(bikeIds[r.index])?bikeIds[r.index]:0;
    if(course.street)startCity(r,[0,-1.55,1.55,3.1][r.index%4]);
    else{
      r.y=surfaceY(course,r.s,r.l);

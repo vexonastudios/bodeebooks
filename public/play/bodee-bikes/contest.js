@@ -1,4 +1,4 @@
-// Timed family games share the ordinary bikes, jump rules and park lines.
+// Timed family games use the bike locked in the lobby for this round.
 import {createState,step} from './physics.js';
 import {lines,deck,deckExit,inPark} from './park.js';
 import {chooseTrick} from './stunts.js';
@@ -43,10 +43,14 @@ export function jamInput(keys,action=0){
  return mask;
 }
 export const validInput=n=>Number.isInteger(n)&&n>=0&&n<512*(firstLine+lines.length);
+// Start both sides of the replay from the same seat, including after a rejoin.
+export function jamRun(row){
+ return jamStart(row.id,0,{bike:row.bike,score:row.score,longest:row.best});
+}
 export function jamStart(seat,line=0,previous=null,exit=null){
  const p=exit||lines[line],offset=!exit&&(line===0||line===4)?parkLane(seat):0;
  return Object.assign(createState(),{x:p.x+offset,z:p.z,a:p.a,y:deck,clock:previous?.clock||0,
-   jam:true,competition:true,score:previous?.score||0,longest:previous?.longest||0,line,seat});
+   jam:true,competition:true,bike:previous?.bike??0,score:previous?.score||0,longest:previous?.longest||0,line,seat});
 }
 export function jamStep(s,mask){
  const action=mask>>9;

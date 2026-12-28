@@ -1,5 +1,5 @@
 import {addTouchIcons,addMenuIcons} from './touch-icons.js';
-import {tagGrid,cityLimit,cityEdge,jamStart,jamStep,jamInput,firstLine,exitPipe,JamTape,games} from './contest.js';
+import {tagGrid,cityLimit,cityEdge,jamRun,jamStep,jamInput,firstLine,exitPipe,JamTape,games} from './contest.js';
 import {moves} from './free-pose.js';
 import {parkLane as lane} from './roster.js';
 import {makeChase} from './chase.js';
@@ -34,7 +34,7 @@ function receiveMatch(m,seat){
  if(m.kind==='jam'){
    if(!runTape||row.epoch!==runTape.epoch){
      runTape=new JamTape(row.epoch);actions.length=0;line=0;
-     state=jamStart(seat);state.score=row.score;state.longest=row.best;camReady=false;
+     state=jamRun(row);camReady=false;
    }
    runTape.acknowledge(row);
  }
@@ -879,9 +879,13 @@ if(shared){
    profileRide=!!profileBook;book=profileBook??garage();restoreStars();
    if(profileRide){best=book.best('street');$('best').textContent=best.toLocaleString()}
    start('street');
-   selectBike(game?0:saved?.bike??book.bike);state.bike=bikeIndex;
+   const entry=game?.rows.find(r=>r.id===seat);
+   selectBike(entry?entry.bike??0:saved?.bike??book.bike);state.bike=bikeIndex;
    state.x=lane(seat%4);state.z+=2.6*Math.floor(seat/4);
-   if(game?.kind==='tag'&&!saved)Object.assign(state,tagGrid[seat]);
+   if(game?.kind==='tag'){
+     state.tag=true;
+     if(!saved)Object.assign(state,tagGrid[seat]);
+   }
    if(saved){
      state.x=saved.x;state.z=saved.z;state.a=saved.a;
      if(saved.z>110)line=meetingPoint(saved).index;

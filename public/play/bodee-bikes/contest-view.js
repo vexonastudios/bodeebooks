@@ -1,4 +1,5 @@
 import {games,cityEdge} from './contest.js';
+import {bikes} from './bikes.js';
 
 const $=id=>document.getElementById(id);
 const text=(el,value)=>{if(el.textContent!==value)el.textContent=value};
@@ -26,6 +27,8 @@ export function matchDisplay(colours,cue){
        const label=document.createElement('strong'),stat=document.createElement('small'),total=document.createElement('b');
        li.style.setProperty('--rider',colours[r.id]);
        label.textContent=r.name+(r.id===seat?' (you)':'');
+       const bike=document.createElement('span');bike.className='raceBike';
+       bike.textContent=bikes[r.bike??0].name;label.append(bike);
        stat.textContent=r.out?'Left early':tag?r.tags+(r.tags===1?' tag':' tags'):r.best?'Best combo ×'+(1+(r.best-1)*.25):'No combo';
        total.textContent=r.out?'—':amount(tag,r.score);
        li.append(label,stat,total);return li;

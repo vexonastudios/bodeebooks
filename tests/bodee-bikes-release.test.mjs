@@ -84,7 +84,16 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   }
   assert.match(lobby, /id="pickTag"[^>]*>Bike Tag/);
   assert.match(lobby, /id="pickJam"[^>]*>Trick Jam/);
+  assert.match(lobby, /id="soloBike"[^>]*>Choose bike/);
+  const split = readFileSync(join(site, bundle, 'couch.html'), 'utf8');
+  for (const button of ['aBike', 'bBike']) assert.ok(split.includes('id="' + button + '"'));
+  const { jamRun, jamStart } = await import(new URL('../' + bundle + '/contest.js', import.meta.url));
+  const run = jamRun({ id: 1, bike: 5, score: 200, best: 2 });
+  assert.equal(run.bike, 5);
+  assert.equal(jamStart(1, 1, run).bike, 5);
   const tracks = await import(new URL('../' + bundle + '/race-core.js', import.meta.url));
+  const racers = tracks.makeRace(tracks.courseById('canal'), 'club', 2, [5, 8]);
+  assert.deepEqual(racers.riders.map(r => r.bike), [5, 8]);
   assert.equal(tracks.courseById('cerro').downhill, true);
   assert.equal(tracks.courseById('cerro').length, 2280);
   assert.equal(tracks.courseById('cerro').checkpoints.length, 10);

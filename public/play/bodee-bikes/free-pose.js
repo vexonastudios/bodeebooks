@@ -12,6 +12,13 @@ const channels=[
  ['feet'],['tabletop'],['curl'],['bike',0,bikes.length-1,1],['move',0,8,1],['rest',0,2,1],['look',-maxLook,maxLook,1]
 ];
 const angles=new Set(['a','crank','wheel','airSpin','flip','barTurn','whip']);
+const bikeChannel=channels.findIndex(([name])=>name==='bike');
+// Both versions of the pose packet use the same bike channel.
+export function copyPose(packet,lockedBike){
+ const copy=packet.slice();
+ if(lockedBike!==undefined)copy[bikeChannel]=lockedBike;
+ return copy;
+}
 export const moves=['','back','front','bars','hands','whip','superman','feet','table'];
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function encodePose(p){

@@ -71,8 +71,8 @@ const light=new T.HemisphereLight(0xffebd6,0x425f57,2.50), sun=new T.Directional
 sun.position.set(-35,38,-60);scene.add(light,sun);
 const sky=makeSky();scene.add(sky);
 const equipped=racers.map((_,i)=>i?0:soloGarage?.look??0);
-// A null frame keeps solo and CPU palettes separate from human room seats.
-const raceFrames=racers.map(()=>null);
+// Human riders share the garage models. CPU entries keep their original kit.
+const raceFrames=racers.map((_,i)=>i?null:soloGarage?.bike??null);
 const paint=i=>styled(raceFrames[i]===null?racers[i]:uniform(raceFrames[i],i),equipped[i]);
 const jerseyColor=i=>'#'+paint(i).jersey.toString(16).padStart(6,'0');
 racers[0].color=jerseyColor(0);
@@ -84,10 +84,16 @@ function dress(i,look=0,bike=null){
  bikeModels[i]?.dispose();bikeModels[i]=null;
  shadows[i].visible=tags[i].o.visible=false;
 }
-$('soloKit').hidden=managed;
-$('soloKit').onclick=()=>workshop(soloGarage,()=>racers[0],soloGarage.bike,(n,look,favorites)=>{
- soloGarage.equip(n,look,favorites);dress(0,soloGarage.look);tags[0].draw(racers[0].name);
-},false,{racing:true});
+$('soloGarage').hidden=managed;
+function soloChoice(){
+ $('soloFrame').textContent=bikes[soloGarage.bike].name;
+ dress(0,soloGarage.look,soloGarage.bike);
+}
+function editSolo(tab){
+ workshop(soloGarage,i=>uniform(i,0),soloGarage.bike,(n,look,favorites)=>{
+   soloGarage.equip(n,look,favorites);soloChoice();tags[0].draw(racers[0].name);
+ },false,{racing:true,tab});
+}
 let ghostModel;
 function prepareGhost(){
  if(ghostModel)return;
@@ -253,7 +259,8 @@ function menuLabels(){
 }
 function choose(c){
  if(!managed&&soloGarage.persistent)soloGarage=garage();
- racers.forEach((_,i)=>dress(i,i?0:soloGarage?.look));
+ if(soloGarage)soloChoice();
+ for(let i=1;i<racers.length;i++)dress(i);
  familyActive=false;tags.forEach((t,i)=>t.draw(racers[i].name));
  chosen=c;set('curbline-course',c.id);
  state=makeRace(c,level);mount(c);menuLabels();
@@ -280,7 +287,7 @@ function begin(){
  racers[0].name=soloName()||'You';
  if(screen==='menu')soloCup=chosen.downhill&&$('hillCup').checked?localCup(chosen,4):null;
  $('raceRider').textContent=soloCup?'DOWNHILL CUP  ·  '+(soloCup.heat+1)+'/4':soloName()||'BMX RACE LEAGUE';
- clearInput();state=makeRace(chosen,level);acc=0;resultReady=false;standingSig='';camReady=false;
+ clearInput();state=makeRace(chosen,level,RIDERS.length,[soloGarage?.bike]);acc=0;resultReady=false;standingSig='';camReady=false;
  tape.reset();trace=ghostOn?parseGhost(get(ghostKey(chosen,level),''),chosen):null;
  if(trace)prepareGhost();
  $('ghostStatus').hidden=!trace;
@@ -400,6 +407,10 @@ function renderStandings(){
    const place=document.createElement('b');place.textContent=i+1;
    const color=document.createElement('i');color.className='swatch';color.style.setProperty('--player',racers[r.index].color);
    const name=document.createElement('span');name.textContent=racers[r.index].name;
+   if(!r.index){
+     const bike=document.createElement('small');bike.className='raceBike';bike.textContent=bikes[r.bike].name;
+     name.append(bike);
+   }
    const time=document.createElement('strong');time.textContent=r.finishTime!==null?raceFormat(r.finishTime):state.phase==='results'?'DNF':'Racing';
    item.append(place,color,name,time);return item;
  });
@@ -677,7 +688,7 @@ function copyStyleList(id,data,own,ranking=false){
      swatch.className='teamPatch';swatch.append(cv);
    }
    const name=document.createElement('strong');name.textContent=d.name+(d.id===own?' (you)':'');
-   if((id==='familySeats'||id==='familyStanding')&&raceFrames[d.id]!==null&&!familySnapshot.mode){
+   if((id==='familySeats'||id==='familyStanding')&&raceFrames[d.id]!==null){
      const frame=document.createElement('small');frame.className='raceBike';
      frame.textContent=bikes[raceFrames[d.id]].name;name.append(frame);
    }
@@ -715,7 +726,7 @@ async function lobbyCloset(){
    if(managed)book=profile.book();
    workshop(book,i=>uniform(i,seat),book.bike,(n,look,favorites)=>{
      book.equip(n,look,favorites);publish();
-   },managed,{lobby:true,tab});
+   },managed,{racing:true,tab});
  };
  button.onclick=()=>edit('Outfits');
  bikeButton.onclick=()=>edit('Bike');
@@ -745,6 +756,7 @@ function handleRoom(snap,ticket){
    $('mySeat').textContent='Riding as '+players[familySeat]+(host?' · Host':'');
    $('lobbyCode').textContent=managed?'Family race':snap.code;$('lobbyTitle').textContent=chosen.title.toUpperCase()+(snap.cup?' / CUP HEAT '+(snap.cup.heat+1)+' OF '+snap.cup.plan.length:' / FAMILY ROOM');
    const game=games[snap.mode];
+   $('lobbyBike').querySelector('span').textContent=game?game.name:'Race + Free Ride';
    const chooseGame=host&&!snap.cup?.locked;
    for(const [id,mode] of [['pickTag','tag'],['pickJam','jam']]){
      $(id).hidden=!chooseGame;$(id).setAttribute('aria-pressed',String(snap.mode===mode));
@@ -753,7 +765,7 @@ function handleRoom(snap,ticket){
    $('familyStart').textContent=game?'Start '+game.name:snap.cup&&chosen.downhill?'Start heat '+(snap.cup.heat+1)+'/4':'Start race';
    if(game){
      $('gameName').textContent=game.name+' · '+game.where+' · '+game.seconds+'s';
-     $('gameTip').textContent=game.tip+' Everyone rides the same BMX in this event.';
+     $('gameTip').textContent=game.tip;
      $('lobbyTitle').textContent=game.name.toUpperCase()+' / FAMILY ROOM';
    }
    $('hostSetup').hidden=!host||!!game;$('hostCourse').value=snap.course;$('hostLevel').value=snap.level;
@@ -939,6 +951,11 @@ $('endCup').addEventListener('click',()=>roomAction('cancelCup'));
 $('familyReady').addEventListener('click',()=>roomAction('ready',{value:!familySnapshot?.seats[familySeat]?.ready}));
 $('familyStart').addEventListener('click',()=>roomAction('start'));
 $('rematch').addEventListener('click',()=>roomAction('rematch',{},'familyResultError'));
+if(soloGarage){
+ soloChoice();
+ $('soloKit').onclick=()=>editSolo('Outfits');
+ $('soloBike').onclick=()=>editSolo('Bike');
+}
 menuLabels();
 if(gfx&&benchmark&&!managed){
  level='club';assist=true;ghostOn=false;view=0;viewButton();mount(chosen);

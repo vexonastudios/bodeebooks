@@ -129,7 +129,7 @@ const template=`
  </div>
  <div class="kitBottom"><div class="kitStorage"></div><button id="equip"></button></div>`;
 
-export function workshop(book,base,current,save,managed,{racing=false,lobby=false,tab:startTab='Outfits'}={}){
+export function workshop(book,base,current,save,managed,{racing=false,tab:startTab='Outfits'}={}){
  if(dressing())return;
  const el=room=document.createElement('dialog');
  el.className='kitRoom';el.setAttribute('aria-labelledby','kitTitle');
@@ -137,7 +137,7 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
  const find=s=>el.querySelector(s),act=id=>find('[data-act="'+id+'"]');
  const edit=find('.kitEdit'),view=preview(find('.kitScene')),undo=[];
  const initial=book.favorites;
- const lineup=lobby?raceBikes:bikes;
+ const lineup=racing?raceBikes:bikes;
  let bike=current,look=book.look,favorites=initial,tab='Outfits',part=2;
  const next=colors.find(c=>c[2]>book.xp);
  find('#level').textContent='Level '+(1+colors.filter(c=>c[2]&&c[2]<=book.xp).length)+' · '+book.xp+' XP';
@@ -150,7 +150,7 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
  }
  syncStatus();
  const refresh=managed?setInterval(syncStatus,600):null;
- find('#equip').textContent=racing?'Save outfit':lobby?'Save choices':'Save & ride';
+ find('#equip').textContent=racing?'Save choices':'Save & ride';
  const status=message=>find('.kitStatus').textContent=message;
  function button(parent,label,selected,click){
    const b=document.createElement('button');b.type='button';b.textContent=label;
@@ -181,8 +181,8 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
    tab=name;part=index??(tab==='Bike'?0:2);
    act('zoom').textContent=view.focus(index==null?tab:'Helmets')?'Full bike':'Zoom in';
    act('passport').setAttribute('aria-pressed',tab==='Passport');
-   drawEditor();status(tab==='Bike'&&!racing?lineup[bike].hint:'');edit.scrollTop=0;
-   find('#kitTitle').textContent=tab==='Bike'&&!racing?(lobby?'Race + Free Ride':'Choose bike'):'Rider studio';
+   drawEditor();status(tab==='Bike'?lineup[bike].hint:'');edit.scrollTop=0;
+   find('#kitTitle').textContent=tab==='Bike'?'Choose bike':'Rider studio';
  }
  function drawEditor(){
    const focus=edit.contains(document.activeElement)?[...edit.querySelectorAll('button')].indexOf(document.activeElement):-1;
@@ -302,7 +302,8 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
        b.textContent=(done?'✓  ':'○  ')+name;b.classList.toggle('earned',done);list.append(b);
      }
    }else{
-     if(tab==='Bike'&&!racing){
+     const models=tab==='Bike';
+     if(models){
        const stats=row('kitStats');
        for(const [label,key] of [['Speed','max'],['Start','drive'],['Turn','agility'],['Coast','drag'],['Brake','brakes'],['Hop','hop']]){
          const values=lineup.map(spec=>spec[key]),min=Math.min(...values),max=Math.max(...values);
@@ -321,8 +322,7 @@ export function workshop(book,base,current,save,managed,{racing=false,lobby=fals
          b.style.setProperty('--paint',hex(spec.bike));b.title=spec.hint;
        });
      }
-     const models=tab==='Bike'&&!racing;
-     const choices=row('kitParts',models?'':tab==='Bike'?'Bike paint':'Gear colors');
+     const choices=row('kitParts',models?'':'Gear colors');
      for(const i of tab==='Bike'?[0,1]:[2,4,3,5,6,7]){
        const b=button(choices,names[i],i===part,()=>{part=i;
          act('zoom').textContent=view.focus(i===3?'Helmets':tab)?'Full bike':'Zoom in';

@@ -158,7 +158,7 @@ function advance(s,k,d,peers){
  s.jumpWas=!!k.jump;
  const jump=s.buffer>0&&!s.air&&!s.bail;
  if(jump)s.buffer=0;
- const spec=(s.streetRace?raceBikes:bikes)[s.bike],turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
+ const spec=(s.streetRace||s.tag||s.competition?raceBikes:bikes)[s.bike],turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
  const speed=s.speed;
  s.turn=follow(s.turn,turn,d,turn?spec.response:23);
  s.braking=!!k.brake&&speed>.15&&!s.air;
