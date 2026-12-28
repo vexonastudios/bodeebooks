@@ -101,7 +101,8 @@ export function describeUpdate(device, event, release, connected, now) {
         null, issue.target || expected, at);
     }
   }
-  if (behind) return item('Update available', !connected ? 'Check again when the computer connects.' :
+  if (behind) return item('Update available', !connected ? (device.student_id && newer(running, '1.2.374')
+    ? 'BodeeGuard can update when this computer reconnects.' : 'Check again when the computer connects.') :
     !newer(running, '1.2.372') ? 'This version can report errors, but cannot show live download progress.' :
       'Waiting for this computer to report progress.', 'muted', null, expected);
   if (running && running === expected) return item('Up to date', connected ? '' : 'Based on the last reported version.', 'ok');
@@ -165,6 +166,44 @@ export function offlineAction(device, connection, running, release, now) {
   return { action:'queue', label:'Install when online', target:release };
 }
 
+function updateReview(kind, computer, target) {
+  if (kind === 'queue') return {
+    title: 'Install BodeeGuard ' + target + ' when ' + computer + ' connects?',
+    detail: 'This request expires in 48 hours. BodeeGuard waits until work is saved, then gives a one-minute warning. Windows stays on.',
+    confirm: 'Queue update'
+  };
+  if (kind === 'restart') return {
+    title: 'Install BodeeGuard ' + target + ' on ' + computer + '?',
+    detail: 'BodeeGuard waits until schoolwork is finished and saved, then gives a one-minute warning before restarting. Windows stays on.',
+    confirm: 'Confirm install'
+  };
+  if (kind === 'reopen') return {
+    title: 'Restart BodeeGuard on ' + computer + '?',
+    detail: 'Guardian leaves the app open if it can’t confirm work is safe. Windows stays on and no update is installed.',
+    confirm: 'Restart app'
+  };
+}
+
+function reviewPanel(copy, confirm, dismiss) {
+  const panel = element('div', 'pc-update-review');
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', copy.title);
+  panel.setAttribute('aria-description', copy.detail);
+  panel.tabIndex = -1;
+  const buttons = element('div', 'pc-review-buttons');
+  const cancel = element('button', 'pc-update-action pc-review-cancel', 'Cancel');
+  const submit = element('button', 'pc-update-action pc-review-confirm', copy.confirm);
+  cancel.type = submit.type = 'button';
+  cancel.addEventListener('click', dismiss);
+  submit.addEventListener('click', confirm);
+  panel.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismiss(); }
+  });
+  buttons.append(cancel, submit);
+  panel.append(element('strong', '', copy.title), element('span', '', copy.detail), buttons);
+  return panel;
+}
+
 export function setupUpdateProgress({ getSnapshot, connectionState, now, refreshReports, sendCommand }) {
   const grid = document.getElementById('overview-grid');
   const details = element('details', 'pc-updates');
@@ -177,14 +216,14 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
   grid.before(details);
   const events = new Map(), releases = new Map(), requested = new Map();
   const commands = new Map(), games = new Map(), expanded = new Set();
+  // Only the originating row can show a review. Live progress rebuilds both lists.
+  let review = null;
   async function saveOffline(device, option) {
     const current = getSnapshot()?.devices.find(d => d.id === device.id && d.student_id === device.student_id);
     if (!current || commands.get(device.id)?.pending) return;
     const fresh = offlineAction(current, connectionState(current, now()), model(current)?.running, releases.get(channel(current)), now());
     if (!fresh || fresh.action !== option.action || fresh.id !== option.id || fresh.target !== option.target) return;
     const cancel = option.action === 'cancel';
-    if (!cancel && !window.confirm('Install BodeeGuard ' + option.target + ' when ' +
-      (device.computer_name || 'this PC') + ' connects?\n\nThis request lasts 48 hours. BodeeGuard waits for saved work, then gives a one-minute warning. Windows stays on.')) return;
     const id = option.id || crypto.randomUUID();
     const cmd = {id, action:option.action, pending:true, text:'Saving request…', until:now()+20000};
     commands.set(device.id, cmd);
@@ -205,16 +244,9 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     changed();
   }
   async function send(device, event, action) {
-    if (events.get(device.id) !== event || event.ended || commands.get(device.id)?.pending) return;
-    if (action === 'reopen') {
-      const child = getSnapshot()?.students.find(s => s.id === device.student_id);
-      if (!window.confirm('Restart BodeeGuard on ' + (device.computer_name || child?.name || 'this computer') +
-          '?\n\nWindows stays on. Guardian will leave the app open if it cannot confirm work is safe. This does not install an update.')) return;
-    } else if (action === 'restart') {
-      const child = getSnapshot()?.students.find(s => s.id === device.student_id);
-      if (!window.confirm('Restart BodeeGuard on ' + (device.computer_name || child?.name || 'this computer') +
-        ' to install ' + event.target + '?\n\nThe app waits for schoolwork and unsaved work, then gives a one-minute warning. Windows stays on.')) return;
-    }
+    const current = getSnapshot()?.devices.find(d => d.id === device.id && d.student_id === device.student_id);
+    if (!current || connectionState(current, now()) !== 'Connected' ||
+        events.get(device.id) !== event || event.ended || commands.get(device.id)?.pending) return;
     const cmd = { id: crypto.randomUUID(), action, pending: true, text: 'Sending request…', until: now() + 20000 };
     commands.set(device.id, cmd);
     changed();
@@ -260,7 +292,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     return describeUpdate(device, event?.studentId === device.student_id ? event : null, releases.get(channel(device)),
       connectionState(device, now()) === 'Connected', now());
   }
-  function feedback(status, device) {
+  function feedback(status, device, surface = 'reports') {
     const box = element('div', 'pc-update-state');
     box.dataset.tone = status.tone;
     const title = element('strong', 'pc-update-label',status.label);
@@ -281,13 +313,53 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     const cmd = commands.get(device.id);
     const actions = element('div','pc-update-buttons');
     const offline = offlineAction(device, connectionState(device, now()), status.running, releases.get(channel(device)), now());
+    const active = review?.surface === surface && review.deviceId === device.id ? review : null;
+    let panel;
     function addButton(kind, label) {
       const button = element('button', 'pc-update-action', label);
       button.type = 'button';
       button.disabled = !!cmd?.pending || (cmd?.accepted === true && cmd.action === kind);
       button.setAttribute('aria-label', label + ' · ' + (device.computer_name || 'Child computer'));
-      button.addEventListener('click', () => offline ? void saveOffline(device, offline) : void send(device, event, kind));
       actions.append(button);
+      if (button.disabled) return;
+      const perform = () => offline ? void saveOffline(device, offline) : void send(device, event, kind);
+      const computer = device.computer_name || getSnapshot()?.students.find(s => s.id === device.student_id)?.name || 'this computer';
+      const target = offline?.target || event?.target;
+      const copy = updateReview(kind, computer, target);
+      if (!copy) {
+        button.addEventListener('click', perform);
+        return;
+      }
+      const key = JSON.stringify([kind, device.student_id, computer, channel(device), target]);
+      button.addEventListener('click', () => {
+        review = { surface, deviceId: device.id, key };
+        changed();
+      });
+      if (active?.key !== key) return;
+
+      // Refreshing a different computer must not drop keyboard focus or send a request.
+      const focus = active.panel ? active.panel.contains(document.activeElement) && document.activeElement : null;
+      const first = !active.panel;
+      panel = reviewPanel(copy, () => {
+        if (review !== active || !panel.isConnected) return;
+        review = null;
+        perform();
+        changed();
+      }, () => {
+        if (review !== active || !panel.isConnected) return;
+        review = null;
+        panel.remove();
+        box.removeAttribute('data-reviewing');
+        button.focus({preventScroll:true});
+      });
+      active.panel = panel;
+      if (first || focus) queueMicrotask(() => {
+        if (!panel.isConnected) return;
+        const next = focus?.matches('button') ? panel.querySelector(focus.classList.contains('pc-review-confirm') ?
+          '.pc-review-confirm' : '.pc-review-cancel') : panel;
+        next.focus({preventScroll:true});
+        if (first) panel.scrollIntoView({block:'nearest', behavior:'instant'});
+      });
     }
     const recovery = connected && !event?.ended && event?.studentId === device.student_id && event.recovery;
     if (offline) {
@@ -306,6 +378,10 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     if (recovery === 'ready' && event.controls === 'available' && !countdown(event.reason) &&
         !['staging','preparing-restart','restarting'].includes(event.state)) addButton('reopen','Restart BodeeGuard');
     if (actions.childElementCount) box.append(actions);
+    if (panel) {
+      box.dataset.reviewing = 'true';
+      box.append(panel);
+    } else if (active) review = null;
     if (cmd) {
       const note = element('span', 'pc-update-note', cmd.text);
       note.setAttribute('role', 'status');
@@ -318,6 +394,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     const data = getSnapshot();
     if (!data) return;
     const rows = data.devices.filter(eligible).map(d => ({ d, status: model(d) }));
+    if (review && !rows.some(({d}) => d.id === review.deviceId && d.student_id)) review = null;
     details.hidden = !rows.length;
     if (!rows.length) return;
     const rank = {attention:0, waiting:1, active:2, muted:3, ok:4};
@@ -373,7 +450,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
         panel.append(title, ...game.rows.map(line => element('div','',line)));
         identity.append(panel);
       }
-      row.append(identity, feedback(status, d)); body.append(row);
+      row.append(identity, feedback(status, d, 'overview')); body.append(row);
       const event = events.get(d.id);
       const expires = d.connection ? Date.parse(d.connection.checkedAt) + 75000 : Date.parse(d.last_seen_at) + 90000;
       for (const deadline of [d.connection?.pendingUpdate?.expiresAt, event?.at + 600000, expires, Date.parse(d.updateIssue?.at) + 900000,
