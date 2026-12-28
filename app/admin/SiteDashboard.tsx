@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw, Download } from "lucide-react";
 import { siteKeys, sites, windows, type Count, type Days, type Site } from "@/shared/site-stats";
+import { Onboarding } from "./Onboarding";
+import type { Totals } from "@/shared/onboarding";
 import css from "./stats.module.css";
 
 type Traffic = Count & {day:string; updatedAt:string};
-type Summary = Record<"households"|"children"|"paired"|"synced"|"subscribers"|"signups"|"active"|"repeat"|"eligible"|"retained"|"sessions"|"workouts"|"math"|"school"|"multiple",number>;
-type Report = {today:string; days:Days; traffic:Traffic[]; family:Summary};
+type Summary = Record<"households"|"children"|"paired"|"synced"|"subscribers"|"signups"|"profiled"|"activated"|"active"|"repeat"|"eligible"|"retained"|"sessions"|"workouts"|"math"|"school"|"multiple",number>;
+type Report = {today:string; days:Days; traffic:Traffic[]; family:Summary; onboarding:Totals};
 const num = (n:number) => n.toLocaleString("en-US");
 const percent = (n:number,d:number) => d ? Math.round(100*n/d) + "%" : "—";
 const dayLabel = (day:string) => new Date(day+"T00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
@@ -60,6 +62,7 @@ export default function SiteDashboard({expired}:{expired:()=>void}) {
     <header className={css.head}>
       <div><div className={css.eyebrow}>BodeeBooks network</div><h1>Site overview</h1></div>
       <div className={css.tools}>
+        <a href="#onboarding" className={css.jump}>Family setup ↓</a>
         <select value={days} aria-label="Reporting period" onChange={e=>reload(Number(e.target.value) as Days)}>
           {windows.map(n=><option value={n} key={n}>Last {n} days</option>)}
         </select>
@@ -127,6 +130,7 @@ function Results({report,site,choose}:{report:Report;site:Site|"all";choose:(s:S
       <p>Choose a site to filter the chart and CSV. Return visits show the share of browser-days with a visit in the prior 28 days. Each browser counts once per section per day when storage is available. Family and Guard skip this measure.</p>
       <p>Views start at rollout. A dash means there’s no measurement. The current day is partial. Counters skip embedded pages, Do Not Track and Global Privacy Control.</p>
     </section>
+    <Onboarding days={days} totals={report.onboarding} family={f}/>
     <div className={css.head}><h2>Family retention <span>· All products</span></h2>
       <a href="https://guard.bodeebooks.com/admin/?tab=usage">BodeeGuard usage &amp; costs ↗</a></div>
     <div className={css.metrics}>

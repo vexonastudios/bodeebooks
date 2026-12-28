@@ -55,7 +55,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     const context = await browser.newContext({serviceWorkers:'block',viewport:{width:320,height:740}});
     const page = await context.newPage();
     page.setDefaultTimeout(7000);
-    const profiles = [], calls = [], errors = [];
+    const profiles = [], calls = [], errors = [], steps = [];
     const games = [{key:'math-ascent',name:'Math Ascent',seconds:75,week:31,sessions:2,best:520,unit:'points'}];
     const switching = {canSetPin:true,pin:false};
     let player = null, freeOnly = false;
@@ -66,6 +66,16 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await context.route('**/*', async route=>{
       const request = route.request();
       const {origin,pathname} = new URL(request.url());
+      if (origin === books && pathname==='/api/analytics/') {
+        const event=request.postDataJSON();
+        if (event.kind==="onboarding") {
+          assert.deepEqual(Object.keys(event).sort(),["day","kind","step"]);
+          assert.equal(request.headers().referer,undefined);
+          assert.equal(request.headers().cookie,undefined);
+          steps.push(event.step);
+        }
+        return route.fulfill({status:204});
+      }
       if (origin === books && pathname.startsWith('/play/')) return route.fulfill({contentType:'text/html',body:'<p>Game profile</p>'});
       if (origin === books && ['/', '/family/'].includes(pathname)) return route.fulfill({contentType:'text/html', body:html});
       if (origin === books && pathname === '/fixture.js') return route.fulfill({contentType:'application/javascript',body:js});
@@ -204,6 +214,10 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await second.getByText('PE for Alex').waitFor({state:'attached'});
     await second.locator('#family-history').getByText('Across connected devices · 1 recent workouts').waitFor({state:'attached'});
     await second.close();
+    const expected=["entry_open","entry_chosen","signin_start","signin_done","profiles_loaded",
+      "setup_open","child_submit","child_saved","entry_open","entry_chosen","code_request","code_shown",
+      "device_submit","device_approved","approved_other","code_submit","code_connected"];
+    assert.deepEqual(steps.slice().sort(),expected.sort());
     player=null;
     await click('Done');
     await click('Edit limit');
@@ -330,6 +344,8 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await page.waitForURL(hub+'/');
     assert.equal(calls.filter(c=>c.action==='start').length,3);
     assert.equal(calls.filter(c=>c.action==='tutor-plan' && c.operation!=='read').length,0);
+    assert.equal(steps.filter(s=>s==="child_saved").length,1);
+    assert.equal(steps.filter(s=>s==="device_approved").length,1);
     assert.deepEqual(errors,[]);
   });
 }

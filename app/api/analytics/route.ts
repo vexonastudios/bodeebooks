@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminHeaders, authorized } from "@/shared/admin-session";
 import { database, increment } from "@/shared/stats-db";
+import { parseStep } from "@/shared/onboarding";
 import { knownOrigin, parseCount } from "@/shared/site-stats";
 
 function cors(origin: string) {
@@ -30,6 +31,15 @@ export async function POST(req: NextRequest) {
   if (!raw || raw.length>200) return respond(400);
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return respond(400); }
+  const milestone = parseStep(origin,body);
+  if (milestone) {
+    try {
+      await database()`INSERT INTO bodee_stats.onboarding AS o(day,step,attempts)
+        VALUES (${milestone.day}::date,${milestone.step},1)
+        ON CONFLICT(day,step) DO UPDATE SET attempts=o.attempts+1`;
+      return respond(204);
+    } catch { return respond(503); }
+  }
   const event = parseCount(origin,body);
   if (!event) return respond(400);
   try { await increment(event); return respond(204); }

@@ -57,3 +57,17 @@
   .wrap td:last-child { grid-column:1/-1; color:#52665e; font-size:.74rem; }
   .wrap td:last-child::before { display:inline; content:"Last report · "; }
 }
+
+.onboarding { display:grid; gap:14px; min-width:0; scroll-margin-top:92px; }
+.onboarding article { min-width:0; }
+.jump { font-size:.88rem; font-weight:650; color:#14694a; padding:10px 5px; }
+.onboarding .head { align-items:center; gap:8px; }
+.onboarding .head .rate { padding:5px 10px; border-radius:20px; background:#e5f5eb; color:#155f42; font-weight:650; font-size:.8rem; }
+.steps { padding:0; margin:18px 0 0; list-style:none; display:grid; gap:13px; font-variant-numeric:tabular-nums; }
+.steps li>div:first-child { display:flex; justify-content:space-between; gap:12px; align-items:baseline; font-size:.92rem; }
+.steps strong { font-size:1rem; }
+.track { margin-top:6px; background:#e9f0ec; border-radius:12px; height:7px; overflow:hidden; }
+.track i { display:block; height:100%; background:#27835f; border-radius:inherit; }
+.steps li:first-child i { background:#164837; }
+.steps small { display:block; color:#50665c; margin-top:4px; font-size:.78rem; }
+.steps .loss { color:#935123; }
