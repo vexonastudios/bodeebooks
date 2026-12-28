@@ -8,6 +8,7 @@ import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
 import game from "../play/family-game-profile.module.css";
 import { activityChoices, entryPoint, type Destination } from "./activities";
 import { Preferences, Week, Devices, PairChild, duration, type FamilyOptions, type ActivitySummary } from "./FamilyTools";
+import { deviceApproved, track, resetAttempts, startAccess } from "./onboarding";
 import styles from "./family.module.css";
 
 type Student = ActivitySummary & { remainingSeconds?: number; id: string; name: string; planned: boolean; dailyMinutes: number; usedSeconds: number; revision: number; reason: string };
@@ -121,6 +122,13 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice, pai
 function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boolean; destination: string; redirect: string; changePlayer: boolean }) {
   const [check, setCheck] = useState(changePlayer);
   const [state, setState] = useState<BrowserState>();
+  useEffect(()=>{
+    if (changePlayer) return;
+    const opened=()=>{ if (!document.hidden) track("entry","entry_open"); };
+    opened();
+    document.addEventListener("visibilitychange",opened);
+    return ()=>document.removeEventListener("visibilitychange",opened);
+  },[changePlayer]);
   useEffect(() => {
     if (!check && !pairing) return;
     const controller = new AbortController();
@@ -142,7 +150,11 @@ function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boo
     <h2>Parent sign-in</h2>
     <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
       "Use the same Google account or email across BodeeBooks and BodeeGuard."}</p>
-    <div className={styles.auth}>
+    <div className={styles.auth}
+      onClickCapture={event=>{
+        if (!changePlayer && (event.target as Element).closest("button, a")) startAccess("signin");
+      }}
+      onSubmitCapture={()=>{if (!changePlayer) startAccess("signin");}}>
       <SignIn routing="hash" withSignUp forceRedirectUrl={redirect} signUpForceRedirectUrl={redirect} />
     </div>
     <p><a href="/privacy/">How we use your sign-in and family data</a></p>
@@ -198,8 +210,13 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
   const selected = activities.find(app => app.key === choice) ?? destination;
   useEffect(() => {
     const controller = new AbortController();
+    track("signin","signin_done");
     api<Family>("family", { operation: "read" }, controller.signal).then(data => {
-      if (!controller.signal.aborted) { setFamily(data); setEditing(data.profiles.length ? "" : "add"); }
+      if (controller.signal.aborted) return;
+      track("signin","profiles_loaded");
+      if (!data.profiles.length) track("setup","setup_open");
+      setFamily(data);
+      setEditing(data.profiles.length ? "" : "add");
     }).catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
   }, [refresh]);
@@ -241,14 +258,19 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
     const form = new FormData(event.currentTarget);
     void perform(async () => {
       const first = !child && family?.profiles.length === 0;
+      if (first) track("setup","child_submit");
       const data = await api<Family>("family", {
         operation: child ? "minutes" : "add", name: form.get("name") ?? undefined,
         ...(first && family?.options && form.has("sync") ? {sync:true, syncRevision:family.options.revision} : {}),
         studentId: child?.id, revision: child?.revision, dailyMinutes: Number(form.get("minutes")),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }).catch(error=>{
+        if (first) track("setup","child_error");
+        throw error;
       });
       setFamily(data);
       if (first && data.profiles.length === 1) {
+        track("setup","child_saved");
         setEditing("use-" + data.profiles[0].id);
         setChoice(destination.key);
         setPinMode(data.switching.canSetPin && !data.switching.pin && !data.switching.password ? "set" : "keep");
@@ -264,9 +286,16 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
     const form = new FormData(event.currentTarget);
     const target = selected.url;
     void perform(async () => {
+      track("setup","device_submit");
       const pin = pinMode === "set" ? form.get("pin") : pinMode === "remove" ? null : undefined;
-      if (pinMode === "set" && (!pin || pin !== form.get("repeat"))) throw new Error("Enter the same four digits twice.");
-      await api("pair", { studentId: child.id, pin });
+      try {
+        if (pinMode === "set" && (!pin || pin !== form.get("repeat"))) throw new Error("Enter the same four digits twice.");
+        await api("pair", { studentId: child.id, pin });
+      } catch (error) {
+        track("setup","device_error");
+        throw error;
+      }
+      deviceApproved(true);
       setPending(target);
       notifyTabs();
       await signOut(() => parentSignedOut(target));
@@ -297,7 +326,7 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
   }
   return <>
     <div className={styles.actions}><h2>Child profiles</h2>
-      <button className={styles.link} disabled={busy} onClick={() => perform(() => signOut(() => parentSignedOut("/")))}>Sign out</button></div>
+      <button className={styles.link} disabled={busy} onClick={() => perform(() => signOut(() => { resetAttempts(); parentSignedOut("/"); }))}>Sign out</button></div>
     {alert}
     {saved && <p role="status">{saved}</p>}
     {!family && !error && <p role="status">Loading your family…</p>}

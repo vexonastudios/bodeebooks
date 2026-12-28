@@ -14,6 +14,7 @@ function fixture(route, staff, rows) {
     "next/server": { NextResponse },
     "@/shared/admin-session": { authorized: async () => staff, adminHeaders: {} },
     "@/shared/site-stats": {},
+    "@/shared/onboarding": {},
     "@/shared/stats-db": { database: () => async (strings,...args) => {
       queries.push({sql:strings.join("?"), args});
       return rows;

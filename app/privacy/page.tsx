@@ -12,7 +12,7 @@ export default function FamilyPrivacy() {
     <header>
       <p>BodeeBooks · Vexona Studios</p>
       <h1>Family account privacy policy</h1>
-      <p>Updated December 27, 2026</p>
+      <p>Updated December 28, 2026</p>
     </header>
     <p>This policy covers parent sign-in and shared family profiles on BodeeBooks, BodeeGuard, Game Hub, BodeeFit and Math Coach. A parent manages the account. Children can use a nickname without a Google account or email address.</p>
     <h2>When you sign in with Google</h2>
@@ -27,6 +27,7 @@ export default function FamilyPrivacy() {
     <p>Turn off sync in Family to delete these cloud records for all children. Local saves, profiles and records used to enforce game limits are separate. Device details and records may remain in your browser until you clear them.</p>
     <h2>How we measure site use</h2>
     <p>Our site counter adds up views, time with a page visible and completed workouts. It sends the section name and counts without the page address, profile, device code or sign-in cookies. To estimate repeat visits, some sections save the most recent visit date in that browser. The date stays there. The counter skips browsers that send Global Privacy Control or Do Not Track. Public bookstore pages also use Google Analytics.</p>
+    <p>To see where setup gets difficult, we count steps such as starting sign-in, saving the first child profile and connecting a browser. Your tab remembers which steps it counted for up to an hour of setup. It sends only the step and start date. We store daily totals without names, account identifiers, form entries, codes or error messages. The same browser privacy choices apply.</p>
     <p>Our staff dashboard counts families who use games, synced PE, Math Coach or BodeeGuard school activities on different days. It calculates totals from existing account records. It does not display family names, email addresses, children’s scores or lesson details.</p>
     <h2>Optional parent email updates</h2>
     <p>We use your verified parent email for account messages. You can separately opt in to news about books, games, PE and BodeeGuard offers. We record your choice, the date, the notice version and a protected identifier for that address. Uncheck the option in <a href="/family/">Family</a> to unsubscribe. A new address needs a new opt-in. Children’s activity is never used to choose these messages.</p>

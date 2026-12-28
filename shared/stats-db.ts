@@ -21,7 +21,7 @@ export async function increment(event: Count) {
 export async function report(days: Days) {
   const sql = database();
   const today = new Date().toISOString().slice(0, 10);
-  const [traffic, [family]] = await sql.transaction([
+  const [traffic, [family], steps] = await sql.transaction([
     sql`SELECT day::text, site, views::int, seconds::int, first_days::int AS first,
       return_days::int AS returning, workouts::int, updated_at AS "updatedAt"
       FROM bodee_stats.daily WHERE day BETWEEN ${today}::date - ${days * 2 - 1}::int AND ${today}::date
@@ -54,6 +54,15 @@ export async function report(days: Days) {
         EXISTS (SELECT FROM commercial_subscriptions s WHERE s.household_id=h.id AND s.status='active'
           AND s.current_period_end > now()) AS subscriber
       FROM households h
+    ), first_profiles AS (
+      SELECT s.household_id, min(s.created_at) AS added
+      FROM cloud_students s JOIN households h ON h.id=s.household_id, bounds
+      WHERE h.joined BETWEEN start AND today AND s.deleted_at IS NULL
+      GROUP BY s.household_id
+    ), activation AS (
+      SELECT p.household_id, bool_or(e.at>=p.added) AS used
+      FROM first_profiles p LEFT JOIN events e ON p.household_id=e.household_id
+      GROUP BY p.household_id
     ), retention AS (
       SELECT joined, id, count(DISTINCT a.day) days,
         bool_or(a.day BETWEEN joined+1 AND joined+7) AS returned
@@ -66,6 +75,8 @@ export async function report(days: Days) {
       count(*) FILTER (WHERE synced)::int AS synced,
       count(*) FILTER (WHERE subscriber)::int AS subscribers,
       count(*) FILTER (WHERE joined>=start)::int AS signups,
+      (SELECT count(*)::int FROM activation) AS profiled,
+      (SELECT count(*)::int FROM activation WHERE used) AS activated,
       (SELECT count(*)::int FROM retention WHERE days>0) AS active,
       (SELECT count(*)::int FROM retention WHERE days>=2) AS repeat,
       (SELECT count(*)::int FROM retention WHERE joined BETWEEN (SELECT start FROM bounds) AND (SELECT today-8 FROM bounds)) AS eligible,
@@ -76,6 +87,9 @@ export async function report(days: Days) {
       (SELECT count(DISTINCT household_id)::int FROM activity WHERE area='guard') AS school,
       (SELECT count(*)::int FROM (SELECT household_id FROM activity GROUP BY household_id HAVING count(DISTINCT area)>1) cross_product) AS multiple
     FROM adoption, bounds`,
+    sql`SELECT step, sum(attempts)::int AS count FROM bodee_stats.onboarding
+      WHERE day BETWEEN ${today}::date - ${days - 1}::int AND ${today}::date GROUP BY step`,
   ], {readOnly:true});
-  return {today, days, traffic, family};
+  const onboarding = Object.fromEntries(steps.map(row=>[row.step,row.count]));
+  return {today, days, traffic, family, onboarding};
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Activity, BookOpen, Gamepad2, Mail, MonitorSmartphone } from "lucide-react";
 import { api } from "../play/ParentCheck";
+import { deviceApproved, track, startAccess } from "./onboarding";
 import styles from "./family.module.css";
 
 export type FamilyOptions = {
@@ -105,7 +106,9 @@ export function PairChild({ destination }: { destination: string }) {
     setBusy(true); setError("");
     try {
       if (event) {
+        track("code","code_submit");
         await api("device-link",{operation:"claim",confirmation});
+        track("code","code_connected");
         if (typeof BroadcastChannel !== "undefined") {
           const channel = new BroadcastChannel("family-games-player");
           channel.postMessage("changed");
@@ -113,9 +116,14 @@ export function PairChild({ destination }: { destination: string }) {
         }
         window.location.replace(destination);
       } else {
+        startAccess("code");
         setLink(await api<{code:string; expiresAt:string}>("device-link",{operation:"request"}));
+        track("code","code_shown");
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "Try connecting again."); }
+    } catch (e) {
+      track("code","code_error");
+      setError(e instanceof Error ? e.message : "Try connecting again.");
+    }
     finally { setBusy(false); }
   }
   return <div className={styles.pair}>
@@ -154,8 +162,13 @@ export function Devices({child, pairing, commit, busy}: {
     const code = new FormData(event.currentTarget).get("code");
     setSending(true); setError("");
     try {
+      track("setup","device_submit");
       setConfirmation(await api<{confirmation:string;expiresAt:string}>("family",{operation:"approve-device",studentId:child.id,code}));
-    } catch(e) {setError(e instanceof Error ? e.message : "Check the device code.");}
+      deviceApproved(false);
+    } catch(e) {
+      track("setup","device_error");
+      setError(e instanceof Error ? e.message : "Check the device code.");
+    }
     finally {setSending(false);}
   }
   if (!pairing && !child.devices?.length) return null;
