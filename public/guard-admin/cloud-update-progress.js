@@ -1,4 +1,4 @@
-// Reports only render locally. Only an explicit parent click can send a command.
+// Reporting is read-only. Only an explicit parent click can save a request.
 const version = value => typeof value === 'string' && /^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(value) ? value : '';
 function newer(a, b) {
   if (!version(a) || !version(b)) return false;
@@ -24,10 +24,18 @@ const explanations = {
 const activities = { school:'schoolwork', planner:'the planner', games:'a game', apps:'an open app',
   'drivers-education':'Driver’s Ed', messages:'messages', 'device-tools':'device settings', media:'media playback',
   writing:'Writing', typing:'Typing', practice:'practice', 'unsaved-work':'unsaved work' };
-function waitReason(reason) {
+const countdown = reason => ['restart-countdown','startup-countdown','overdue-countdown'].includes(reason);
+function waitReason(reason, running) {
   if (activities[reason]) return 'Waiting for ' + activities[reason] + ' to finish. Save work and return to the dashboard.';
   return ({
-    'using-computer':'The app waits for 10 idle minutes, then gives a one-minute warning.',
+    'using-computer': 'Waiting for ' + (newer(running, '1.2.384') ? '3' : '10') + ' idle minutes on the home screen, then a one-minute warning.',
+    'windows-locked':'Unlock Windows and leave BodeeGuard on the home screen. Your restart will wait.',
+    dashboard:'Finish the open activity and return to the child’s home screen.',
+    starting:'BodeeGuard is checking startup and recovery. It will retry automatically.',
+    opening:'An activity is opening. Finish it and return to the home screen.',
+    busy:'The PC is busy or locked. Unlock Windows and return to the child’s home screen.',
+    'startup-countdown':'An update from last time is ready. The one-minute warning is showing.',
+    'overdue-countdown':'The update has waited 24 hours. The one-minute warning is showing.',
     'parent-controls':'Waiting for parent controls to reconnect.', refresh:'Waiting for the current sync to finish.',
     scheduled:'A restart is scheduled.', postponed:'Restart was postponed.', 'restart-countdown':'The one-minute restart warning is showing.'
   })[reason] || 'Save work and leave the child dashboard open for the automatic restart.';
@@ -56,7 +64,9 @@ export function describeUpdate(device, event, release, connected, now) {
       case 'checking': return item('Checking for updates', '', 'active');
       case 'downloading': return item(event.percent === 100 ? 'Verifying download' : 'Downloading', '', 'active', event.percent);
       case 'staging': return item('Preparing update', 'Download complete. Windows is checking the files.', 'active');
-      case 'waiting-for-idle': return item(event.reason === 'restart-countdown' ? 'Restarting soon' : 'Ready to restart', waitReason(event.reason), 'waiting');
+      case 'waiting-for-idle': return item(countdown(event.reason) ? 'Restarting soon' :
+        event.reason === 'windows-locked' ? 'Waiting for Windows unlock' : 'Ready to restart', waitReason(event.reason, running), 'waiting');
+      case 'license-review-required': return item('Parent review needed', 'Review the new terms on the child’s computer before installing.', 'attention');
       case 'staged': return item('Ready to restart', 'The download is complete.', 'waiting');
       case 'preparing-restart': return item('Preparing to restart', 'Waiting for Windows to confirm.', 'active');
       case 'restarting': return item('Restarting', 'Waiting for the app to reopen and report its version.', 'active');
@@ -68,6 +78,11 @@ export function describeUpdate(device, event, release, connected, now) {
       case 'waiting-for-protection': return item('Waiting for protection', 'Parent controls must be running before the update can start.', 'waiting');
       case 'up-to-date': if (!behind) return item('Up to date', '', 'ok'); break;
     }
+  }
+  const pending = device.connection?.pendingUpdate;
+  if (!live && pending?.expiresAt > now && newer(pending.target, running)) {
+    return item('Update queued', 'BodeeGuard will check for this version when it connects. Request expires ' +
+      new Date(pending.expiresAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + '.', 'waiting', null, pending.target);
   }
   if (!live && event && phase !== 'up-to-date') {
     const description = {downloading:'Downloading ' + event.percent + '%', 'waiting-for-idle':'Ready to restart',
@@ -102,7 +117,7 @@ function element(tag, className, text) {
 export function updateAction(event, connected, behind) {
   if (!connected || event?.ended || event?.controls !== 'available') return null;
   if (event.state === 'waiting-for-idle' && newer(event.target, event.running) &&
-      !['restart-countdown', 'scheduled'].includes(event.reason)) return ['restart', 'Restart when ready'];
+      !countdown(event.reason) && event.reason !== 'scheduled') return ['restart', 'Restart when ready'];
   if (event.state === 'retrying') return ['retry', 'Retry update'];
   if (['up-to-date','waiting-for-release'].includes(event.state)) {
     return ['check', behind ? 'Get update' : 'Check for updates'];
@@ -141,6 +156,15 @@ export function gameSummary(items) {
   return {label, rows, issues};
 }
 
+export function offlineAction(device, connection, running, release, now) {
+  if (connection !== 'Not connected' || !device.student_id || !newer(running,'1.2.374')) return null;
+  const pending = device.connection?.pendingUpdate;
+  if (pending?.expiresAt > now && newer(pending.target, running))
+    return { action:'cancel', label:'Cancel queued update', target:pending.target, id:pending.id };
+  if (!newer(release, running)) return null;
+  return { action:'queue', label:'Install when online', target:release };
+}
+
 export function setupUpdateProgress({ getSnapshot, connectionState, now, refreshReports, sendCommand }) {
   const grid = document.getElementById('overview-grid');
   const details = element('details', 'pc-updates');
@@ -153,6 +177,33 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
   grid.before(details);
   const events = new Map(), releases = new Map(), requested = new Map();
   const commands = new Map(), games = new Map(), expanded = new Set();
+  async function saveOffline(device, option) {
+    const current = getSnapshot()?.devices.find(d => d.id === device.id && d.student_id === device.student_id);
+    if (!current || commands.get(device.id)?.pending) return;
+    const fresh = offlineAction(current, connectionState(current, now()), model(current)?.running, releases.get(channel(current)), now());
+    if (!fresh || fresh.action !== option.action || fresh.id !== option.id || fresh.target !== option.target) return;
+    const cancel = option.action === 'cancel';
+    if (!cancel && !window.confirm('Install BodeeGuard ' + option.target + ' when ' +
+      (device.computer_name || 'this PC') + ' connects?\n\nThis request lasts 48 hours. BodeeGuard waits for saved work, then gives a one-minute warning. Windows stays on.')) return;
+    const id = option.id || crypto.randomUUID();
+    const cmd = {id, action:option.action, pending:true, text:'Saving request…', until:now()+20000};
+    commands.set(device.id, cmd);
+    changed();
+    try {
+      const result = await sendCommand({kind:'update-' + option.action, studentId:device.student_id,
+        deviceId:device.id, requestId:id, target:option.target});
+      const row = getSnapshot()?.devices.find(d => d.id === device.id && d.student_id === device.student_id);
+      if (row?.connection) {
+        if (cancel) delete row.connection.pendingUpdate;
+        else row.connection.pendingUpdate = {id, target:option.target, expiresAt:result.expiresAt};
+      }
+      cmd.text = cancel ? 'Queued request cancelled. Normal automatic updates still apply.' : 'Saved for the next connection.';
+    } catch (error) {
+      cmd.text = error.message || 'Refresh to check the queued request.';
+    }
+    cmd.pending = false;
+    changed();
+  }
   async function send(device, event, action) {
     if (events.get(device.id) !== event || event.ended || commands.get(device.id)?.pending) return;
     if (action === 'reopen') {
@@ -229,27 +280,30 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
     const action = event?.studentId === device.student_id && updateAction(event, connected, !!status.target);
     const cmd = commands.get(device.id);
     const actions = element('div','pc-update-buttons');
+    const offline = offlineAction(device, connectionState(device, now()), status.running, releases.get(channel(device)), now());
     function addButton(kind, label) {
       const button = element('button', 'pc-update-action', label);
       button.type = 'button';
       button.disabled = !!cmd?.pending || (cmd?.accepted === true && cmd.action === kind);
       button.setAttribute('aria-label', label + ' · ' + (device.computer_name || 'Child computer'));
-      button.addEventListener('click', () => void send(device, event, kind));
+      button.addEventListener('click', () => offline ? void saveOffline(device, offline) : void send(device, event, kind));
       actions.append(button);
     }
     const recovery = connected && !event?.ended && event?.studentId === device.student_id && event.recovery;
-    if (recovery && recovery !== 'ready') {
+    if (offline) {
+      addButton(offline.action, offline.label);
+    } else if (recovery && recovery !== 'ready') {
       const reason = {checking:'Guardian is confirming the freeze.',restarting:'Guardian requested a restart. Waiting for reconnection.',
         blocked:'Guardian could not confirm a safe restart. Check the child’s computer.'};
       box.append(element('small','pc-update-note',reason[recovery]));
     } else if (action) {
       addButton(action[0],recovery && action[0] === 'restart' ? 'Install when ready' : action[1]);
-    } else if (connected && !event?.ended && event?.controls === 'scheduled' && event.reason !== 'restart-countdown') {
+    } else if (connected && !event?.ended && event?.controls === 'scheduled' && !countdown(event.reason)) {
       box.append(element('small', 'pc-update-note', 'Restart scheduled. BodeeGuard will give a one-minute warning.'));
     } else if (connected && status.target && !event?.controls && !newer(status.running, '1.2.374') && status.running) {
       box.append(element('small', 'pc-update-note', 'Remote controls need a newer app. Open Updates on this PC to finish updating.'));
     }
-    if (recovery === 'ready' && event.controls === 'available' && event.reason !== 'restart-countdown' &&
+    if (recovery === 'ready' && event.controls === 'available' && !countdown(event.reason) &&
         !['staging','preparing-restart','restarting'].includes(event.state)) addButton('reopen','Restart BodeeGuard');
     if (actions.childElementCount) box.append(actions);
     if (cmd) {
@@ -323,7 +377,7 @@ export function setupUpdateProgress({ getSnapshot, connectionState, now, refresh
       row.append(identity, feedback(status, d)); body.append(row);
       const event = events.get(d.id);
       const expires = d.connection ? Date.parse(d.connection.checkedAt) + 75000 : Date.parse(d.last_seen_at) + 90000;
-      for (const deadline of [event?.at + 600000, expires, Date.parse(d.updateIssue?.at) + 900000,
+      for (const deadline of [d.connection?.pendingUpdate?.expiresAt, event?.at + 600000, expires, Date.parse(d.updateIssue?.at) + 900000,
         Date.parse(d.updateIssue?.at) + 86400000]) if (deadline > now()) next = Math.min(next, deadline);
     }
     list.replaceChildren(body);
