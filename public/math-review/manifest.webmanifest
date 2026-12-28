@@ -1,0 +1,14 @@
+{
+  "id": "/math-review/",
+  "name": "Math · Algebra I Review",
+  "short_name": "Algebra I",
+  "start_url": "/math-review/",
+  "scope": "/math-review/",
+  "display": "standalone",
+  "background_color": "#f6f5ed",
+  "theme_color": "#12342d",
+  "icons": [
+    { "src": "quiz-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "quiz-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
