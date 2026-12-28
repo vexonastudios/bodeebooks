@@ -60,7 +60,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     const switching = {canSetPin:true,pin:false};
     let player = null, freeOnly = false;
     const options = {pairing:true,sync:false,revision:0,plan:'free',updates:false,notice:'test-notice'};
-    let approved = false;
+    let approved = false, connected = false;
     const pick = child => { player = {name:child.name,key:child.id.repeat(32),remainingSeconds:300,allowed:true,progress:true,orchardOutfit:child.id==='a'}; };
     page.on('pageerror', error=>errors.push(error.message));
     await context.route('**/*', async route=>{
@@ -95,6 +95,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
         if (body.action==='device-link') {
           if (body.operation==='request') return send({code:'010203',expiresAt:new Date(Date.now()+300000)});
           assert.ok(approved && body.confirmation==='300221');
+          connected=true;
           pick(profiles[0]);
           return send({paired:true});
         }
@@ -134,7 +135,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
             approved=true;
             return send({confirmation:'300221',expiresAt:new Date(Date.now()+300000)});
           }
-          return send({profiles:profiles.map(p=>({...p,...(options.sync && p.name==='Alex'?{games}:{}),week:{gameSeconds:91,sessions:2,
+          return send({profiles:profiles.map(p=>({...p,devices:connected && p.id==='a'?[{id:"browser-test",expiresAt:null}]:[],...(options.sync && p.name==='Alex'?{games}:{}),week:{gameSeconds:91,sessions:2,
             ...(options.sync?{workouts:2,peSeconds:330,listeningSeconds:81}:{})}})),timeZone:'America/Chicago',switching,options});
         }
         if (body.action==='pair' || body.action==='switch-player') {
@@ -167,14 +168,17 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await page.getByText('Current plan · Free').waitFor();
     await page.getByText('No in-game purchases').waitFor();
     await page.getByText('Subscribe for $12.34/month').waitFor();
-    await page.getByText(/Step 1 of 2/).waitFor();
+    await page.getByText("1 of 3 complete").waitFor();
+    await page.getByRole("link",{name:"Add your first child"}).click();
     const sync=page.getByRole('checkbox',{name:/Save progress across devices/});
     assert.equal(await sync.isChecked(),false);
     await sync.check();
     await page.locator('input[name=name]').fill('Alex');
     await page.locator('input[name=minutes]').fill('12');
     await click('Add child');
-    await page.getByText(/Step 2 of 2/).waitFor();
+    await page.getByText("2 of 3 complete").waitFor();
+    await page.getByRole("heading",{name:"Your family’s week"}).waitFor();
+    await click("Continue setup");
     assert.equal(profiles[0].dailyMinutes,12);
     assert.equal(options.sync,true);
     await page.locator('[name=pin]').waitFor();
@@ -209,11 +213,17 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     const confirmation=await page.getByLabel('Parent confirmation').innerText();
     assert.equal(confirmation,'300221');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    await click("Check connection");
+    await page.getByText(/No connected browser yet/).waitFor();
+    assert.equal(await page.getByLabel('Parent confirmation').innerText(),confirmation);
     await second.getByLabel('Confirmation from parent').fill(confirmation);
     await second.getByRole('button',{name:'Connect this browser'}).click();
     await second.getByText('PE for Alex').waitFor({state:'attached'});
     await second.locator('#family-history').getByText('Across connected devices · 1 recent workouts').waitFor({state:'attached'});
     await second.close();
+    await click("Check connection");
+    await page.getByText(/Setup complete · 1 connected browser/).waitFor();
+    assert.equal(await page.getByLabel("Setup checklist").count(),0);
     const expected=["entry_open","entry_chosen","signin_start","signin_done","profiles_loaded",
       "setup_open","child_submit","child_saved","entry_open","entry_chosen","code_request","code_shown",
       "device_submit","device_approved","approved_other","code_submit","code_connected"];

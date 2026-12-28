@@ -1,0 +1,29 @@
+import { auth } from "@clerk/nextjs/server";
+import { NextRequest, NextResponse } from "next/server";
+import { validSource } from "@/shared/site-stats";
+import { database } from "@/shared/stats-db";
+import { BOOKS_ORIGIN, GUARD_ORIGIN } from "@/shared/guard-domain";
+
+export async function POST(req: NextRequest) {
+  const origin = req.headers.get("origin");
+  const done = (status=204) => new NextResponse(null,{status,headers:{"Cache-Control":"private, no-store"}});
+  if (origin !== req.nextUrl.origin || (origin !== BOOKS_ORIGIN && origin !== GUARD_ORIGIN) ||
+      req.headers.get("sec-fetch-site") !== "same-origin") return done(403);
+  if (req.body || req.headers.get("sec-gpc")==="1" || req.headers.get("dnt")==="1" ||
+      req.cookies.has("__Host-bodee-private")) return done();
+  const source = req.cookies.get("bb_entry_v1")?.value;
+  if (!validSource(source)) return done();
+  try {
+    const {userId} = await auth();
+    if (!userId) return done();
+    // The browser never supplies a household or a sign-up count.
+    await database()`INSERT INTO bodee_stats.signup_sources (household_id,source)
+      SELECT h.id,${source} FROM commercial_households h
+      JOIN commercial_household_members m ON m.household_id=h.id
+      WHERE m.clerk_user_id=${userId} AND m.role='owner'
+        AND h.clerk_organization_id='clerk-user:' || ${userId}
+        AND h.created_at BETWEEN now()-interval '30 minutes' AND now()
+      ON CONFLICT (household_id) DO NOTHING`;
+    return done();
+  } catch { return done(503); }
+}

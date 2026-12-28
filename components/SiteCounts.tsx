@@ -4,8 +4,9 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { webSection } from "@/shared/site-stats";
 
-// This counter never reads location.search, a page title, a route parameter,
-// a player key or a referrer. The optional date marker never leaves the browser.
+import { captureSource } from "@/shared/capture-source";
+import { recordSignup } from "@/shared/record-signup";
+
 export default function SiteCounts() {
   const path = usePathname();
   useEffect(() => {
@@ -25,6 +26,9 @@ export default function SiteCounts() {
       start = performance.now();
       if (counted) return;
       counted = true;
+      const source = captureSource();
+      if (source) post({kind:"arrival",source});
+      if (site === "guard" && /\/(account|dashboard)\/?$/.test(path)) recordSignup();
       let visit: string | undefined;
       try {
         if (site !== "guard" && site !== "family" && !document.cookie.split("; ").includes("__Host-bodee-private=1")) {

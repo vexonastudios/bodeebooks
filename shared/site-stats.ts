@@ -54,3 +54,19 @@ export function parseCount(origin: string, body: unknown): Count | undefined {
   } else return;
   return result;
 }
+
+export const sources = {
+  youtube:"YouTube", spotify:"Spotify", google:"Google", search:"Other search",
+  social:"Social media", other:"Other referrals", direct:"Direct or unknown",
+};
+export type Source = keyof typeof sources;
+export function validSource(value:unknown): value is Source {
+  return typeof value === "string" && Object.hasOwn(sources,value);
+}
+export function parseArrival(origin:string, body:unknown) {
+  if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 3) return;
+  const {site,source,kind} = body as Record<string,unknown>;
+  if (kind !== "arrival" || !validSource(source)) return;
+  const section = parseCount(origin,{site,kind:"view"});
+  if (section) return {site:section.site,source};
+}

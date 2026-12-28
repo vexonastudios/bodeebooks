@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Gamepad2, Activity, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowRight, BookOpen, Gamepad2, Activity, ShieldCheck, UsersRound, Timer, MonitorSmartphone, ChartNoAxesColumn } from "lucide-react";
 import SeriesShelf from "@/components/SeriesShelf";
 import FamilyWelcome from "./FamilyWelcome";
 import { newestBooks } from "@/data/newest-books";
@@ -30,8 +30,27 @@ export default function HomePage() {
           <div className={styles.intro}>
             <p className={styles.eyebrow}>Welcome to BodeeBooks</p>
             <h1 id="home-title">Books and tools for<br /><span>your homeschool family.</span></h1>
-            <p className={styles.description}>{description}</p>
+            {process.env.BODEE_FAMILY_ACCOUNTS_ENABLED !== "true" && <p className={styles.description}>{description}</p>}
           </div>
+
+          {process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true" && <FamilyWelcome>
+            <section className={`${styles.familyCallout} ${styles.invite}`} aria-labelledby="free-family-title">
+              <div className={styles.familyIcon}><UsersRound aria-hidden size={32} /></div>
+              <div className={styles.welcomeText}>
+                <h2 id="free-family-title">One free account for your whole homeschool family</h2>
+                <ul className={styles.benefits}>
+                  <li><UsersRound/>A profile for every child</li>
+                  <li><Timer/>Daily game limits</li>
+                  <li><MonitorSmartphone/>Multiple devices</li>
+                  <li><ChartNoAxesColumn/>Sync scores, PE and audiobook progress</li>
+                </ul>
+              </div>
+              <div className={styles.join}>
+                <a href="/family/?from=books">Create a free family account <ArrowRight size={17} aria-hidden /></a>
+                <span>No credit card required · <a href="/family/?from=books">Sign in</a></span>
+              </div>
+            </section>
+          </FamilyWelcome>}
 
           <div className={styles.destinations}>
             <Link href="/books" className={`${styles.destination} ${styles.booksBanner}`}>
@@ -91,21 +110,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true" && <div className="container">
-        <FamilyWelcome>
-        <section className={styles.familyCallout} aria-labelledby="free-family-title">
-          <div className={styles.familyIcon}><UsersRound aria-hidden size={32} /></div>
-          <div><h2 id="free-family-title">One free account for your family</h2>
-            <p>Give each child a profile for games and PE. Set daily game limits from one parent account.</p>
-          </div>
-          <div className={styles.join}>
-            <a href="/family/?from=books">Create a free account <ArrowRight size={17} aria-hidden /></a>
-            <span>No card needed · <a href="/family/?from=books">Sign in</a></span>
-          </div>
-        </section>
-        </FamilyWelcome>
-      </div>}
 
       <div id="audiobooks" className={`container ${styles.latest}`}>
         <SeriesShelf title="Newest Audiobooks" books={newestBooks} href="/books" linkLabel="Browse all books" />
