@@ -259,10 +259,10 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await page.goto(fit+'/');
     await page.getByText('PE for Alex').waitFor({state:'attached'});
     await page.locator('#family-switch').click();
-    assert.equal(await page.getByText('Play as Sam').count(),0);
+    assert.equal(await page.getByText('Use Sam’s profile').count(),0);
     await page.locator('#switch-secret').fill('0123');
     await click('Choose player');
-    await click('Play as Sam');
+    await click('Use Sam’s profile');
     await page.getByText('PE for Sam').waitFor({state:'attached'});
     await page.locator('#family-history').getByText('Across connected devices · 0 recent workouts').waitFor({state:'attached'});
     assert.ok(calls.filter(c=>c.caller===fit).every(c=>c.action==='player' || (c.action==='progress' && c.area==='fit')));
@@ -289,7 +289,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     assert.equal(await page.getByRole('link',{name:'My audiobooks'}).getAttribute('href'),'/books/');
     await page.getByRole('link',{name:'Switch player'}).click();
     await page.locator('#switch-secret').waitFor();
-    assert.equal(await page.getByText('Play as Sam').count(),0);
+    assert.equal(await page.getByText('Use Sam’s profile').count(),0);
     await page.goto(books+'/?disabled');
     await page.getByRole('navigation',{name:'Main navigation'}).waitFor();
     const account = page.getByRole('link',{name:'Family account'});

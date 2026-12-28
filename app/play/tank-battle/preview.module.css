@@ -39,7 +39,8 @@
 .home a:hover { background:#ffecbe; }
 .note { font-size: 15px; color: #d3e3ee; margin-top: 17px; }
 @media (max-width: 930px) {
-  .field { padding-top: clamp(150px, 44vw, 410px); }
+  .field { padding: clamp(108px, 35vw, 360px) 16px 36px; }
+  .badge { margin: 10px 0; }
   .field::before {
     width: 100%;
     top: 0;
