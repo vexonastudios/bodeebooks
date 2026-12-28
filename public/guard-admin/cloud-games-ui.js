@@ -366,13 +366,19 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     } finally {
       busy = false;
       if (ticket === generation) { if (!pending) await refresh(); else render(); }
+      else refreshOnReturn();
     }
   }
   function act(action, match, extra = {}) {
     if (!fresh || pending || busy || loading) return;
     return send({ id: crypto.randomUUID(), action, matchId: match?.id || crypto.randomUUID(), ...(match ? { revision: match.revision } : {}), ...extra });
   }
-  let requestedGame = null;
+  let requestedGame = null, reopenPending = false;
+  function refreshOnReturn() {
+    // A previous activation still owned the single request slot when we returned.
+    if (!reopenPending || !active || document.hidden) return;
+    void refresh();
+  }
   function openSettings(children, gameKey) {
     const targets = structuredClone(Array.isArray(children) ? children : [children]);
     if (!targets.length) return;
@@ -521,43 +527,86 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     } catch(error) { state.message=gameMessage(error);state.error=true; }
     finally {state.pending=false;unlockVersion++;refreshAfterUnlock=true;render();void refresh();}
   }
+  let people = null, allSettings = null;
+  const personRows = new Map();
+
+  function personRow(child) {
+    const row = node('article', '', 'cloud-game-person');row.dataset.studentId=child.id;
+    const identity = node('div', '', 'cloud-game-person-heading');
+    const avatar = renderAvatar?.(child) || node('span', child.name.trim().slice(0, 1).toUpperCase(), 'cloud-game-avatar');
+    const who = node('div'); who.append(node('strong', child.name), node('small', tabletop ? (child.id===room.studentId?'This computer':'Family member') : child.online ? 'In game room' : 'Away', !tabletop&&child.online ? 'cloud-game-online' : 'cloud-note')); identity.append(avatar, who);
+    const unlockState=unlockStates.get(child.id);
+    const access = node('span', unlockState?.confirmed ? 'Checking access…' : child.access.allowed ? 'Available' : 'Locked', `cloud-game-badge ${child.access.allowed ? 'available' : 'locked'}`); identity.append(access); row.append(identity);
+    if (!child.access.allowed) row.append(node('p', child.access.reason || 'Ask your parent to unlock Family Games.', 'cloud-game-access-reason'));
+    if (child.access.remainingSeconds != null) {
+      const remaining = Math.max(0, child.access.remainingSeconds), used = Math.max(0, child.access.usedSeconds || 0);
+      const time = node('div', '', 'cloud-game-time'); time.append(icon('clock-3'), node('strong', `${Math.ceil(remaining / 60)} min left`), node('span', `${Math.floor(used / 60)} min used`));
+      const meter = node('progress'); meter.max = Math.max(1, remaining + used); meter.value = remaining; meter.setAttribute('aria-label', `${child.name}: game time remaining`); row.append(time, meter);
+    }
+    if (parent) {
+      const days = child.settings?.days || [], names = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      const schedule = node('p', '', 'cloud-game-schedule'); schedule.append(icon('calendar-days'), document.createTextNode(`${days.length === 7 ? 'Every day' : days.map(d => names[d]).join(', ') || 'No days selected'} · ${child.settings?.start || '00:00'}–${child.settings?.end || '24:00'}`)); row.append(schedule);
+      if (child.settings?.bonusDate === room.date && child.settings.bonusMinutes) row.append(node('p', `+${child.settings.bonusMinutes} parent minutes today`, 'cloud-note'));
+      const parentActions = node('div', '', 'cloud-game-actions');
+      const unlocked=unlockState?.confirmed ? unlockState.unlocked : (child.access.quickUnlocked ?? child.access.parentUnlock);
+      const unlock=button(unlockState?.pending?'Saving…':unlocked?'Restore usual rules':'Unlock today',()=>changeGameUnlock(child),!fresh||busy||!!unlockState?.pending,unlocked?'rotate-ccw':'lock-open');
+      unlock.classList.add('cloud-game-quick-unlock','btn-primary');unlock.setAttribute('aria-label',(unlocked?'Restore usual game rules for ':'Unlock Family Game Room today for ')+child.name);
+      parentActions.append(unlock,button('Access & game time', () => openSettings(child), !fresh || busy, 'sliders-horizontal'),
+        button('Add game time today', () => openExtraTime(child), !fresh || busy, 'clock-plus'));
+      row.append(parentActions);
+      const feedback=node('p',unlockState?.message || ((child.access.quickUnlocked ?? child.access.parentUnlock)?'Unlocked today. Daily time limits, chores and computer locks still apply.':''),'cloud-note');
+      feedback.classList.add('cloud-game-unlock-status');feedback.setAttribute('role','status');feedback.classList.toggle('is-error',!!unlockState?.error);row.append(feedback);
+    } else if (!tabletop && child.id !== room.studentId) row.append(button('Invite to Checkers', () => act('invite', null, { opponentId: child.id }), !fresh || busy || loading || !!pending || !child.access.allowed || !room.children.find(c => c.id === room.studentId)?.access.allowed, 'send'));
+    return row;
+  }
+
+  function renderPeople() {
+    if (!people) {
+      people = node('aside', '', 'cloud-game-people'); people.append(heading('h3', parent ? 'Family game access' : 'Your family', 'users-round'));
+      people.append(node('p', parent ? 'Unlock today skips schoolwork requirements and game hours until tonight. Daily time limits, chores and computer locks still apply.' : tabletop ? 'Family Games access and daily time.' : 'Invite a sibling to play Checkers.', 'cloud-note'));
+      if (parent) {
+        allSettings = button('Settings for all children', () => openSettings(room.children), true, 'users-round');
+        allSettings.classList.add('btn-primary', 'cloud-game-settings-all');
+        people.append(allSettings);
+      }
+    }
+    if (allSettings) {
+      allSettings.hidden = !room.children.length;
+      allSettings.disabled = !fresh || busy || !room.children.length;
+    }
+    // Keep the sidebar mounted. A refresh should not discard a focused control
+    // or rebuild every sibling's card when one child's access changes.
+    const ids = new Set(room.children.map(child => child.id));
+    for (const [id, entry] of personRows) {
+      if (!ids.has(id)) { entry.row.remove(); personRows.delete(id); }
+    }
+    const inviteDisabled = !parent && !tabletop && (loading || !!pending || !ownAccess()?.allowed);
+    let cursor = people.querySelector('.cloud-game-person');
+    for (const child of room.children) {
+      const key = JSON.stringify([child, unlockStates.get(child.id), room.studentId, room.date, fresh, busy, inviteDisabled]);
+      let entry = personRows.get(child.id);
+      if (entry?.key !== key) {
+        const row = personRow(child);
+        if (entry) {
+          const focused = [...entry.row.querySelectorAll('button')].indexOf(document.activeElement);
+          if (cursor === entry.row) cursor = row;
+          entry.row.replaceWith(row);
+          if (focused >= 0) row.querySelectorAll('button')[focused]?.focus({ preventScroll: true });
+        }
+        entry = { key, row };
+        personRows.set(child.id, entry);
+      }
+      if (cursor !== entry.row) people.insertBefore(entry.row, cursor);
+      cursor = entry.row.nextElementSibling;
+    }
+  }
+
   function render() {
     const focusedElement = document.activeElement;
     const focusedSquare = content.contains(document.activeElement) && document.activeElement.classList.contains('cloud-checkers-square') ? document.activeElement.getAttribute('aria-label')?.split(' ')[0] : null;
     controlsView(); updateCurrentAccess(); updateTimeNotice(); renderExternalState();
-    if (!room) { content.replaceChildren(); return; }
-    const people = node('aside', '', 'cloud-game-people'); people.append(heading('h3', parent ? 'Family game access' : 'Your family', 'users-round'));
-    people.append(node('p', parent ? 'Unlock today skips schoolwork requirements and game hours until tonight. Daily time limits, chores and computer locks still apply.' : tabletop ? 'Family Games access and daily time.' : 'Invite a sibling to play Checkers.', 'cloud-note'));
-    if (parent && room.children.length) { const all = button('Settings for all children', () => openSettings(room.children), !fresh || busy, 'users-round'); all.classList.add('btn-primary','cloud-game-settings-all'); people.append(all); }
-    for (const child of room.children) {
-      const row = node('article', '', 'cloud-game-person');row.dataset.studentId=child.id;
-      const identity = node('div', '', 'cloud-game-person-heading');
-      const avatar = renderAvatar?.(child) || node('span', child.name.trim().slice(0, 1).toUpperCase(), 'cloud-game-avatar');
-      const who = node('div'); who.append(node('strong', child.name), node('small', tabletop ? (child.id===room.studentId?'This computer':'Family member') : child.online ? 'In game room' : 'Away', !tabletop&&child.online ? 'cloud-game-online' : 'cloud-note')); identity.append(avatar, who);
-      const unlockState=unlockStates.get(child.id);
-      const access = node('span', unlockState?.confirmed ? 'Checking access…' : child.access.allowed ? 'Available' : 'Locked', `cloud-game-badge ${child.access.allowed ? 'available' : 'locked'}`); identity.append(access); row.append(identity);
-      if (!child.access.allowed) row.append(node('p', child.access.reason || 'Ask your parent to unlock Family Games.', 'cloud-game-access-reason'));
-      if (child.access.remainingSeconds != null) {
-        const remaining = Math.max(0, child.access.remainingSeconds), used = Math.max(0, child.access.usedSeconds || 0);
-        const time = node('div', '', 'cloud-game-time'); time.append(icon('clock-3'), node('strong', `${Math.ceil(remaining / 60)} min left`), node('span', `${Math.floor(used / 60)} min used`));
-        const meter = node('progress'); meter.max = Math.max(1, remaining + used); meter.value = remaining; meter.setAttribute('aria-label', `${child.name}: game time remaining`); row.append(time, meter);
-      }
-      if (parent) {
-        const days = child.settings?.days || [], names = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-        const schedule = node('p', '', 'cloud-game-schedule'); schedule.append(icon('calendar-days'), document.createTextNode(`${days.length === 7 ? 'Every day' : days.map(d => names[d]).join(', ') || 'No days selected'} · ${child.settings?.start || '00:00'}–${child.settings?.end || '24:00'}`)); row.append(schedule);
-        if (child.settings?.bonusDate === room.date && child.settings.bonusMinutes) row.append(node('p', `+${child.settings.bonusMinutes} parent minutes today`, 'cloud-note'));
-        const parentActions = node('div', '', 'cloud-game-actions');
-        const unlocked=unlockState?.confirmed ? unlockState.unlocked : (child.access.quickUnlocked ?? child.access.parentUnlock);
-        const unlock=button(unlockState?.pending?'Saving…':unlocked?'Restore usual rules':'Unlock today',()=>changeGameUnlock(child),!fresh||busy||!!unlockState?.pending,unlocked?'rotate-ccw':'lock-open');
-        unlock.classList.add('cloud-game-quick-unlock','btn-primary');unlock.setAttribute('aria-label',(unlocked?'Restore usual game rules for ':'Unlock Family Game Room today for ')+child.name);
-        parentActions.append(unlock,button('Access & game time', () => openSettings(child), !fresh || busy, 'sliders-horizontal'),
-          button('Add game time today', () => openExtraTime(child), !fresh || busy, 'clock-plus'));
-        row.append(parentActions);
-        const feedback=node('p',unlockState?.message || ((child.access.quickUnlocked ?? child.access.parentUnlock)?'Unlocked today. Daily time limits, chores and computer locks still apply.':''),'cloud-note');
-        feedback.classList.add('cloud-game-unlock-status');feedback.setAttribute('role','status');feedback.classList.toggle('is-error',!!unlockState?.error);row.append(feedback);
-      } else if (!tabletop && child.id !== room.studentId) row.append(button('Invite to Checkers', () => act('invite', null, { opponentId: child.id }), !fresh || busy || loading || !!pending || !child.access.allowed || !room.children.find(c => c.id === room.studentId)?.access.allowed, 'send'));
-      people.append(row);
-    }
+    if (!room) { personRows.clear(); people = allSettings = null; content.replaceChildren(); return; }
+    renderPeople();
     const matches = node('section', '', 'cloud-game-matches'); matches.append(heading('h3', 'Checkers', 'circle-dot'));
     if (!room.matches.length) matches.append(node('p', parent ? 'Your children’s invitations and matches will appear here.' : 'Ready for a match? Choose a sibling under Your family.', 'cloud-note'));
     const name = id => room.children.find(c => c.id === id)?.name || 'Archived child';
@@ -609,7 +658,9 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
       if(parent&&room.matches.length){const old=node('details');old.append(node('summary','Previous online Checkers matches'),matches);if(match)old.append(display);play.append(old);}
     }else{if (match) play.append(display);play.append(matches);}
     play.append(gallery);
-    content.replaceChildren(people, play); applyChildView(); icons();
+    if (people.parentNode === content) content.lastElementChild.replaceWith(play);
+    else content.replaceChildren(people, play);
+    applyChildView(); icons();
     if (focusedSquare) [...content.querySelectorAll('.cloud-checkers-square')].find(cell => cell.getAttribute('aria-label')?.startsWith(focusedSquare+' '))?.focus({ preventScroll: true });
     else if (content.contains(focusedElement)) focusedElement.focus({ preventScroll: true });
   }
@@ -624,6 +675,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   async function refresh() {
     if (!active || (document.hidden && !timeChanged) || loading || busy) return;
     timeChanged = false;
+    reopenPending = false;
     clearTimeout(timer); loading = true; refreshAfterUnlock=false; render();
     const ticket = generation, readUnlockVersion=unlockVersion;
     try {
@@ -644,9 +696,9 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     } catch (error) { if (ticket === generation) { fresh = false; failures++; note(`${error.message} Moves are paused; your saved match is not deleted.`); } }
     finally {
       loading = false;
-      if (ticket === generation) render();
+      if (ticket !== generation) { refreshOnReturn(); return; }
+      render();
       if (active && requestedGame && !document.hidden) {
-        if (ticket !== generation) { void refresh(); return; }
         if (fresh && !refreshAfterUnlock && !settingsOpen) {
           const {studentId, key} = requestedGame;
           requestedGame = null;
@@ -660,10 +712,12 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     }
   }
   function setActive(value, target) {
+    if (!value) reopenPending = false;
+    else if (!active && (loading || busy)) reopenPending = true;
     requestedGame = parent && value && target ? target : null;
     if (!value) timeChanged = false;
     active = value; onlineUI.setActive(value); clearTimeout(timer); if (active) refresh(); else { generation++; fresh = false; square = null; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); } }
-  function clear() { timeChanged = false; requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;messaging = null; timeRequest = null; requestStates.clear(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
+  function clear() { reopenPending = false; timeChanged = false; requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;messaging = null; timeRequest = null; requestStates.clear(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); fresh = false; if (!document.hidden && active) refresh(); else render(); });
   window.addEventListener('pagehide', () => { active = false; clear(); clearTimeout(timer); });
   return { setActive, clear, refresh, reportError, setMessageState, setExternalState, setLanState:value=>tabletopUI?.setState(value), isEditing: () => settingsOpen };
