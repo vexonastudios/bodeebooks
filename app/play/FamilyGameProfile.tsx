@@ -365,7 +365,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         switched={() => { playerChannel.current?.postMessage("changed"); setLoading(true); setRefresh(value => value + 1); }} /> : !error && <>
         <h2>{profile ? "Change player" : "Choose a player"}</h2>
         <p>{profile ? `This browser remembers ${profile.name}. Your parent account was signed out to keep it private.` :
-          publicFamily ? "A parent can create a free account and choose who plays." : "An invited parent needs to set up this browser first."}</p>
+          publicFamily ? "A family profile is required to play here. A parent can sign in or create a free account and choose who plays." : "An invited parent needs to set up this browser first."}</p>
         <p>{options?.locked ? "Too many attempts. Sign in as a parent to restore quick switching." :
           "Sign in to choose a child or set a four-digit Family Games PIN. We will sign you out before play."}</p>
         {publicFamily && <div className={styles.links}><a href={familyAccount}>Sign in or create a free family account</a><a href="/privacy/">Family account privacy</a></div>}

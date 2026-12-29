@@ -1,7 +1,7 @@
 import { createHmac, randomUUID, randomBytes } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
-import { admit, boundedBody, network } from "@/shared/abuse";
+import { admit, boundedBody, network, demoNetwork } from "@/shared/abuse";
 import { database } from "@/shared/stats-db";
 import { BOOKS_ORIGIN } from "@/shared/guard-domain";
 
@@ -52,6 +52,7 @@ export async function POST(req:NextRequest) {
     const ip=network(req);
     if(!await admit(action==="launch"?"demoLaunch":"demo",ip,browser))
       return send({error:"Too many requests. Wait a minute and try again."},429);
+    if (!await demoNetwork(ip)) return deny();
     const day=new Date().toISOString().slice(0,10);
     const digest=(date:string)=>createHmac("sha256",key).update(["demo",game,date,browser].join(":")).digest("hex");
     const bucket=digest(day);

@@ -10,7 +10,7 @@ const host='https://www.bodeebooks.com',play='https://play.bodeebooks.com';
 const browser='__Host-bodee-demo='+'1'.repeat(64);
 const id='12345678-1234-8ded-a000-123456789012';
 const game='family-paintball';
-let parent=false,queries=0;
+let parent=false,queries=0,protectedNetwork=false;
 const secrets={BODEE_FAMILY_ACCOUNTS_ENABLED:'true',BODEE_FAMILY_LINK_SECRET:'a'.repeat(32),
   PAINTBALL_GAME_ORIGIN:play,TANK_BATTLE_GAME_ORIGIN:play,PAINTBALL_LAUNCH_KEY:'b'.repeat(32),TANK_BATTLE_LAUNCH_KEY:'c'.repeat(32)};
 function load(file) {
@@ -18,7 +18,7 @@ function load(file) {
   const js=ts.transpileModule(readFileSync(file+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const mocks={'@clerk/nextjs/server':{auth:async()=>({userId:parent?'owner':null})},
     '@/shared/guard-domain':{BOOKS_ORIGIN:host},
-    '@/shared/abuse':{admit:async()=>true,network:()=>'',boundedBody:r=>r.text()},
+    '@/shared/abuse':{admit:async()=>true,demoNetwork:async()=>!protectedNetwork,network:()=>'',boundedBody:r=>r.text()},
     '@/shared/stats-db':{database:()=>async (sql,...args)=>{queries++;
       return sql.join('').includes('RETURNING receipt')?[{receipt:args[4]}]:[];}}};
   Function('exports','require','process',js)(out,k=>Object.hasOwn(mocks,k)?mocks[k]:local(k),{env:secrets,cwd:process.cwd});
@@ -44,6 +44,13 @@ test('no demo operations on a managed browser, even with a previously valid gues
   assert.equal((await request('watch',browser,host)).status,403);
   assert.equal((await request('watch',browser,play,game,id.replace('8ded','4000'))).status,403);
   assert.equal((await request('launch',browser,host,'other')).status,403);
+  protectedNetwork=true;
+  try {
+    // A fresh private window has no local managed cookies.
+    assert.equal((await request('check','')).status,403);
+    assert.equal((await request()).status,403);
+    assert.equal((await request('watch',browser,play)).status,403);
+  } finally {protectedNetwork=false;}
   assert.equal(queries,before);
 });
 test('fresh browser starts with no charge and every game uses a separate, guest-only receipt',async()=>{
