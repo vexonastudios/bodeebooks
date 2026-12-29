@@ -4,6 +4,24 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Remembered players on shared browsers · December 29, 2026 UTC
+
+[Production source](https://github.com/vexonastudios/bodeebooks/commit/4a941772128cfc012e8b901050d21467f12ad443)
+is tagged `family-match-20261229`. Deployment `dpl_4wap6BxY1bz9AoBdgKk9Zh4PQFwx`
+replaced `dpl_3jy45tiDPk338V9WUSoKTFLpEhaW`. Development commit `29f78f6`
+contains the same gateway and family UI. The gateway reads the existing
+Family database to check a valid pairing against signed-in household
+membership. Preserve the check on child reads, saves, launches and renewals.
+See [shared browser behavior](family-game-profiles.md#shared-browsers-and-different-families).
+
+Game Hub `b0798db` shipped as `dpl_9o9AzWUehcu6TNPUUgRrgTxqaVpL`.
+BodeeFit `93996d4` shipped as `dpl_9URFjCz6TffhbikhpZJvMbYz1hAZ`.
+The release passed 414 website tests and the 108-asset Bikes check.
+Game Hub passed 47 tests and BodeeFit passed 121. Chrome fixtures exercised
+same-family returns, sibling switching and mismatched accounts. Live Chrome
+verified the mismatch notices on both sites, the family dashboard, Bikes,
+Paintball and Tank Battle without starting play or changing a pairing.
+
 ## Algebra I practice · December 28, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/d79ea9a6a39f5ad6299e2f9b6bed8a9367723095)
