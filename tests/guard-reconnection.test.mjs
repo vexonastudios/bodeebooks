@@ -158,12 +158,12 @@ test('a trusted rejected read forces renewal even just after opening; foreign fr
 });
 
 
-test('a confirmed session opens immediately and can renew once on an immediate frame rejection', async () => {
+for (const hidden of [false, true]) test('a confirmed session opens on first visibility and can renew immediately, initially hidden=' + hidden, async () => {
   const previous = { window: globalThis.window, document: globalThis.document, setTimeout: globalThis.setTimeout };
   const win = new EventTarget(), doc = new EventTarget(), posted = [], ready = [], calls = [];
   const frame = { postMessage: (...args) => posted.push(args) };
   win.location = { origin: 'https://guard.example' };
-  doc.hidden = false;
+  doc.hidden = hidden;
   let effect, resolve;
   const token = new Promise(done => { resolve = done; });
   const getToken = options => { calls.push(options); return token; };
@@ -177,6 +177,12 @@ test('a confirmed session opens immediately and can renew once on an immediate f
     Workspace({});
     const cleanup = effect();
     await Promise.resolve();
+    if (hidden) {
+      assert.deepEqual(ready, []);
+      assert.deepEqual(calls, []);
+      doc.hidden = false;
+      doc.dispatchEvent(new Event('visibilitychange'));
+    }
     assert.deepEqual(ready, [true]);
     const signal = (source = frame, origin = win.location.origin) => win.dispatchEvent(Object.assign(new Event('message'), {
       source, origin, data: { type: 'bodeeguard-renew-session' }
@@ -205,7 +211,7 @@ test('a missing refresh token alone does not redirect a parent who is still sign
       '@clerk/nextjs':{useAuth:()=>({isLoaded:true,isSignedIn:true,getToken:async()=>null})},
       'next/image':{default:props=>props},'./workspace.module.css':{default:{}}
     }).default;
-    Workspace({});const cleanup=effect();
+    Workspace({});const cleanup=effect();await Promise.resolve();
     doc.dispatchEvent(new Event('visibilitychange'));
     for(let i=0;i<12;i++)await Promise.resolve();
     assert.deepEqual(redirects,[]);assert.deepEqual(posted,[],'no false renewal success is sent');cleanup();
