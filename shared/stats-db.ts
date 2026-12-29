@@ -21,7 +21,7 @@ export async function increment(event: Count) {
 export async function report(days: Days) {
   const sql = database();
   const today = new Date().toISOString().slice(0, 10);
-  const [traffic, [family], steps, sources, protection, demos] = await sql.transaction([
+  const [traffic, [family], steps, sources, protection, demos, campaigns] = await sql.transaction([
     sql`SELECT day::text, site, views::int, seconds::int, first_days::int AS first,
       return_days::int AS returning, workouts::int, updated_at AS "updatedAt"
       FROM bodee_stats.daily WHERE day BETWEEN ${today}::date - ${days * 2 - 1}::int AND ${today}::date
@@ -70,6 +70,7 @@ export async function report(days: Days) {
       GROUP BY h.id, joined
     )
     SELECT count(*)::int AS households,
+      (SELECT count(*)::int FROM cloud_parent_updates WHERE subscribed) AS optins,
       count(*) FILTER (WHERE children)::int AS children,
       count(*) FILTER (WHERE paired)::int AS paired,
       count(*) FILTER (WHERE synced)::int AS synced,
@@ -113,7 +114,38 @@ export async function report(days: Days) {
         WHERE d.measure AND timezone('UTC',d.started_at)::date
           BETWEEN ${today}::date - ${days-1}::int AND ${today}::date
         GROUP BY game`,
+    sql`WITH bounds AS (SELECT ${today}::date AS today, ${today}::date - ${days-1}::int AS start),
+    steps AS (
+      SELECT game,jsonb_object_agg(step,total) AS hits FROM (
+        SELECT game,step,sum(hits)::int AS total FROM bodee_stats.x_games,bounds
+        WHERE day BETWEEN start AND today GROUP BY game,step
+      ) counts GROUP BY game
+    ), trials AS (
+      SELECT x_game AS game,count(*)::int AS starts,count(*) FILTER(WHERE completed)::int AS finished
+      FROM bodee_stats.game_demos,bounds WHERE measure AND x_game IS NOT NULL
+        AND timezone('UTC',started_at)::date BETWEEN start AND today GROUP BY x_game
+    ), parents AS (
+      SELECT a.x_game AS game,h.id,h.created_at,timezone('UTC',h.created_at)::date AS joined
+      FROM bodee_stats.signup_sources a JOIN commercial_households h ON h.id=a.household_id,bounds
+      WHERE a.source='x' AND a.x_game IS NOT NULL AND timezone('UTC',h.created_at)::date BETWEEN start AND today
+    ), families AS (
+      SELECT p.game,count(*)::int AS signups,
+        count(*) FILTER(WHERE EXISTS(SELECT 1 FROM cloud_students s WHERE s.household_id=p.id AND s.deleted_at IS NULL))::int AS profiles,
+        count(*) FILTER(WHERE EXISTS(SELECT 1 FROM cloud_browser_game_profiles b WHERE b.household_id=p.id AND b.expires_at>now()))::int AS paired,
+        count(*) FILTER(WHERE EXISTS(SELECT 1 FROM cloud_parent_updates u WHERE u.household_id=p.id AND u.subscribed))::int AS opted,
+        count(*) FILTER(WHERE played.first_day IS NOT NULL)::int AS played,
+        count(*) FILTER(WHERE played.first_day<=today-8)::int AS mature,
+        count(*) FILTER(WHERE played.first_day<=today-8 AND EXISTS(
+          SELECT 1 FROM cloud_external_game_sessions s WHERE s.household_id=p.id AND s.charged_seconds>0
+          AND timezone('UTC',s.started_at)::date BETWEEN played.first_day+1 AND played.first_day+7
+        ))::int AS returned
+      FROM parents p CROSS JOIN bounds
+      LEFT JOIN LATERAL (SELECT min(timezone('UTC',s.started_at)::date) AS first_day FROM cloud_external_game_sessions s
+        WHERE s.household_id=p.id AND s.charged_seconds>0 AND s.started_at>=p.created_at) played ON true
+      GROUP BY p.game
+    )
+    SELECT * FROM steps FULL JOIN trials USING(game) FULL JOIN families USING(game)`,
   ], {readOnly:true});
   const onboarding = Object.fromEntries(steps.map(row=>[row.step,row.count]));
-  return {today, days, traffic, family, onboarding, sources, protection, demos};
+  return {today, days, traffic, family, onboarding, sources, protection, demos, campaigns};
 }

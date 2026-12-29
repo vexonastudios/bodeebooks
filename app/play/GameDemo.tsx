@@ -1,10 +1,12 @@
 "use client";
 
 import { Play, UsersRound, ChevronRight, Timer, LoaderCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { GuestWait } from "./GuestWait";
+import { campaignStep } from "@/shared/game-journey";
 import styles from "./family-game-profile.module.css";
 
-type Props = {game:"family-bikes"|"family-paintball"|"tank-battle"; account:string};
+type Props = {game:"family-bikes"|"family-paintball"|"tank-battle"; account:string; waiting:boolean; attempt:number; retryStatus:()=>void};
 const intro = {
   "family-bikes":"Hit the ramps in Street Ride or race the computer on a course of your choice.",
   "family-paintball":"Choose practice to play against bots, or explore Kestrel Island solo.",
@@ -24,19 +26,20 @@ async function request(game:string,action:"check"|"launch",signal?:AbortSignal) 
   return await res.json();
 }
 
-export default function GameDemo({game,account}:Props) {
+export default function GameDemo({game,account,waiting,attempt,retryStatus}:Props) {
   const [busy,setBusy]=useState(false);
   const [left,setLeft]=useState<number>();
   const [hold,setHold]=useState<"paused"|"busy">();
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
+  const checkAgain=useCallback(()=>{
+    setError("");setHold(undefined);setLeft(undefined);setRetry(n=>n+1);
+  },[]);
   const reason=new URLSearchParams(window.location.search).get("demo");
   useEffect(()=>{
+    if(waiting) return;
     const controller=new AbortController();
     let timer: ReturnType<typeof setInterval> | undefined;
-    setError("");
-    setLeft(undefined);
-    setHold(undefined);
     request(game,"check",controller.signal).then(data=>{
       if(controller.signal.aborted) return;
       if(data.hold){setHold(data.hold);return;}
@@ -53,16 +56,19 @@ export default function GameDemo({game,account}:Props) {
       }
     }).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return ()=>{controller.abort();clearInterval(timer);};
-  },[game,retry,reason]);
+  },[game,retry,reason,waiting]);
+  const outcome=waiting || hold==="busy" ? "busy" : hold==="paused" ? "paused" : error ? "unavailable" : left===undefined ? undefined : left>0 ? "offered" : "used";
+  useEffect(()=>{ if(outcome) campaignStep(game,outcome); },[game,outcome]);
   useEffect(()=>{
     const restore=(event:PageTransitionEvent)=>{
-      if(event.persisted){setBusy(false);setRetry(n=>n+1);}
+      if(event.persisted){setBusy(false);checkAgain();}
     };
     window.addEventListener("pageshow",restore);
     return ()=>window.removeEventListener("pageshow",restore);
-  },[]);
+  },[checkAgain]);
   async function launch() {
     if(busy || !left) return;
+    campaignStep(game,"launch");
     setBusy(true);
     try {
       const data=await request(game,"launch");
@@ -79,6 +85,7 @@ export default function GameDemo({game,account}:Props) {
     } catch(e) {setBusy(false);setError(e instanceof Error?e.message:"Couldn’t open the demo.");}
   }
   const ended=left===0;
+  const congested=waiting || hold==="busy";
   const underway=left!==undefined && left>0 && left<300000;
   const seconds=Math.ceil((left??0)/1000);
   const stamp=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
@@ -86,16 +93,17 @@ export default function GameDemo({game,account}:Props) {
     reason==="connection"?"We lost the connection. Check your internet and try again.":
     reason==="game-error"?"The game couldn’t load. Check your connection and try again.":"";
   return <div className={styles.demo}>
-    {hold ? <>
-      <h2>{hold==="paused"?"Guest demos are paused":"Guest demos are busy"}</h2>
+    {congested ? <GuestWait key={attempt+retry} attempt={attempt+retry} check={waiting?retryStatus:checkAgain}/> : hold ? <>
+      <h2>Guest demos are paused</h2>
       <p role="status">No new trial started. A parent can sign in or create a free family account to play.</p>
-      <div className={styles.links}><button type="button" onClick={()=>setRetry(n=>n+1)}>Check again</button></div>
+      <div className={styles.links}><button type="button" onClick={checkAgain}>Check again</button></div>
     </> : <>
     <h2>{ended?"Keep playing for free":underway?"Your guest trial is running":"Try five minutes free"}</h2>
-    <p>{ended?"This browser or network has used its free trial. A parent can sign in or create a free family account to keep playing.":intro[game]}</p>
+    <p>{ended?"The shared trial has ended or was used on this network. Set up a free player to keep playing. No card needed.":intro[game]}</p>
     {note && !ended && <p role="status">{note}</p>}
-    {error ? <p role="alert">{error} <button type="button" onClick={()=>setRetry(n=>n+1)}>Check again</button></p> :
+    {error ? <p role="alert">{error} <button type="button" onClick={checkAgain}>Check again</button></p> :
       !ended && <>
+        {!underway && game!=="family-bikes" && <p className={styles.demoRule}>First load · {game==="tank-battle"?"150 MiB":"87 MB"}. An adult reviews the license first. Setup uses no trial time.</p>}
         <button className={styles.demoPlay} type="button" disabled={!left || busy} onClick={launch}>
           {busy || left===undefined?<LoaderCircle className={styles.spin} size={20} aria-hidden/>:<Play fill="currentColor" size={19} aria-hidden/>}
           {busy?"Opening…":left===undefined?"Checking demo…":underway?"Continue as guest":"Play as guest"}
@@ -103,12 +111,11 @@ export default function GameDemo({game,account}:Props) {
         <small><Timer size={16} aria-hidden/>{underway?stamp+" left across all three games":"No account needed to try it"}</small>
         <p className={styles.demoRule}>{underway?"Time keeps running when you leave or switch games.":"Bodee Bikes, Family Paintball and Tank Battle share one trial. The clock starts when you first play."} After five minutes, you’ll need a free family account.</p>
       </>}
-    {!ended && game!=="family-bikes" && <p className={styles.demoRule}>An adult needs to review the game license before first play.{!underway && " Your trial won’t start during setup."}</p>}
     </>}
-    <a className={ended || hold?styles.demoPlay:styles.demoAccount} href={account}>
+    <a onClick={()=>campaignStep(game,"account")} className={ended || hold || waiting?styles.demoPlay:styles.demoAccount} href={account}>
       <UsersRound size={20} aria-hidden/>Create a free family account<ChevronRight size={18} aria-hidden/>
     </a>
-    <p className={styles.demoRule}>Use Google or email. Choose a profile for each child and set daily game limits.</p>
+    <p className={styles.demoRule}>Use Google or email. Play yourself or set daily limits for each child.</p>
     <div className={styles.links}><a href={account}>Already have an account? Sign in</a><a href="/privacy/">Privacy</a></div>
   </div>;
 }

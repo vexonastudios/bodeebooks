@@ -6,7 +6,9 @@ import styles from "./preview.module.css";
 
 export const metadata = {
   title: { absolute: "Family Paintball | Family Games" },
-  description: "Play Family Paintball with your family.",
+  description: "Explore Kestrel Island solo or practice against bots. Try five minutes free in your browser.",
+  openGraph: {"title":"Family Paintball | BodeeBooks Family Games","description":"Explore Kestrel Island solo or practice against bots. Try five minutes free in your browser.","images":["https://www.bodeebooks.com/home/family-paintball.webp"],"url":"https://www.bodeebooks.com/play/family-paintball/"},
+  twitter: {"card":"summary_large_image","title":"Family Paintball | BodeeBooks Family Games","description":"Explore Kestrel Island solo or practice against bots. Try five minutes free in your browser.","images":["https://www.bodeebooks.com/home/family-paintball.webp"]},
   robots: { index: false, follow: false },
   alternates: { canonical: "https://www.bodeebooks.com/play/family-paintball/" },
 };

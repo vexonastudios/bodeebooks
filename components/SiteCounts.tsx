@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { webSection } from "@/shared/site-stats";
 
+import { campaignStep } from "@/shared/game-journey";
 import { captureSource } from "@/shared/capture-source";
 import { recordSignup } from "@/shared/record-signup";
 
@@ -28,6 +29,8 @@ export default function SiteCounts() {
       counted = true;
       const source = captureSource();
       if (source) post({kind:"arrival",source});
+      if (site==="games") campaignStep(path.split("/")[2],"landing");
+      if (site==="family" && source==="x") campaignStep(new URLSearchParams(location.search).get("from")??"","landing");
       if (site === "guard" && /\/(account|dashboard)\/?$/.test(path)) recordSignup();
       let visit: string | undefined;
       try {

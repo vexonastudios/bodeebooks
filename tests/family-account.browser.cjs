@@ -19,21 +19,22 @@ async function bundle() {
     stdin:{ resolveDir:process.cwd(),loader:'tsx',contents:`
       import {createRoot} from "react-dom/client";
       import Navbar from "./components/Navbar";
-      import FamilyWelcome from "./app/FamilyWelcome";
+      import FamilyWelcome from "./app/FamilyWelcome";import FamilyGameProfile from "./app/play/FamilyGameProfile";import SiteCounts from "./components/SiteCounts";
       import FamilyAccount from "./app/family/FamilyAccount";
       const q = new URLSearchParams(location.search);
       createRoot(document.getElementById("app")).render(
-        location.pathname === "/" ? <><Navbar familyEnabled={!q.has("disabled")} />
+        <><SiteCounts/>{location.pathname.startsWith("/play/") ? <FamilyGameProfile publicFamily={true} game={location.pathname.split("/")[2]}/> : location.pathname === "/" ? <><Navbar familyEnabled={!q.has("disabled")} />
           {!q.has("disabled") && <FamilyWelcome><p>Guest sign-up</p></FamilyWelcome>}</> :
-        <FamilyAccount pairing={true} from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />
+        <FamilyAccount pairing={true} from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />}</>
       );
     ` },
     plugins:[{name:'fixture',setup(build) {
       build.onResolve({filter:/^next\/(link|navigation)$/}, args=>({path:args.path,namespace:"nav"}));
       build.onLoad({filter:/.*/,namespace:"nav"},()=>({loader:"tsx",resolveDir:process.cwd(),contents:
         'export const usePathname = () => location.pathname; export default function Link(props){return <a {...props}/>;}' }));
-      build.onResolve({filter:/^@clerk\/nextjs$/},()=>({path:'auth',namespace:'mock'}));
+      build.onResolve({filter:/^@clerk\/nextjs(\/errors)?$/},()=>({path:'auth',namespace:'mock'}));
       build.onLoad({filter:/.*/,namespace:'mock'},()=>({loader:'tsx',resolveDir:process.cwd(),contents:`
+        export const isClerkAPIResponseError=()=>false;export const useSignIn=()=>({signIn:{},fetchStatus:"idle"});export const UserButton=()=>null;
         export const useAuth = () => ({isLoaded:true,isSignedIn:sessionStorage.parent==='yes',sessionId:'fixture'});
         export const useClerk = () => ({signOut:async done => {delete sessionStorage.parent; done();}});
         export const SignIn = ({withSignUp,forceRedirectUrl}) => withSignUp &&
@@ -206,6 +207,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     const second=await context.newPage();
     second.setDefaultTimeout(7000);
     await second.goto(books+'/family/?from=fit');
+    await second.getByText(/Connecting a child.*Get a device code/).click();
     await second.getByRole('button',{name:'Get a device code'}).click();
     const code=await second.getByLabel('Device code').innerText();
     assert.equal(code,'010203');
@@ -236,7 +238,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await page.locator('input[name=minutes]').fill('5');
     await click('Save limit');
     await page.getByText(/5 min daily/).waitFor();
-    await click('+ Add a child');
+    await click('+ Add a player');
     await add('Sam');
     await click('Choose Alex');
     await page.locator('select').selectOption('set');
@@ -337,8 +339,8 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
       assert.equal(await page.getByRole('link',{name:'← Back to '+name}).getAttribute('href'),path);
       await click('Fixture Google');
       await click('Choose Sam');
-      assert.ok(await page.getByRole('radio',{name}).isChecked());
-      await click('Sign out and open '+name);
+      assert.equal(await page.getByRole('radio',{name}).count(),0);
+      await click('Continue to '+name);
       await page.waitForURL(books+path);
       assert.equal(await page.evaluate(()=>sessionStorage.parent),undefined);
     }
@@ -392,6 +394,116 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     assert.equal(calls.filter(c=>c.action==='tutor-plan' && c.operation!=='read').length,0);
     assert.equal(steps.filter(s=>s==="child_saved").length,1);
     assert.equal(steps.filter(s=>s==="device_approved").length,1);
+    assert.deepEqual(errors,[]);
+  });
+}
+
+for (const [game,name] of [['family-bikes','Bodee Bikes'],['family-paintball','Family Paintball'],['tank-battle','Tank Battle']]) {
+  test('X mobile visitor • '+name+' • busy, paused, consent, return and time lock',async t=>{
+    const {js,html}=await fixture;
+    const browser=await chromium.launch(process.env.FAMILY_CHROME==='1'?{channel:'chrome'}:{});
+    t.after(()=>browser.close());
+    const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},userAgent:'Mozilla/5.0 Twitter for Android'});
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    const errors=[],events=[],calls=[],profiles=[];
+    let state='lookup',player=null;
+    const options={pairing:true,sync:false,revision:0,plan:'free',updates:false,notice:'test-notice'};
+    const switching={canSetPin:true,pin:false};
+    const adult=game==='tank-battle', opt=game==='family-paintball';
+    page.on('pageerror',e=>errors.push(e.message));
+    await context.route('**/*',async route=>{
+      const req=route.request(), {origin,pathname}=new URL(req.url());
+      if(origin!==books) return route.abort();
+      if(req.isNavigationRequest()) return route.fulfill({contentType:'text/html',body:html});
+      if(pathname==='/fixture.js')return route.fulfill({contentType:'application/javascript',body:js});
+      if(pathname==='/api/family-attribution/')return route.fulfill({status:204});
+      if(pathname==='/api/analytics/'){events.push(req.postDataJSON());return route.fulfill({status:204});}
+      if(req.method()!=='POST') return route.abort();
+      const data=req.postDataJSON(), {action,operation}=data;
+      calls.push(action);
+      const send=(json,status=200)=>route.fulfill({json,status});
+      if(pathname==='/api/game-demo/'){
+        if(state==='expired')return send({ended:true,left:0},410);
+        if(state==='busy'||state==='paused')return send({hold:state},503);
+        return send({left:300000,started:false});
+      }
+      if(action==='status')return send({profile:player,switching,demoBusy:state==='lookup',demoEligible:!player && state!=='lookup' && state!=='protected'});
+      if(action==='tutor-plan'){ assert.equal(operation,'read');return send({}); }
+      if(action==='family'){
+        if(operation==='add'){
+          assert.equal(data.dailyMinutes,12);
+          assert.equal(data.name,adult?'Parent':'Example');
+          assert.equal(data.adult,undefined);
+          profiles.push({id:'p',name:data.name,dailyMinutes:12,usedSeconds:0,revision:1,devices:[]});
+        }
+        if(operation==='updates') {assert.equal(data.notice,options.notice);options.updates=data.enabled;}
+        return send({options,switching,profiles,timeZone:'America/Chicago'});
+      }
+      if(action==='pair'){
+        assert.equal(data.pin,'0123');assert.equal(data.studentId,'p');
+        switching.pin=true;player={...profiles[0],remainingSeconds:720,allowed:true};return send({paired:true});
+      }
+      return route.abort();
+    });
+    const path=books+'/play/'+game+'/?utm_source=x';
+    const button=name=>page.getByRole('button',{name,exact:true});
+    const guest=button('Play as guest');
+    const busy=page.getByText('Guest demos are busy');
+    await page.clock.install();
+    await page.goto(path);
+    await busy.waitFor();
+    assert.equal(calls.includes('check'),false);
+    state='busy';
+    await page.clock.fastForward(27000);
+    await page.waitForFunction(()=>document.body.innerText.includes('Guest demos are busy') && /about (3\d|40) seconds/.test(document.body.innerText));
+    state='eligible';
+    await page.clock.fastForward(42000);
+    await guest.waitFor();
+    assert.equal(calls.includes('launch'),false);
+    state='busy';await guest.click();await busy.waitFor();
+    state='eligible';await page.clock.fastForward(73000);await guest.waitFor();
+    assert.equal(calls.filter(c=>c==='launch').length,1);
+    state='paused';await page.reload();await page.getByText('Guest demos are paused').waitFor();
+    const count=calls.length;
+    await page.clock.fastForward(85000);assert.equal(calls.length,count);
+    state='protected';await page.reload();await page.getByText(/Guest play isn’t available/).waitFor();
+    assert.equal(await guest.count(),0);
+    state='expired';await page.reload();await page.getByText('Keep playing for free').waitFor();
+    await page.getByRole('link',{name:'Create a free family account'}).click();
+    await button('Copy sign-in link').waitFor();
+    assert.equal(await button('Get a device code').isVisible(),false);
+    await button('Fixture Google').click();
+    await page.getByText('Set up a player',{exact:true}).waitFor();
+    if(adult) await page.getByLabel('Myself (adult)').check();
+    else await page.locator('[name=name]').fill('Example');
+    await page.locator('[name=minutes]').fill('12');
+    await button(adult?'Add my player':'Add child').click();
+    await page.locator('[name=pin]').fill('0123');
+    await page.locator('[name=repeat]').fill('0123');
+    const updates=page.getByRole('checkbox',{name:/Send updates/}),go=button('Continue to '+name);
+    assert.equal(await updates.isChecked(),false);
+    assert.equal(await page.locator('input[name=activity]').count(),0);
+    const gap=(await go.boundingBox()).y-(await updates.boundingBox()).y;
+    assert.ok(gap>0 && gap<220,'Email choice must precede the game button');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(opt) {await updates.click();await page.getByText('Subscribed to parent updates.').waitFor();assert.equal(await updates.isChecked(),true);}
+    await go.click();await page.waitForURL(books+'/play/'+game+'/?profiles=1');
+    const play=button('Play '+(game==='family-paintball'?'Paintball':name));
+    await play.waitFor();
+    assert.equal(await page.evaluate(()=>sessionStorage.parent),undefined);
+    assert.equal(options.updates,opt);
+    assert.equal(events.filter(e=>e.kind==='arrival'&&e.source==='x').length,1);
+    for(const step of ['landing','busy','account','offered','email_choice'])
+      assert.equal(events.filter(e=>e.kind==='x-game'&&e.step===step).length,1,step);
+    player.allowed=false;player.remainingSeconds=0;player.reason='Daily game time used';
+    const checks=calls.filter(c=>c==='check').length;
+    await page.reload();await page.getByText('No game time left',{exact:true}).waitFor();
+    assert.equal(await guest.count(),0);assert.equal(await play.count(),0);
+    assert.equal(calls.filter(c=>c==='check').length,checks);
+    await button('Change player').click();
+    assert.equal(await page.getByLabel('Myself (adult)').count(),0);
+    assert.equal(calls.filter(c=>c==='pair').length,1);
     assert.deepEqual(errors,[]);
   });
 }

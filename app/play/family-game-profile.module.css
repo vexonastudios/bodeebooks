@@ -111,6 +111,7 @@
 .demoAccount { border:1px solid #4e7389; background:#143248; color:white; margin-top:18px; line-height:1.25; }
 .demoAccount:hover { background:#1b435d; }
 .demo .links { margin-top:5px; justify-content:space-between; gap:0 9px; }
+.demo .links button { gap:7px; }
 .demo .links a { font-size:14px; }
 .demo [role="alert"], .demo [role="status"] { color:#ffd477; }
 .demo p button { border:0; background:transparent; color:white; cursor:pointer; text-decoration:underline; font:inherit; }

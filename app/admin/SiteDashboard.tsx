@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw, Download } from "lucide-react";
 import { siteKeys, sites, windows, type Count, type Days, type Site } from "@/shared/site-stats";
+import { GameCampaigns, type Campaign } from "./GameCampaigns";
 import { Sources, type SourceTotal } from "./Sources";
 import { Protection, type GuardRow } from "./Protection";
 import DemoControl from "./DemoControl";
@@ -11,8 +12,8 @@ import type { Totals } from "@/shared/onboarding";
 import css from "./stats.module.css";
 
 type Traffic = Count & {day:string; updatedAt:string};
-type Summary = Record<"households"|"children"|"paired"|"synced"|"subscribers"|"signups"|"profiled"|"activated"|"active"|"repeat"|"eligible"|"retained"|"sessions"|"workouts"|"math"|"school"|"multiple",number>;
-type Report = {demos:{game:string;starts:number;completions:number;signups:number}[];protection:GuardRow[];today:string; days:Days; traffic:Traffic[]; family:Summary; onboarding:Totals; sources:SourceTotal[]};
+type Summary = Record<"households"|"children"|"paired"|"synced"|"subscribers"|"optins"|"signups"|"profiled"|"activated"|"active"|"repeat"|"eligible"|"retained"|"sessions"|"workouts"|"math"|"school"|"multiple",number>;
+type Report = {campaigns:Campaign[];demos:{game:string;starts:number;completions:number;signups:number}[];protection:GuardRow[];today:string; days:Days; traffic:Traffic[]; family:Summary; onboarding:Totals; sources:SourceTotal[]};
 const num = (n:number) => n.toLocaleString("en-US");
 const percent = (n:number,d:number) => d ? Math.round(100*n/d) + "%" : "—";
 const dayLabel = (day:string) => new Date(day+"T00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
@@ -149,6 +150,7 @@ function Results({report,site,choose}:{report:Report;site:Site|"all";choose:(s:S
       </table></div>
       <p>The first game played gets credit for the shared trial, including finishes and new family accounts created within 30 minutes of starting.</p>
     </section>
+    <GameCampaigns rows={report.campaigns ?? []} days={days} optins={f.optins}/>
     <Protection rows={report.protection ?? []} days={days}/>
     <Sources rows={report.sources ?? []} signups={f.signups} days={days}/>
     <Onboarding days={days} totals={report.onboarding} family={f}/>
@@ -163,7 +165,7 @@ function Results({report,site,choose}:{report:Report;site:Site|"all";choose:(s:S
     <p>A family counts once across children and devices. Activity includes timed games, synced PE, recorded Math Coach usage and BodeeGuard school sessions. A first-week return means activity on days 1–7 after signup. Only signups in this period with seven full days observed qualify.</p>
     <div className={css.split}>
       <section className={css.panel}><h3>Family setup today</h3>
-        <dl>{[["Total households",f.households],["With a child profile",f.children],["With a paired browser",f.paired],["With progress sync",f.synced],["With an active subscription",f.subscribers]].map(([label,n])=><div key={label}><dt>{label}</dt><dd>{num(Number(n))}</dd></div>)}</dl>
+        <dl>{[["Total households",f.households],["With a child profile",f.children],["With a paired browser",f.paired],["With progress sync",f.synced],["Active paid subscriptions (households)",f.subscribers]].map(([label,n])=><div key={label}><dt>{label}</dt><dd>{num(Number(n))}</dd></div>)}</dl>
       </section>
       <section className={css.panel}><h3>Activity in the last {days} days</h3>
         <dl>{[["Timed game sessions",f.sessions],["BodeeFit completions reported",all.some(r=>r.site==="fit") ? total(all).workouts : "—"],["Synced PE records",f.workouts],["Math Coach usage records",f.math],["Families using Guard for school",f.school]].map(([label,n])=><div key={label}><dt>{label}</dt><dd>{typeof n==="number"?num(n):n}</dd></div>)}</dl>

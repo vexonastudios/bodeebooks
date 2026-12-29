@@ -57,7 +57,7 @@ export function parseCount(origin: string, body: unknown): Count | undefined {
 
 export const sources = {
   youtube:"YouTube", spotify:"Spotify", google:"Google", search:"Other search",
-  social:"Social media", other:"Other referrals", direct:"Direct or unknown",
+  x:"X (Twitter)", social:"Other social media", other:"Other referrals", direct:"Direct or unknown",
 };
 export type Source = keyof typeof sources;
 export function validSource(value:unknown): value is Source {
@@ -69,4 +69,14 @@ export function parseArrival(origin:string, body:unknown) {
   if (kind !== "arrival" || !validSource(source)) return;
   const section = parseCount(origin,{site,kind:"view"});
   if (section) return {site:section.site,source};
+}
+
+export const gamesForStats: readonly string[] = ["family-bikes","family-paintball","tank-battle"];
+const gameSteps = ["landing","offered","busy","paused","unavailable","used","launch","account","email_choice"] as const;
+export type GameStep = typeof gameSteps[number];
+export function parseJourney(origin:string,body:unknown){
+  if(origin!=="https://www.bodeebooks.com" || !body || typeof body!=="object" || Array.isArray(body) || Object.keys(body).length!==3) return;
+  const {kind,game,step}=body as Record<string,unknown>;
+  if(kind==="x-game" && typeof game==="string" && gamesForStats.includes(game) &&
+      typeof step==="string" && gameSteps.some(s=>s===step)) return {game,step};
 }

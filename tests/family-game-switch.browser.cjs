@@ -268,6 +268,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
         if (url.origin !== 'https://family.test') return route.abort();
         if (url.pathname === '/fixture.js') return route.fulfill({body:js,contentType:'text/javascript'});
         if (url.pathname === '/play/' + game + '/') return route.fulfill({body:html,contentType:'text/html'});
+        if (url.pathname === '/api/email-limit/' && req.method()==='POST') return route.fulfill({status:204});
         if (url.pathname !== '/api/family-game-profile/') return route.abort();
         const data = req.postDataJSON();
         calls.push(data);

@@ -28,7 +28,7 @@ export function Sources({rows,signups,days}:{rows:SourceTotal[];signups:number;d
     <h2 id="sources-title">How families find us <span>All sites · Last {days} days</span></h2>
     <article className={css.panel}>
       <table className={css.sources} aria-label="Traffic sources">
-        <thead><tr><th scope="col">Source</th><th scope="col">Visits</th><th scope="col">New families</th><th scope="col">Added a child</th><th scope="col">Sign-up rate</th></tr></thead>
+        <thead><tr><th scope="col">Source</th><th scope="col">Visits</th><th scope="col">New families</th><th scope="col">Added a player</th><th scope="col">Sign-up rate</th></tr></thead>
         <tbody>{list.map(({source,visits,signups,profiled})=>
           <tr key={source}><th scope="row">{sources[source]}</th>
             <td>{num(visits)}</td><td>{num(signups)}</td><td>{num(profiled)}</td>

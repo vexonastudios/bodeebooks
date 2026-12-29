@@ -35,6 +35,8 @@ test("standalone and Next share a 30 minute coarse source, with no query or refe
     ["https://open.spotify.com/show/private","","spotify"],
     ["https://www.google.co.uk/search?q=private","","google"],
     ["https://accounts.google.com/","","direct"],
+    ["https://t.co/private","","x"],["https://mobile.twitter.com/","","x"],
+    ["","?utm_source=Twitter","x"],["","?utm_source=x","x"],["https://x.com.invalid/","","other"],
     ["https://www.bodeebooks.com/","","direct"],
     ["https://youtube.com.invalid/","","other"],
     ["https://google.com/","?utm_source=Spotify&ticket=private","spotify"],
@@ -77,7 +79,7 @@ test("only the authenticated household owner can be counted, once and near regis
   await request({},"untrusted");
   assert.equal(writes.length,0);
   assert.equal((await request()).status,204);
-  assert.deepEqual(writes[0].args,["youtube","owner","owner"]);
+  assert.deepEqual(writes[0].args,["youtube",null,"owner","owner"]);
   assert.match(writes[0].query,/m.role='owner'/);
   assert.match(writes[0].query,/interval '30 minutes'/);
   assert.match(writes[0].query,/ON CONFLICT \(household_id\) DO NOTHING/);

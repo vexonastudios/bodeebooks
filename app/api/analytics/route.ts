@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminHeaders, authorized } from "@/shared/admin-session";
 import { database, increment } from "@/shared/stats-db";
 import { parseStep } from "@/shared/onboarding";
-import { knownOrigin, parseArrival, parseCount } from "@/shared/site-stats";
+import { knownOrigin, parseJourney, parseArrival, parseCount } from "@/shared/site-stats";
 
 function cors(origin: string) {
   return {
@@ -35,9 +35,18 @@ export async function POST(req: NextRequest) {
   const arrival = parseArrival(origin,body);
   const milestone = parseStep(origin,body);
   const event = parseCount(origin,body);
-  if (!arrival && !milestone && !event) return respond(400);
+  const journey=parseJourney(origin,body);
+  if (!journey && !arrival && !milestone && !event) return respond(400);
   try { if (!await admit("analytics",network(req))) return respond(429); }
   catch { return respond(503); }
+  if(journey) {
+    try {
+      await database()`INSERT INTO bodee_stats.x_games AS x (game,step,hits)
+        VALUES (${journey.game},${journey.step},1)
+        ON CONFLICT(day,game,step) DO UPDATE SET hits=x.hits+1`;
+      return respond(204);
+    } catch {return respond(503);}
+  }
   if (arrival) {
     try {
       await database()`INSERT INTO bodee_stats.arrivals AS a (site,source,starts)

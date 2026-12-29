@@ -5,7 +5,9 @@ import styles from "./preview.module.css";
 
 export const metadata = {
   title: { absolute: "Tank Battle | Family Games" },
-  description: "Play Tank Battle with your family.",
+  description: "Choose a vehicle and take on a solo mission or practice against bots. Try five minutes free.",
+  openGraph: {"title":"Tank Battle | BodeeBooks Family Games","description":"Choose a vehicle and take on a solo mission or practice against bots. Try five minutes free.","images":["https://www.bodeebooks.com/guard-admin/family-games/v1/tank-battle.webp"],"url":"https://www.bodeebooks.com/play/tank-battle/"},
+  twitter: {"card":"summary_large_image","title":"Tank Battle | BodeeBooks Family Games","description":"Choose a vehicle and take on a solo mission or practice against bots. Try five minutes free.","images":["https://www.bodeebooks.com/guard-admin/family-games/v1/tank-battle.webp"]},
   robots: { index: false, follow: false },
   alternates: { canonical: "https://www.bodeebooks.com/play/tank-battle/" },
 };

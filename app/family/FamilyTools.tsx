@@ -51,9 +51,9 @@ export function Week({ child }: {child: ActivitySummary}) {
   </section>;
 }
 
-type Commit = (input: Record<string, unknown>, message: string) => void;
+type Commit = (input: Record<string, unknown>, message: string) => Promise<void>;
 
-export function Preferences({ options, commit, busy }: {options: FamilyOptions; commit: Commit; busy: boolean}) {
+export function Preferences({ options, commit, busy, hideUpdates }: {options: FamilyOptions; commit: Commit; busy: boolean; hideUpdates?:boolean}) {
   return <div id="preferences" className={styles.tools}>
     <div className={styles.option}>
       <h3>Family progress</h3>
@@ -68,17 +68,27 @@ export function Preferences({ options, commit, busy }: {options: FamilyOptions; 
         }}>{options.sync ? "Turn off and delete cloud progress" : "Enable family sync"}</button>
       </div>
     </div>
+    {!hideUpdates && <ParentUpdates options={options} busy={busy} commit={commit}/>}
+  </div>;
+}
+
+export function ParentUpdates({options,commit,busy}: {options: FamilyOptions; commit: Commit; busy:boolean}) {
+  const [requested,setRequested]=useState<boolean>();
+  const saving=requested!==undefined;
+  return <div aria-busy={busy}>
     {typeof options.updates === "boolean" && <div className={styles.option} id="parent-updates">
       <h3><Mail size={18} aria-hidden /> Parent emails</h3>
       <p>Vexona Studios may send up to five tips in your first month, then occasional news about audiobooks, family games, PE and BodeeGuard offers. Your choice won’t affect account or security email.</p>
       <label className={styles.check}>
-        <input type="checkbox" checked={options.updates} disabled={busy} onChange={event => {
+        <input type="checkbox" checked={saving ? requested : options.updates} disabled={busy} onChange={event => {
           const enabled = event.currentTarget.checked;
-          commit({operation:"updates", enabled, notice:options.notice}, enabled ? "Subscribed to parent updates." : "Unsubscribed from parent updates.");
+          setRequested(enabled);
+          void commit({operation:"updates", enabled, notice:options.notice}, enabled ? "Subscribed to parent updates." : "Unsubscribed from parent updates.")
+            .finally(()=>setRequested(undefined));
         }} />
         Send updates to my verified parent email
       </label>
-      <small>Optional. Uncheck to unsubscribe at any time.</small>
+      <small aria-live="polite">{saving ? "Saving your choice…" : "Optional. Uncheck to unsubscribe at any time."}</small>
     </div>}
   </div>;
 }

@@ -11,6 +11,7 @@ import GuardParentSignIn from "@/components/GuardParentSignIn";
 import { ParentCheck, api, gameOpen, type SwitchOptions } from "./ParentCheck";
 import { familyAccountUrl } from "../family/activities";
 import { gameRestriction } from "./game-restriction";
+import { campaignStep } from "@/shared/game-journey";
 import GameDemo from "./GameDemo";
 import styles from "./family-game-profile.module.css";
 
@@ -75,6 +76,8 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
   const [options, setOptions] = useState<SwitchOptions>();
   const [pinAction, setPinAction] = useState<"keep" | "set" | "remove">("keep");
   const [paired, setPaired] = useState(false);
+  const [waiting,setWaiting] = useState(false);
+  const [attempt,setAttempt] = useState(0);
   const [demoEligible, setDemoEligible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -117,6 +120,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
       setPinAction("keep");
       setProfile(null);
       setDemoEligible(false);
+      setWaiting(false);
       setChildren([]);
       setDifferentFamily(false);
       try {
@@ -128,7 +132,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           setChildren(profiles);
           setSelected(value => profiles.some(p => p.id === value) ? value : profiles.length === 1 ? profiles[0].id : "");
         } else {
-          const { profile, switching, demoEligible, disconnected } = await api<{ profile: Profile | null; switching?: SwitchOptions; demoEligible?:boolean; disconnected?:boolean }>("status", {}, controller.signal);
+          const { profile, switching, demoEligible, demoBusy, disconnected } = await api<{ profile: Profile | null; switching?: SwitchOptions; demoEligible?:boolean; demoBusy?:boolean; disconnected?:boolean }>("status", {}, controller.signal);
           if (controller.signal.aborted) return;
           setOptions(switching);
           setProfile(profile);
@@ -137,6 +141,8 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           try {
             if (profile) localStorage.setItem("bb_family_managed","1");
             else if (disconnected) localStorage.removeItem("bb_family_managed");
+            if(!profile && !demoBusy && !demoEligible && !localStorage.getItem("bb_family_managed")) campaignStep(game,"unavailable");
+            setWaiting(profile===null && demoBusy===true && !localStorage.getItem("bb_family_managed"));
             setDemoEligible(profile===null && demoEligible===true && !localStorage.getItem("bb_family_managed"));
           } catch { setDemoEligible(false); }
         }
@@ -148,7 +154,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
     };
     void update();
     return () => controller.abort();
-  }, [isSignedIn, refresh]);
+  }, [isSignedIn, refresh, game]);
 
   // Quietly refresh only the idle player card. Never tear down a live race,
   // parent verification, or a partially entered PIN for a clock update.
@@ -316,7 +322,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           </>}
           <button type="submit" disabled={busy || !selected}><UserRoundCheck size={19} aria-hidden />{busy ? "Setting up…" : pinAction === "keep" ? "Use this profile" : "Save and use this profile"}</button>
         </form>}
-        {!differentFamily && children.length === 0 && !error && <p>{publicFamily ? <a href={familyAccount}>Add a child to your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
+        {!differentFamily && children.length === 0 && !error && <p>{publicFamily ? <a href={familyAccount}>Set up a player on your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
       </> : profile && !switching ? <>
         <h2 className={styles.player}><CircleUserRound aria-hidden size={27} />{profile.name}’s game time</h2>
         {!profile.allowed && <GameLock reason={profile.reason} />}
@@ -358,14 +364,14 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           }}><UsersRound size={19} aria-hidden />Change player<ChevronRight size={17} aria-hidden /></button>
           {publicFamily && <a href={familyAccount}><SlidersHorizontal size={19} aria-hidden />Manage children and game limits<ChevronRight size={17} aria-hidden /></a>}
         </div>
-      </> : publicFamily && !isSignedIn && !profile && !switching && !error && demoEligible && !window.location.hash ?
-        <GameDemo game={game} account={familyAccount} />
+      </> : publicFamily && !isSignedIn && !profile && !switching && !error && (demoEligible || waiting) && !window.location.hash ?
+        <GameDemo game={game} account={familyAccount} waiting={waiting} attempt={attempt} retryStatus={()=>{setAttempt(n=>n+1);setRefresh(n=>n+1);}} />
       : profile && switching === "check" && options ? <ParentCheck options={options}
         cancel={() => setSwitching(null)} signIn={() => setSwitching("login")}
         switched={() => { playerChannel.current?.postMessage("changed"); setLoading(true); setRefresh(value => value + 1); }} /> : !error && <>
         <h2>{profile ? "Change player" : "Choose a player"}</h2>
         <p>{profile ? `This browser remembers ${profile.name}. Your parent account was signed out to keep it private.` :
-          publicFamily ? "A family profile is required to play here. A parent can sign in or create a free account and choose who plays." : "An invited parent needs to set up this browser first."}</p>
+          publicFamily ? "Guest play isn’t available on this browser or connection. A parent can sign in for free and choose who plays." : "An invited parent needs to set up this browser first."}</p>
         <p>{options?.locked ? "Too many attempts. Sign in as a parent to restore quick switching." :
           "Sign in to choose a child or set a four-digit Family Games PIN. We will sign you out before play."}</p>
         {publicFamily && <div className={styles.links}><a href={familyAccount}>Sign in or create a free family account</a><a href="/privacy/">Family account privacy</a></div>}

@@ -43,6 +43,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
+    if (name === "@/shared/parent-updates") return {bindConsent:async()=>true};
     if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async feature=>{admissions.push(feature);return true;},network:()=>"test",
       guestSetup:async f=>busy?null:f(),guestState:async()=>{
         if (demosHeld==="error") throw new Error("Lookup failed");
@@ -312,7 +313,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
   const saturated=await marked("__Host-bodee-released=1");
   assert.deepEqual(await saturated.json(),{player:null,disconnected:true,demoBusy:true});
   assert.equal(saturated.headers.has("set-cookie"),false);
-  assert.equal((await (await post({action:"status"})).json()).demoEligible,false);
+  assert.deepEqual(await (await post({action:"status"})).json(),{profile:null,demoEligible:false,demoBusy:true,disconnected:false});
   assert.equal((await (await marked(cookieHeader)).json()).player.name,"Test Child");
   assert.equal(admissions.at(-1),"family");
   busy=false;

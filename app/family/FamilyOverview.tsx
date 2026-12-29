@@ -17,7 +17,7 @@ export default function FamilyOverview({profiles,sync,busy,connecting,differentF
     profiles.reduce((total,p)=>total+(p.week?.[key] ?? 0),0);
   const steps=[
     ["Parent signed in",true],
-    ["Child and daily limit",hasChild],
+    ["Player and daily limit",hasChild],
     ["Device connected",paired]
   ] as const;
   const scores=profiles.reduce((total,p)=>total+(p.games?.filter(g=>g.best!=null).length ??
@@ -34,7 +34,7 @@ export default function FamilyOverview({profiles,sync,busy,connecting,differentF
         </li>)}
       </ol>
       <div className={css.row}>
-        <p>{hasChild ? "Choose a child for this browser or use a code to connect their device. If you’ve just entered a confirmation, check the connection." :
+        <p>{hasChild ? "Choose a player for this browser or use a code to connect their device. If you’ve just entered a confirmation, check the connection." :
           "Start with a nickname and daily game limit. You can change the limit later."}</p>
         {!hasChild ? <a href="#first-child">Add your first child <ArrowRight size={16}/></a> :
           <div className={css.links}>

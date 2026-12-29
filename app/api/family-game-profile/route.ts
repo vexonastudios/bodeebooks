@@ -2,6 +2,7 @@ import { admit, boundedBody, familyFeature, network, demoNetwork, guestState, gu
 import { gameTimeChanged } from "../../../shared/family-events.js";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { bindConsent } from "@/shared/parent-updates";
 import { database } from "@/shared/stats-db";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudApi, CloudApiError } from "@/app/guard/dashboard/cloud-api";
@@ -91,7 +92,7 @@ async function parent() {
   if (familyEnabled()) {
     if (user.primaryEmailAddress?.verification?.status !== "verified")
       throw new CloudApiError("Verify your parent email address before continuing.", 403);
-    return;
+    return user;
   }
   if (!key || !invites || !invitedParent(user, invites, key, process.env))
     throw new CloudApiError("This parent is not on the private preview guest list.", 403);
@@ -173,7 +174,8 @@ export async function POST(request: NextRequest) {
           ...(released?{disconnected:true}:{})});
       // Only capacity pressure merits a retry. Never advertise a trial on a
       // failed lookup, and don't send anonymous clients polling a failed DB.
-      }).catch(()=>origin===HUB ? empty() : status(false)) ?? (origin===HUB ? empty(true) : status(false));
+      }).catch(()=>origin===HUB ? empty() : send({error:"Couldn’t confirm game access. Please check again."},503)) ??
+        (origin===HUB ? empty(true) : send({profile:null,demoEligible:false,demoBusy:true,disconnected:released}));
     }
     const feature = familyFeature(action, input?.operation);
     if (!await admit(feature, network(request), paired)) {
@@ -298,13 +300,20 @@ export async function POST(request: NextRequest) {
       return send(action === "finish" ? { finished: true } : { id: grant.id, remainingSeconds: grant.remainingSeconds, availableSeconds: grant.availableSeconds });
     }
     if (origin === BOOKS_ORIGIN && action === "family" && familyEnabled()) {
-      await parent();
+      const account=await parent();
       const { operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId } = input;
       if (!progress && !["read", "add", "minutes"].includes(operation)) return send({error:"Feature not enabled."}, 404);
-      const family = await cloudApi<{options?: {pairing:boolean}}>("/games/family-account", {
+      const family = await cloudApi<{options?: {pairing:boolean;updates?:boolean}}>("/games/family-account", {
         method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId,
           ...(progress && operation === "add" && input.sync === true ? {sync:true, syncRevision:input.syncRevision} : {}) }),
       });
+      if (operation==="updates" && enabled===true && family.options?.updates===true) {
+        const address=account?.primaryEmailAddress?.emailAddress;
+        if (!address || !await bindConsent(account.id,address)) {
+          await cloudApi("/games/family-account",{method:"POST",body:JSON.stringify({operation,enabled:false,notice})});
+          return send({error:"Couldn’t enroll this address. You can continue without emails."},409);
+        }
+      }
       if (!progress) delete family.options;
       if (family.options && (process.env.BODEE_FAMILY_LINK_SECRET?.length ?? 0) < 32) family.options.pairing = false;
       const result = send({ ...family, ...browserInfo });

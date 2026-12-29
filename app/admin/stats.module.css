@@ -106,3 +106,7 @@
   .wrap .activityChecks td:nth-child(3)::before { content:"Blocked"; }
   .wrap .activityChecks td:last-child::before { display:block;content:"Today"; }
 }
+
+.campaignGrid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); margin:20px 0; }
+.campaignGrid article { background:#f6f9f6; border-radius:14px; padding:16px; min-width:0; overflow-wrap:anywhere; }
+.campaignGrid dd { font-weight:700; flex-shrink:0; }

@@ -66,6 +66,8 @@ export async function POST(req:NextRequest) {
     const ended=()=>send({ended:true,left:0},410);
     const day=new Date().toISOString().slice(0,10);
     const measure=req.headers.get("dnt")!=="1" && req.headers.get("sec-gpc")!=="1";
+    const first=req.cookies.get("__Host-bb-game")?.value;
+    const xGame=measure && req.cookies.get("bb_entry_v1")?.value==="x" && first && games.includes(first) ? first : null;
     const sql=database();
     // Renewals are read-only, authenticated by the game receipt and browser.
     // Reject bursts locally before incurring a round trip. Launch and setup
@@ -115,8 +117,8 @@ export async function POST(req:NextRequest) {
           WHERE n.expires_at<=now() OR n.trial_tag=excluded.trial_tag
         RETURNING 1
       ), issued AS (
-      INSERT INTO bodee_stats.game_demos AS d(day,game,active_game,bucket,receipt,measure,admitted_at)
-      SELECT ${day},${game},${game},${bucket},${receipt}::uuid,${measure},clock_timestamp() FROM claim
+      INSERT INTO bodee_stats.game_demos AS d(day,game,active_game,bucket,receipt,measure,x_game,admitted_at)
+      SELECT ${day},${game},${game},${bucket},${receipt}::uuid,${measure},${xGame},clock_timestamp() FROM claim
       ON CONFLICT(bucket) DO UPDATE SET issued_at=now(),measure=d.measure AND excluded.measure,
         admitted_at=CASE WHEN d.started_at IS NULL AND d.issued_at<=now()-interval '25 minutes'
           THEN excluded.admitted_at ELSE d.admitted_at END,

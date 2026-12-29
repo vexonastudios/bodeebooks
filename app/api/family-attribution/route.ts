@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { admit, network } from "@/shared/abuse";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
-import { validSource } from "@/shared/site-stats";
+import { gamesForStats, validSource } from "@/shared/site-stats";
 import { database } from "@/shared/stats-db";
 import { BOOKS_ORIGIN, GUARD_ORIGIN } from "@/shared/guard-domain";
 
@@ -33,8 +33,10 @@ export async function POST(req: NextRequest) {
           AND d.receipt=${demo}::uuid AND d.measure AND d.started_at >= now()-interval '30 minutes'
         ON CONFLICT DO NOTHING`;
     }
-    if (validSource(source)) await database()`INSERT INTO bodee_stats.signup_sources (household_id,source)
-      SELECT h.id,${source} FROM commercial_households h
+    const first=req.cookies.get("__Host-bb-game")?.value;
+    const game=source==="x" && first && gamesForStats.includes(first) ? first : null;
+    if (validSource(source)) await database()`INSERT INTO bodee_stats.signup_sources (household_id,source,x_game)
+      SELECT h.id,${source},${game} FROM commercial_households h
       JOIN commercial_household_members m ON m.household_id=h.id
       WHERE m.clerk_user_id=${userId} AND m.role='owner'
         AND h.clerk_organization_id='clerk-user:' || ${userId}
