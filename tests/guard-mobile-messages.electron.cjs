@@ -39,6 +39,19 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.url === '/') {
     const workspace = JSON.parse(fs.readFileSync(path.join(site, 'app/guard/dashboard/generated/workspace.json'), 'utf8'));
+    // A classic script at the end of the document runs before the deferred
+    // workspace module. Measure what a slow phone can display during that gap.
+    workspace.html = workspace.html
+      .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-dashboard-loading.css"></head>')
+      .replace('<main class="main-content">', '<main class="main-content cloud-startup-loading" aria-busy="true"><section id="cloud-dashboard-loading" class="cloud-dashboard-loading"></section>')
+      .replace('</body>', `<script>
+        window.firstLayout = {
+          sidebar: document.querySelector('.sidebar').offsetWidth,
+          assistant: document.getElementById('parent-assistant-launcher').offsetWidth,
+          fullWidth: document.querySelector('main').offsetWidth === document.documentElement.clientWidth,
+          loading: document.getElementById('cloud-dashboard-loading').offsetHeight > 0
+        };
+      </script></body>`);
     res.setHeader('Content-Type', 'text/html');
     res.end(workspace.html.replace('</head>', '<script>window.chatViews=[];addEventListener("message",event=>{if(event.source===window&&event.origin===location.origin&&event.data?.type==="bodeeguard-conversation-view")chatViews.push(event.data.studentId);});window.WebSocket=class{constructor(){window.fixtureSocket=this;setTimeout(()=>this.onopen?.(),0)}send(){this.onmessage?.({data:"pong"})}close(){}};</script><link rel="stylesheet" href="/guard-admin/parent-mobile.css" media="(max-width:900px)"><link rel="stylesheet" href="/guard-admin/cloud-mobile.css"><link rel="stylesheet" href="/guard-admin/cloud-documents.css?v=20261028-document-alert1"></head>')); return;
   }
@@ -108,7 +121,9 @@ async function run() {
   const wait = async expression => { const end = Date.now() + 10000; while (Date.now() < end) { if (await js(expression)) return; await new Promise(resolve => setTimeout(resolve, 100)); } throw Error(`Timed out: ${expression}`); };
   win.webContents.on('console-message', (_event, level, message) => { if (level >= 3 && !message.includes('ERR_BLOCKED_BY_CLIENT') && !message.includes('404')) console.error(message); });
   await win.loadURL(origin);
+  assert.deepEqual(await js('window.firstLayout'), {sidebar:0, assistant:0, fullWidth:true, loading:true});
   await wait('document.querySelectorAll(".monitor-card").length===9');
+  assert.ok(await js('document.querySelector(".app-header #parent-assistant-launcher").offsetWidth > 0'));
   await wait('document.querySelectorAll(".chore-child-summary").length===9');
   // Let the connection expire locally. No snapshot or chores request should be needed for the new cards.
   const choreReads = () => calls.filter(call => call.action === 'chores').length;

@@ -218,6 +218,16 @@ test('full media panels do not crash dashboard initialization when the compact l
   assert.match(html, /cloud-workspace\.js\?v=[a-zA-Z0-9-]+/);
 });
 
+test('the dashboard loads phone styles in the head at the same breakpoint used by mobile navigation', async () => {
+  const response = await load('workspace/route.ts').GET(new Request(`${origin}/guard/dashboard/workspace/`));
+  const head = (await response.text()).split('</head>')[0];
+  assert.match(head, /<link rel="stylesheet" href="\/guard-admin\/cloud-dashboard-loading\.css\?v=20261228-mobile-start">/);
+  const media = head.match(/parent-mobile\.css" media="([^"]+)"/)?.[1];
+  assert.ok(media);
+  assert.ok(fs.readFileSync('public/guard-admin/cloud-dashboard-loading.css', 'utf8').includes(`@media ${media} {`));
+  assert.ok(fs.readFileSync('public/guard-admin/cloud-mobile.js', 'utf8').includes(`matchMedia('${media}')`));
+});
+
 test('dashboard removes its initial loading cover after success or a visible connection failure', async () => {
   const source = fs.readFileSync('public/guard-admin/cloud-workspace.js', 'utf8');
   const refresh = source.slice(source.indexOf('async function refresh()'), source.indexOf('const controlQueue ='));
