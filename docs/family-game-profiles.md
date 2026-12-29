@@ -94,6 +94,8 @@ When a parent is signed in, the server checks the saved browser connection again
 
 If another family signs in, games and PE pause the saved player. In a game, open **Review browser connection** and select **Switch parent account**. Sign in with the parent account that connected the browser. Choose **Keep connected** to leave the player in place or **Disconnect this browser** and confirm to end play here. After disconnecting, sign back in with the new family and choose a player. The sign-in page remembers which game you came from.
 
+If you’re unsure which account connected the browser, open **Can’t remember the account?**. Match the eight-character browser number in the original family’s connected browsers list. A parent can disconnect that entry remotely. If you need help, **Send a help request** sends only the signed-in email and browser number to BodeeBooks support. That number is a reference for locating the browser. It never authorizes a disconnect. Support must verify the original family before acting.
+
 If the original parent disconnected this browser from another device, select **Check again**. The result says whether the browser is still connected or ready to use. A failed check grants no access. Signing in alone never transfers a player or progress.
 
 ## Timed LAN

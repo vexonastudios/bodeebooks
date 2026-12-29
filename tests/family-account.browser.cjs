@@ -532,6 +532,12 @@ test('Bikes keeps the game destination while the original parent reviews this br
     if(pathname!=='/api/family-game-profile/')return route.abort();
     const {action}=req.postDataJSON();
     actions.push(action);
+    if(action==='family'&&req.postDataJSON().operation==='browser-help'){
+      assert.deepEqual(req.postDataJSON(),{action:'family',operation:'browser-help',browserLabel:'BC109B80'});
+      actions.push('help');
+      if(fail)return route.fulfill({status:429,json:{error:'Please wait before requesting help again.'}});
+      return route.fulfill({json:{requested:true}});
+    }
     if(action==='family'&&held)await new Promise(resolve=>{resume=resolve;});
     if(action==='family'&&fail)return route.fulfill({status:503,json:{error:'offline'}});
     if(action==='forget'){
@@ -542,7 +548,7 @@ test('Bikes keeps the game destination while the original parent reviews this br
     if(action==='status')return route.fulfill({json:{profile:null}});
     const data={profiles:[{id:'p',name:'Test Rider',dailyMinutes:12,usedSeconds:0,revision:1,devices:[]}],
       switching:{canSetPin:true,pin:true},options:{pairing:true,sync:false,revision:0,plan:'free',updates:false},
-      differentFamily:connected&&!owner,connectedHere:connected&&owner};
+      browserLabel:connected?"BC109B80":undefined,differentFamily:connected&&!owner,connectedHere:connected&&owner};
     return route.fulfill({json:action==='tutor-plan'?{}:data});
   });
   await page.goto(path);
@@ -552,6 +558,18 @@ test('Bikes keeps the game destination while the original parent reviews this br
   await page.getByRole('link',{name:'Review browser connection'}).click();
   await page.waitForURL(path);
   await page.getByText('current@example.test').waitFor();
+  await page.getByText('Browser BC109B80',{exact:true}).first().waitFor();
+  await page.getByText('Can’t remember the account?').click();
+  assert.equal(actions.includes('help'),false);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  fail=true;
+  await button('Send a help request').click();
+  await page.getByText('Please wait before requesting help again.').waitFor();
+  fail=false;
+  await button('Send a help request').click();
+  await page.getByText(/Request sent/).waitFor();
+  assert.equal(await button('Send a help request').count(),0);
+  assert.equal(actions.filter(a=>a==='help').length,2);
   assert.equal(await button('Choose Test Rider').count(),0);
   assert.equal(await button('Disconnect this browser').count(),0);
   const read=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON()?.action==='family');
@@ -572,6 +590,7 @@ test('Bikes keeps the game destination while the original parent reviews this br
   connected=false;
   await button('Check again').click();
   await page.getByText(/Connection checked. You can choose a player now/).waitFor();
+  assert.equal(await page.getByText(/BC109B80|Request sent/).count(),0);
   await button('Choose Test Rider').waitFor();
   assert.equal(actions.includes('forget'),false);
   connected=true;

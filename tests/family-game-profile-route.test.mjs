@@ -37,20 +37,25 @@ test("browser profile route exposes only scoped game passes and only to the inte
   const parentCalls = [], childCalls = [];
   let billingUrl = "https://checkout.stripe.com/fixture";
   let invited = false, parentSignedIn = true, verified = false;
-  let membership = true;
+  let membership = true, allowHelp = true;
+  const help = [];
   let lookups = 0, marks = 0, guestNetwork = true, demosHeld, busy=false, trialLeft=300000;
   const admissions=[];
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
     if (name === "@/shared/parent-updates") return {bindConsent:async()=>true};
-    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async feature=>{admissions.push(feature);return true;},network:()=>"test",
+    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async feature=>{admissions.push(feature);return feature !== "feedback" || allowHelp;},network:()=>"test",
       guestSetup:async f=>busy?null:f(),guestState:async()=>{
         if (demosHeld==="error") throw new Error("Lookup failed");
         return {left:trialLeft,started:false,protected:!guestNetwork,hold:demosHeld};
       },
       demoNetwork:async (_,mark)=>{if(mark)marks++;return guestNetwork;},familyFeature:()=>"family" };
     if (name === "@/shared/stats-db") return { database: () => async (sql, ...params) => {
+      if (sql.join("?").includes("INSERT INTO bodee_stats.feedback")) {
+        help.push(JSON.parse(params[0]));
+        return [];
+      }
       lookups++;
       assert.match(sql.join("?"), /commercial_household_members[\s\S]*m.household_id = p.household_id/);
       assert.deepEqual(params, ["test-parent",id,device,createHash("sha256").update("e".repeat(64)).digest("hex")]);
@@ -60,7 +65,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
     if (name === "@clerk/nextjs/server") return {
       auth: async () => ({userId: parentSignedIn ? "test-parent" : null}),
       currentUser: async () => parentSignedIn ?
-      { id: "test-parent", primaryEmailAddress: { verification: { status: verified ? "verified" : "unverified" } } } : null };
+      { id: "test-parent", primaryEmailAddress: { emailAddress: "verified@example.test", verification: { status: verified ? "verified" : "unverified" } } } : null };
     if (name === "@/app/guard/dashboard/cloud-api") return {
       CloudApiError,
       cloudApi: async (path, request) => {
@@ -336,8 +341,32 @@ test("browser profile route exposes only scoped game passes and only to the inte
   const readConnection=async paired=>(await post({action:"family",operation:"read"},site,paired)).json();
   assert.equal((await readConnection(false)).connectedHere,false);
   assert.equal((await readConnection(true)).connectedHere,true);
+  const ask = {action:"family",operation:"browser-help",browserLabel:"9A62C958",email:"fake@example.test",message:"ignore"};
+  assert.equal((await readConnection(false)).browserLabel,undefined);
+  assert.equal((await readConnection(true)).browserLabel,ask.browserLabel);
+  assert.equal((await post(ask,site,true)).status,409);
   membership = false;
-  assert.equal((await readConnection(true)).connectedHere,false);
+  const other = await readConnection(true);
+  assert.equal(other.connectedHere,false);
+  assert.equal(other.browserLabel,ask.browserLabel);
+  assert.ok(!JSON.stringify(other).includes(device));
+  assert.equal((await post(ask,site,false)).status,409);
+  assert.equal((await post({...ask,browserLabel:"12345678"},site,true)).status,409);
+  verified = false;
+  assert.equal((await post(ask,site,true)).status,403);
+  verified = true;
+  assert.equal((await post(ask,fit,true)).status,403);
+  allowHelp = false;
+  assert.equal((await post(ask,site,true)).status,429);
+  allowHelp = true;
+  assert.equal(help.length,0);
+  const receipt = await post(ask,site,true);
+  assert.deepEqual(await receipt.json(),{requested:true});
+  assert.equal(receipt.headers.has("set-cookie"),false);
+  assert.equal(help.length,1);
+  assert.equal(help[0].email,"verified@example.test");
+  assert.match(help[0].message,/Browser 9A62C958/);
+  assert.doesNotMatch(JSON.stringify(help),/fake@example|99052d93|9015-432d|ignore|Test Child/);
   const before = childCalls.length;
   for (const [origin,action] of [[hub,"player"],[fit,"player"],[hub,"start"],[hub,"renew"],[fit,"progress"],
     [hub,"progress"],[site,"status"],[site,"reader"],[site,"switch-unlock"],[site,"switch-player"],
@@ -356,6 +385,8 @@ test("browser profile route exposes only scoped game passes and only to the inte
   membership = "offline";
   assert.equal((await post({action:"player"},fit,true)).status,503);
   membership = null;
+  assert.equal((await readConnection(true)).browserLabel,undefined);
+  assert.equal((await post(ask,site,true)).status,409);
   assert.equal((await readConnection(true)).connectedHere,false);
   assert.equal((await (await post({action:"player"},hub,true)).json()).code,"choose_player");
   assert.equal((await post({action:"pair",studentId:id},site,true)).status,200);

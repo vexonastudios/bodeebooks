@@ -26,7 +26,7 @@ function GameLimitNotice({ reason }: { reason: string }) {
   </div>;
 }
 
-type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions; differentFamily?: boolean; connectedHere?: boolean };
+type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions; differentFamily?: boolean; connectedHere?: boolean; browserLabel?: string };
 type BrowserState = { profile: { name: string } | null; switching?: SwitchOptions };
 type Plan = { cents?: number; questions?: number; active?: boolean; manage?: boolean; included?: boolean; canceling?: boolean };
 
@@ -229,6 +229,8 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<"same" | "ready">();
   const [disconnected, setDisconnected] = useState(false);
+  const [helpRequested, setHelpRequested] = useState<string>();
+  const [helpError, setHelpError] = useState("");
   const [family, setFamily] = useState<Family>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -398,21 +400,42 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
   }));
   const signedInAs = user?.primaryEmailAddress?.emailAddress;
   const conflict = family?.differentFamily && <section className={styles.conflict} aria-label="Browser connection">
-    <h2><LockKeyhole size={21} aria-hidden />Another family’s player is saved here</h2>
-    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Signing in doesn’t replace the player saved for Games and PE.</p>
-    <p>Switch to the parent account that connected this browser. Choose <b>Disconnect this browser</b>, then sign back in with your account to choose a player.</p>
+    <h2><LockKeyhole size={21} aria-hidden />A different family set up this browser</h2>
+    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Games and PE still remember a player from the other account. Only that family can release the browser so kids can’t skip their limits.</p>
+    <p>Sign in with the account used for setup, choose <b>Disconnect this browser</b>, then sign back in here to choose a player.</p>
     <div className={styles.actions}>
       <button disabled={busy} onClick={() => switchParent(reviewPath(returnTo))}>
         <ArrowRightLeft size={18} aria-hidden /> Switch parent account
       </button>
     </div>
+    {family.browserLabel && <div className={styles.connectionHelp} key={family.browserLabel}>
+      <div className={styles.browserNumber}><MonitorSmartphone size={18} aria-hidden /> Browser {family.browserLabel}</div>
+      <details>
+        <summary>Can’t remember the account?</summary>
+        <p>Check which Google account or email you used for Family Games or BodeeFit. We keep the other family’s email and player names private.</p>
+        <p>Already signed in on another device? In <b>Family account</b>, expand <b>Connect a device</b> or <b>Connected browsers</b> under the player. Find <b>Browser {family.browserLabel}</b>, choose <b>Disconnect</b>, then check again here.</p>
+        {helpRequested === family.browserLabel ? <p role="status">Request sent. You can leave this page. Your browser stays connected until the original family approves.</p> : <>
+          <p>Still stuck? Send BodeeBooks your signed-in email and this browser number for help. Sending a request won’t disconnect anyone.</p>
+          <button type="button" className={styles.link} disabled={busy} onClick={() => perform(async () => {
+            setHelpError("");
+            try {
+              await api("family", { operation: "browser-help", browserLabel: family.browserLabel }, AbortSignal.timeout(15000));
+              setHelpRequested(family.browserLabel);
+            } catch (e) {
+              setHelpError(e instanceof Error && e.name !== "TimeoutError" ? e.message : "Couldn’t confirm the request. Try again in a few minutes.");
+            }
+          })}>Send a help request</button>
+          {helpError && <p role="alert">{helpError}</p>}
+        </>}
+      </details>
+    </div>}
     <div className={styles.recheck}>
-      <span>Already disconnected it on another device?</span>
+      <span>Disconnected on another device?</span>
       <button className={styles.link} disabled={busy} onClick={recheck}>
         <RefreshCw size={16} aria-hidden /> {checking ? "Checking…" : "Check again"}
       </button>
     </div>
-    <div role="status" aria-live="polite">{checking ? "Checking this browser’s connection…" : result === "same" && "Still connected to another family. Switch parent accounts to disconnect it."}</div>
+    <div role="status" aria-live="polite">{checking ? "Checking this browser’s connection…" : result === "same" && "Still connected to another family. Switch parent accounts or use the help above."}</div>
   </section>;
   if (conflict && direct) return <>{conflict}{alert}</>;
   if (disconnected) return <>
@@ -422,7 +445,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
   </>;
   if (review && family?.connectedHere && !family.differentFamily) return <>
     <h2>This browser is connected to your family</h2>
-    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Disconnecting ends any game on this browser. Your players, progress and limits stay saved. Other devices stay connected.</p>
+    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Disconnecting ends any game on this browser{family.browserLabel && <> (<b>Browser {family.browserLabel}</b>)</>}. Your players, progress and limits stay saved. Other devices stay connected.</p>
     {alert}
     <div className={styles.actions}>
       <button disabled={busy} onClick={() => perform(async () => {

@@ -196,9 +196,9 @@ export function Devices({child, pairing, commit, busy}: {
     </form>)}
     {error && <p role="alert">{error}</p>}
     {child.devices?.map(device=><div key={device.id} className={styles.deviceRow}>
-      <span>Browser {device.id.slice(0,6)} · {device.expiresAt ? "Reconnect by " + new Date(device.expiresAt).toLocaleDateString() : "Remembered"}</span>
+      <span>Browser {device.id.slice(0,8).toUpperCase()} · {device.expiresAt ? "Reconnect by " + new Date(device.expiresAt).toLocaleDateString() : "Remembered"}</span>
       <button type="button" className={styles.link} disabled={busy} onClick={()=>{
-        if (window.confirm("Disconnect this browser and end its current game?")) commit({operation:"disconnect",deviceId:device.id,studentId:child.id},"Browser disconnected.");
+        if (window.confirm("Disconnect Browser " + device.id.slice(0,8).toUpperCase() + " and end its current game?")) commit({operation:"disconnect",deviceId:device.id,studentId:child.id},"Browser disconnected.");
       }}>Disconnect</button>
     </div>)}
   </details>;
