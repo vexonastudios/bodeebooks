@@ -1,4 +1,4 @@
-import { PLAN_GROUPS, applyFamilyPlan } from './cloud-daily-plan-model.js?v=20261227-plan';
+import { PLAN_GROUPS, applyFamilyPlan } from './cloud-daily-plan-model.js?v=20261228-search';
 import { activityAccent } from './cloud-activity-colors.js';
 import { make, icon, action, paint, dayNames } from './cloud-daily-plan-elements.js';
 export function reviewFamilyPlan({ review, loadedChild, applyDefault, section, onApply }) {

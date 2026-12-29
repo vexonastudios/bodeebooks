@@ -1,5 +1,6 @@
 import {
   PLAN_GROUPS,
+  activitySearch,
   dailyPlanCards,
   saveDailyPlan,
   familyPlanCards,
@@ -9,9 +10,9 @@ import {
   movePlanCard,
   useSchoolWeekdays,
   isSchoolWeekdays,
-} from './cloud-daily-plan-model.js?v=20261227-plan';
+} from './cloud-daily-plan-model.js?v=20261228-search';
 import { make, icon, action, paint } from './cloud-daily-plan-elements.js';
-import { planCard } from './cloud-daily-plan-card.js';
+import { planCard } from './cloud-daily-plan-card.js?v=20261228-search';
 import { showDriverProgress } from './cloud-daily-plan-course.js';
 import { reviewFamilyPlan, showPlanPreview } from './cloud-daily-plan-dialogs.js';
 export { showPlanPreview };
@@ -25,7 +26,7 @@ export function setupDailyPlan({
 }) {
   const stylesheet = make('link');
   stylesheet.rel = 'stylesheet';
-  stylesheet.href = '/guard-admin/cloud-daily-plan.css?v=20261223-course-restart';
+  stylesheet.href = '/guard-admin/cloud-daily-plan.css?v=20261228-search';
   document.head.append(stylesheet);
   const nav = action('Daily plan', 'list-checks', () => navigate('daily-plan'), 'nav-item');
   nav.dataset.tab = 'daily-plan';
@@ -103,11 +104,12 @@ export function setupDailyPlan({
   const preview = action('Preview child activities', 'eye', () =>
     showPlanPreview(cards, getSnapshot().students.find((s) => s.id === loadedChild)?.name || 'Family'),
   );
-  catalog.append(differencesLabel, preview);
+  const tools = make('div', 'daily-plan-catalog-actions');
+  catalog.append(differencesLabel, tools);
   const school = action('Choose school', 'school', openSchoolSetup);
-  catalog.append(school);
+  tools.append(preview, school);
   if (editSubject)
-    catalog.append(
+    tools.append(
       action('Add school website or subject', 'plus', () => {
         if (busy) return;
         if (changes.size) {
@@ -134,12 +136,33 @@ export function setupDailyPlan({
     openOptions = new Set();
   const search = make('input', 'admin-input');
   search.type = 'search';
-  search.placeholder = 'Find any activity, including Quizlet…';
+  search.placeholder = 'Find an activity or course…';
   search.setAttribute('aria-label', 'Find an activity in any column');
-  search.oninput = () => render();
+  search.oninput = () => render(true);
   const find = make('label', 'daily-plan-search');
   find.append(icon('search'), search);
   catalog.prepend(find);
+  const resultBar = make('div', 'daily-plan-results');
+  let singleMatchKey;
+  const resultCount = make('span');
+  resultCount.setAttribute('role', 'status');
+  const saveResult = action('', 'save', async () => {
+    const target = loadedChild;
+    const saved = await commit();
+    if (loadedChild === target && !resultBar.hidden) {
+      resultBar.classList.toggle('save-error', !saved);
+      resultCount.textContent = saved ? 'Plan saved' : status.textContent;
+    }
+  }, 'btn btn-primary daily-plan-save-result');
+  const clearSearch = action('Clear search', 'x', () => {
+    search.value = '';
+    render(true);
+    search.focus({ preventScroll: true });
+    search.scrollIntoView({ block: 'nearest' });
+  });
+  resultBar.hidden = true;
+  resultBar.append(resultCount, saveResult, clearSearch);
+  layout.before(resultBar);
   for (const [id, title, description, symbol] of PLAN_GROUPS) {
     const column = make('div', 'daily-plan-column');
     column.dataset.planGroup = id;
@@ -220,6 +243,10 @@ export function setupDailyPlan({
     save.classList.toggle('btn-primary', !isFamily);
     save.classList.toggle('btn-secondary', isFamily);
     save.disabled = busy || !captured || (!changes.size && (!isFamily || (hasDefault && !newDefault)));
+    // Only offer a shortcut when it cannot silently commit another hidden edit.
+    saveResult.hidden = isFamily || resultBar.hidden || changes.size !== 1 || !changes.has(singleMatchKey);
+    saveResult.disabled = save.disabled;
+    if (!saveResult.hidden) saveResult.textContent = busy ? 'Saving…' : 'Save for ' + child.selectedOptions[0].textContent;
     discard.hidden = !changes.size;
     child.disabled = busy;
     retry.disabled = busy || changes.size > 0;
@@ -323,6 +350,8 @@ export function setupDailyPlan({
   function resetBoard() {
     openOptions.clear();
     differences.checked = false;
+    resultCount.textContent = '';
+    resultBar.hidden = true;
     for (const { list, count } of groups.values()) {
       list.replaceChildren();
       list.scrollTop = 0;
@@ -330,7 +359,7 @@ export function setupDailyPlan({
     }
   }
 
-  function render() {
+  function render(searchChanged = false) {
     // Retain the parent's position and expanded controls while filtering the draft.
     for (const el of layout.querySelectorAll('.daily-plan-card-settings')) {
       const key = el.closest('[data-plan-key]').dataset.planKey;
@@ -338,7 +367,8 @@ export function setupDailyPlan({
       else openOptions.delete(key);
     }
     const family = loadedChild === 'family';
-    const query = search.value.trim().toLocaleLowerCase();
+    const query = search.value.trim();
+    const matches = query && activitySearch(query);
     const template = captured?.rules.dailyPlanTemplate;
     const differencesOnly = !family && differences.checked && template;
     const ctx = {
@@ -359,17 +389,34 @@ export function setupDailyPlan({
         ),
     };
     const columns = new Map(PLAN_GROUPS.map(([id]) => [id, { total: 0, visible: [] }]));
+    const matchingKeys = [];
     for (const card of cards) {
       const group = columns.get(card.placement);
       if (!group) continue;
       group.total++;
-      if (query && !card.title.toLocaleLowerCase().includes(query)) continue;
+      if (matches && !matches(card)) continue;
       if (differencesOnly && !differsFromFamily(card, template)) continue;
+      matchingKeys.push(card.key);
       group.visible.push(planCard(card, ctx));
     }
-    for (const [id, { list, count }] of groups) {
+    // Keep the search field in place while moving setup actions below results.
+    const searching = Boolean(query);
+    layout.classList.toggle('is-searching', searching);
+    if (searching && tools.parentElement === catalog) layout.after(tools);
+    if (!searching && tools.parentElement !== catalog) catalog.append(tools);
+    const hits = matchingKeys.length;
+    singleMatchKey = hits === 1 ? matchingKeys[0] : undefined;
+    resultBar.classList.remove('save-error');
+    resultBar.hidden = !searching || !captured;
+    resultCount.textContent = resultBar.hidden ? '' : hits
+      ? hits + (hits === 1 ? ' match' : ' matches') + ' · ' + (family ? 'Family default' : child.selectedOptions[0].textContent)
+      : differencesOnly
+        ? 'No matches. Try turning off the differences filter.'
+        : 'No matching activities. Try another name.';
+    for (const [id, { column, list, count }] of groups) {
       const { visible, total } = columns.get(id);
-      const scrollTop = list.scrollTop;
+      const scrollTop = searchChanged ? 0 : list.scrollTop;
+      column.classList.toggle('is-empty', !visible.length);
       count.textContent = query || differencesOnly ? visible.length + '/' + total : String(total);
       list.replaceChildren(...visible);
       if (!visible.length)
@@ -377,11 +424,7 @@ export function setupDailyPlan({
           make(
             'p',
             'daily-plan-empty',
-            differencesOnly
-              ? 'No differences in this group.'
-              : query
-                ? 'No matching activities. Try another name.'
-                : 'Drop an activity here',
+            differencesOnly && !searching ? 'No differences in this group.' : 'Drop an activity here',
           ),
         );
       list.scrollTop = scrollTop;

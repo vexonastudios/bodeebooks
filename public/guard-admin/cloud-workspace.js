@@ -14,7 +14,7 @@ import { parentActionFeedback } from './cloud-action-feedback.js';
 import { createControlQueue, isIndependentControl, applyControlResult } from './cloud-control-queue.js?v=20261223-hosted-games';
 import { setupWeeklyActivity } from './cloud-weekly-activity.js';
 import { createConnectionRefresh } from './cloud-connection-refresh.js?v=20261226-close1';
-import { setupDailyPlan } from './cloud-daily-plan.js?v=20261227-plan';
+import { setupDailyPlan } from './cloud-daily-plan.js?v=20261228-search';
 import { setupParentStart } from './cloud-parent-start.js?v=20261125-pairing-dialog';
 import { setupMainSchool } from './cloud-school-setup.js';
 import { setupApprovedApps } from './cloud-approved-apps.js?v=20261215-access1';

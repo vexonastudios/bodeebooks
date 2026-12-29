@@ -1,4 +1,4 @@
-import { PLAN_GROUPS, canMovePlanCard, isSchoolWeekdays } from './cloud-daily-plan-model.js?v=20261227-plan';
+import { PLAN_GROUPS, canMovePlanCard, isSchoolWeekdays } from './cloud-daily-plan-model.js?v=20261228-search';
 import { activityAccent } from './cloud-activity-colors.js';
 import { make, icon, action, field, daysOfWeek, dayNames } from './cloud-daily-plan-elements.js';
 
@@ -221,7 +221,7 @@ function addGuidance(el, card, ctx, blocked) {
   const note = (text) => el.append(make('p', 'cloud-note', text));
   if (card.module === 'drivers-education') {
     note(
-      'Texas Road School · Windows. Twenty self-paced course days. Driving and questions must pass. Practice minutes alone do not complete a day.',
+      'Texas Road School · Windows. Assigning this course to a child approves access. Each day requires passing the drive and questions.',
     );
     el.append(action('View course progress', 'route', ctx.showDriverProgress));
   }
