@@ -11,6 +11,7 @@ import GuardParentSignIn from "@/components/GuardParentSignIn";
 import { ParentCheck, api, gameOpen, type SwitchOptions } from "./ParentCheck";
 import { familyAccountUrl } from "../family/activities";
 import { gameRestriction } from "./game-restriction";
+import GameDemo from "./GameDemo";
 import styles from "./family-game-profile.module.css";
 
 type Game = "family-paintball" | "tank-battle" | "family-bikes";
@@ -74,6 +75,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
   const [options, setOptions] = useState<SwitchOptions>();
   const [pinAction, setPinAction] = useState<"keep" | "set" | "remove">("keep");
   const [paired, setPaired] = useState(false);
+  const [demoEligible, setDemoEligible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -114,6 +116,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
       setSwitching(null);
       setPinAction("keep");
       setProfile(null);
+      setDemoEligible(false);
       setChildren([]);
       setDifferentFamily(false);
       try {
@@ -125,10 +128,17 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           setChildren(profiles);
           setSelected(value => profiles.some(p => p.id === value) ? value : profiles.length === 1 ? profiles[0].id : "");
         } else {
-          const { profile, switching } = await api<{ profile: Profile | null; switching?: SwitchOptions }>("status", {}, controller.signal);
+          const { profile, switching, demoEligible, disconnected } = await api<{ profile: Profile | null; switching?: SwitchOptions; demoEligible?:boolean; disconnected?:boolean }>("status", {}, controller.signal);
           if (controller.signal.aborted) return;
           setOptions(switching);
           setProfile(profile);
+          // A remembered pairing remains managed after a remote disconnect.
+          // Only a local parent release can clear this additional browser hint.
+          try {
+            if (profile) localStorage.setItem("bb_family_managed","1");
+            else if (disconnected) localStorage.removeItem("bb_family_managed");
+            setDemoEligible(profile===null && demoEligible===true && !localStorage.getItem("bb_family_managed"));
+          } catch { setDemoEligible(false); }
         }
       } catch (e) {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Could not load profiles.");
@@ -261,7 +271,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
   const extraSeconds = profile ? profile.remainingSeconds - Math.max(0, profile.dailyMinutes * 60 - profile.usedSeconds) : 0;
   return <>
     <section className={styles.card} aria-label="Shared Family Games time">
-      {(!profile || switching) && <p className={styles.eyebrow}>BodeeGuard · Family Games</p>}
+      {(!profile || switching) && !demoEligible && <p className={styles.eyebrow}>BodeeGuard · Family Games</p>}
       {status && !isSignedIn && !switching && (!profile || profile.allowed) && <p role="status">{status === "ended" ? "Game time ended or play was paused. Check your time below." :
         status === "connection" ? "The game closed because it couldn’t check your time. Try again when you’re connected." :
         status === "game-error" ? "The game couldn’t load. Your session was closed." :
@@ -348,7 +358,9 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           }}><UsersRound size={19} aria-hidden />Change player<ChevronRight size={17} aria-hidden /></button>
           {publicFamily && <a href={familyAccount}><SlidersHorizontal size={19} aria-hidden />Manage children and game limits<ChevronRight size={17} aria-hidden /></a>}
         </div>
-      </> : profile && switching === "check" && options ? <ParentCheck options={options}
+      </> : publicFamily && !isSignedIn && !profile && !switching && !error && demoEligible && !window.location.hash ?
+        <GameDemo game={game} account={familyAccount} />
+      : profile && switching === "check" && options ? <ParentCheck options={options}
         cancel={() => setSwitching(null)} signIn={() => setSwitching("login")}
         switched={() => { playerChannel.current?.postMessage("changed"); setLoading(true); setRefresh(value => value + 1); }} /> : !error && <>
         <h2>{profile ? "Change player" : "Choose a player"}</h2>

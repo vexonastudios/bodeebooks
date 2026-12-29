@@ -17,6 +17,7 @@ const companion = (origin: string | null) => familyEnabled() && (origin === HUB 
 const COOKIE = "__Host-bodee-game-profile";
 // Non-identifying hint used only to suppress analytics, never for authorization.
 const PRIVATE = "__Host-bodee-private";
+const MANAGED = "__Host-bodee-managed";
 const FRESH = "__Host-bodee-refreshed";
 const RELEASED = "__Host-bodee-released";
 const BROWSER_SECONDS = 400 * 86400;
@@ -66,6 +67,10 @@ function remember(response: NextResponse, { credential, expiresIn }: Pairing) {
   if (!credential || !Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > BROWSER_SECONDS) throw new Error();
   response.cookies.set(COOKIE, credential, { ...cookie, maxAge: expiresIn });
   response.cookies.set(PRIVATE, "1", { ...cookie, httpOnly: false, maxAge: expiresIn });
+  response.cookies.set(MANAGED, "1", { ...cookie, maxAge: BROWSER_SECONDS });
+  response.cookies.set("__Host-bodee-bike-demo", "", { ...cookie, maxAge: 0 });
+  response.cookies.set("__Host-bodee-demo", "", { ...cookie, maxAge: 0 });
+  response.cookies.set("__Host-bodee-last-demo", "", { ...cookie, maxAge: 0 });
   response.cookies.set(FRESH, "1", { ...cookie, maxAge: Math.min(86400, expiresIn) });
   response.cookies.set(RELEASED, "", { ...cookie, maxAge: 0 });
   return response;
@@ -236,9 +241,12 @@ export async function POST(request: NextRequest) {
     if (companion(origin)) {
       if (action === "player") {
         if (!paired) {
-          if (request.cookies.has(PRIVATE)) return send({error:"Ask a parent to reconnect this browser."},401);
+          if (request.cookies.has(PRIVATE) || request.cookies.has(MANAGED)) return send({error:"Ask a parent to reconnect this browser."},401);
           const released = request.cookies.get(RELEASED)?.value === "1";
-          return send({ player: null, ...(released ? { disconnected: true } : {}) });
+          const demoEligible = origin === HUB && familyEnabled() && !request.cookies.has(FRESH) &&
+            !request.cookies.has("__Host-bodee-link") && !request.cookies.getAll().some(c =>
+              /^__client_uat(?:_|$)/.test(c.name) && Number(c.value)>0);
+          return send({ player: null, ...(demoEligible ? {demoEligible:true} : {}), ...(released ? { disconnected: true } : {}) });
         }
         const extras = progress && origin === HUB && process.env.BODEE_GAME_EXTRAS_ENABLED === "true";
         const { profile, playerKey, orchardOutfit, remembered } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number };
@@ -330,7 +338,9 @@ export async function POST(request: NextRequest) {
       gameTimeChanged(response);
       return response;
     }
-    if (action === "status" && !paired) return send({ profile: null });
+    if (action === "status" && !paired) return send({ profile: null,
+      demoEligible: familyEnabled() && ![PRIVATE,MANAGED,FRESH,"__Host-bodee-link"].some(name=>request.cookies.has(name)),
+      disconnected: request.cookies.has(RELEASED) });
     if (action === "status") {
       const { remembered, ...data } = await child<{ remembered?: boolean }>(paired, { action });
       return playerResponse(data, remembered);
@@ -347,6 +357,7 @@ export async function POST(request: NextRequest) {
       const response = send({ forgotten: true });
       response.cookies.set(COOKIE, "", { ...cookie, maxAge: 0 });
       response.cookies.set(PRIVATE, "", { ...cookie, httpOnly: false, maxAge: 0 });
+      response.cookies.set(MANAGED, "", { ...cookie, maxAge: 0 });
       response.cookies.set(FRESH, "", { ...cookie, maxAge: 0 });
       if (familyEnabled()) response.cookies.set(RELEASED, "1", { ...cookie, maxAge: BROWSER_SECONDS });
       gameTimeChanged(response);

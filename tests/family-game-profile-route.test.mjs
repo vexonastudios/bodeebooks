@@ -224,7 +224,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
     for (const action of ["family","profiles","pair","forget","switch-unlock","switch-player","status","bikes-start","tutor-plan","tutor-launch","math-practice"]) {
       assert.equal((await post({action},origin,true)).status, 403);
     }
-    assert.deepEqual(await (await post({action:"player"},origin)).json(), {player:null});
+    assert.deepEqual(await (await post({action:"player"},origin)).json(), origin === hub ? {player:null,demoEligible:true} : {player:null});
     const res = await post({action:"player"},origin,true);
     assert.equal(res.headers.get("access-control-allow-credentials"), "true");
     assert.deepEqual(await res.json(), { player:{key:"a".repeat(32), name:"Test Child",
@@ -287,7 +287,8 @@ test("browser profile route exposes only scoped game passes and only to the inte
     headers:{"Content-Type":"application/json",Origin:hub,Cookie:cookie}}));
   assert.equal((await marked(cookieHeader+"; __Host-bodee-refreshed=1")).headers.has("set-cookie"),false);
   assert.equal((await marked("__Host-bodee-private=1")).status,401);
-  assert.deepEqual(await (await marked("__Host-bodee-released=1")).json(),{player:null,disconnected:true});
+  assert.deepEqual(await (await marked("__Host-bodee-released=1")).json(),{player:null,disconnected:true,demoEligible:true});
+  assert.equal((await marked("__Host-bodee-managed=1")).status,401);
   assert.equal((await post({action:"forget"},site,true)).status,401);
   parentSignedIn=true;
   // A valid player can remain connected across parent sign-ins. Only the

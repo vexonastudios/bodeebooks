@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   trailingSlash: true,
+  outputFileTracingIncludes: {
+    "/play/bikes-demo": ["./public/play/bodee-bikes/index.html","./public/play/bodee-bikes/race.html"],
+  },
   // Public build identity, frozen into both the loaded client and release route.
   env: { NEXT_PUBLIC_GUARD_RELEASE: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || "local" },
   async redirects() {

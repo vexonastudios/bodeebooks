@@ -6,14 +6,13 @@ export default clerkMiddleware((_auth, request) => {
   if (process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true" &&
       (request.method === "GET" || request.method === "HEAD") && isBikesEntry(request.nextUrl.pathname)) {
     const url = new URL(request.url);
-    // The timed race is a child frame. Keep local, unpaired play available.
-    const timed = url.pathname.endsWith("/race.html") && url.searchParams.get("guard") === "1" &&
-      request.headers.get("sec-fetch-dest") === "iframe";
-    const canonical = url.origin === "https://bodeebooks.com" || url.origin === GUARD_ORIGIN;
-    const connected = request.cookies.has("__Host-bodee-game-profile") || request.cookies.has("__Host-bodee-private");
-    if (canonical || (url.origin === BOOKS_ORIGIN && connected && !timed)) {
-      const destination = canonical ? url.pathname + url.search : "/play/family-bikes/";
-      const redirect = NextResponse.redirect(BOOKS_ORIGIN + destination, 307);
+    // Only the framed family launcher and its nested crew view may use
+    // the original HTML. Both wait for the managed parent frame to start.
+    const frame = request.headers.get("sec-fetch-dest") === "iframe";
+    const timed = frame && url.pathname.endsWith("/race.html") && url.searchParams.get("guard") === "1";
+    const crew = frame && request.headers.get("sec-fetch-site") === "same-origin" && url.pathname.endsWith("/index.html") && url.searchParams.get("crew") === "1";
+    if (!(timed || crew) || url.origin !== BOOKS_ORIGIN) {
+      const redirect = NextResponse.redirect(BOOKS_ORIGIN + "/play/family-bikes/", 307);
       redirect.headers.set("Cache-Control", "private, no-store");
       return redirect;
     }
