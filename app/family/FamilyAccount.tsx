@@ -24,7 +24,7 @@ function GameLimitNotice({ reason }: { reason: string }) {
   </div>;
 }
 
-type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions };
+type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions; differentFamily?: boolean };
 type BrowserState = { profile: { name: string } | null; switching?: SwitchOptions };
 type Plan = { cents?: number; questions?: number; active?: boolean; manage?: boolean; included?: boolean; canceling?: boolean };
 
@@ -283,7 +283,7 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
         throw error;
       });
       setFamily(data);
-      if (first && data.profiles.length === 1) {
+      if (first && data.profiles.length === 1 && !data.differentFamily) {
         track("setup","child_saved");
         setEditing("use-" + data.profiles[0].id);
         setChoice(destination.key);
@@ -291,7 +291,7 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
         setSaved("Child saved. Choose an activity here or connect another device.");
       } else {
         setEditing("");
-        setSaved(child ? "Daily limit saved." : "Profile added. Choose who will use this browser.");
+        setSaved(child ? "Daily limit saved." : data.differentFamily ? "Profile added." : "Profile added. Choose who will use this browser.");
       }
     });
   }
@@ -339,7 +339,18 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
     </form>;
   }
   return <>
-    {family && <FamilyOverview profiles={family.profiles} sync={family.options?.sync}
+    {family?.differentFamily && <div className={styles.another} role="status">
+      <strong>This browser is connected to another family</strong>
+      <p>Games and PE can’t use that player while you’re signed in. You can still manage your family and connect other devices.</p>
+      <p>To use this browser, sign in as the parent who connected it. Under Shared browser settings, choose Disconnect this browser. Then sign back in here and choose your child.</p>
+      <div className={styles.actions}>
+        <button disabled={busy} onClick={() => perform(() => signOut(() => {
+          resetAttempts(); parentSignedOut(entryPoint(destination.key).redirect);
+        }))}>Switch parent account</button>
+        <button className={styles.link} disabled={busy} onClick={() => setRefresh(n => n + 1)}>Check again</button>
+      </div>
+    </div>}
+    {family && <FamilyOverview profiles={family.profiles} sync={family.options?.sync} differentFamily={family.differentFamily}
       connecting={editing.startsWith("use-")} busy={busy}
       refresh={()=>perform(async ()=>{
         const data=await api<Family>("family",{operation:"read"});
@@ -368,8 +379,8 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
           <p>{child.dailyMinutes} min daily · {duration(child.usedSeconds)} used today</p>
           {child.reason && <GameLimitNotice reason={child.reason} />}
           {child.remainingSeconds !== undefined && <div className={styles.balance}><strong>{duration(child.remainingSeconds)} {child.reason ? "unused today" : "left today"}</strong><progress aria-label={child.name + " game time left"} value={child.remainingSeconds} max={Math.max(1, child.dailyMinutes * 60, child.usedSeconds + child.remainingSeconds)} /></div>}
-          {editing !== "use-" + child.id && <Week child={child} />}
-          {editing === child.id ? editor(child) : editing === "use-" + child.id ?
+          {(family.differentFamily || editing !== "use-" + child.id) && <Week child={child} />}
+          {editing === child.id ? editor(child) : family.differentFamily ? null : editing === "use-" + child.id ?
             <form data-select className={styles.editor} autoComplete="off" onSubmit={e => connect(e, child)}>
               {family.options?.pairing && <div className={styles.another}>
                 <strong>Setting up another device?</strong>
@@ -410,13 +421,13 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
         {family.options && !editing && <button type="button" className={styles.link} disabled={busy} onClick={() => setRefresh(n=>n+1)}>Refresh profiles</button>}
       </div>
       {family.options && <Preferences options={family.options} commit={commit} busy={busy}/>}
-      <details><summary>Shared browser settings</summary>
+      {!family.differentFamily && <details><summary>Shared browser settings</summary>
         <p>Disconnect this browser to return Game Hub and BodeeFit to guest mode. Your family profiles and time limits stay saved.</p>
         <button className={styles.link} disabled={busy} onClick={() => perform(async () => {
           if (!window.confirm("Disconnect this browser and allow guest play without family limits?")) return;
           await api("forget"); notifyTabs(); setRefresh(n=>n+1); setSaved("This browser is disconnected.");
         })}>Disconnect this browser</button>
-      </details>
+      </details>}
     </>}
   </>;
 }

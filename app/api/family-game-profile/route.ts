@@ -1,6 +1,7 @@
 import { gameTimeChanged } from "../../../shared/family-events.js";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { currentUser } from "@clerk/nextjs/server";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { database } from "@/shared/stats-db";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudApi, CloudApiError } from "@/app/guard/dashboard/cloud-api";
 import { BOOKS_ORIGIN } from "@/shared/guard-domain";
@@ -26,6 +27,40 @@ type Grant = { id: string; availableSeconds: number; remainingSeconds: number };
 type Pairing = { credential: string; expiresIn: number };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const cookie = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
+
+// A browser can outlive many parent sessions. Compare the actual connection
+// against household membership, never an email, nickname or client-supplied ID.
+// This is an additional restriction. The game service still authorizes every use.
+async function browserConflict(request: NextRequest, credential: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    // A stale Clerk session on a static companion site can look signed out.
+    // Only a verified session may identify a parent. This hint can only pause use.
+    const pending = request.cookies.getAll().some(({name,value}) =>
+      /^__client_uat(?:_|$)/.test(name) && Number(value) > 0);
+    return pending ? "check_parent" : undefined;
+  }
+  const [household, device, secret, ...extra] = credential.split(".");
+  if (!uuid.test(household) || !uuid.test(device) || !/^[a-f0-9]{64}$/.test(secret) || extra.length)
+    return "choose_player";
+  const hash = createHash("sha256").update(secret).digest("hex");
+  const [row] = await database()`
+    SELECT EXISTS (
+      SELECT 1 FROM commercial_household_members m
+      WHERE m.household_id = p.household_id AND m.clerk_user_id = ${userId}
+    ) AS matches
+    FROM cloud_browser_game_profiles p
+    WHERE p.household_id = ${household}::uuid AND p.id = ${device}::uuid
+      AND p.token_hash = ${hash} AND p.expires_at > now()`;
+  if (!row) return "choose_player";
+  return row.matches === true ? undefined : "different_family";
+}
+
+const guidance = {
+  different_family: "This browser is connected to another family. Ask the parent who connected it to disconnect it first.",
+  check_parent: "Open your family account to confirm who’s signed in.",
+  choose_player: "Choose a child in your family account to reconnect this browser.",
+};
 function remember(response: NextResponse, { credential, expiresIn }: Pairing) {
   if (!credential || !Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > BROWSER_SECONDS) throw new Error();
   response.cookies.set(COOKIE, credential, { ...cookie, maxAge: expiresIn });
@@ -72,6 +107,16 @@ async function child<T>(credential: string | undefined, body: object, endpoint: 
   return result;
 }
 
+// Static apps don't mount Clerk. Its middleware can refresh an expired
+// parent session on GET, before a single retry of the original denied POST.
+// No player, family data or new browser pairing is returned here.
+export async function GET(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  if (!companion(origin)) return new Response(null, { status: 403 });
+  const { userId } = await auth();
+  return new Response(null, { status: userId ? 204 : 401, headers: headers(origin) });
+}
+
 export async function OPTIONS(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (!isEnabled() || (origin !== PLAY && !companion(origin)) ||
@@ -99,6 +144,18 @@ export async function POST(request: NextRequest) {
     action = input?.action;
     const paired = request.cookies.get(COOKIE)?.value;
     const progress = familyEnabled() && process.env.BODEE_FAMILY_PROGRESS_ENABLED === "true";
+    // Keep parent management and closing an outstanding receipt available.
+    // A missing/revoked grant can be replaced, an active foreign one cannot.
+    const management = origin === BOOKS_ORIGIN && (action === "family" || action === "profiles");
+    const childAction = action && ["player", "status", "reader", "progress", "start", "renew", "bikes-start",
+      "bikes-renew", "switch-unlock", "switch-player", "lan-find", "lan-prepare", "tutor-launch", "math-practice"].includes(action);
+    const managingBrowser = origin === BOOKS_ORIGIN && (action === "pair" || action === "forget");
+    const conflict = familyEnabled() && paired && (management || childAction || managingBrowser)
+      ? await browserConflict(request, paired) : undefined;
+    if (conflict && !management && !(managingBrowser && conflict === "choose_player")) {
+      return send({ code: conflict, error: guidance[conflict] }, 403);
+    }
+    const browserInfo = conflict === "different_family" ? { differentFamily: true } : {};
     // Refresh only after verifying a live child connection. A parent login,
     // progress save, time receipt or switch approval never extends this cookie.
     function playerResponse(data: object, remembered?: boolean) {
@@ -203,7 +260,7 @@ export async function POST(request: NextRequest) {
       });
       if (!progress) delete family.options;
       if (family.options && (process.env.BODEE_FAMILY_LINK_SECRET?.length ?? 0) < 32) family.options.pairing = false;
-      const result = send(family);
+      const result = send({ ...family, ...browserInfo });
       if (["sync", "disconnect", "minutes", "add"].includes(operation)) gameTimeChanged(result);
       return result;
     }
@@ -237,7 +294,8 @@ export async function POST(request: NextRequest) {
     }
     if (action === "profiles") {
       await parent();
-      return send(await cloudApi<object>("/games/browser-profiles", { method: "POST", body: "{}" }));
+      const profiles = await cloudApi<object>("/games/browser-profiles", { method: "POST", body: "{}" });
+      return send({ ...profiles, ...browserInfo });
     }
     if (action === "switch-unlock") {
       if (typeof input.value !== "string" || !(/^[0-9]{4}$/.test(input.value) || (input.value.length >= 6 && input.value.length <= 64)))

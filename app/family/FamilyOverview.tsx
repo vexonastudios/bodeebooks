@@ -4,11 +4,11 @@ import css from "./overview.module.css";
 
 type Profile = ActivitySummary;
 type Props = {
-  profiles:Profile[]; sync?:boolean; busy:boolean; connecting:boolean;
+  profiles:Profile[]; sync?:boolean; busy:boolean; connecting:boolean; differentFamily?:boolean;
   choose:()=>void; refresh:()=>void;
 };
 
-export default function FamilyOverview({profiles,sync,busy,connecting,choose,refresh}:Props) {
+export default function FamilyOverview({profiles,sync,busy,connecting,differentFamily,choose,refresh}:Props) {
   const hasChild=profiles.length>0;
   const connections=profiles.reduce((n,p)=>n+(p.devices?.length ?? 0),0);
   const paired=connections>0;
@@ -23,7 +23,7 @@ export default function FamilyOverview({profiles,sync,busy,connecting,choose,ref
   const scores=profiles.reduce((total,p)=>total+(p.games?.filter(g=>g.best!=null).length ??
     [p.records?.harvest,p.records?.fence].filter(n=>n!=null).length),0);
   return <div id="overview" className={css.root}>
-    {sync!==undefined && !paired && <section className={css.guide} aria-label="Setup checklist">
+    {sync!==undefined && !paired && !differentFamily && <section className={css.guide} aria-label="Setup checklist">
       <div className={css.row}>
         <h2>Set up your family</h2>
         <span>{hasChild?2:1} of 3 complete</span>
