@@ -1,8 +1,8 @@
 "use client";
 
-import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
+import { onGameTimeChange, onParentExit, parentSignedOut, watchBrowserConflict } from "../../shared/family-events.js";
 import { useAuth, useClerk, UserButton } from "@clerk/nextjs";
-import { Bike, ChevronRight, CircleUserRound, Clock, Crosshair, LoaderCircle, LockKeyhole, Play, RefreshCw, ShieldCheck, SlidersHorizontal, Swords, UserRoundCheck, UsersRound } from "lucide-react";
+import { Bike, ChevronRight, CircleUserRound, Clock, Crosshair, LoaderCircle, LockKeyhole, LogOut, Play, RefreshCw, ShieldCheck, SlidersHorizontal, Swords, UserRoundCheck, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { launchBikes } from "../../public/play/bodee-bikes/bikes-launch.js";
 import "../../public/play/bodee-bikes/bikes-launch.css";
@@ -62,7 +62,8 @@ export default function FamilyGameProfile(props: GameProps) {
 }
 
 function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameProps & { isSignedIn: boolean }) {
-  const { signOut } = useClerk();
+  const { signOut, user } = useClerk();
+  const signedInAs = user?.primaryEmailAddress?.emailAddress;
   const familyAccount = familyAccountUrl("/play/" + game);
   const preview = `/play/${game}/?profiles=1` as const;
   const closeRace = useRef<null | (() => void)>(null);
@@ -155,6 +156,35 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
     void update();
     return () => controller.abort();
   }, [isSignedIn, refresh, game]);
+
+  useEffect(() => {
+    if (!isSignedIn || !differentFamily || busy || loading || paired) return;
+    let controller: AbortController | undefined;
+    const update = async () => {
+      controller?.abort();
+      const request = controller = new AbortController();
+      try {
+        const data = await api<{ profiles: Student[]; switching?: SwitchOptions; differentFamily?: boolean }>("profiles", {}, request.signal);
+        if (request.signal.aborted || data.differentFamily) return;
+        setChildren(data.profiles);
+        setOptions(data.switching);
+        setSelected("");
+        setDifferentFamily(false);
+      } catch { /* Keep access paused until the server confirms the change. */ }
+    };
+    const stop = watchBrowserConflict(update);
+    const stopLocal = onGameTimeChange(update);
+    return () => { stop(); stopLocal(); controller?.abort(); };
+  }, [isSignedIn, differentFamily, busy, loading, paired]);
+
+  async function signOutParent() {
+    if (busy || paired) return;
+    setBusy(true);
+    setError("");
+    try { await signOut(() => parentSignedOut("/")); }
+    catch { setError("Couldn’t sign out. Please try again."); }
+    finally { setBusy(false); }
+  }
 
   // Quietly refresh only the idle player card. Never tear down a live race,
   // parent verification, or a partially entered PIN for a clock update.
@@ -284,9 +314,14 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         status === "lan-join" ? "That timed LAN invitation can’t be reopened. Choose the Windows game again." :
         status === "duplicate" ? "This game is already open in another tab." : "Your game is closed."}</p>}
       {isSignedIn ? <>
-        <div className={styles.row}><h2>{differentFamily ? "Player access paused" : "Who’s playing?"}</h2><UserButton /></div>
+        {!paired && <div className={styles.parentBar}>
+          <UserButton />
+          <span>Signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}</span>
+          <button type="button" disabled={busy} onClick={signOutParent}><LogOut size={16} aria-hidden /> Sign out</button>
+        </div>}
+        <h2>{differentFamily ? "Player access paused" : "Who’s playing?"}</h2>
         {differentFamily ? <div className={styles.demo}>
-          <p role="status">You’re signed in. This browser remembers a player from another family. Only a parent in that family can disconnect it.</p>
+          <p role="status">If the email above is yours, stay signed in. Another family still has a player saved here. We’ll show your players as soon as that family disconnects this browser.</p>
           <a className={styles.demoPlay} href={familyAccount}><UsersRound size={20} aria-hidden />Review browser connection<ChevronRight size={18} aria-hidden /></a>
         </div> : paired ? <>
           {!error ? <p role="status">Signing you out before play…</p> : <>

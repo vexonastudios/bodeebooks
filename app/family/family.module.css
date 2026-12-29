@@ -177,6 +177,10 @@
   .signedIn .child .editor .actions button:first-child {width:100%;}
 }
 
+.accountBar { display:flex; flex-wrap:wrap; gap:2px 14px; justify-content:space-between; align-items:center; font-size:.95rem; color:#425d52; padding-bottom:10px; border-bottom:1px solid #dce5dc; margin-bottom:18px; }
+.accountBar span { min-width:0; overflow-wrap:anywhere; }
+.accountBar strong { color:#173d32; }
+.accountBar button { flex:none; }
 .conflict { padding:clamp(14px,3vw,22px); margin:0 0 20px; background:#fff9ec; color:#463619; border:1px solid #eed7a1; border-radius:14px; }
 .conflict:last-child { margin-bottom:0; }
 .conflict h2 { display:flex; gap:9px; align-items:flex-start; font-size:1.18rem; line-height:1.32; }

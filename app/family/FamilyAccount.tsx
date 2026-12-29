@@ -1,8 +1,8 @@
 "use client";
 
-import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
+import { onGameTimeChange, onParentExit, parentSignedOut, watchBrowserConflict } from "../../shared/family-events.js";
 import { SignIn, useAuth, useClerk } from "@clerk/nextjs";
-import { Activity, ArrowRight, ArrowRightLeft, Gamepad2, RefreshCw, GraduationCap, LockKeyhole, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
+import { Activity, ArrowRight, ArrowRightLeft, Gamepad2, RefreshCw, GraduationCap, LockKeyhole, LogOut, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
 import { gameRestriction } from "../play/game-restriction";
@@ -262,19 +262,27 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
 
   // Updating balances must never reset a parent’s unfinished form.
   useEffect(() => {
-    if (!family || busy || editing || pending || disconnected) return;
+    if (!family || busy || pending || disconnected) return;
+    if (editing && !(direct && family.differentFamily)) return;
     let controller: AbortController | undefined;
     const update = async () => {
       controller?.abort();
       const request = controller = new AbortController();
       try {
         const data = await api<Family>("family", { operation: "read" }, request.signal);
-        if (!request.signal.aborted) setFamily(data);
+        if (request.signal.aborted) return;
+        setFamily(data);
+        if (family.differentFamily && !data.differentFamily) {
+          setError("");
+          setResult("ready");
+          setEditing(data.profiles.length ? "" : "add");
+        }
       } catch { /* Keep the last successful read on a transient failure. */ }
     };
     const stop = onGameTimeChange(update);
-    return () => { stop(); controller?.abort(); };
-  }, [family, busy, editing, pending, disconnected]);
+    const stopChecking = family.differentFamily ? watchBrowserConflict(update) : undefined;
+    return () => { stop(); stopChecking?.(); controller?.abort(); };
+  }, [family, busy, editing, pending, disconnected, direct]);
 
   async function perform(fn: () => Promise<void>) {
     if (busy) return;
@@ -399,15 +407,21 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
     parentSignedOut(target);
   }));
   const signedInAs = user?.primaryEmailAddress?.emailAddress;
+  const accountBar = <div className={styles.accountBar}>
+    <span>Signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}</span>
+    <button type="button" className={styles.link} disabled={busy} onClick={() => switchParent("/")}>
+      <LogOut size={16} aria-hidden /> Sign out
+    </button>
+  </div>;
   const conflict = family?.differentFamily && <section className={styles.conflict} aria-label="Browser connection">
-    <h2><LockKeyhole size={21} aria-hidden />A different family set up this browser</h2>
-    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Games and PE still remember a player from the other account. Only that family can release the browser so kids can’t skip their limits.</p>
-    <p>Sign in with the account used for setup, choose <b>Disconnect this browser</b>, then sign back in here to choose a player.</p>
+    <h2><LockKeyhole size={21} aria-hidden />This browser remembers another family’s player</h2>
+    <p>If the email above is yours, <b>stay signed in</b>. Ask the other family to disconnect this browser from their device. We’ll check automatically.</p>
     <div className={styles.actions}>
-      <button disabled={busy} onClick={() => switchParent(reviewPath(returnTo))}>
-        <ArrowRightLeft size={18} aria-hidden /> Switch parent account
+      <button type="button" disabled={busy} onClick={recheck}>
+        <RefreshCw size={17} aria-hidden /> {checking ? "Checking…" : "Check again"}
       </button>
     </div>
+    <div role="status" aria-live="polite">{checking ? "Checking this browser’s connection…" : result === "same" && "Still connected to another family. You can stay signed in while they disconnect this browser."}</div>
     {family.browserLabel && <div className={styles.connectionHelp} key={family.browserLabel}>
       <div className={styles.browserNumber}><MonitorSmartphone size={18} aria-hidden /> Browser {family.browserLabel}</div>
       <details>
@@ -430,22 +444,23 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
       </details>
     </div>}
     <div className={styles.recheck}>
-      <span>Disconnected on another device?</span>
-      <button className={styles.link} disabled={busy} onClick={recheck}>
-        <RefreshCw size={16} aria-hidden /> {checking ? "Checking…" : "Check again"}
+      <span>Used your other account for setup? Switch to it, choose <b>Disconnect this browser</b>, then sign back in here.</span>
+      <button type="button" className={styles.link} disabled={busy} onClick={() => switchParent(reviewPath(returnTo))}>
+        <ArrowRightLeft size={16} aria-hidden /> Switch parent account
       </button>
     </div>
-    <div role="status" aria-live="polite">{checking ? "Checking this browser’s connection…" : result === "same" && "Still connected to another family. Switch parent accounts or use the help above."}</div>
+    <small>Signing out ends your parent session. It leaves the saved player and game limits in place.</small>
   </section>;
-  if (conflict && direct) return <>{conflict}{alert}</>;
+  if (conflict && direct) return <>{accountBar}{conflict}{alert}</>;
   if (disconnected) return <>
     <p role="status">This browser is disconnected. Your family’s profiles and limits are still saved.</p>
     {alert}
     <button disabled={busy} onClick={() => switchParent(returnTo)}>Sign in with another account</button>
   </>;
   if (review && family?.connectedHere && !family.differentFamily) return <>
+    {accountBar}
     <h2>This browser is connected to your family</h2>
-    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Disconnecting ends any game on this browser{family.browserLabel && <> (<b>Browser {family.browserLabel}</b>)</>}. Your players, progress and limits stay saved. Other devices stay connected.</p>
+    <p>Disconnecting ends any game on this browser{family.browserLabel && <> (<b>Browser {family.browserLabel}</b>)</>}. Your players, progress and limits stay saved. Other devices stay connected.</p>
     {alert}
     <div className={styles.actions}>
       <button disabled={busy} onClick={() => perform(async () => {
@@ -460,6 +475,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
     <p>After disconnecting, sign in with the account you want to use{direct ? " for " + destination.name : ""}.</p>
   </>;
   return <>
+    {accountBar}
     {conflict}
     {family?.differentFamily && alert}
     {family && !family.differentFamily && result === "ready" && <p role="status" className={styles.verified}>
@@ -484,8 +500,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
         const control=target instanceof HTMLButtonElement ? target : target?.querySelector<HTMLElement>("input,button");
         control?.focus({preventScroll:true});
       }}/>}
-    <div id="children" className={styles.actions}><h2>{direct ? (editing.startsWith("use-") ? "Confirm this browser" : "Who’s playing?") : "Player profiles"}</h2>
-      <button className={styles.link} disabled={busy} onClick={() => perform(() => signOut(() => { resetAttempts(); parentSignedOut("/"); }))}>Sign out</button></div>
+    <div id="children" className={styles.actions}><h2>{direct ? (editing.startsWith("use-") ? "Confirm this browser" : "Who’s playing?") : "Player profiles"}</h2></div>
     {!family?.differentFamily && alert}
     {saved && !(editing.startsWith("use-") && saved.includes("parent updates")) && <p role="status">{saved}</p>}
     {!family && !error && <p role="status">Loading your family…</p>}
