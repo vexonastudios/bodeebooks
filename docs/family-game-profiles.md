@@ -1,5 +1,23 @@
 # Family Games browser profiles
 
+## Guest demos
+
+A new visitor can try Bodee Bikes, Family Paintball and Tank Battle once
+per game per browser per UTC day. The five minutes begin on first play.
+Time keeps running across pauses, exits, reloads and course changes.
+The server checks the original start time and the current browser during
+play. When the demo ends, a parent can create a free family account.
+
+A signed-in parent or a browser with a current or remembered connection
+uses the family controls. A temporary network code also suppresses demos
+on the same public address for up to 24 hours after verified family activity.
+This includes private windows and may affect other visitors on shared Wi-Fi.
+Browser and network checks cannot identify a new visitor on a different
+network using a fresh browser. For device-wide restrictions use managed
+device controls as well.
+
+## Choosing a player
+
 Choose **Family account** on BodeeBooks, or **Manage children and game limits** in a game. After choosing a child, select Game Hub, BodeeFit, Long division or Audiobooks. When you start in Paintball, Tank Battle or Bikes, that game is selected by default. **Sign out and open** closes the parent session and opens the selected activity. On a shared device, sign out of Google separately.
 
 Parents can use Google, an email code or a password. In [Family account](https://www.bodeebooks.com/family/), add a nickname and daily game minutes. Choose whether to save family progress across devices. On the next screen, choose an activity and set a four-digit parent PIN or keep parent sign-in. The site signs the parent out before play.

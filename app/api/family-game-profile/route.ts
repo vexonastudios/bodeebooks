@@ -1,4 +1,4 @@
-import { admit, boundedBody, familyFeature, network } from "@/shared/abuse";
+import { admit, boundedBody, familyFeature, network, demoNetwork } from "@/shared/abuse";
 import { gameTimeChanged } from "../../../shared/family-events.js";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -17,6 +17,7 @@ const companion = (origin: string | null) => familyEnabled() && (origin === HUB 
 const COOKIE = "__Host-bodee-game-profile";
 // Non-identifying hint used only to suppress analytics, never for authorization.
 const PRIVATE = "__Host-bodee-private";
+const MANAGED = "__Host-bodee-managed";
 const FRESH = "__Host-bodee-refreshed";
 const RELEASED = "__Host-bodee-released";
 const BROWSER_SECONDS = 400 * 86400;
@@ -66,6 +67,10 @@ function remember(response: NextResponse, { credential, expiresIn }: Pairing) {
   if (!credential || !Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > BROWSER_SECONDS) throw new Error();
   response.cookies.set(COOKIE, credential, { ...cookie, maxAge: expiresIn });
   response.cookies.set(PRIVATE, "1", { ...cookie, httpOnly: false, maxAge: expiresIn });
+  response.cookies.set(MANAGED, "1", { ...cookie, maxAge: BROWSER_SECONDS });
+  response.cookies.set("__Host-bodee-bike-demo", "", { ...cookie, maxAge: 0 });
+  response.cookies.set("__Host-bodee-demo", "", { ...cookie, maxAge: 0 });
+  response.cookies.set("__Host-bodee-last-demo", "", { ...cookie, maxAge: 0 });
   response.cookies.set(FRESH, "1", { ...cookie, maxAge: Math.min(86400, expiresIn) });
   response.cookies.set(RELEASED, "", { ...cookie, maxAge: 0 });
   return response;
@@ -152,6 +157,15 @@ export async function POST(request: NextRequest) {
       return response;
     }
     const progress = familyEnabled() && process.env.BODEE_FAMILY_PROGRESS_ENABLED === "true";
+    const guardNetwork = async () => {
+      // We already verified a live pairing. A failure here must not break
+      // the family's own access. Guest checks fail closed if unavailable.
+      if (familyEnabled()) await demoNetwork(network(request),true).catch(()=>false);
+    };
+    const guestsAllowed = async () => familyEnabled() &&
+      ![COOKIE,PRIVATE,MANAGED,FRESH,"__Host-bodee-link"].some(name=>request.cookies.has(name)) &&
+      !request.cookies.getAll().some(c=>/^__client_uat(?:_|$)/.test(c.name) && Number(c.value)>0) &&
+      await demoNetwork(network(request)).catch(()=>false);
     // Keep parent management and closing an outstanding receipt available.
     // A missing/revoked grant can be replaced, an active foreign one cannot.
     const management = origin === BOOKS_ORIGIN && (action === "family" || action === "profiles");
@@ -160,13 +174,15 @@ export async function POST(request: NextRequest) {
     const managingBrowser = origin === BOOKS_ORIGIN && (action === "pair" || action === "forget");
     const conflict = familyEnabled() && paired && (management || childAction || managingBrowser)
       ? await browserConflict(request, paired) : undefined;
+    if (conflict === "different_family") await guardNetwork();
     if (conflict && !management && !(managingBrowser && conflict === "choose_player")) {
       return send({ code: conflict, error: guidance[conflict] }, 403);
     }
     const browserInfo = conflict === "different_family" ? { differentFamily: true } : {};
     // Refresh only after verifying a live child connection. A parent login,
     // progress save, time receipt or switch approval never extends this cookie.
-    function playerResponse(data: object, remembered?: boolean) {
+    async function playerResponse(data: object, remembered?: boolean) {
+      await guardNetwork();
       const response = send(data);
       if (paired && remembered && !request.cookies.has(FRESH)) {
         remember(response, { credential: paired, expiresIn: BROWSER_SECONDS });
@@ -202,6 +218,7 @@ export async function POST(request: NextRequest) {
       const link = await child<Pairing>(key, { operation: "claim", proof, confirmation: input.confirmation }, "browser-link");
       const response = send({ paired: true });
       response.cookies.set(name, "", { ...cookie, maxAge: 0 });
+      await guardNetwork();
       remember(response, link);
       gameTimeChanged(response);
       return response;
@@ -236,9 +253,10 @@ export async function POST(request: NextRequest) {
     if (companion(origin)) {
       if (action === "player") {
         if (!paired) {
-          if (request.cookies.has(PRIVATE)) return send({error:"Ask a parent to reconnect this browser."},401);
+          if (request.cookies.has(PRIVATE) || request.cookies.has(MANAGED)) return send({error:"Ask a parent to reconnect this browser."},401);
           const released = request.cookies.get(RELEASED)?.value === "1";
-          return send({ player: null, ...(released ? { disconnected: true } : {}) });
+          const demoEligible = origin === HUB && await guestsAllowed();
+          return send({ player: null, ...(demoEligible ? {demoEligible:true} : {}), ...(released ? { disconnected: true } : {}) });
         }
         const extras = progress && origin === HUB && process.env.BODEE_GAME_EXTRAS_ENABLED === "true";
         const { profile, playerKey, orchardOutfit, remembered } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number };
@@ -256,6 +274,7 @@ export async function POST(request: NextRequest) {
       const grant = await child<Grant>(paired, { action, gameKey: "game-hub",
         ...(action === "start" ? { id: randomUUID(), playerKey: input.playerKey,
           ...(progress && typeof input.title === "string" && /^[a-z0-9-]{1,32}$/.test(input.title) ? {title:input.title} : {}) } : { id: input.id }) });
+      if (action === "start") await guardNetwork();
       return send(action === "finish" ? { finished: true } : { id: grant.id, remainingSeconds: grant.remainingSeconds, availableSeconds: grant.availableSeconds });
     }
     if (origin === BOOKS_ORIGIN && action === "family" && familyEnabled()) {
@@ -298,7 +317,9 @@ export async function POST(request: NextRequest) {
       return send({ error: "Open Family Games to continue." }, 403);
     if (action.startsWith("bikes-")) {
       if (typeof input.id !== "string" || !uuid.test(input.id)) return send({ error: "Invalid race session." }, 400);
-      return send(await child<object>(paired, { action: action.slice(6), id: input.id, gameKey: "bodee-bikes" }));
+      const result = await child<object>(paired, { action: action.slice(6), id: input.id, gameKey: "bodee-bikes" });
+      if (action === "bikes-start") await guardNetwork();
+      return send(result);
     }
     if (action === "profiles") {
       await parent();
@@ -326,11 +347,14 @@ export async function POST(request: NextRequest) {
           return send({ error: "Confirm again to switch players." }, 400);
         result = await child<Pairing>(paired, { action, token: input.token, studentId: input.studentId });
       }
+      await guardNetwork();
       const response = remember(send({ paired: true }), result);
       gameTimeChanged(response);
       return response;
     }
-    if (action === "status" && !paired) return send({ profile: null });
+    if (action === "status" && !paired) return send({ profile: null,
+      demoEligible: await guestsAllowed(),
+      disconnected: request.cookies.has(RELEASED) });
     if (action === "status") {
       const { remembered, ...data } = await child<{ remembered?: boolean }>(paired, { action });
       return playerResponse(data, remembered);
@@ -347,6 +371,7 @@ export async function POST(request: NextRequest) {
       const response = send({ forgotten: true });
       response.cookies.set(COOKIE, "", { ...cookie, maxAge: 0 });
       response.cookies.set(PRIVATE, "", { ...cookie, httpOnly: false, maxAge: 0 });
+      response.cookies.set(MANAGED, "", { ...cookie, maxAge: 0 });
       response.cookies.set(FRESH, "", { ...cookie, maxAge: 0 });
       if (familyEnabled()) response.cookies.set(RELEASED, "1", { ...cookie, maxAge: BROWSER_SECONDS });
       gameTimeChanged(response);
@@ -377,6 +402,7 @@ export async function POST(request: NextRequest) {
     if (!key || key.length < 32 || process.env[game.origin] !== PLAY)
       return send({ error: "This game’s family preview is not configured." }, 503);
     const grant = await child<Grant>(paired, { action, gameKey: game.ledger, id: randomUUID() });
+    await guardNetwork();
     const signed = `browser-launch.${Math.floor(Date.now() / 1000) + 60}.${grant.id.replaceAll("-", "")}`;
     return send({
       pass: signed + "." + createHmac("sha256", key).update(signed).digest("hex"),

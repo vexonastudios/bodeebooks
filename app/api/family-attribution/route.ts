@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { admit, network } from "@/shared/abuse";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -13,13 +14,26 @@ export async function POST(req: NextRequest) {
   if (req.body || req.headers.get("sec-gpc")==="1" || req.headers.get("dnt")==="1" ||
       req.cookies.has("__Host-bodee-private")) return done();
   const source = req.cookies.get("bb_entry_v1")?.value;
-  if (!validSource(source)) return done();
+  const demo = req.cookies.get("__Host-bodee-last-demo")?.value;
+  const secret = process.env.BODEE_FAMILY_LINK_SECRET;
+  const eligible = demo && /^[a-f0-9]{8}-[a-f0-9]{4}-8ded-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(demo);
+  if (!validSource(source) && !eligible) return done();
   try {
     const {userId} = await auth();
     if (!userId) return done();
     if (!await admit("attribution",network(req))) return done(429);
     // The browser never supplies a household or a sign-up count.
-    await database()`INSERT INTO bodee_stats.signup_sources (household_id,source)
+    if (eligible && secret && secret.length>=32) {
+      const tag=createHmac("sha256",secret).update("demo-owner:"+userId).digest("hex");
+      await database()`INSERT INTO bodee_stats.demo_signup(account_tag,receipt)
+        SELECT ${tag},d.receipt FROM bodee_stats.game_demos d
+        JOIN commercial_households h ON h.created_at BETWEEN d.started_at AND d.started_at+interval '30 minutes'
+        JOIN commercial_household_members m ON m.household_id=h.id AND m.role='owner'
+        WHERE m.clerk_user_id=${userId} AND h.clerk_organization_id='clerk-user:' || ${userId}
+          AND d.receipt=${demo}::uuid AND d.measure AND d.started_at >= now()-interval '30 minutes'
+        ON CONFLICT DO NOTHING`;
+    }
+    if (validSource(source)) await database()`INSERT INTO bodee_stats.signup_sources (household_id,source)
       SELECT h.id,${source} FROM commercial_households h
       JOIN commercial_household_members m ON m.household_id=h.id
       WHERE m.clerk_user_id=${userId} AND m.role='owner'

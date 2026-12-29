@@ -12,6 +12,8 @@ export const rules = {
   emailHour: [45, 3600, 8, 3600],
   progress: [240, 60, 45, 60],
   family: [300, 60, 0, 0],
+  demoLaunch: [30, 600, 12, 600],
+  demo: [240, 60, 60, 60],
   pairing: [60, 60, 0, 0],
   session: [300, 60, 90, 60],
   fitVoice: [40, 60, 240, 86400],
@@ -30,6 +32,26 @@ export function familyFeature(action: unknown, operation: unknown): Feature {
 export function network(req: Request) {
   return (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-forwarded-for") || "unknown")
     .split(",")[0].trim();
+}
+
+// A private window has no family cookies. After a verified child connection,
+// temporarily require family play for this network too. Never use the network
+// as proof of identity or change an existing profile's access or allowance.
+export async function demoNetwork(ip: string, mark = false) {
+  const key = process.env.BODEE_FAMILY_LINK_SECRET;
+  if (!key || key.length < 32 || !ip || ip === "unknown") return false;
+  const bucket = createHmac("sha256",key).update("demo-family-network-v1:" + ip).digest("hex");
+  const sql = database();
+  if (mark) {
+    await sql`INSERT INTO bodee_stats.guard_windows AS w (bucket,used,expires_at)
+      VALUES (${bucket},1,now()+interval '24 hours')
+      ON CONFLICT(bucket) DO UPDATE SET expires_at=excluded.expires_at
+      WHERE w.expires_at < now()+interval '23 hours 55 minutes'`;
+    return false;
+  }
+  const [row] = await sql`SELECT NOT EXISTS (SELECT 1 FROM bodee_stats.guard_windows
+    WHERE bucket=${bucket} AND expires_at>now()) AS eligible`;
+  return row?.eligible === true;
 }
 
 // Enforce a fixed window using one atomic upsert. Use distinct HMAC namespaces

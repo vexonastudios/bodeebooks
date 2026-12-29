@@ -7,6 +7,24 @@
   if (!["family-paintball", "tank-battle"].includes(game) ||
       !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(receipt)) return;
 
+  // A demo travels through the same signed, LAN-ineligible browser session
+  // as a family game. A demo receipt can never request a child's game time.
+  if (receipt.split("-")[2] === "8ded") {
+    const script = document.createElement("script");
+    script.src = site + "/game-demo-clock.js?v=1";
+    script.dataset.game = game;
+    script.dataset.receipt = receipt;
+    window.bodeeFamilyGameReady = new Promise((resolve,reject) => {
+      script.onload = () => window.bodeeDemoReady ? resolve(window.bodeeDemoReady) : reject(Error("Demo unavailable"));
+      script.onerror = () => reject(Error("Demo clock unavailable"));
+    });
+    window.bodeeFamilyGameReady.catch(() => {
+      if (!window.bodeeDemoReady) location.replace(site + "/play/" + game + "/?demo=connection");
+    });
+    document.head.append(script);
+    return;
+  }
+
   let alive = true, ownsLease = false, requestPending = false;
   let wallDeadline = Date.now() + 9000, monoDeadline = performance.now() + 9000;
   let localDaily = 0, renewedAt = null, lastDisplayed = "";

@@ -11,7 +11,7 @@ import css from "./stats.module.css";
 
 type Traffic = Count & {day:string; updatedAt:string};
 type Summary = Record<"households"|"children"|"paired"|"synced"|"subscribers"|"signups"|"profiled"|"activated"|"active"|"repeat"|"eligible"|"retained"|"sessions"|"workouts"|"math"|"school"|"multiple",number>;
-type Report = {protection:GuardRow[];today:string; days:Days; traffic:Traffic[]; family:Summary; onboarding:Totals; sources:SourceTotal[]};
+type Report = {demos:{game:string;starts:number;completions:number;signups:number}[];protection:GuardRow[];today:string; days:Days; traffic:Traffic[]; family:Summary; onboarding:Totals; sources:SourceTotal[]};
 const num = (n:number) => n.toLocaleString("en-US");
 const percent = (n:number,d:number) => d ? Math.round(100*n/d) + "%" : "—";
 const dayLabel = (day:string) => new Date(day+"T00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
@@ -65,6 +65,7 @@ export default function SiteDashboard({expired}:{expired:()=>void}) {
       <div><div className={css.eyebrow}>BodeeBooks network</div><h1>Site overview</h1></div>
       <div className={css.tools}>
         <a href="#sources" className={css.jump}>Traffic sources ↓</a>
+        <a href="#game-demos" className={css.jump}>Game demos ↓</a>
         <a href="#protection" className={css.jump}>Abuse protection ↓</a>
         <a href="#onboarding" className={css.jump}>Family setup ↓</a>
         <select value={days} aria-label="Reporting period" onChange={e=>reload(Number(e.target.value) as Days)}>
@@ -133,6 +134,18 @@ function Results({report,site,choose}:{report:Report;site:Site|"all";choose:(s:S
       </div>
       <p>Choose a site to filter the chart and CSV. Return visits show the share of browser-days with a visit in the prior 28 days. Each browser counts once per section per day when storage is available. Family and Guard skip this measure.</p>
       <p>Views start at rollout. A dash means there’s no measurement. The current day is partial. Counters skip embedded pages, Do Not Track and Global Privacy Control.</p>
+    </section>
+    <section id="game-demos" className={css.panel}>
+      <h2>Five-minute demos <span>· Last {days} days</span></h2>
+      <div className={css.scroller}><table aria-label="Game demo results">
+        <thead><tr><th>Game</th><th>Started</th><th>Finished</th><th>New accounts</th><th>Signup rate</th></tr></thead>
+        <tbody>{[["family-bikes","Bodee Bikes"],["family-paintball","Family Paintball"],["tank-battle","Tank Battle"]].map(([id,name])=>{
+          const row=report.demos?.find(d=>d.game===id);
+          return <tr key={id}><th scope="row">{name}</th><td>{num(row?.starts??0)}</td><td>{num(row?.completions??0)}</td>
+            <td>{num(row?.signups??0)}</td><td>{row?.starts?(row.signups*100/row.starts).toFixed(1)+"%":"—"}</td></tr>;
+        })}</tbody>
+      </table></div>
+      <p>Starts count the first ride or battle. Finishes count demos that reached five minutes. Each new family is credited once to its most recent demo within 30 minutes of starting play.</p>
     </section>
     <Protection rows={report.protection ?? []} days={days}/>
     <Sources rows={report.sources ?? []} signups={f.signups} days={days}/>
