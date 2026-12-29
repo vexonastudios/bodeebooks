@@ -55,6 +55,7 @@ function recoveryFixture() {
       win.webContents.sendInputEvent({type:'mouseUp',x:Math.round(x),y:Math.round(y),button:'left',clickCount:1});
     };
     const send='#messages-reply-btn', clear='#messages-attachment-clear', retry='#messages-delivery-controls button';
+    const edit='#messages-delivery-controls button:last-child';
     const failed='!document.querySelector("#messages-delivery-controls").hidden';
     const cleared='document.querySelector("#messages-attachment-clear").hidden && !document.querySelector("#messages-reply-input").disabled';
     await attach("reject","Keep this caption");await tap(send);
@@ -77,12 +78,12 @@ function recoveryFixture() {
     for(const [width,height] of [[320,568],[390,420],[844,390],[390,844]]) {
       win.setContentSize(width,height);
       await new Promise(resolve=>setTimeout(resolve,130));
-      const inView = await js(`[${[send,clear,retry].map(selector=>JSON.stringify(selector)).join(',')}].every(selector=>{
+      const inView = await js(`[${[send,clear,retry,edit].map(selector=>JSON.stringify(selector)).join(',')}].every(selector=>{
         const b=document.querySelector(selector),r=b.getBoundingClientRect();
         return !b.disabled && r.width>=44 && r.height>=44 && r.bottom<=innerHeight+1 &&
           b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       })`);
-      assert.ok(inView, 'Retry, Send and Remove are reachable at '+width+'x'+height);
+      assert.ok(inView, 'Retry, Edit, Send and Remove are reachable at '+width+'x'+height);
     }
     await tap(clear);await wait(cleared);
     assert.match(await js('document.querySelector("#messages-cloud-status").textContent'),/may still arrive/);
@@ -95,6 +96,18 @@ function recoveryFixture() {
     assert.notEqual(posts[1].familyThreadId,posts[2].familyThreadId);
     await attach("lost");await tap(send);await until(()=>rows.length===1);await wait(cleared);
     assert.equal(posts.length,5,'a saved post with a lost receipt is recognized without another send');
+    await attach('offline','Original caption');await tap(send);await wait(failed);
+    await tap(edit);
+    await wait('document.querySelector("#messages-delivery-controls").hidden && !document.querySelector("#messages-reply-input").disabled');
+    assert.equal(await js('document.querySelector("#messages-reply-input").value'),'Original caption');
+    assert.equal(await js('document.querySelector("#messages-attachment-clear").hidden'),false);
+    assert.match(await js('document.querySelector("#messages-cloud-status").textContent'),/may still arrive/);
+    await js('document.querySelector("#messages-reply-input").value="Edited caption"');
+    mode='edited';await tap(send);await wait(cleared);
+    assert.equal(posts.length,7);
+    assert.equal(posts[6].body,'Edited caption');
+    assert.notEqual(posts[6].familyThreadId,posts[5].familyThreadId,'changing the caption starts a new message');
+    assert.ok(posts[6].recipients.every(p=>p.fileId),'the photo stays attached after editing');
     mode='';
     console.log('Group attachment removal, interrupted upload, retry and lost receipt reconciliation passed.');
   }
