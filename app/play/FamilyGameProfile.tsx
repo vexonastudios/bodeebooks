@@ -294,9 +294,9 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
             <button type="button" onClick={() => pair()}>Finish signing out</button>
           </>}
         </> : children.length > 0 && <form className={styles.check} onSubmit={pair} autoComplete="off">
-          <label htmlFor="game-child">Child profile</label>
+          <label htmlFor="game-child">{publicFamily?"Player profile":"Child profile"}</label>
           <select id="game-child" disabled={busy} value={selected} onChange={event => setSelected(event.target.value)}>
-            <option value="" disabled>Choose a child</option>
+            <option value="" disabled>Choose a player</option>
             {children.map(child => <option key={child.id} value={child.id}>{child.name}</option>)}
           </select>
           {chosen?.allowed === false && <GameLock reason={chosen.reason} parent />}
@@ -366,14 +366,22 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         </div>
       </> : publicFamily && !isSignedIn && !profile && !switching && !error && (demoEligible || waiting) && !window.location.hash ?
         <GameDemo game={game} account={familyAccount} waiting={waiting} attempt={attempt} retryStatus={()=>{setAttempt(n=>n+1);setRefresh(n=>n+1);}} />
-      : profile && switching === "check" && options ? <ParentCheck options={options}
+      : publicFamily && !profile && !switching && !error && !window.location.hash ? <div className={styles.demo}>
+        <h2>Play with a free account</h2>
+        <p>Guest play isn’t available on this browser or connection. A parent can choose a player or set up a free account.</p>
+        <a href={familyAccount} className={styles.demoPlay} onClick={()=>campaignStep(game,"account")}>
+          <UsersRound size={20} aria-hidden/>Sign in or create an account<ChevronRight size={18} aria-hidden/>
+        </a>
+        <small>Google or email · No card needed</small>
+        <div className={styles.links}><a href="/privacy/">Family account privacy</a></div>
+      </div> : profile && switching === "check" && options ? <ParentCheck options={options}
         cancel={() => setSwitching(null)} signIn={() => setSwitching("login")}
         switched={() => { playerChannel.current?.postMessage("changed"); setLoading(true); setRefresh(value => value + 1); }} /> : !error && <>
         <h2>{profile ? "Change player" : "Choose a player"}</h2>
         <p>{profile ? `This browser remembers ${profile.name}. Your parent account was signed out to keep it private.` :
-          publicFamily ? "Guest play isn’t available on this browser or connection. A parent can sign in for free and choose who plays." : "An invited parent needs to set up this browser first."}</p>
+          publicFamily ? "Complete sign-in to choose who plays." : "An invited parent needs to set up this browser first."}</p>
         <p>{options?.locked ? "Too many attempts. Sign in as a parent to restore quick switching." :
-          "Sign in to choose a child or set a four-digit Family Games PIN. We will sign you out before play."}</p>
+          "Sign in to choose a player or set a four-digit Family Games PIN. We will sign you out before play."}</p>
         {publicFamily && <div className={styles.links}><a href={familyAccount}>Sign in or create a free family account</a><a href="/privacy/">Family account privacy</a></div>}
         <div className={styles.parentCheck}>
           <GuardParentSignIn publicFamily={publicFamily} gamePath={preview} currentPlayer={profile?.name} onBack={() => setSwitching(null)} />

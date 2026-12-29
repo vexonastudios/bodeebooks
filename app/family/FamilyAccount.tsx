@@ -168,7 +168,7 @@ function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boo
   return <>
     <h2>Parent sign-in</h2>
     <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
-      "Continue with Google or email. New here? Choose Sign up below."}</p>
+      "Use Google or email to sign in or create a free account. BodeeBooks and BodeeGuard share this sign-in."}</p>
     <BrowserHelp redirect={redirect}/>
     <div className={styles.auth}
       onClickCapture={event=>{

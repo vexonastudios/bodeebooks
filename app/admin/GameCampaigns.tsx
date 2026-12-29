@@ -22,7 +22,7 @@ export function GameCampaigns({rows,days,optins}:{rows:Campaign[];days:number;op
           ["Busy",count(hits.busy)],["Paused",count(hits.paused)],["Unavailable",count(hits.unavailable)],
           ["Trial used",count(hits.used)],["Tapped guest play",count(hits.launch)],
           ["Started playing",count(row?.starts)],["Finished demo",count(row?.finished)],
-          ["Tapped create account",count(hits.account)],["New families",count(row?.signups)],
+          ["Tapped account link",count(hits.account)],["New families",count(row?.signups)],
           ["Added a player",count(row?.profiles)],["Browser connected",count(row?.paired)],
           ["Played as a family",count(row?.played)],["Returned in 7 days",row?.mature?count(row.returned)+" of "+count(row.mature):"Pending"],
           ["Email choice shown",count(hits.email_choice)],["Families opted in",count(row?.opted)]

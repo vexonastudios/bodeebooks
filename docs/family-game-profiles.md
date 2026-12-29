@@ -26,6 +26,9 @@ up to 10 seconds of random delay each time. After three unsuccessful retries
 visitors can select **Check again**. These checks never launch a game or
 reserve a slot. A busy response grants no eligibility. A confirmed family
 restriction, expired trial or administrative pause stops these retries.
+The three direct game pages share the same retry policy across profile,
+demo availability and launch responses. After a refused launch, the next
+check only restores the Play button. It never starts the clock.
 
 Apply `migrations/20261229_demo_admission.sql` after the shared trial
 migration. Initial limits are 10 new admissions in a rolling second and
@@ -67,7 +70,7 @@ device controls as well.
 
 Choose **Family account** on BodeeBooks, or **Manage children and game limits** in a game. After choosing a child, select Game Hub, BodeeFit, Long division or Audiobooks. When you start in Paintball, Tank Battle or Bikes, that game is selected by default. **Sign out and open** closes the parent session and opens the selected activity. On a shared device, sign out of Google separately.
 
-Parents can use Google, an email code or a password. In [Family account](https://www.bodeebooks.com/family/), add a nickname and daily game minutes. Choose whether to save family progress across devices. On the next screen, choose an activity and set a four-digit parent PIN or keep parent sign-in. The site signs the parent out before play.
+Parents can use Google, an email code or a password. In [Family account](https://www.bodeebooks.com/family/), add a nickname and daily game minutes. Choose whether to save family progress across devices. On the next screen, choose an activity and set a four-digit parent PIN or keep parent sign-in. The site signs the parent out before play. When joining from a game link, setup remembers that game. A parent setting up their own player uses the same daily limits and switching controls. Signing in through the system browser can help if Google cannot open inside a social app.
 
 The family connection stays active until the parent disconnects it. The child cookie is refreshed on verified visits and lasts up to 400 days between visits in Chrome. A private window, another browser, clearing site data or browser eviction can require reconnecting. To connect a shared device without leaving a Google session on it, use **Get a device code**.
 
@@ -126,8 +129,35 @@ Open [Family account](https://www.bodeebooks.com/family/) as a parent and select
 - All 23 titles linked from the Hub track time for connected players. Nineteen also track best results such as scores, fastest times or levels. Bodee Bikes, Family Paintball, Tank Battle and Tiny Turbo Racers track time and sessions only. Guest games, offline LAN sessions and unmanaged launches are separate.
 - Managed Bodee Bikes races also save the rider’s garage separately from the Hub scores. Open the game on the original device and wait for “Saved to BodeeGuard” before opening the same player profile on another device.
 - Turning off sync requires confirmation. It deletes all children's optional cloud progress and leaves game usage, daily limits, profiles and local browser saves in place.
-- **Parent emails** is a separate choice for the verified address. Uncheck it to unsubscribe. This build records a preference only. There is no email sender, premium game checkout or automatic trial.
+- **Parent emails** is a separate choice for the verified address. Uncheck it to unsubscribe. Delivery is off by default. Neither opting in nor choosing an adult player starts a subscription or enables checkout.
 
 ### Verification
 
 Use `node --test tests/family-game-profile-route.test.mjs tests/listening-progress.test.mjs tests/guard-domain.test.mjs` for the gateway, playback and account routing tests. Run `node --test tests/family-account.browser.cjs tests/family-game-switch.browser.cjs` with `BODEE_HUB_SOURCE` and `BODEE_FIT_SOURCE` pointing to the matching Game Hub and BodeeFit checkouts. These isolated Chromium and WebKit tests use fixture sign-in and service responses. Keep live Google sign-in and two physical devices in the release checklist.
+
+### X game links and parent updates
+
+Apply `migrations/20261229_game_onboarding.sql` after the guest demo migrations.
+Copy a game link from **Admin → Statistics → X (Twitter)**. Each link uses
+`?utm_source=x`. Count the initial game and each step once per browser tab
+per 30 minutes. The early counters are actions. They are not a count of
+unique people. Family milestones require account data. Check the return
+rate only after a full week. Tracking is optional and never gates play.
+
+Keep delivery paused and the dispatch schedule disconnected until a real
+reply inbox at `contact@bodeebooks.com`, sender verification in Resend and
+an approved public mailing address are available. The dispatch route returns
+404 when disabled. To prepare delivery on the website project:
+
+1. Keep the existing Clerk and family link secrets. Set `RESEND_API_KEY`,
+   `BODEE_RESEND_WEBHOOK_SECRET`, a private `CRON_SECRET` of at least 32
+   characters and an approved `BODEE_MAIL_FOOTER` using the host’s secret store.
+2. Connect Resend bounce, complaint and suppression events to
+   `https://www.bodeebooks.com/api/parent-updates/events/`. Check signed
+   webhooks and confirm that an unsubscribe prevents further delivery.
+3. Only after approval, set `BODEE_PARENT_DELIVERY=enabled` and schedule
+   authenticated GET requests to `/api/parent-updates/dispatch/` with the
+   bearer secret. Each batch handles up to ten eligible messages on days
+   0, 3, 7, 14 and 28 from consent. Missed days are skipped. No historical
+   address list is imported. Disconnect the schedule and disable the flag
+   to pause delivery.

@@ -116,6 +116,6 @@ export default function GameDemo({game,account,waiting,attempt,retryStatus}:Prop
       <UsersRound size={20} aria-hidden/>Create a free family account<ChevronRight size={18} aria-hidden/>
     </a>
     <p className={styles.demoRule}>Use Google or email. Play yourself or set daily limits for each child.</p>
-    <div className={styles.links}><a href={account}>Already have an account? Sign in</a><a href="/privacy/">Privacy</a></div>
+    <div className={styles.links}><a href={account} onClick={()=>campaignStep(game,"account")}>Already have an account? Sign in</a><a href="/privacy/">Privacy</a></div>
   </div>;
 }

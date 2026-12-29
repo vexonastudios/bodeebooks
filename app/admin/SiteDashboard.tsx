@@ -68,6 +68,7 @@ export default function SiteDashboard({expired}:{expired:()=>void}) {
       <div className={css.tools}>
         <a href="#sources" className={css.jump}>Traffic sources ↓</a>
         <a href="#game-demos" className={css.jump}>Game demos ↓</a>
+        <a href="#x-games" className={css.jump}>X game links ↓</a>
         <a href="#protection" className={css.jump}>Abuse protection ↓</a>
         <a href="#onboarding" className={css.jump}>Family setup ↓</a>
         <select value={days} aria-label="Reporting period" onChange={e=>reload(Number(e.target.value) as Days)}>
