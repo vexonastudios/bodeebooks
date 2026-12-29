@@ -2,6 +2,8 @@
 
 Parents open **Ask BodeeGuard → Video guides** or select **Show me how** on a matching question. The answer and the video transcript come from the reviewed steps. Direct change requests still use the normal review and confirmation flow. Playback uses a silent, captioned phone recording. The dashboard only loads a clip after a parent selects it and checks its digest before playback.
 
+The library search checks titles, categories and written steps on the device. Computer setup has three linked demos. Start with the Windows download code, then approve the computer with its separate pairing code, then assign the student. The other groups cover school schedules, chores, rewards, extra time, quick unlocks and messages.
+
 ## Refresh the library
 
 The production dashboard build calls `catalog.check()` before bundling. It fails on missing, changed, stale or unlisted MP4s, or a changed transcript. Checking works without Electron, cloud credentials or FFmpeg. Run `npm run guides:check` to see affected IDs.
@@ -19,4 +21,4 @@ The fingerprint covers the recipe, demo and recording layout, shared dashboard c
 
 **Request a video guide** submits to the existing authenticated support inbox. Look for **Video guide request** in the parent dashboard category. Only the text the parent chooses to send is included with the request ID and routing metadata. Retry of an unchanged draft uses the same ID. No assistant transcript, student selection, audio or setup snapshot is attached.
 
-For a new topic, add a short scenario in `scripts/guard-guides/recipes.cjs`, a synthetic result and assertions in `demo.cjs`, and the relevant file dependencies in `catalog.cjs`. Add question examples and exclusions to `cloud-video-guides.js` and its tests. Run the refresh steps. After the normal reviewed release, support can reply to the original parent with the guide's title and location. The system does not execute arbitrary requests or automatically send replies.
+For a new topic, add a short scenario in `scripts/guard-guides/recipes.cjs`, a synthetic result and assertions in `demo.cjs`, and the relevant file dependencies in `catalog.cjs`. For computer setup, schedules, chores and rewards, use `parent-recipes.cjs` and `parent-demo.cjs` in the same directory. The recorder renders the account and activation controls through `portal.cjs` using demonstration codes and local responses. It never runs the installer or approves a real device. Use `look` for a setting that is already correct and `set` to simulate a selection in a native date, time or selection field. Verify the submitted values, including the recipients and any side effects. Add question examples and exclusions to `cloud-video-guides.js` and its tests. Run the refresh steps. After the normal reviewed release, support can reply to the original parent with the guide's title and location. The system does not execute arbitrary requests or automatically send replies.

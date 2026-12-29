@@ -5,13 +5,29 @@ import { matchingGuide,videoAnswer } from '../public/guard-admin/cloud-video-gui
 import { videoGuides } from '../public/guard-admin/cloud-guide-catalog.js';
 import recipes from '../scripts/guard-guides/recipes.cjs';
 import catalog from '../scripts/guard-guides/catalog.cjs';
+import demo from '../scripts/guard-guides/demo.cjs';
 
 const guidance = {mode:'guide',message:'Other topic',sources:[{id:'students',tab:'students'}]};
 const cases = {
+  'download-code':'How do I set up my child’s new Windows computer?',
+  'approve-computer':'Where do I enter the pairing code?',
+  'assign-computer':'How do I assign my laptop to a child?',
+  'school-hours':'Show me how to set weekly school hours',
+  'day-off':'How do we take a day off from school tomorrow?',
+  'school-break':'How can I schedule our spring break?',
+  'enable-chores':'Where can I turn on chores?',
+  'add-chore':'How do I set up a weekly chore?',
+  'approve-chore':'How do I approve a completed chore?',
+  'return-chore':'How can I send a chore back with a note?',
+  'gift-family':'How can I give all my kids coins?',
+  'gift-child':'Can I gift coins to just one child?',
+  'add-reward':'How do I create a custom reward in the store?',
+  'fulfill-reward':'How do I mark a reward fulfilled?',
+  'refund-reward':'Where do I refund a store purchase?',
   'extra-games-time': 'How do I add game time for one child?',
   'all-game-time': 'Show me how to give everyone 30 more minutes of game time',
   'extra-music-time': 'Where can I add more music time today?',
-  'extra-audiobook-time': 'Can I give a kid extra audio book time?',
+  'extra-audiobook-time': 'How do I add more audiobook time?',
   'extra-video-time': 'How do I extend video time?',
   'unlock-games': 'How can I unlock the family game room?',
   'unlock-music': 'Can I unlock music for today?',
@@ -24,15 +40,37 @@ test('phone answers and clips agree, including misclassified spoken questions', 
     const clip=matchingGuide(prompt,guidance);
     assert.equal(clip?.id,id,prompt);
     const answer=videoAnswer(prompt,guidance,'mobile');
-    assert.equal(answer.sources[0].tab,id.startsWith('message-')?'messages':'overview');
+    const tab = id==='enable-chores'?'settings':({
+      Messages:'messages',Rewards:'economy','School schedules':'calendar',Chores:'chores',
+    })[clip.category] || 'overview';
+    assert.equal(answer.sources[0].tab,tab);
+    assert.doesNotMatch(answer.message,/DEMO-CODE/);
     assert.ok(answer.message.startsWith(clip.title));
     for(const step of clip.steps)assert.ok(answer.message.includes(step));
     assert.doesNotMatch(answer.message,/Other topic|<strong>|<br>/);
   }
+  assert.deepEqual(Object.keys(cases).sort(),videoGuides.map(g=>g.id).sort());
+  for(const [prompt,id] of [
+    ['How do I connect my child’s computer?', 'download-code'],
+    ['Can I get a video on how to install BodeeGuard?', 'download-code'],
+    ['How do I approve a PC?', 'approve-computer'],
+    ['How do I change the school schedule?', 'school-hours'],
+    ['How do I add a vacation?', 'school-break'],
+    ['Can I give everyone 100 coins?', 'gift-family'],
+    ['How do I schedule a recurring chore?', 'add-chore'],
+  ]) assert.equal(matchingGuide(prompt,guidance)?.id,id,prompt);
   assert.equal(matchingGuide('Can I get a video on how to add more game time?',guidance).id,'extra-games-time');
   const ai={mode:'ai',message:'Existing AI answer'};
   assert.equal(videoAnswer(cases['unlock-games'],ai,'mobile'),ai);
   assert.equal(matchingGuide(cases['unlock-games'],ai).id,'unlock-games');
+});
+if (process.env.BODEEGUARD_ROOT) test('local assistant routes the example questions to the intended clips',async()=>{
+  const {bridge}=demo(process.env.BODEEGUARD_ROOT);
+  for (const [id,prompt] of Object.entries(cases)) {
+    const answer=await bridge({action:'assistant-ask',prompt,ai:false,requestId:crypto.randomUUID(),
+      contextTab:'overview',surface:'mobile',history:[]});
+    assert.equal(matchingGuide(prompt,answer)?.id,id,prompt);
+  }
 });
 test('no inferred settings changes, misleading lock examples or overwritten approvals',()=>{
   for (const mode of ['action','settings-review','game-time-review','music-review','status','clarification']) {
@@ -40,7 +78,12 @@ test('no inferred settings changes, misleading lock examples or overwritten appr
     assert.equal(videoAnswer(cases['all-game-time'],response,'mobile'),response);
     assert.equal(matchingGuide(cases['all-game-time'],response),undefined);
   }
-  for(const q of ['How do I lock music?','How do I increase the daily limit on games?',
+  for(const q of ['How do I turn on chore reminders?', 'How do I change my child’s coin balance?',
+    'How do I give everyone coins except one child?', 'How do I change school hours for one child?',
+    'Why can’t I pair this computer?', 'How do I approve chores automatically?', 'How do I add a school website?',
+    'Give everyone 30 coins','How do I recover a computer password?', 'How do I add coins for chores?',
+    'How do I stop chores?', 'How do I remove a vacation?', 'How do I set up a game schedule?',
+    'How do I lock music?','How do I increase the daily limit on games?',
     'How do I unlock BodeeBooks Games?', 'How can I add time for Learning Videos?',
     'How do I give everyone more music time?', 'How do I send a picture message?',
     'How do I manage sibling messages?', 'How do I add both game and video time?',
@@ -48,6 +91,7 @@ test('no inferred settings changes, misleading lock examples or overwritten appr
     assert.equal(matchingGuide(q,guidance),undefined,q);
   }
   assert.equal(matchingGuide(cases['message-family'],{...guidance,notice:'Try again'}),undefined);
+  assert.equal(matchingGuide('Can I give a kid extra audio book time?',{...guidance,clarification:{}}),undefined);
 });
 test('production bundle verifies recordings and rejects stale paths, content and transcripts',()=>{
   catalog.check();
@@ -65,6 +109,11 @@ test('production bundle verifies recordings and rejects stale paths, content and
     assert.ok(deps.includes('cloud-mobile.css')&&deps.includes('cloud-monitoring.js'));
     assert.equal(deps.includes('cloud-message-composer.js'),r.category==='Messages');
     assert.equal(deps.includes('cloud-assistant.js'),r.id==='all-game-time');
+    assert.equal(deps.includes('cloud-economy.js'),r.category==='Rewards');
+    assert.equal(deps.includes('cloud-chores-view.js'),r.category==='Chores');
+    assert.equal(deps.includes('cloud-calendar-settings.js'),r.category==='School schedules');
+    assert.equal(deps.includes('cloud-student-assignment.js'),r.id==='assign-computer');
+    assert.equal(deps.includes('cloud-installer-code.js'),r.id==='download-code');
     assert.ok(!deps.includes('cloud-guide-catalog.js'));
   }
 });

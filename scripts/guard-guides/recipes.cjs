@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Shared with the recorder and build check. */
 'use strict';
 // A tap is recorded only after both its label and hit target match.
 const card = '[data-student-id="student-demo"] ';
@@ -20,6 +21,7 @@ const send = [
   done('#messages-thread-content .cloud-message.parent','Lunch is ready!','Find your <strong>sent message</strong><br>in the conversation.'),
 ];
 module.exports = [
+  ...require('./parent-recipes.cjs'),
   minutes('games','Add game time for one child','Family Game Room','game'),
   {id:'all-game-time',category:'Extra time',title:'Give everyone more game time',action:'assistant-game-time-approve',steps:[
     {selector:'#parent-assistant-launcher',label:'Parent Assistant',text:'Open <strong>Ask BodeeGuard</strong><br>on your dashboard.'},

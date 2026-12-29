@@ -213,6 +213,14 @@
 .guide-library h3, .guide-body h4 {
   font-size: 13px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; margin: 20px 0 9px; color: #8deacc;
 }
+.cloud-guide-panel .guide-search, .cloud-guide-panel .guide-next {
+  width: 100%; min-height: 44px; padding: 10px 12px; margin: 12px 0 4px;
+  box-sizing: border-box; border: 1px solid #426081; border-radius: 12px; background: #101e33;
+  font: inherit; color: #edf6ff; font-size: 16px;
+}
+.cloud-guide-panel .guide-search::placeholder { color: #afc0d8; }
+.cloud-guide-panel .guide-search:focus-visible { outline: 2px solid #8deacc; }
+.cloud-guide-panel .guide-next { color: #8deacc; white-space: normal; }
 .cloud-guide-panel .guide-choice {
   width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px;
   margin: 6px 0; padding: 11px 12px; background: #14233a; border-color: #293d56;
