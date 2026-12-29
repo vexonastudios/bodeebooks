@@ -4,6 +4,21 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Family priority and guest controls · December 29, 2026 UTC
+
+[Website `3e3e3f8`](https://github.com/vexonastudios/bodeebooks/commit/3e3e3f84ada50b59b4e3049aefb85e417f87579e)
+on `d4ee0be` serves www, Guard and the apex on
+`dpl_2yHkzDaLk15GAn86DsJwUmqYQLs5`. The Hub stays at `7f9e25e`
+and uses the returned eligibility flag. The [admission migration](../migrations/20261229_demo_admission.sql)
+is live. See [the controls and initial limits](family-game-profiles.md#protect-family-play-during-traffic-spikes).
+
+The build passed 437 tests, type checking and the 110-file Bikes check.
+An isolated database exercised paused, full, simultaneous and resumed
+admissions. A local Chrome fixture covered staff controls and all three
+launchers. Live checks verified family restrictions, both timer scripts,
+preflight caching and signed-out admin read and write denial. No production
+pause or large load test was performed.
+
 ## Shared guest trial · December 29, 2026 UTC
 
 The [website release](https://github.com/vexonastudios/bodeebooks/tree/guest-trial-20261229)
