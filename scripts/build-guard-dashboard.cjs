@@ -21,6 +21,7 @@ const sectionEntries = [
 ];
 
 async function buildDashboardAssets(outdir = root) {
+  require('./guard-guides/catalog.cjs').check();
   const { build } = require('esbuild');
   const options = {
     absWorkingDir: root, outdir, bundle: true, minify: true, metafile: true,
