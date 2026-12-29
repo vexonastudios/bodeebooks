@@ -25,7 +25,7 @@ const history = new Map();
 let childrenCanPost = false;
 history.set('child-1', [{id:'incoming-1', sender:'child', body:'I finished my reading. Can we play a game after lunch?', createdAt:new Date().toISOString()}, {id:'outgoing-1',sender:'parent',body:'Of course! Thank you for finishing your work.',createdAt:new Date().toISOString(),receivedAt:new Date().toISOString()}]);
 fixture.students[8].archived_at = '2026-09-01T00:00:00Z';
-let lostMessage = true, lostUpload = true;
+let lostMessage = true, lostUpload = true, rejectVoice = false;
 const uploaded = new Map();
 const calls = [];
 const server = http.createServer(async (req, res) => {
@@ -51,6 +51,9 @@ const server = http.createServer(async (req, res) => {
     if (input.action === 'list-messages') output = { studentId: input.studentId, messages: input.before ? [{id:'older-1',sender:'child',body:'Yesterday’s message',createdAt:'2026-09-24T14:30:00Z'}] : (history.get(input.studentId)||[]).filter(item=>!item.familyThreadId), version: (history.get(input.studentId)||[]).length, nextBefore: input.before ? null : 'older-page' };
     if (input.action === 'list-family-messages') {
       const messages=[...new Map([...history.values()].flat().filter(item=>item.familyThreadId).map(item=>[item.familyThreadId,{id:item.familyThreadId,sender:item.sender,senderName:'Mom & Dad',body:item.body,createdAt:item.createdAt,attachment:item.fileId?{id:item.fileId,name:'Attachment',mime:'application/pdf',size:100}:undefined}])).values()];
+      // Hold the read replica one post behind through the first attempt so this
+      // fixture covers a real retry with the original roster after a child is added.
+      if (calls.filter(c => c.action === 'send-shared-message').length === 1) messages.length = 0;
       output={messages,version:String(messages.length)+String(childrenCanPost),childrenCanPost,nextBefore:null};
     }
     if (input.action === 'family-message-settings') { childrenCanPost=input.childrenCanPost; output={childrenCanPost}; }
@@ -77,6 +80,7 @@ const server = http.createServer(async (req, res) => {
     if (input.action === 'screenshots-overview') output = { retention_days: 3, screenshots: [], availability: fixture.screenshotAvailability };
     if (input.action === 'request-screenshot') output = { id: 'request-1', student_id: 'child-1', status: 'pending', request_expires_at: new Date(Date.now() + 60000).toISOString() };
     if (input.action === 'upload-file') {
+      if(rejectVoice && input.mime.startsWith('audio/')){res.statusCode=415;return res.end(JSON.stringify({error:'Audio rejected.'}));}
       if(uploaded.has(input.id)) assert.deepEqual(uploaded.get(input.id),input,'upload retry cannot change recipient or content');
       uploaded.set(input.id,input);
       if(lostUpload && input.studentId==='child-2'){lostUpload=false;res.statusCode=503;return res.end(JSON.stringify({error:'Upload confirmation interrupted.'}));}
@@ -198,6 +202,21 @@ async function run() {
   await wait('document.querySelectorAll(".cloud-family-thread-rows .cloud-message").length===3 && document.querySelector("#messages-voice-preview").hidden');
   assert.equal(sends().length,4);
   const voicesSent=sends().at(-1).recipients;
+  // A rejected voice attachment must leave Discard available and keep typed text.
+  rejectVoice = true;
+  await js('document.querySelector("#messages-record").click()');
+  await wait('document.querySelector("#messages-record").classList.contains("recording")');
+  await new Promise(r=>setTimeout(r,1150));
+  await js('document.querySelector("#messages-record").click()');
+  await wait('!document.querySelector("#messages-voice-preview").hidden');
+  await js('document.querySelector("#messages-reply-input").value="Caption";document.querySelector("#messages-reply-box").requestSubmit()');
+  await wait('!document.querySelector("#messages-delivery-controls").hidden');
+  assert.equal(await js('document.querySelector("#messages-voice-discard").disabled'),false);
+  await js('document.querySelector("#messages-voice-discard").click()');
+  assert.equal(await js('document.querySelector("#messages-reply-input").value'),'Caption');
+  assert.equal(await js('document.querySelector("#messages-voice-preview").hidden'),true);
+  assert.equal(sends().length,4);
+  await js('document.querySelector("#messages-reply-input").value=""');
   assert.equal(voicesSent.length,9);assert.ok(voicesSent.every(c=>uploaded.get(c.fileId).mime.startsWith('audio/')));
   await js('document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-tab-children").click();document.querySelector(".cloud-chat-person").click()');
   assert.equal(await js('document.querySelector("#messages-reply-input").value'),'Private draft');

@@ -1,3 +1,7 @@
+export function isMessageRead(action) {
+  return ['list-messages', 'list-family-messages', 'list-group-messages', 'list-message-groups', 'read-file'].includes(action);
+}
+
 // Recover rejected dashboard reads through the signed-in outer page. Never replay sends or uploads.
 export function createParentSessionRecovery({ window: win = window, document: doc = document,
   request = fetch, onPause = () => {}, onState = () => {}, setTimer = setTimeout, clearTimer = clearTimeout }) {
@@ -55,7 +59,7 @@ export function createParentSessionRecovery({ window: win = window, document: do
     async readMessages(url, input, options = {}) {
       // These bridge reads use POST. Receipt acknowledgement in list-messages is
       // idempotent; sending, uploading and all other actions must never replay.
-      if (!['list-messages', 'list-family-messages', 'read-file'].includes(input?.action)) throw new Error('Only message reads can be recovered.');
+      if (!isMessageRead(input?.action)) throw new Error('Only message reads can be recovered.');
       return recoverRead(url, { ...options, method: 'POST', body: JSON.stringify(input) });
     },
     stop() { finish(false); win.removeEventListener('message', message); doc.removeEventListener('visibilitychange', hidden); win.removeEventListener('pagehide', leave); }

@@ -28,6 +28,7 @@ history.set('11111111-1111-4111-8111-000000000001', [{id:'incoming-1', sequence:
 const messageGroups = Array.from({length:20},(_,i)=>({id:'group-' + i,kind:i%2?'parent':'siblings',closedAt:i===0?'2026-10-05T12:00:00Z':null,members:fixture.students.filter((_,j)=>i===19||[i%9,(i+1)%9,(i+2)%9].includes(j)).map(student=>({studentId:student.id,name:student.name}))}));
 let peerMessagingEnabled=false, failPeerSetting=true;
 const childPeerSettings=new Map(fixture.students.map(student=>[student.id,true]));
+const photoTest = require('./helpers/message-attachments.cjs')();
 let failSend = true, failSharedSend = true;
 const calls = [], papers=[];
 const paperData='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
@@ -69,7 +70,9 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     if (req.method === 'GET') { fixture.serverTime = new Date().toISOString(); res.end(JSON.stringify(fixture)); return; }
     let raw = ''; for await (const chunk of req) raw += chunk;
-    const input = JSON.parse(raw); calls.push(input);
+    const input = JSON.parse(raw);
+    if(photoTest.handle(input, res)) return;
+    calls.push(input);
     let output = {};
     if (input.action === 'game-room') output = { children: [], matches: [] };
     if (input.action === 'abeka-assessments-list') output = { term: input.term, terms: [], entries: [], sources: [] };
@@ -86,7 +89,7 @@ const server = http.createServer(async (req, res) => {
     if (input.action === 'list-message-groups') output = {groups:messageGroups,peerMessagingEnabled,
       childPeerSettings:[...childPeerSettings].map(([studentId,enabled])=>({studentId,enabled}))};
     if (input.action === 'list-family-messages') output = {messages:[],childrenCanPost:false,version:'0'};
-    if (input.action === 'list-group-messages') output = {group:messageGroups.find(group=>group.id===input.groupId),messages:[],version:'0'};
+    if (input.action === 'list-group-messages') output = {group:messageGroups.find(group=>group.id===input.groupId),messages:photoTest.rows,version:'0'};
     if (input.action === 'create-message-group') output = {group:messageGroups[19]};
     if (input.action === 'send-shared-message') {
       if(failSharedSend){failSharedSend=false;res.statusCode=503;return res.end(JSON.stringify({error:'Reply interrupted.'}));}
@@ -408,6 +411,7 @@ async function run() {
   assert.ok(sharedSends.every(call=>call.groupId==='group-19'&&call.recipients.length===9));
   assert.equal(sharedSends[0].familyThreadId,sharedSends[1].familyThreadId,'retry does not create another post');
   assert.equal(await js('document.querySelector(".cloud-group-status").textContent.includes("already have a chat")'),false,'successful send opens the existing conversation');
+  await photoTest.check({js,wait,capture,win});
   await js('document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-tab-children").click()');
   console.log('Group reuse passed: archive isolation, read-only history, canonical ID reuse, retained draft, idempotent retry and existing conversation navigation.');
   await capture('list');
@@ -460,7 +464,7 @@ async function run() {
   await js('document.querySelector("#messages-reply-input").focus()');
   win.webContents.sendInputEvent({type:'keyDown',keyCode:'Enter'});
   win.webContents.sendInputEvent({type:'keyUp',keyCode:'Enter'});
-  await wait('document.querySelector("#messages-cloud-status").textContent.includes("Draft retained")');
+  await wait('document.querySelector("#messages-cloud-status").textContent.includes("draft is retained")');
   assert.equal(await js('document.querySelector("#messages-reply-btn").getAttribute("aria-label")'),'Retry same message');
   await js('document.querySelector("#messages-reply-box").requestSubmit()');
   await wait('document.querySelector("#messages-reply-input").value===""');
