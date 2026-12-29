@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { matchingGuide,videoAnswer } from '../public/guard-admin/cloud-video-guides.js';
+import { missingGuideTopic } from '../shared/guard-guide-topics.js';
 import { videoGuides } from '../public/guard-admin/cloud-guide-catalog.js';
 import recipes from '../scripts/guard-guides/recipes.cjs';
 import catalog from '../scripts/guard-guides/catalog.cjs';
@@ -52,6 +53,8 @@ test('phone answers and clips agree, including misclassified spoken questions', 
   for (const [id,prompt] of Object.entries(cases)) {
     const clip=matchingGuide(prompt,guidance);
     assert.equal(clip?.id,id,prompt);
+    assert.equal(missingGuideTopic(prompt, guidance),undefined,prompt);
+    assert.equal(missingGuideTopic(prompt,{...guidance,mode:'ai'}),undefined,prompt);
     const answer=videoAnswer(prompt,guidance,'mobile');
     const tab = id==='enable-chores'?'settings':({
       Music:'music', Videos:'videos', Audiobooks:'audiobooks', 'Family Games':'family-games',

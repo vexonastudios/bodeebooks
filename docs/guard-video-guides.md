@@ -23,6 +23,21 @@ Use `media-recipes.cjs` and `media-demo.cjs` for these examples. `media-frame.cj
 
 Set `BODEEGUARD_ROOT` when running the guide tests to check the sample phone prompts with the local assistant as well. The review checks never send questions to a remote assistant.
 
+## Deciding what to record
+
+Open **BodeeGuard staff → Video guide ideas** (`/admin/?tab=video-guides`). Choose 7, 30 or 90 days, including today in UTC. The default is 30 days. Specific ideas are ranked by counts, then most recent day. Expand broader topics to investigate less specific questions. When the current matcher can answer an example with a clip, check that match instead of recording a duplicate.
+
+One count means that a signed-in parent asked for help on that topic without a video match that day. Two parents can count twice, as can one parent on two different days. The titles are fixed examples, never verbatim questions. Unclassified questions share one bucket. Use Parent reports for voluntary descriptions. Counts start at deployment. No chat history is imported.
+
+The dashboard bridge uses the same `matchingGuide` as the parent drawer after a successful guide or AI reply. It skips matches, actions, confirmations, clarifications, notices, browser opt-outs, Do Not Track and Global Privacy Control. Only the current question and the first product topic are considered for classification. Never accept a client-supplied tracking topic. Maintain the approved labels and tests in `shared/guard-guide-topics.js` when adding help topics.
+
+### Setup and verification
+
+- Apply `migrations/20261229_video_guide_demand.sql` to the website stats database before deploying. Verify the existing server-side `DATABASE_URL` and `BODEE_FAMILY_LINK_SECRET` settings. No child binary or commercial API change is needed.
+- The background write uses a temporary keyed marker scoped to one UTC day, parent and topic. Only day and marker are stored in `guide_seen`. The next write clears prior days’ markers and totals outside the 90-day window. `guide_demand` contains only day, topic key and count. Only the staff bridge can retrieve aggregate counts. Failures are best effort and never change assistant replies.
+- Run `node --test tests/guard-guide-demand.test.mjs tests/guard-video-guides.test.mjs` with `PGLITE_PATH` pointing to a local PGlite module to include the disposable PostgreSQL test. Run the `guard-guide-demand.electron.cjs` staff fixture and the assistant fixture using the BodeeGuard Electron test runner. Both use simulated accounts.
+- Rolling back the website stops new counts. Keep the two private tables for a forward rollout. If retiring tracking instead, clear the remaining short-lived markers and expire aggregate rows separately.
+
 ## Requests and new guides
 
 **Request a video guide** submits to the existing authenticated support inbox. Look for **Video guide request** in the parent dashboard category. Only the text the parent chooses to send is included with the request ID and routing metadata. Retry of an unchanged draft uses the same ID. No assistant transcript, student selection, audio or setup snapshot is attached.

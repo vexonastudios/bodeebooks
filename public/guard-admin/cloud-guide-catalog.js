@@ -505,8 +505,8 @@ export const videoGuides = [
       "Check the time and kids. Tap Yes, add to confirm.",
       "Look for Saved. Usual game hours still apply."
     ],
-    "sha256": "5f636e6372e78eec8441bd4d408b6b0ec5f3f547b9a229548c238b460b5e0fe2",
-    "inputs": "d993814beb23f4e4dcd3d01c5dd7e1ac53f35851be4bb97605c7f454985ba95c"
+    "sha256": "ebdd713314aa3c593ca5d3b8c1c4044ca92bc1abf890a1fa076df8d87f1230b7",
+    "inputs": "b354e9bbf2ffd3df696e8f18b8b318a3d8500e9339d5796b887460eb3db20402"
   },
   {
     "id": "extra-video-time",

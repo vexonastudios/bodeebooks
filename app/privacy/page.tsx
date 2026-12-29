@@ -12,7 +12,7 @@ export default function FamilyPrivacy() {
     <header>
       <p>BodeeBooks · Vexona Studios</p>
       <h1>Family account privacy policy</h1>
-      <p>Updated December 28, 2026</p>
+      <p>Updated December 29, 2026</p>
     </header>
     <p>This policy covers parent sign-in and shared family profiles on BodeeBooks, BodeeGuard, Game Hub, BodeeFit and Math Coach. A parent manages the account. Children can use a nickname without a Google account or email address.</p>
     <h2>When you sign in with Google</h2>
@@ -29,6 +29,9 @@ export default function FamilyPrivacy() {
     <p>Bodee Bikes, Family Paintball and Tank Battle share one five-minute guest trial. A browser cookie and a separate reminder of first play can last up to 400 days. A protected code reserves the trial for one browser on a network for 24 hours after launch. Other guests on the same Wi-Fi may need a free family account. We check for a family connection during play. Only a parent can disconnect a child’s browser in Family.</p>
     <p>After a child connects or checks game time, we temporarily require a family profile for these games on the same network, including in private windows. Other visitors sharing that network may need a family account too. This check uses a protected network code that expires after 24 hours without family activity. We don’t store the network address in the demo records.</p>
     <p>We count trial starts, finishes and new family accounts created within 30 minutes of playing. A short-lived cookie identifies the trial, and a protected account code keeps signups from being counted twice. These reports exclude browsers that signal Global Privacy Control or Do Not Track. Demo records are cleared after about 95 days. No child profile is needed for a demo.</p>
+    <h2>How we choose new BodeeGuard video guides</h2>
+    <p>When Ask BodeeGuard has no matching video, we count the help topic once per parent each day. These counts exclude your question, chat history, audio, names and account details. A temporary code specific to that day, topic and account prevents duplicate counts. The next count clears codes from previous days and totals older than 90 days. Only staff can see topic totals.</p>
+    <p>You can turn this off in Ask BodeeGuard under Options &amp; privacy on each browser. We also skip counting when your browser sends Global Privacy Control or Do Not Track. If you choose to request a video directly, the text you submit goes to support separately.</p>
     <h2>How we measure site use</h2>
     <p>To learn how families find us, we group visits by source, such as YouTube, Spotify, X or Google. A cookie shared by the BodeeBooks sites holds only that category for 30 minutes. For X links, a separate 30-minute cookie records the first featured game. We count visits by category and section, game offers, unavailable demos and setup steps. For a new family account, we may keep the category and featured game with the household until the household is deleted. Our private reports show totals. This measurement skips browsers that signal Global Privacy Control or Do Not Track.</p>
     <p>Our site counter adds up views, time with a page visible and completed workouts. It sends the section name and counts without the page address, profile, device code or sign-in cookies. To estimate repeat visits, some sections save the most recent visit date in that browser. The date stays there. The counter skips browsers that send Global Privacy Control or Do Not Track. Public bookstore pages also use Google Analytics.</p>

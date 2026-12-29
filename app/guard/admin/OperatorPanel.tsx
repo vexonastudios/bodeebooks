@@ -5,6 +5,7 @@ import {Activity,ArrowLeft,ArrowUp,ArrowDown,BarChart3,Check,ChevronLeft,Chevron
 import type {Overview,Catalog,Item,Report} from "./types";
 import styles from "./admin.module.css";
 import BugReportsPanel from './BugReportsPanel';
+import GuideDemandPanel from "./GuideDemandPanel";
 import UsagePanel from "./UsagePanel";
 const groups=[{id:"music",title:"Music",Icon:Music},{id:"videos",title:"Videos",Icon:Video},{id:"artwork",title:"Artwork",Icon:ImageIcon},{id:"worksheets",title:"Worksheets",Icon:FileImage},{id:"learning-videos",title:"Learning videos",Icon:Video}];
 const date=(value:string)=>new Date(value).toLocaleString();
@@ -17,7 +18,7 @@ async function imageUpload(file:File){
   }finally{bitmap.close();}
 }
 export default function OperatorPanel({initial,initialTab='overview'}:{initial:Overview;initialTab?:string}){
-  const [tab,setTab]=useState(initialTab==='usage'?'usage':initialTab==='parent-reports'?'parent-reports':'overview'),[overview,setOverview]=useState(initial),[catalog,setCatalog]=useState<Catalog|null>(null),[category,setCategory]=useState("music"),[search,setSearch]=useState(""),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[reports,setReports]=useState<Report[]>([]),[reference,setReference]=useState(""),[preview,setPreview]=useState<{items:Item[];index:number}|null>(null),[image,setImage]=useState(""),[previewError,setPreviewError]=useState("");
+  const [tab,setTab]=useState(['usage','parent-reports','video-guides'].includes(initialTab)?initialTab:'overview'),[overview,setOverview]=useState(initial),[catalog,setCatalog]=useState<Catalog|null>(null),[category,setCategory]=useState("music"),[search,setSearch]=useState(""),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[reports,setReports]=useState<Report[]>([]),[reference,setReference]=useState(""),[preview,setPreview]=useState<{items:Item[];index:number}|null>(null),[image,setImage]=useState(""),[previewError,setPreviewError]=useState("");
   const upload=useRef<HTMLInputElement>(null),cache=useRef(new Map<string,string>()),modal=useRef<HTMLDialogElement>(null);
   const work=useCallback(async(task:()=>Promise<void>)=>{setBusy(true);setError("");setNotice("");try{await task();}catch(error){setError(error instanceof Error?error.message:"Try again.");}finally{setBusy(false);}},[]);
   function navigate(next:string){if(busy)return;setTab(next);const url=new URL(window.location.href);url.searchParams.set('tab',next);window.history.replaceState(null,'',url);if(next==="content"&&!catalog)void work(async()=>setCatalog(await request<Catalog>("catalog")));if(next==="reports")void work(async()=>setReports((await request<{reports:Report[]}>("reports")).reports));}
@@ -37,8 +38,9 @@ export default function OperatorPanel({initial,initialTab='overview'}:{initial:O
   const selected=groups.find(group=>group.id===category)!,visible=catalog?.items.filter(item=>item.category===category&&`${item.title} ${item.description}`.toLowerCase().includes(search.toLowerCase()))||[];
   return <main className={styles.page}>
     <header className={styles.header}><div><span className={styles.eyebrow}><ShieldCheck size={18}/> BODEEGUARD STAFF</span><h1>Product dashboard</h1><p>Collections, adoption and support. <a href="https://www.bodeebooks.com/stats/">View BodeeBooks site statistics</a></p></div><Link href="/guard/account/"><ArrowLeft size={17}/> Parent account</Link></header>
-    <nav className={styles.tabs} aria-label="Staff sections">{[{id:"overview",label:"Overview",Icon:BarChart3},{id:"usage",label:"Usage & costs",Icon:Activity},{id:"content",label:"Starter content",Icon:Library},{id:"reports",label:"Automatic diagnostics",Icon:AlertTriangle},{id:"parent-reports",label:"Parent reports",Icon:AlertTriangle}].map(({id,label,Icon})=><button key={id} aria-current={tab===id?"page":undefined} onClick={()=>navigate(id)}><Icon size={18}/>{label}</button>)}<Link href="/guard/admin/health/"><Activity size={18}/> Service health</Link></nav>
+    <nav className={styles.tabs} aria-label="Staff sections">{[{id:"overview",label:"Overview",Icon:BarChart3},{id:"usage",label:"Usage & costs",Icon:Activity},{id:"content",label:"Starter content",Icon:Library},{id:"reports",label:"Automatic diagnostics",Icon:AlertTriangle},{id:"parent-reports",label:"Parent reports",Icon:AlertTriangle},{id:"video-guides",label:"Video guide ideas",Icon:Video}].map(({id,label,Icon})=><button key={id} aria-current={tab===id?"page":undefined} onClick={()=>navigate(id)}><Icon size={18}/>{label}</button>)}<Link href="/guard/admin/health/"><Activity size={18}/> Service health</Link></nav>
     {error&&<p role="alert" className={styles.error}>{error}</p>}{notice&&<p role="status" className={styles.notice}><Check size={17}/>{notice}</p>}
+    {tab==="video-guides"&&<GuideDemandPanel/>}
     {tab==="usage"&&<UsagePanel/>}
     {tab==="parent-reports"&&<BugReportsPanel/>}
     {tab==="overview"&&<>
