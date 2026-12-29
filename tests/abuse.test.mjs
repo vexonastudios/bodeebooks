@@ -12,6 +12,26 @@ function load(file,mocks={}) {
 }
 const budgets=load('shared/fit-budgets');
 const queries=[];
+test('guest network checks share only a temporary code after verified family use',async t=>{
+  const old=process.env.BODEE_FAMILY_LINK_SECRET;
+  process.env.BODEE_FAMILY_LINK_SECRET='q'.repeat(32);
+  t.after(()=>{if(old===undefined)delete process.env.BODEE_FAMILY_LINK_SECRET;else process.env.BODEE_FAMILY_LINK_SECRET=old;});
+  const blocks=new Set();
+  const {demoNetwork}=load('shared/abuse',{'./fit-budgets':budgets,'./stats-db':{database:()=>async(q,key)=>{
+    assert.match(key,/^[a-f0-9]{64}$/);
+    if(q[0].includes('INSERT')){
+      assert.match(q.join('?'),/interval '24 hours'/);
+      blocks.add(key);return [];
+    }
+    assert.match(q.join('?'),/expires_at>now\(\)/);
+    return [{eligible:!blocks.has(key)}];
+  }}});
+  assert.equal(await demoNetwork('unknown'),false);
+  assert.equal(await demoNetwork('192.0.2.30'),true);
+  await demoNetwork('192.0.2.30',true);
+  assert.equal(await demoNetwork('192.0.2.30'),false);
+  assert.equal(await demoNetwork('192.0.2.31'),true);
+});
 const guard=load('shared/abuse',{'./fit-budgets':budgets,'./stats-db':{database:()=>async (sql,...args)=>{queries.push(args);return [{ok:true}]}}});
 test('progress writes and time receipts have independent windows and no raw identifiers enter SQL', async t=>{
   const old=process.env.ADMIN_PASSWORD;

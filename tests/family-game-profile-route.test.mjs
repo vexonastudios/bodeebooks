@@ -38,11 +38,11 @@ test("browser profile route exposes only scoped game passes and only to the inte
   let billingUrl = "https://checkout.stripe.com/fixture";
   let invited = false, parentSignedIn = true, verified = false;
   let membership = true;
-  let lookups = 0;
+  let lookups = 0, marks = 0, guestNetwork = true;
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
-    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async()=>true,network:()=>"test",familyFeature:()=>"family" };
+    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async()=>true,network:()=>"test",demoNetwork:async (_,mark)=>{if(mark)marks++;return guestNetwork;},familyFeature:()=>"family" };
     if (name === "@/shared/stats-db") return { database: () => async (sql, ...params) => {
       lookups++;
       assert.match(sql.join("?"), /commercial_household_members[\s\S]*m.household_id = p.household_id/);
@@ -289,6 +289,12 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.equal((await marked("__Host-bodee-private=1")).status,401);
   assert.deepEqual(await (await marked("__Host-bodee-released=1")).json(),{player:null,disconnected:true,demoEligible:true});
   assert.equal((await marked("__Host-bodee-managed=1")).status,401);
+  assert.ok(marks>0);
+  guestNetwork=false;
+  assert.equal((await (await post({action:"status"})).json()).demoEligible,false);
+  assert.deepEqual(await (await marked("")).json(),{player:null});
+  assert.equal((await marked(cookieHeader)).status,200);
+  guestNetwork=true;
   assert.equal((await post({action:"forget"},site,true)).status,401);
   parentSignedIn=true;
   // A valid player can remain connected across parent sign-ins. Only the

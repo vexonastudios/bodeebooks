@@ -68,6 +68,7 @@ export default function GameDemo({game,account}:Props) {
         <small><Timer size={16} aria-hidden/>{underway?"Time keeps running until the five minutes are up.":"5 minutes · No account needed"}</small>
         {!underway && <p className={styles.demoRule}>One demo per game each day. Your five minutes start when play begins.</p>}
       </>}
+    {!ended && game!=="family-bikes" && <p className={styles.demoRule}>An adult needs to review the game license before first play. This won’t use demo time.</p>}
     <a className={ended?styles.demoPlay:styles.demoAccount} href={account}>
       <UsersRound size={20} aria-hidden/>Create a free family account<ChevronRight size={18} aria-hidden/>
     </a>
