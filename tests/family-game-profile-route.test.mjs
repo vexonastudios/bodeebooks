@@ -333,7 +333,11 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.equal((await refresh("https://other.invalid")).status,403);
   assert.equal((await same.json()).player.name, "Test Child");
   assert.equal(same.cookies.get("__Host-bodee-game-profile").value, credential);
+  const readConnection=async paired=>(await post({action:"family",operation:"read"},site,paired)).json();
+  assert.equal((await readConnection(false)).connectedHere,false);
+  assert.equal((await readConnection(true)).connectedHere,true);
   membership = false;
+  assert.equal((await readConnection(true)).connectedHere,false);
   const before = childCalls.length;
   for (const [origin,action] of [[hub,"player"],[fit,"player"],[hub,"start"],[hub,"renew"],[fit,"progress"],
     [hub,"progress"],[site,"status"],[site,"reader"],[site,"switch-unlock"],[site,"switch-player"],
@@ -352,6 +356,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
   membership = "offline";
   assert.equal((await post({action:"player"},fit,true)).status,503);
   membership = null;
+  assert.equal((await readConnection(true)).connectedHere,false);
   assert.equal((await (await post({action:"player"},hub,true)).json()).code,"choose_player");
   assert.equal((await post({action:"pair",studentId:id},site,true)).status,200);
   membership = true;

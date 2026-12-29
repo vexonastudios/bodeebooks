@@ -284,10 +284,10 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         status === "lan-join" ? "That timed LAN invitation can’t be reopened. Choose the Windows game again." :
         status === "duplicate" ? "This game is already open in another tab." : "Your game is closed."}</p>}
       {isSignedIn ? <>
-        <div className={styles.row}><h2>Who’s playing?</h2><UserButton /></div>
-        {differentFamily ? <div role="status">
-          <p>This browser is connected to another family. The parent who connected it needs to disconnect it before you can choose a player.</p>
-          <a href={familyAccount}>Open family settings</a>
+        <div className={styles.row}><h2>{differentFamily ? "Player access paused" : "Who’s playing?"}</h2><UserButton /></div>
+        {differentFamily ? <div className={styles.demo}>
+          <p role="status">You’re signed in. This browser remembers a player from another family. Only a parent in that family can disconnect it.</p>
+          <a className={styles.demoPlay} href={familyAccount}><UsersRound size={20} aria-hidden />Review browser connection<ChevronRight size={18} aria-hidden /></a>
         </div> : paired ? <>
           {!error ? <p role="status">Signing you out before play…</p> : <>
             <p role="alert">The player is saved, but your parent account is still open. Sign out before handing the device back.</p>
