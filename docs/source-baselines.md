@@ -4,6 +4,20 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Ask BodeeGuard video library · December 29, 2026 UTC
+
+[Website `93dc55d`](https://github.com/vexonastudios/bodeebooks/commit/93dc55d5deb02fded9642353450ed4f59018e080)
+on `18116a9` was promoted to the website, apex and Guard as
+`dpl_4zM9a68ktVLwj8G2v5BhQvRBqzsv`. The previous release was
+`dpl_9z9VJAXyQeN7XU6no8yZyH5UzbxE`. All 1,391 uploaded files matched
+the Git archive. Only `.gitignore` was omitted.
+
+The production build, Bikes family launch check with 110 assets and 444 website
+tests passed. Isolated tests used fictional families for the assistant and
+walkthroughs. All 37 recordings played in the local preview. Live checks
+verified media types and hashes for all 37 recordings and 23 dashboard assets.
+Follow [the video guide process](guard-video-guides.md) when updating these screens.
+
 ## Parent PIN and five-minute unlock · December 29, 2026 UTC
 
 [Website `a4c225b`](https://github.com/vexonastudios/bodeebooks/commit/a4c225bc3f95ae40284a41caf4e2bd74ca18061c)
