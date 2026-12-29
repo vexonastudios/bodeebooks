@@ -2,7 +2,7 @@
 
 import { onGameTimeChange, onParentExit, parentSignedOut } from "../../shared/family-events.js";
 import { SignIn, useAuth, useClerk } from "@clerk/nextjs";
-import { Activity, ArrowRight, Gamepad2, GraduationCap, LockKeyhole, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
+import { Activity, ArrowRight, ArrowRightLeft, Gamepad2, RefreshCw, GraduationCap, LockKeyhole, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
 import { gameRestriction } from "../play/game-restriction";
@@ -26,7 +26,7 @@ function GameLimitNotice({ reason }: { reason: string }) {
   </div>;
 }
 
-type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions; differentFamily?: boolean };
+type Family = { options?: FamilyOptions; profiles: Student[]; selected?: string; timeZone: string; switching: SwitchOptions; differentFamily?: boolean; connectedHere?: boolean };
 type BrowserState = { profile: { name: string } | null; switching?: SwitchOptions };
 type Plan = { cents?: number; questions?: number; active?: boolean; manage?: boolean; included?: boolean; canceling?: boolean };
 
@@ -37,9 +37,14 @@ function notifyTabs() {
   channel.close();
 }
 
-export default function FamilyAccount({ from, changePlayer, tutor, practice, pairing, gameExtras }: { gameExtras?:boolean; pairing?: boolean; from?: string; practice?: boolean; changePlayer: boolean; tutor?: boolean }) {
+function reviewPath(path: string) {
+  return path + (path.includes("?") ? "&" : "?") + "review=1";
+}
+
+export default function FamilyAccount({ from, review, changePlayer, tutor, practice, pairing, gameExtras }: { review?:boolean; gameExtras?:boolean; pairing?: boolean; from?: string; practice?: boolean; changePlayer: boolean; tutor?: boolean }) {
   const { isLoaded, isSignedIn, sessionId } = useAuth();
-  const { origin, destination, redirect } = entryPoint(tutor || practice ? "math" : from);
+  const { origin, destination, redirect: base } = entryPoint(tutor || practice ? "math" : from);
+  const redirect = review ? reviewPath(base) : base;
   const direct = destination.url.startsWith("/play/");
   useEffect(() => {
     if (isSignedIn) return onParentExit(() => window.location.replace("/"));
@@ -76,7 +81,7 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice, pai
     <div className={isSignedIn ? styles.signedIn : styles.layout}>
       {direct ? <div className={styles.gameIntro}>
         <div className={styles.eyebrow}><Gamepad2 aria-hidden/> {destination.name}</div>
-        <h1>{isSignedIn ? "Who’s playing?" : "Keep playing for free"}</h1>
+        <h1>{review ? "Review this browser" : isSignedIn ? "Family access" : "Keep playing for free"}</h1>
         {!isSignedIn ? <p>One account for your family. No card needed.</p> : <a href="/family/">All family settings</a>}
       </div> : <div className={styles.intro}>
         <div className={styles.eyebrow}><UsersRound aria-hidden /> BodeeBooks family account</div>
@@ -97,10 +102,10 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice, pai
       </div>}
       <section id="profiles" className={styles.panel} aria-label="Family access">
         {!isLoaded ? <p role="status">Checking sign-in…</p> : isSignedIn ?
-          <Parent key={sessionId + redirect} destination={destination} hasTutor={!!plan?.active}
+          <Parent key={sessionId + redirect} review={review} destination={destination} hasTutor={!!plan?.active}
             onPlan={showPlan} /> :
           tutor || practice ? <Tutor practice={!!practice} /> :
-          <Entry pairing={pairing} destination={destination.url} redirect={redirect} changePlayer={changePlayer} />}
+          <Entry review={review} pairing={pairing} destination={destination.url} redirect={redirect} changePlayer={changePlayer} />}
       </section>
     </div>
     {isSignedIn && !direct && <section className={styles.plans} id="plans" aria-label="Family plan and extras">
@@ -139,7 +144,7 @@ export default function FamilyAccount({ from, changePlayer, tutor, practice, pai
   </div>;
 }
 
-function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boolean; destination: string; redirect: string; changePlayer: boolean }) {
+function Entry({ destination, redirect, changePlayer, pairing, review }: { review?:boolean; pairing?: boolean; destination: string; redirect: string; changePlayer: boolean }) {
   const [check, setCheck] = useState(changePlayer);
   const [state, setState] = useState<BrowserState>();
   useEffect(()=>{
@@ -167,7 +172,7 @@ function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boo
   }
   return <>
     <h2>Parent sign-in</h2>
-    <p>{options?.locked ? "Sign in and choose a child to restore quick switching." :
+    <p>{review ? "Sign in with the parent account that saved the player on this browser. You’ll be able to review the connection before disconnecting it." : options?.locked ? "Sign in and choose a child to restore quick switching." :
       "Use Google or email to sign in or create a free account. BodeeBooks and BodeeGuard share this sign-in."}</p>
     <BrowserHelp redirect={redirect}/>
     <div className={styles.auth}
@@ -177,7 +182,7 @@ function Entry({ destination, redirect, changePlayer, pairing }: { pairing?: boo
       onSubmitCapture={()=>{if (!changePlayer) startAccess("signin");}}>
       <SignIn routing="hash" withSignUp forceRedirectUrl={redirect} signUpForceRedirectUrl={redirect} />
     </div>
-    {pairing && state && !state.profile && <details className={styles.codeHelp}>
+    {!review && pairing && state && !state.profile && <details className={styles.codeHelp}>
       <summary>Connecting a child’s device? Get a device code</summary>
       <PairChild destination={destination} />
     </details>}
@@ -217,10 +222,13 @@ function Tutor({ practice }: { practice: boolean }) {
   </>;
 }
 
-function Parent({ destination, hasTutor, onPlan }: { destination: Destination; hasTutor: boolean; onPlan:(plan:FamilyOptions["plan"])=>void }) {
-  const { signOut } = useClerk();
+function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; destination: Destination; hasTutor: boolean; onPlan:(plan:FamilyOptions["plan"])=>void }) {
+  const { signOut, user } = useClerk();
   const direct = destination.url.startsWith("/play/");
   const [self, setSelf] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<"same" | "ready">();
+  const [disconnected, setDisconnected] = useState(false);
   const [family, setFamily] = useState<Family>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -252,7 +260,7 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
 
   // Updating balances must never reset a parent’s unfinished form.
   useEffect(() => {
-    if (!family || busy || editing || pending) return;
+    if (!family || busy || editing || pending || disconnected) return;
     let controller: AbortController | undefined;
     const update = async () => {
       controller?.abort();
@@ -264,7 +272,7 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
     };
     const stop = onGameTimeChange(update);
     return () => { stop(); controller?.abort(); };
-  }, [family, busy, editing, pending]);
+  }, [family, busy, editing, pending, disconnected]);
 
   async function perform(fn: () => Promise<void>) {
     if (busy) return;
@@ -362,17 +370,82 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
         {!!family?.profiles.length && <button type="button" className={styles.link} onClick={() => setEditing("")}>Cancel</button>}</div>
     </form>;
   }
+  async function recheck() {
+    if (busy) return;
+    setChecking(true);
+    setResult(undefined);
+    try {
+      await perform(async () => {
+        const data = await api<Family>("family", { operation: "read" }, AbortSignal.timeout(15000)).catch(() => {
+          throw new Error("Couldn’t check the connection. Try again when you’re online.");
+        });
+        setFamily(data);
+        if (data.differentFamily) {
+          setResult("same");
+        } else {
+          setEditing(previous => data.profiles.length ? previous : "add");
+          setResult("ready");
+        }
+      });
+    } finally {
+      setChecking(false);
+    }
+  }
+  const returnTo = entryPoint(destination.key).redirect;
+  const switchParent = (target: string) => perform(() => signOut(() => {
+    resetAttempts();
+    parentSignedOut(target);
+  }));
+  const signedInAs = user?.primaryEmailAddress?.emailAddress;
+  const conflict = family?.differentFamily && <section className={styles.conflict} aria-label="Browser connection">
+    <h2><LockKeyhole size={21} aria-hidden />Another family’s player is saved here</h2>
+    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Signing in doesn’t replace the player saved for Games and PE.</p>
+    <p>Switch to the parent account that connected this browser. Choose <b>Disconnect this browser</b>, then sign back in with your account to choose a player.</p>
+    <div className={styles.actions}>
+      <button disabled={busy} onClick={() => switchParent(reviewPath(returnTo))}>
+        <ArrowRightLeft size={18} aria-hidden /> Switch parent account
+      </button>
+    </div>
+    <div className={styles.recheck}>
+      <span>Already disconnected it on another device?</span>
+      <button className={styles.link} disabled={busy} onClick={recheck}>
+        <RefreshCw size={16} aria-hidden /> {checking ? "Checking…" : "Check again"}
+      </button>
+    </div>
+    <div role="status" aria-live="polite">{checking ? "Checking this browser’s connection…" : result === "same" && "Still connected to another family. Switch parent accounts to disconnect it."}</div>
+  </section>;
+  if (conflict && direct) return <>{conflict}{alert}</>;
+  if (disconnected) return <>
+    <p role="status">This browser is disconnected. Your family’s profiles and limits are still saved.</p>
+    {alert}
+    <button disabled={busy} onClick={() => switchParent(returnTo)}>Sign in with another account</button>
+  </>;
+  if (review && family?.connectedHere && !family.differentFamily) return <>
+    <h2>This browser is connected to your family</h2>
+    <p>You’re signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}. Disconnecting ends any game on this browser. Your players, progress and limits stay saved. Other devices stay connected.</p>
+    {alert}
+    <div className={styles.actions}>
+      <button disabled={busy} onClick={() => perform(async () => {
+        if (!window.confirm("End any current game and disconnect this browser from your family?")) return;
+        await api("forget");
+        notifyTabs();
+        setDisconnected(true);
+        await signOut(() => { resetAttempts(); parentSignedOut(returnTo); });
+      })}>Disconnect this browser</button>
+      <a href={returnTo}>Keep connected</a>
+    </div>
+    <p>After disconnecting, sign in with the account you want to use{direct ? " for " + destination.name : ""}.</p>
+  </>;
   return <>
-    {family?.differentFamily && <div className={styles.another} role="status">
-      <strong>This browser is connected to another family</strong>
-      <p>Games and PE can’t use that player while you’re signed in. You can still manage your family and connect other devices.</p>
-      <p>To use this browser, sign in as the parent who connected it. Under Shared browser settings, choose Disconnect this browser. Then sign back in here and choose your child.</p>
-      <div className={styles.actions}>
-        <button disabled={busy} onClick={() => perform(() => signOut(() => {
-          resetAttempts(); parentSignedOut(entryPoint(destination.key).redirect);
-        }))}>Switch parent account</button>
-        <button className={styles.link} disabled={busy} onClick={() => setRefresh(n => n + 1)}>Check again</button>
-      </div>
+    {conflict}
+    {family?.differentFamily && alert}
+    {family && !family.differentFamily && result === "ready" && <p role="status" className={styles.verified}>
+      Connection checked. You can {family.profiles.length ? "choose" : "add"} a player now.
+    </p>}
+    {review && family && !family.differentFamily && !family.connectedHere && !result && <div className={styles.conflict}>
+      <h2>This browser has no active connection</h2>
+      <p>Choose a player below or sign in with the family you want to use.</p>
+      <div className={styles.actions}><button disabled={busy} onClick={() => switchParent(returnTo)}>Switch parent account</button></div>
     </div>}
     {family && !direct && <FamilyOverview profiles={family.profiles} sync={family.options?.sync} differentFamily={family.differentFamily}
       connecting={editing.startsWith("use-")} busy={busy}
@@ -388,9 +461,9 @@ function Parent({ destination, hasTutor, onPlan }: { destination: Destination; h
         const control=target instanceof HTMLButtonElement ? target : target?.querySelector<HTMLElement>("input,button");
         control?.focus({preventScroll:true});
       }}/>}
-    <div id="children" className={styles.actions}><h2>{direct ? (editing.startsWith("use-") ? "Confirm this browser" : "Player setup") : "Player profiles"}</h2>
+    <div id="children" className={styles.actions}><h2>{direct ? (editing.startsWith("use-") ? "Confirm this browser" : "Who’s playing?") : "Player profiles"}</h2>
       <button className={styles.link} disabled={busy} onClick={() => perform(() => signOut(() => { resetAttempts(); parentSignedOut("/"); }))}>Sign out</button></div>
-    {alert}
+    {!family?.differentFamily && alert}
     {saved && !(editing.startsWith("use-") && saved.includes("parent updates")) && <p role="status">{saved}</p>}
     {!family && !error && <p role="status">Loading your family…</p>}
     {family && <>

@@ -92,6 +92,7 @@
 .card .error { color: #ffd477; margin-top: 12px; }
 .row, .links { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .row { justify-content: space-between; }
+.row h2 { color: white; }
 .links { margin-top: 14px; }
 .links a, .links button { display: inline-flex; align-items: center; color: #b6f5e9; background: transparent; padding: 5px 0; font-size: 15px; font-weight: 600; text-decoration: underline; min-height: 44px; }
 .legacy { margin-top: 14px; padding: 10px 15px; border-radius: 10px; background: #0a1a2cf2; color: #d3e3ee; }

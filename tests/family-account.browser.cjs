@@ -25,7 +25,7 @@ async function bundle() {
       createRoot(document.getElementById("app")).render(
         <><SiteCounts/>{location.pathname.startsWith("/play/") ? <FamilyGameProfile publicFamily={true} game={location.pathname.split("/")[2]}/> : location.pathname === "/" ? <><Navbar familyEnabled={!q.has("disabled")} />
           {!q.has("disabled") && <FamilyWelcome><p>Guest sign-up</p></FamilyWelcome>}</> :
-        <FamilyAccount pairing={true} from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />}</>
+        <FamilyAccount review={q.get("review")==="1"} pairing={true} from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />}</>
       );
     ` },
     plugins:[{name:'fixture',setup(build) {
@@ -36,7 +36,7 @@ async function bundle() {
       build.onLoad({filter:/.*/,namespace:'mock'},()=>({loader:'tsx',resolveDir:process.cwd(),contents:`
         export const isClerkAPIResponseError=()=>false;export const useSignIn=()=>({signIn:{},fetchStatus:"idle"});export const UserButton=()=>null;
         export const useAuth = () => ({isLoaded:true,isSignedIn:sessionStorage.parent==='yes',sessionId:'fixture'});
-        export const useClerk = () => ({signOut:async done => {delete sessionStorage.parent; done();}});
+        export const useClerk = () => ({user:{primaryEmailAddress:{emailAddress:'current@example.test'}},signOut:async done => {delete sessionStorage.parent; done();}});
         export const SignIn = ({withSignUp,forceRedirectUrl}) => withSignUp &&
           <button onClick={()=>{sessionStorage.parent='yes';location.replace(forceRedirectUrl);}}>Fixture Google</button>;
       `}));
@@ -138,7 +138,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
             approved=true;
             return send({confirmation:'300221',expiresAt:new Date(Date.now()+300000)});
           }
-          return send({differentFamily,profiles:profiles.map(p=>({...p,devices:connected && p.id==='a'?[{id:"browser-test",expiresAt:null}]:[],...(options.sync && p.name==='Alex'?{games}:{}),week:{gameSeconds:91,sessions:2,
+          return send({differentFamily,connectedHere:!!player&&!differentFamily,profiles:profiles.map(p=>({...p,devices:connected && p.id==='a'?[{id:"browser-test",expiresAt:null}]:[],...(options.sync && p.name==='Alex'?{games}:{}),week:{gameSeconds:91,sessions:2,
             ...(options.sync?{workouts:2,peSeconds:330,listeningSeconds:81}:{})}})),timeZone:'America/Chicago',switching,options});
         }
         if (body.action==='pair' || body.action==='switch-player') {
@@ -378,11 +378,13 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await click('Fixture Google');
     await page.getByRole('button',{name:'Switch parent account'}).waitFor();
     assert.equal(await page.locator('[data-pick]').count(),0);
-    assert.equal(await page.getByText('Disconnect this browser',{exact:true}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Disconnect this browser',exact:true}).count(),0);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
     await click('Switch parent account');
     differentFamily = false;
     await click('Fixture Google');
+    await page.getByRole('button',{name:'Disconnect this browser'}).waitFor();
+    await page.getByRole('link',{name:'Keep connected'}).click();
     await page.getByRole('button',{name:'Choose Sam'}).waitFor();
     await pe.bringToFront();
     await pe.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -507,3 +509,96 @@ for (const [game,name] of [['family-bikes','Bodee Bikes'],['family-paintball','F
     assert.deepEqual(errors,[]);
   });
 }
+
+test('Bikes keeps the game destination while the original parent reviews this browser',async t=>{
+  const {js,html}=await fixture;
+  const browser=await chromium.launch(process.env.FAMILY_CHROME==='1'?{channel:'chrome'}:{});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:360,height:780}});
+  const page=await context.newPage();
+  page.setDefaultTimeout(6500);
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const path=books+'/family/?from=family-bikes';
+  const actions=[];
+  let connected=true, owner=false, fail=false, held=false, resume;
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await context.route('**/*',async route=>{
+    const req=route.request(), {origin,pathname}=new URL(req.url());
+    if(origin!==books)return route.abort();
+    if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
+    if(pathname==='/fixture.js')return route.fulfill({contentType:'application/javascript',body:js});
+    if(pathname==='/api/analytics/'||pathname==='/api/family-attribution/')return route.fulfill({status:204});
+    if(pathname!=='/api/family-game-profile/')return route.abort();
+    const {action}=req.postDataJSON();
+    actions.push(action);
+    if(action==='family'&&held)await new Promise(resolve=>{resume=resolve;});
+    if(action==='family'&&fail)return route.fulfill({status:503,json:{error:'offline'}});
+    if(action==='forget'){
+      assert.ok(owner && connected);
+      connected=false;
+      return route.fulfill({json:{forgotten:true}});
+    }
+    if(action==='status')return route.fulfill({json:{profile:null}});
+    const data={profiles:[{id:'p',name:'Test Rider',dailyMinutes:12,usedSeconds:0,revision:1,devices:[]}],
+      switching:{canSetPin:true,pin:true},options:{pairing:true,sync:false,revision:0,plan:'free',updates:false},
+      differentFamily:connected&&!owner,connectedHere:connected&&owner};
+    return route.fulfill({json:action==='tutor-plan'?{}:data});
+  });
+  await page.goto(path);
+  await button('Fixture Google').click();
+  await button('Switch parent account').waitFor();
+  await page.goto(books+'/play/family-bikes/');
+  await page.getByRole('link',{name:'Review browser connection'}).click();
+  await page.waitForURL(path);
+  await page.getByText('current@example.test').waitFor();
+  assert.equal(await button('Choose Test Rider').count(),0);
+  assert.equal(await button('Disconnect this browser').count(),0);
+  const read=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON()?.action==='family');
+  held=true;
+  await button('Check again').click();
+  await read;
+  await button('Checking…').waitFor();
+  assert.ok(await button('Checking…').isDisabled());
+  held=false;
+  resume();
+  await page.getByText(/Still connected to another family/).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.equal(await button('Choose Test Rider').count(),0);
+  fail=true;
+  await button('Check again').click();
+  await page.getByText(/Couldn’t check the connection/).waitFor();
+  fail=false;
+  connected=false;
+  await button('Check again').click();
+  await page.getByText(/Connection checked. You can choose a player now/).waitFor();
+  await button('Choose Test Rider').waitFor();
+  assert.equal(actions.includes('forget'),false);
+  connected=true;
+  await page.reload();
+  await button('Switch parent account').click();
+  await button('Fixture Google').waitFor();
+  assert.equal(page.url(),path+'&review=1');
+  await button('Fixture Google').click();
+  await button('Switch parent account').waitFor();
+  assert.equal(await button('Disconnect this browser').count(),0);
+  await button('Switch parent account').click();
+  owner=true;
+  await button('Fixture Google').click();
+  const disconnect=button('Disconnect this browser');
+  await disconnect.waitFor();
+  page.once('dialog',d=>d.dismiss());
+  await disconnect.click();
+  await disconnect.waitFor();
+  assert.equal(actions.includes('forget'),false);
+  page.once('dialog',d=>d.accept());
+  await disconnect.click();
+  await button('Fixture Google').waitFor();
+  assert.equal(page.url(),path);
+  owner=false;
+  await button('Fixture Google').click();
+  await button('Choose Test Rider').waitFor();
+  assert.equal(actions.filter(a=>a==='forget').length,1);
+  assert.equal(actions.includes('pair'),false);
+  assert.deepEqual(errors,[]);
+});

@@ -316,7 +316,8 @@ export async function POST(request: NextRequest) {
       }
       if (!progress) delete family.options;
       if (family.options && (process.env.BODEE_FAMILY_LINK_SECRET?.length ?? 0) < 32) family.options.pairing = false;
-      const result = send({ ...family, ...browserInfo });
+      // Only a current pairing verified for this parent can offer a local disconnect.
+      const result = send({ ...family, ...browserInfo, connectedHere: !!paired && !conflict });
       if (["sync", "disconnect", "minutes", "add"].includes(operation)) gameTimeChanged(result);
       return result;
     }

@@ -92,7 +92,9 @@ The browser profiles use the same game time as supervised Windows games. Player 
 
 When a parent is signed in, the server checks the saved browser connection against household membership before allowing child activity. Returning parents in that household keep the selected child. When no parent is signed in, children can continue using their remembered profile.
 
-If another family signs in, Game Hub and BodeeFit pause that connection. Open **Review connection** and select **Switch parent account**. The parent who connected the browser can use **Shared browser settings** to disconnect it. The new family can then select a child. A remote disconnect also allows a new selection. Signing in alone never transfers the browser or its progress.
+If another family signs in, games and PE pause the saved player. In a game, open **Review browser connection** and select **Switch parent account**. Sign in with the parent account that connected the browser. Choose **Keep connected** to leave the player in place or **Disconnect this browser** and confirm to end play here. After disconnecting, sign back in with the new family and choose a player. The sign-in page remembers which game you came from.
+
+If the original parent disconnected this browser from another device, select **Check again**. The result says whether the browser is still connected or ready to use. A failed check grants no access. Signing in alone never transfers a player or progress.
 
 ## Timed LAN
 
