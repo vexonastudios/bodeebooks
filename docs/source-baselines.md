@@ -4,6 +4,21 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Parent PIN recovery · December 29, 2026 UTC
+
+[Website `6d72182`](https://github.com/vexonastudios/bodeebooks/commit/6d7218264b7ec6bf4480af81fb1b28bc03941ba7)
+includes the video guide dashboard. The website, apex and Guard serve
+`dpl_HKwkW83P1kTociGbUxQhoiu4w9G6`, replacing
+`dpl_EewWxwg7jcZbfkXAMNJc95e5BqS7`. All 1,399 uploaded files matched the release
+archive. Only `.gitignore` was omitted. Type checks, lint, the 110 Bikes
+asset checks and 459 website tests passed.
+
+In live Chrome a separate test family received the code and reset notice
+in its Gmail inbox. The reset locked controls. The old PIN failed, the new PIN
+worked twice, and the five-minute window persisted across reload. Manual lock
+required the new PIN again. Removing the temporary PIN restored initial setup.
+The regular family's recovery prompt was canceled before sending a code.
+
 ## Video guide ideas · December 29, 2026 UTC
 
 [Website `64cc23e`](https://github.com/vexonastudios/bodeebooks/commit/64cc23e06b96f4d20b970ce7c0751f7aa0be09dd)
