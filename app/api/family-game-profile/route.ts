@@ -1,4 +1,4 @@
-import { admit, boundedBody, familyFeature, network, demoNetwork } from "@/shared/abuse";
+import { admit, boundedBody, familyFeature, network, demoNetwork, guestState } from "@/shared/abuse";
 import { gameTimeChanged } from "../../../shared/family-events.js";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -255,8 +255,12 @@ export async function POST(request: NextRequest) {
         if (!paired) {
           if (request.cookies.has(PRIVATE) || request.cookies.has(MANAGED)) return send({error:"Ask a parent to reconnect this browser."},401);
           const released = request.cookies.get(RELEASED)?.value === "1";
-          const demoEligible = origin === HUB && await guestsAllowed();
-          return send({ player: null, ...(demoEligible ? {demoEligible:true} : {}), ...(released ? { disconnected: true } : {}) });
+          const trial = origin === HUB && await guestsAllowed() ?
+            await guestState(request.cookies.get("__Host-bodee-demo")?.value,network(request),
+              request.cookies.has("__Host-bodee-tried")).catch(()=>null) : null;
+          return send({ player: null, ...(trial && trial.left>0 ?
+            { demoEligible:true, ...(trial.started?{demoRunning:true}:{}) } : {}),
+            ...(released ? { disconnected: true } : {}) });
         }
         const extras = progress && origin === HUB && process.env.BODEE_GAME_EXTRAS_ENABLED === "true";
         const { profile, playerKey, orchardOutfit, remembered } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number };

@@ -12,7 +12,7 @@ export const rules = {
   emailHour: [45, 3600, 8, 3600],
   progress: [240, 60, 45, 60],
   family: [300, 60, 0, 0],
-  demoLaunch: [30, 600, 12, 600],
+  demoLaunch: [20, 600, 8, 600],
   demo: [240, 60, 60, 60],
   pairing: [60, 60, 0, 0],
   session: [300, 60, 90, 60],
@@ -52,6 +52,40 @@ export async function demoNetwork(ip: string, mark = false) {
   const [row] = await sql`SELECT NOT EXISTS (SELECT 1 FROM bodee_stats.guard_windows
     WHERE bucket=${bucket} AND expires_at>now()) AS eligible`;
   return row?.eligible === true;
+}
+
+// Bound the amount of work sent to Postgres during a burst. Each runtime
+// keeps a small fixed-size cache. Persistent limits still protect launches.
+const bursts=new Map<string,{minute:number;count:number}>();
+export function allowBurst(net:string,action:string) {
+  const minute=Math.floor(Date.now()/60000);
+  const name=net+(action==="watch"?":watch":":setup");
+  const limit=action==="watch"?90:60;
+  const slot=bursts.get(name);
+  if(slot && slot.minute===minute) return ++slot.count<=limit;
+  if(bursts.size>=4096) bursts.delete(bursts.keys().next().value!);
+  bursts.set(name,{minute,count:1});
+  return true;
+}
+
+// Only a keyed digest reaches storage. A short network claim limits cookie
+// resets. The longer browser marker has no ID and survives deletion of stats.
+export async function guestState(browser:string|undefined,ip:string,used:boolean) {
+  const key=process.env.BODEE_FAMILY_LINK_SECRET;
+  if(!key || key.length<32 || !ip || ip==="unknown") throw Error("Demo unavailable");
+  const digest=(v:string)=>createHmac("sha256",key).update(v).digest("hex");
+  const bucket=browser && /^[a-f0-9]{64}$/.test(browser)?digest("guest-trial-v2:"+browser):"";
+  const net=digest("guest-network-v2:"+ip);
+  const sql=database();
+  const [row]=await sql`SELECT d.started_at IS NOT NULL AS started,
+    CASE WHEN d.completed OR coalesce(n.trial_tag<>${bucket},false) THEN 0
+      WHEN d.started_at IS NULL THEN CASE WHEN ${used}::boolean THEN 0 ELSE 300000 END
+      ELSE greatest(0,ceil(300000 - extract(epoch from (now()-d.started_at))*1000))::int END AS left_ms
+    FROM (SELECT 1) AS base
+    LEFT JOIN bodee_stats.game_demos d ON d.bucket=${bucket}
+    LEFT JOIN bodee_stats.guest_networks n ON n.network_tag=${net} AND n.expires_at>now()`;
+  if(!row || !Number.isInteger(row.left_ms)) throw Error("Demo unavailable");
+  return {started:row.started===true,left:Number(row.left_ms)};
 }
 
 // Enforce a fixed window using one atomic upsert. Use distinct HMAC namespaces

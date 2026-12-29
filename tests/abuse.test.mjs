@@ -33,6 +33,14 @@ test('guest network checks share only a temporary code after verified family use
   assert.equal(await demoNetwork('192.0.2.31'),true);
 });
 const guard=load('shared/abuse',{'./fit-budgets':budgets,'./stats-db':{database:()=>async (sql,...args)=>{queries.push(args);return [{ok:true}]}}});
+test('a guest request burst is bounded before SQL and does not crowd out other visitors or timer checks',()=>{
+  const visitor='trial-client';
+  for(let i=0;i<60;i++)assert.equal(guard.allowBurst(visitor,'check'),true);
+  assert.equal(guard.allowBurst(visitor,'launch'),false);
+  assert.equal(guard.allowBurst(visitor,'watch'),true);
+  for(let i=0;i<2000;i++)assert.equal(guard.allowBurst('independent-'+i,'check'),true);
+  assert.equal(guard.allowBurst(visitor,'check'),false);
+});
 test('progress writes and time receipts have independent windows and no raw identifiers enter SQL', async t=>{
   const old=process.env.ADMIN_PASSWORD;
   t.after(()=>{if(old===undefined)delete process.env.ADMIN_PASSWORD;else process.env.ADMIN_PASSWORD=old;});

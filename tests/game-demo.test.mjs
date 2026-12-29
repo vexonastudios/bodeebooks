@@ -10,7 +10,8 @@ const host='https://www.bodeebooks.com',play='https://play.bodeebooks.com';
 const browser='__Host-bodee-demo='+'1'.repeat(64);
 const id='12345678-1234-8ded-a000-123456789012';
 const game='family-paintball';
-let parent=false,queries=0,protectedNetwork=false;
+let parent=false,queries=0,protectedNetwork=false,remaining=300000;
+const writes=[];
 const secrets={BODEE_FAMILY_ACCOUNTS_ENABLED:'true',BODEE_FAMILY_LINK_SECRET:'a'.repeat(32),
   PAINTBALL_GAME_ORIGIN:play,TANK_BATTLE_GAME_ORIGIN:play,PAINTBALL_LAUNCH_KEY:'b'.repeat(32),TANK_BATTLE_LAUNCH_KEY:'c'.repeat(32)};
 function load(file) {
@@ -18,9 +19,12 @@ function load(file) {
   const js=ts.transpileModule(readFileSync(file+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const mocks={'@clerk/nextjs/server':{auth:async()=>({userId:parent?'owner':null})},
     '@/shared/guard-domain':{BOOKS_ORIGIN:host},
-    '@/shared/abuse':{admit:async()=>true,demoNetwork:async()=>!protectedNetwork,network:()=>'',boundedBody:r=>r.text()},
+    '@/shared/abuse':{admit:async()=>true,demoNetwork:async()=>!protectedNetwork,network:()=>'192.0.2.1',allowBurst:()=>true,guestState:async()=>({left:remaining,started:remaining<300000}),boundedBody:r=>r.text()},
     '@/shared/stats-db':{database:()=>async (sql,...args)=>{queries++;
-      return sql.join('').includes('RETURNING receipt')?[{receipt:args[4]}]:[];}}};
+      const q=sql.join('?');writes.push(q);
+      if(q.includes('RETURNING receipt'))return [{receipt:args.find(value=>String(value).includes('-8ded-'))}];
+      if(q.startsWith('SELECT started_at') && !protectedNetwork && args[0]===id && args[1]===game)return [{started:true,left_ms:remaining}];
+      return [];}}};
   Function('exports','require','process',js)(out,k=>Object.hasOwn(mocks,k)?mocks[k]:local(k),{env:secrets,cwd:process.cwd});
   return out;
 }
@@ -51,7 +55,7 @@ test('no demo operations on a managed browser, even with a previously valid gues
     assert.equal((await request()).status,403);
     assert.equal((await request('watch',browser,play)).status,403);
   } finally {protectedNetwork=false;}
-  assert.equal(queries,before);
+  assert.equal(queries,before+1); // A watch combines network protection and receipt checks in one read.
 });
 test('fresh browser starts with no charge and every game uses a separate, guest-only receipt',async()=>{
   const res=await request('check','');
@@ -67,7 +71,25 @@ test('fresh browser starts with no charge and every game uses a separate, guest-
     else assert.match(data.pass,/^browser-launch\.\d+\.[0-9a-f]{32}\.[0-9a-f]{64}$/);
   }
   assert.equal(ids.size,3);
-  assert.equal((await request('watch',browser,play)).status,403);
+  assert.equal((await request('watch',browser,play,'tank-battle')).status,403);
+});
+test('all launches and checks stop after the shared trial ends, including the read-only renewal',async()=>{
+  try {
+    remaining=137000;
+    for(const title of [game,'tank-battle','family-bikes']){
+      assert.deepEqual(await (await request('check',browser,host,title)).json(),{started:true,left:137000});
+    }
+    const tick=await request('watch',browser,play);
+    assert.equal((await tick.json()).left,137000);
+    assert.match(writes.at(-1),/guard_windows/);
+    assert.doesNotMatch(writes.at(-1),/UPDATE|INSERT/);
+    remaining=0;
+    for(const title of [game,'tank-battle','family-bikes']){
+      assert.equal((await request('check',browser,host,title)).status,410);
+      assert.equal((await request('launch',browser,host,title)).status,410);
+    }
+    assert.equal((await request('watch',browser,play)).status,410);
+  } finally {remaining=300000;}
 });
 test('Bikes loads the clock before either solo entry point and never offers family hosting',async()=>{
   const cookie=browser+'; __Host-bodee-bike-demo='+id;

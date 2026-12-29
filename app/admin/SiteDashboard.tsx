@@ -145,7 +145,7 @@ function Results({report,site,choose}:{report:Report;site:Site|"all";choose:(s:S
             <td>{num(row?.signups??0)}</td><td>{row?.starts?(row.signups*100/row.starts).toFixed(1)+"%":"—"}</td></tr>;
         })}</tbody>
       </table></div>
-      <p>Starts count the first ride or battle. Finishes count demos that reached five minutes. Each new family is credited once to its most recent demo within 30 minutes of starting play.</p>
+      <p>The first game played gets credit for the shared trial, including finishes and new family accounts created within 30 minutes of starting.</p>
     </section>
     <Protection rows={report.protection ?? []} days={days}/>
     <Sources rows={report.sources ?? []} signups={f.signups} days={days}/>

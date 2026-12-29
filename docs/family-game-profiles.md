@@ -2,11 +2,21 @@
 
 ## Guest demos
 
-A new visitor can try Bodee Bikes, Family Paintball and Tank Battle once
-per game per browser per UTC day. The five minutes begin on first play.
-Time keeps running across pauses, exits, reloads and course changes.
-The server checks the original start time and the current browser during
-play. When the demo ends, a parent can create a free family account.
+Bodee Bikes, Family Paintball and Tank Battle share one five-minute trial.
+Time starts when the first ride or battle begins. The server keeps that
+deadline when a visitor changes games, refreshes, leaves or returns later.
+Switching games closes the previous game's access on its next check.
+The trial has no daily reset. A parent can create a free family account
+or sign in to continue.
+
+Launch reserves one trial per public network address for 24 hours, even
+if another window has no cookies. The two browser cookies last up to
+400 days. A first-play marker prevents a fresh trial after the 95-day
+stats cleanup. The trial is credited to the first game played.
+Use the migration in `migrations/20261229_guest_trial.sql` after the
+original demo and rate limit migrations. Guest renewals check the signed
+launch receipt, browser and family restriction using one read. They do
+not write to the stats totals. Setup and launches keep persistent limits.
 
 A signed-in parent or a browser with a current or remembered connection
 uses the family controls. A temporary network code also suppresses demos

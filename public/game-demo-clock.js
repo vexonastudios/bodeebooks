@@ -31,7 +31,7 @@
     if (Date.now()>=expires) return exit("connection");
     if (!label) return;
     const seconds=Math.ceil(left()/1000);
-    label.textContent=started ? "Demo · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0") : "Demo · 5 min";
+    label.textContent=started ? "Guest · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0") : "Guest · 5 min";
     label.style.color=seconds<=30?"#ffdc87":"#fff";
   }
   async function check(action) {
@@ -127,7 +127,7 @@
   // Hold the browser lock through navigation, not just during boot.
   window.bodeeDemoReady=new Promise((resolve,reject)=>{
     if (!locks?.request) return resolve(connect());
-    locks.request("bb-demo-"+game,{ifAvailable:true},lock=>{
+    locks.request("bb-guest-trial",{ifAvailable:true},lock=>{
       if(!lock){exit("duplicate");reject(Error());return;}
       resolve(connect());
       return new Promise(()=>{});

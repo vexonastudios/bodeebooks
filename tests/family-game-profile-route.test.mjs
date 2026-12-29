@@ -42,7 +42,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
-    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async()=>true,network:()=>"test",demoNetwork:async (_,mark)=>{if(mark)marks++;return guestNetwork;},familyFeature:()=>"family" };
+    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async()=>true,network:()=>"test",guestState:async()=>({left:300000,started:false}),demoNetwork:async (_,mark)=>{if(mark)marks++;return guestNetwork;},familyFeature:()=>"family" };
     if (name === "@/shared/stats-db") return { database: () => async (sql, ...params) => {
       lookups++;
       assert.match(sql.join("?"), /commercial_household_members[\s\S]*m.household_id = p.household_id/);
