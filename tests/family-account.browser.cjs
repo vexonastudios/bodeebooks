@@ -655,3 +655,90 @@ test('Bikes keeps the game destination while the original parent reviews this br
   assert.equal(actions.includes('pair'),false);
   assert.deepEqual(errors,[]);
 });
+
+test('free parents can change game time on the dashboard and from Bikes, with Daily Plan protected per player',async t=>{
+  const {js,html}=await fixture;
+  const browser=await chromium.launch(process.env.FAMILY_CHROME==='1'?{channel:'chrome'}:{});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1440,height:1000}});
+  page.setDefaultTimeout(6000);
+  const changes=[], errors=[];
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const profiles=['Alex','Beth','Cameron','Devon','Ellie','Finn','Greg','Harper'].map((name,i)=>({
+    name,id:'kid-'+i,planned:false,dailyMinutes:30,usedSeconds:i*60,revision:1,devices:[],week:{sessions:i,gameSeconds:120*i}
+  }));
+  let guard=false;
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const r=route.request(),{origin,pathname}=new URL(r.url());
+    if(origin!==books)return route.abort();
+    if(r.isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
+    if(pathname==='/fixture.js')return route.fulfill({contentType:'application/javascript',body:js});
+    if(pathname==='/api/analytics/'||pathname==='/api/family-attribution/')return route.fulfill({status:204});
+    if(pathname!=='/api/family-game-profile/')return route.abort();
+    const data=r.postDataJSON();
+    if(data.action==='tutor-plan')return route.fulfill({json:{}});
+    if(data.action==='status')return route.fulfill({json:{profile:null}});
+    if(data.operation==='minutes'){
+      const item=profiles.find(p=>p.id===data.studentId);
+      assert.ok(!item.planned);
+      assert.equal(data.revision,item.revision);
+      changes.push([item.name,data.dailyMinutes]);
+      item.dailyMinutes=data.dailyMinutes;
+      item.revision++;
+    }
+    const family={timeZone:'America/Chicago',profiles:profiles.map(p=>({...p,remainingSeconds:Math.max(0,p.dailyMinutes*60-p.usedSeconds)})),
+      options:{sync:false,plan:guard?'guard':'free',pairing:true,revision:1},switching:{pin:true,canSetPin:true}};
+    return route.fulfill({json:family});
+  });
+  const assertFits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const columns=()=>page.locator('[data-pick]').evaluateAll(list=>new Set(list.map(b=>Math.round(b.getBoundingClientRect().x))).size);
+  await page.goto(books+'/family/');
+  await button('Fixture Google').click();
+  await button('Choose Alex').waitFor();
+  assert.equal(await page.getByRole('link',{name:/BodeeGuard dashboard|Daily Plan/}).count(),0);
+  assert.equal(await button('Edit limit').count(),8);
+  assert.equal(await columns(),4);
+  await assertFits();
+  await button('Edit limit').first().click();
+  const minutes=page.getByLabel('Daily game minutes');
+  await button('45 min').click();
+  assert.equal(await minutes.inputValue(),'45');
+  await button('Cancel').click();
+  assert.deepEqual(changes,[]);
+  await button('Edit limit').first().click();
+  await minutes.fill('241');
+  await button('Save limit').click();
+  assert.deepEqual(changes,[]);
+  await minutes.fill('17');
+  await button('Save limit').click();
+  await page.getByText('17 min daily').waitFor();
+  await page.getByText('Daily limit saved.').waitFor();
+  assert.deepEqual(changes,[['Alex',17]]);
+  await page.goto(books+'/play/family-bikes/');
+  await page.getByLabel('Player profile').selectOption('kid-0');
+  await page.getByText('17 min daily').waitFor();
+  await page.getByRole('link',{name:'Manage game limits',exact:true}).click();
+  await page.waitForURL(books+'/family/?from=family-bikes');
+  await button('Choose Beth').waitFor();
+  assert.equal(await columns(),4);
+  await assertFits();
+  for(const [width,n] of [[1024,2],[768,2],[390,1],[320,1]]){
+    await page.setViewportSize({width,height:850});
+    assert.equal(await columns(),n);
+    await assertFits();
+  }
+  await button('Edit limit').nth(1).click();
+  await button('60 min').click();
+  await assertFits();
+  await button('Save limit').click();
+  await page.getByText('60 min daily').waitFor();
+  assert.deepEqual(changes,[['Alex',17],['Beth',60]]);
+  guard=true;profiles[0].planned=true;
+  await page.reload();
+  await page.getByText('17 min daily').waitFor();
+  assert.equal(await button('Edit limit').count(),7);
+  assert.equal(await page.getByRole('link',{name:'Daily Plan',exact:true}).getAttribute('href'),'/guard/dashboard/');
+  await assertFits();
+  assert.deepEqual(errors,[]);
+});
