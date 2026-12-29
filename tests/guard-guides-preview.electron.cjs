@@ -23,6 +23,15 @@ async function run() {
   await win.loadFile(file);
   const entries=approved();
   assert.equal(await js('document.querySelectorAll("nav button").length'),entries.length);
+  const filter=term=>js('(()=>{const f=document.querySelector("#filter");f.value='+JSON.stringify(term)+';f.dispatchEvent(new Event("input"));return [...document.querySelectorAll("nav button:not([hidden])")].map(row=>row.id)})()');
+  assert.deepEqual(await filter('refund purchase'),['refund-reward']);
+  assert.deepEqual(await filter('xyzxyz'),[]);
+  assert.equal((await filter('')).length,entries.length);
+  await js('document.getElementById("download-code").click(); document.getElementById("next").click()');
+  assert.equal(await js('document.querySelector("nav button[aria-pressed=true]").id'),'approve-computer');
+  await js('document.getElementById("next").click()');
+  assert.equal(await js('document.querySelector("nav button[aria-pressed=true]").id'),'assign-computer');
+  assert.equal(await js('document.querySelector("#next").hidden'),true);
   for (const {id,seconds,steps,title} of entries) {
     await js('document.getElementById('+JSON.stringify(id)+').click()');
     for(let i=0;i<70 && !await js('document.querySelector("video").currentTime>0');i++)await delay(50);
@@ -32,6 +41,7 @@ async function run() {
   }
   for (const width of [1280,390,320]) {
     win.setContentSize(width,870);
+    await js('document.getElementById("download-code").click()');
     await delay(180);
     assert.equal(await js('document.documentElement.scrollWidth<=window.innerWidth+1'),true);
     fs.writeFileSync(path.join(folder,'library-'+width+'.png'),(await win.webContents.capturePage()).toPNG());

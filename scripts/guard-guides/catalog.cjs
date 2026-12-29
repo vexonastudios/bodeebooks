@@ -21,6 +21,12 @@ const watched = recipe => {
     'cloud-action-feedback.js','cloud-workspace-model.js','cloud-student-profile.js','cloud-student-profile.css'];
   if(recipe.category==='Messages')names.push(...fs.readdirSync(admin).filter(n=>/^cloud-message.*\.(js|css)$/.test(n)).sort());
   if(recipe.id==='all-game-time')names.push('cloud-video-guides.js','assistant.css','cloud-assistant.css','cloud-assistant.js','cloud-assistant-reply.js','cloud-assistant-dictation.js');
+  if(recipe.category==='School schedules') names.push('cloud-calendar.js','cloud-attendance.js','cloud-calendar-settings.js','cloud-calendar.css',
+    'cloud-workspace-editor.js','cloud-school-hours-form.js','cloud-school-hours.css','cloud-school-schedule.js','cloud-workspace-schedule.js');
+  if(recipe.category==='Chores') names.push(...fs.readdirSync(admin).filter(n=>/^cloud-chore.*\.(js|css)$/.test(n)).sort(),'cloud-settings.css');
+  if(recipe.category==='Rewards') names.push('cloud-economy.js','economy.css','cloud-economy-controls.css');
+  if(recipe.action==='assign') names.push('cloud-workspace-family.js','cloud-student-assignment.js');
+  if(recipe.action==='download') names.push('cloud-installer-code.js');
   return names;
 };
 function fingerprint(recipe){
@@ -38,12 +44,27 @@ function fingerprint(recipe){
     if(!assistant)throw Error('Check assistant markup');
     sections.push(assistant[0]);
   }
+  if(recipe.fixture==='parent'){
+    sections.push(read(path.join(__dirname,'parent-demo.cjs')));
+    const tab={'School schedules':'calendar',Chores:'chores',Rewards:'economy'}[recipe.category] || 'overview';
+    for(const name of new Set([tab,...(recipe.action==='settings'?['settings']:[])])){
+      const pos=html.indexOf('id="tab-'+name+'"');
+      if(pos<0)throw Error('Missing tab '+name);
+      sections.push(html.slice(pos).split(/<section [^>]*id="tab-/)[0]);
+    }
+    if(['pair','download'].includes(recipe.action)){
+      const files=recipe.action==='pair'?['activate/ActivationForm.tsx','activate/page.tsx','actions.ts']:
+        ['account/ChildSetup.tsx','account/InstallerShareLink.tsx','account/page.tsx','account/account.module.css'];
+      for(const file of [...files,'portal.module.css','../globals.css'])sections.push(read(path.join(dash,'..',file)));
+      sections.push(read(path.join(__dirname,'portal.cjs')));
+    }
+  }
   return hash(JSON.stringify([recipe,sections,styles.mobile,styles.styles.filter(p=>names.includes(p.split('?')[0])),
     names.map(n=>[n,hash(read(path.join(admin,n)))]),read(path.join(__dirname,'frame.cjs')), read(path.join(__dirname,'demo.cjs'))]));
 }
 function entry(recipe,seconds,sha256){
   const {title,id,category}=recipe;
-  const steps=recipe.steps.map(s=>s.text.replace(/<br>/g,' ').replace(/<\/?strong>/g,'')+(s.type&&!s.text.includes(s.type)?' “'+s.type+'”':''));
+  const steps=recipe.steps.map(s=>s.text.replace(/<br>/g,' ').replace(/<\/?strong>/g,'')+(s.type&&s.selector!=='#userCode'&&!s.text.includes(s.type)?' “'+s.type+'”':''));
   return {id,title,category,seconds,steps,sha256,inputs:fingerprint(recipe)};
 }
 function receipt(recipe,seconds,initial){

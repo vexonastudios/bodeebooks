@@ -11,7 +11,8 @@ const recipe=require('./recipes.cjs').find(g=>process.argv.includes('--guide='+g
 if(!recipe||app.isPackaged)throw Error('Choose a known guide in a development checkout.');
 const catalog=require('./catalog.cjs');
 const initial=catalog.fingerprint(recipe);
-const {sample,bridge,verify}=require('./demo.cjs')(cloud);
+const {sample,bridge,verify,portal}=recipe.fixture==='parent' ? require('./parent-demo.cjs')(cloud,recipe) : require('./demo.cjs')(cloud);
+const setupPage=['download','pair'].includes(recipe.action)?require('./portal.cjs')(site,recipe.action):null;
 const {workspace,framePage}=require('./frame.cjs')(site,recipe);
 fs.mkdirSync(out,{recursive:true});
 const file=name=>path.join(out,recipe.id+name);
@@ -21,6 +22,16 @@ const server=http.createServer(async (req,res)=>{
   if('http://'+req.headers.host!==origin){res.writeHead(403);return res.end()}
   const route=new URL(req.url,origin).pathname;
   res.setHeader('Cache-Control','no-store');
+  if(portal && req.method==='POST' && (route==='/guard/install/code/' || route==='/demo-approval')){
+    let raw='';for await(const chunk of req)raw+=chunk;
+    res.setHeader('Content-Type','application/json');
+    try{return res.end(JSON.stringify(portal(route==='/demo-approval'?'pair':'download',raw)))}
+    catch(error){failed=error;res.writeHead(400);return res.end('{}');}
+  }
+  if(setupPage && (route==='/guard/account/'||route==='/guard/activate/')){
+    res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(setupPage.html);
+  }
+  if(setupPage && route==='/demo-portal.js'){res.setHeader('Content-Type','text/javascript');return res.end(setupPage.bundle);}
   if(route==='/video'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(framePage)}
   if(route==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(workspace)}
   if(/^\/(?:guard-admin|lib)\/[a-zA-Z0-9_\/.-]+\.(?:js|css|woff2)$/.test(route)){
@@ -92,6 +103,12 @@ const run=async()=>{
   function locate(s,mode){
     const el=[...document.querySelectorAll(s.selector)].find(e=>e.getClientRects().length && (!s.find||e.innerText.includes(s.find)));
     if(!el)return null;
+    if(mode==='fill') {
+      el.focus({preventScroll:true});
+      el.value=s.value;
+      for(const type of ['input','change'])el.dispatchEvent(new window.Event(type,{bubbles:true}));
+      if(el.value!==s.value)throw Error('Field did not take value');
+    }
     if(mode==='center')el.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
     const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
     return {r:r.toJSON(),label:[el.innerText,el.getAttribute('aria-label'),el.value].join(' '),
@@ -114,20 +131,25 @@ const run=async()=>{
     }
     assert.ok(target,'Missing step '+step.selector);
     if(step.label)assert.ok(target.label.toLowerCase().includes(step.label.toLowerCase()),step.label+' vs '+target.label);
-    if(!target.visible||target.r.y<0||target.r.bottom>648){
+    if((step.observe&&!step.selector.startsWith('#parent-download'))||!target.visible||target.r.y<0||target.r.bottom>648){
       await find(step,'center');await gap(280);target=await find(step);
     }
     const {r,label,visible}=target;
     console.log(i+1,label.trim().slice(0,44),Math.round(r.y),Math.round(r.bottom));
     assert.ok(visible&&r.y>=-1&&r.bottom<=649,'Hidden or obstructed '+step.selector);
     const location={x:r.x+r.width/2,y:r.y+r.height/2};
+    if(step.value){await find(step,'fill');await gap(220);}
     if(step.type){
       await tap(location);await gap(140);
       await cmd('Input.insertText',{text:step.type});await gap(260);
       assert.ok((await find(step)).label.includes(step.type),'Typed text missing');
     }
     await draw(i+1,(await find(step)).r);await shoot(step.result?54:34,true);
-    if(!step.result&&!step.type){
+    if(!step.result&&!step.type&&!step.value&&!step.observe){
+      if(setupPage && step.selector.startsWith('[data-more-item=')){
+        const dest=await js('((a)=>{a.target="_self";return a.pathname+a.search})(document.querySelector('+JSON.stringify(step.selector)+'))');
+        assert.equal(dest,recipe.action==='download'?'/guard/account/?setup=connect':'/guard/activate/');
+      }
       for(let k=1;k<=8;k++){await draw(i+1,r,k/8,location);await shoot();}
       await draw(i+1);await tap(location);await gap(480);
     }
