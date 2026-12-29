@@ -935,7 +935,7 @@ test('Family Games offers all three managed browser games only for enabled child
     ['bodee-bikes','family-paintball-showdown','tank-battle']);
   assert.deepEqual([...cards.matchAll(/href="([^"]+)" target="_top" rel="noreferrer"/g)].map(m=>m[1]),
     ['family-bikes/', 'family-paintball/?profiles=1', 'tank-battle/?profiles=1'].map(route => origin+'/play/'+route));
-  for (const [,image] of cards.matchAll(/<img src="([^"]+)"/g)) assert.ok(fs.statSync('public'+image).size);
+  for (const [,image] of cards.matchAll(/<img src="([^"]+)"/g)) assert.ok(fs.statSync('public'+new URL(image, origin).pathname).size);
 });
 
 test('Windows terms use only same-origin parent credentials and explicitly selected children', async () => {

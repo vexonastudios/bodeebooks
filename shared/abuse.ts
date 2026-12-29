@@ -12,6 +12,8 @@ export const rules = {
   emailHour: [45, 3600, 8, 3600],
   progress: [240, 60, 45, 60],
   family: [300, 60, 0, 0],
+  demoLaunch: [30, 600, 12, 600],
+  demo: [240, 60, 60, 60],
   pairing: [60, 60, 0, 0],
   session: [300, 60, 90, 60],
   fitVoice: [40, 60, 240, 86400],

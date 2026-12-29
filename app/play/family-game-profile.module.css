@@ -99,3 +99,18 @@
 .legacyRoom button, .legacyRoom input, .legacyRoom a { min-height: 40px; padding: 7px; }
 .legacyRoom a { display: inline-flex; align-items: center; color: #b6f5e9; }
 .legacyRoom input { width: 100%; }
+
+.demo h2 { margin: 0 0 8px; color: white; font-size: clamp(23px,4.2vw,29px); line-height: 1.14; }
+.demo p { margin: 8px 0 16px; line-height: 1.48; color:#d3e3ee; }
+.demo small, .demoPlay, .demoAccount { display:flex; align-items:center; justify-content:center; gap:9px; }
+.demo small { color:#a9f4e8; margin-top:10px; font-weight:650; font-size:14px; }
+.demo .demoRule { font-size:14px; line-height:1.42; margin:8px 0; }
+.demoPlay, .demoAccount { min-height:51px; width:100%; border-radius:11px; padding:10px; font:inherit; font-weight:780; cursor:pointer; text-decoration:none; text-align:center; }
+.demoPlay { background:#7df8e0; color:#07182a; border:1px solid #7df8e0; font-size:18px; }
+.demoPlay:hover { background:#b1ffef; }
+.demoAccount { border:1px solid #4e7389; background:#143248; color:white; margin-top:18px; line-height:1.25; }
+.demoAccount:hover { background:#1b435d; }
+.demo .links { margin-top:5px; justify-content:space-between; gap:0 9px; }
+.demo .links a { font-size:14px; }
+.demo [role="alert"], .demo [role="status"] { color:#ffd477; }
+.demo p button { border:0; background:transparent; color:white; cursor:pointer; text-decoration:underline; font:inherit; }
