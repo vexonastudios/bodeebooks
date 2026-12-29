@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS Electron development fixture. */
 'use strict';
 const {app,BrowserWindow,session}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),assert=require('node:assert/strict');
@@ -12,8 +13,22 @@ const {createCloudParentAssistant}=require(path.join(cloud,'services/commercial-
 const principal={householdId:'synthetic-family',userId:'synthetic-parent'};
 const assistant=createCloudParentAssistant({cloudFamilyService:{overview:async()=>({serverTime:'2026-10-04T17:00:00Z',rules:{revision:1,subjects:[{id:'33333333-3333-4333-8333-333333333333',kind:'website',url:'https://games.bodeebooks.com/'},{id:'44444444-4444-4444-8444-444444444444',url:'app://drivers-education',accessTier:'school',assignments:[{studentId:'11111111-1111-4111-8111-111111111111',dailyGoalMinutes:15,dailyPlan:{placement:'school',limitMinutes:30}}]}],schedule:{timeZone:'America/Chicago'}},students:[{id:'11111111-1111-4111-8111-111111111111',name:'Mia'},{id:'22222222-2222-4222-8222-222222222222',name:'Zoe'}]}),assistantActions:{setDriverDailyLimit:async()=>{dailyLimits++;return {changedCount:1,targetLabel:'Mia',minutes:60};},lockGames:async(_who,body)=>{if(receipts.has(body.requestId))return{...receipts.get(body.requestId),replayed:true,changedCount:0};locks++;const result={studentCount:2,changedCount:2};receipts.set(body.requestId,result);return result;},addDriverTime:async(_who,body)=>{driving++;assert.equal(body.studentId,'11111111-1111-4111-8111-111111111111');return {changedCount:1,studentCount:1};}},games:{addTime:async(_who,body)=>{if(receipts.has(body.requestId))return{...receipts.get(body.requestId),replayed:true,changedCount:0};saves++;const result={studentCount:body.studentId==='all'?2:1,changedCount:1};receipts.set(body.requestId,result);return result;}}}});
 const html='<html><head><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/assistant.css"><link rel="stylesheet" href="/cloud-assistant.css"></head><body><div id="admin-dashboard"><div id="tab-overview"></div><div id="tab-students"></div><div id="tab-family-games"></div><div id="tab-daily-plan"><h1>Daily plan</h1><select id="fixture-child"><option>Zoe</option></select><input type="search" oninput="window.filtered=this.value"><input id="fixture-draft" value="unsaved plan"></div><div id="tab-coloring-studio"><h1>Coloring Studio</h1></div></div>'+shell+'<script src="/lucide.min.js"></script><script type="module">import {setupCloudAssistant} from "/cloud-assistant.js";setupCloudAssistant({endpoint:"/bridge",navigate:tab=>window.navigation=tab,onChange:feature=>window.changed=feature});window.ready=true;</script></body></html>';
+const videoFiles=[],videoRequests=[];
 const server=http.createServer(async(req,res)=>{
  if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return;}
+ if(/^\/guard-guides\/[a-z-]+\.mp4\?v=[a-f\d]{12}$/.test(req.url)){
+   const file=path.basename(req.url.split('?')[0]);
+   videoFiles.push(file);
+   res.setHeader('Content-Type','video/mp4');
+   res.end(videoFiles.length===2?'wrong clip':fs.readFileSync(path.join(root,'public/guard-guides',file)));return;
+ }
+ if(req.url==='/guard/report/api/'&&req.method==='POST'){
+   let text='';for await(const chunk of req)text+=chunk;
+   videoRequests.push(JSON.parse(text));
+   res.setHeader('Content-Type','application/json');
+   if(videoRequests.length===1){res.writeHead(503);res.end('{}');return;}
+   res.end(JSON.stringify({report:{reference:'SAMPLE-42'}}));return;
+ }
  if(req.url==='/bridge'){try{let text='';for await(const chunk of req)text+=chunk;const body=JSON.parse(text);calls.push(body);let result;
  if(body.action==='assistant-welcome')result=await assistant.welcome(principal);
  else if(body.action==='assistant-settings-catalog')result={students:[{id:'sample-child',name:'Mia'}],fields:[{id:'math',label:'Math Coach access',scope:'child',type:'boolean'}],manual:[]};
@@ -22,7 +37,7 @@ const server=http.createServer(async(req,res)=>{
  else if(body.action==='assistant-settings-approve'){result=await assistant.approveSettings(principal,body);if(loseLockReply){loseLockReply=false;throw Error('Synthetic lost lock reply');}}
  else throw Error('Unexpected fixture request');res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));
  }catch(error){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));}return;}
- const name=req.url.split('?')[0].slice(1);if(['base.css','assistant.css','cloud-assistant.css','cloud-assistant.js','cloud-assistant-dictation.js','cloud-assistant-reply.js','lucide.min.js'].includes(name)){res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(fs.readFileSync(path.join(root,'public/guard-admin',name)));return;}res.writeHead(404);res.end();
+ const name=req.url.split('?')[0].slice(1);if(['base.css','assistant.css','cloud-assistant.css','cloud-assistant.js','cloud-assistant-dictation.js','cloud-assistant-reply.js','cloud-guide-catalog.js','cloud-video-guides.js','lucide.min.js'].includes(name)){res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(fs.readFileSync(path.join(root,'public/guard-admin',name)));return;}res.writeHead(404);res.end();
 });
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function run(){
@@ -139,6 +154,54 @@ async function run(){
  assert.equal(await js('document.querySelector(".cloud-assistant-help").open'),false);
  await ask('Open Report a bug');assert.equal(await js('document.querySelector("#parent-assistant-thread").lastElementChild.querySelector("a").getAttribute("href")'),'/guard/report/');
  assert.equal(calls.filter(c=>c.action.endsWith('-approve')).length,mutations,'navigation/guidance did not save settings');
+ // Help must not trigger an approval, copy private chat into a report, or fetch videos up front.
+ assert.deepEqual(videoFiles,[]);
+ await ask('How do I add game time for one child?');
+ await wait('document.querySelector("#parent-assistant-thread").lastElementChild.querySelector(".guide-match")');
+ win.setSize(390,844);await delay(150);
+ const snap=async name=>fs.writeFileSync(path.join(root,'.tmp/assistant-review/',name+'.png'),(await win.webContents.capturePage()).toPNG());
+ const guideText=await js('document.querySelector("#parent-assistant-thread").lastElementChild.innerText');
+ assert.doesNotMatch(guideText,/Add children and school/);
+ assert.match(guideText,/Family Game Room/);
+ await snap('guide-match');
+ const click=selector=>js('document.querySelector('+JSON.stringify(selector)+').click()');
+ await js('document.querySelector("#parent-assistant-input").value="private draft"');
+ await click('.guide-match');
+ await wait('document.querySelector(".cloud-guide-panel video")?.currentTime > 0');
+ await snap('guide-player');
+ assert.deepEqual(videoFiles,['extra-games-time.mp4']);
+ assert.equal(await js('document.querySelectorAll(".guide-body li").length'),4);
+ await js('document.querySelector(".cloud-guide-panel").requestClose()');
+ await wait('document.querySelectorAll(".guide-choice").length>=10');
+ await snap('guide-library');
+ assert.equal(await js('!!document.querySelector(".cloud-guide-panel video")'),false);
+ for(const width of [1200,320,390]){
+   win.setSize(width,844);await delay(110);
+   assert.equal(await js('[...document.querySelectorAll(".guide-choice,.guide-body,.cloud-guide-panel")].every(el=>el.scrollWidth<=el.clientWidth+1)'),true);
+ }
+ await click('.guide-choice');
+ await wait('document.querySelector(".guide-retry")?.hidden===false');
+ assert.equal(await js('document.querySelector(".guide-body video").hasAttribute("src")'),false);
+ await click('.guide-retry');
+ await wait('document.querySelector(".guide-body video")?.currentTime > 0');
+ await click('.guide-close');
+ await wait('!document.querySelector(".cloud-guide-panel video")');
+ assert.equal(await js('document.querySelector("#parent-assistant-input").value'),'private draft');
+ await ask('How do I set up a weekly chore?');
+ await click('.guide-more');
+ await click('.guide-library summary');
+ assert.equal(await js('document.querySelector(".guide-request textarea").value'),'');
+ assert.deepEqual(videoRequests,[]);
+ await js('document.querySelector(".guide-request textarea").value="Show how to set up a weekly chore";document.querySelector(".guide-request button").click();document.querySelector(".guide-request button").click()');
+ await wait('document.querySelector(".guide-request").innerText.includes("Retry here")');
+ assert.equal(videoRequests.length,1);
+ await click('.guide-request button');
+ await wait('document.querySelector(".guide-request").innerText.includes("SAMPLE-42")');
+ assert.equal(videoRequests.length,2);assert.deepEqual(videoRequests[1],videoRequests[0]);
+ assert.deepEqual(videoRequests[0],{action:'submit',id:videoRequests[1].id,area:'parent-dashboard',description:'Video guide request\nShow how to set up a weekly chore',studentIds:[],photos:[],occurredAt:null,includeSetup:false,inputKind:'typed'});
+ await click('.guide-close');
+ assert.equal(calls.filter(c=>c.action.endsWith('-approve')).length,mutations);
+ console.log('Video guides passed including playback, invalid clip fallback, request retry, privacy, layouts and draft retention.');
  console.log('Assistant passed: action reviews/retries, mobile/desktop guidance, topic follow-ups, read-only Daily plan search, preserved child/draft, fixed support link and 1200/390/320 layouts');win.destroy();server.close();app.exit(0);
 }
 run().catch(error=>{console.error(error);server.close();app.exit(1);});

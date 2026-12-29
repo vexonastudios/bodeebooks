@@ -44,3 +44,5 @@ next-env.d.ts
 .env*
 /public/guard-admin/packed-*.js
 /public/guard-admin/packed-*.css
+/.tmp/guard-guides/
+/.tmp/assistant-review/

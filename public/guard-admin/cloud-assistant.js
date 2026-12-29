@@ -1,3 +1,4 @@
+import { setupVideoGuides, videoAnswer } from './cloud-video-guides.js';
 import { ASSISTANT_AREAS, assistantInlineRuns, assistantReplyModel } from './cloud-assistant-reply.js?v=clarity3';
 import { setupAssistantDictation } from './cloud-assistant-dictation.js';
 
@@ -42,6 +43,7 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
   const catalogBody=document.createElement('div');catalogBody.className='assistant-settings-body';
   catalogPanel.append(catalogSummary,catalogBody);help.append(catalogPanel);
   content.append(thread,byId('parent-assistant-suggestions'),help);
+  const guides = setupVideoGuides(drawer, help, () => voice.cancel());
   let catalogVersion=0;
   function closeOptions() {
     help.open=false;catalogPanel.open=false;catalogVersion++;catalogBody.replaceChildren();
@@ -184,6 +186,7 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
     if(clarification&&root.childElementCount)root.scrollIntoView({block:'nearest'});
   }
   function close() {
+    guides.close();
     voice.cancel();
     closeOptions();cancelReview();
     drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); drawer.inert = true;
@@ -357,11 +360,12 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
     const pending = message('assistant', 'Working on your request…', 'loading');
     input.readOnly = true;
     try {
-      const response = await request('assistant-ask', body);
+      const response = videoAnswer(prompt, await request('assistant-ask', body), surface);
       if (current !== generation) return;
       pending.remove();
       const reply = message('assistant', response.message, '', response);
       sources(reply, response.sources);
+      guides.offer(reply, prompt, response);
       if (response.mode === 'music-review') musicReview(reply, response.musicReview);
       if (response.mode === 'game-time-review') actionReview(reply, response.gameTimeReview, 'game-time');
       if (response.mode === 'settings-review') actionReview(reply, response.settingsReview, 'settings');
