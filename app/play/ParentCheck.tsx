@@ -21,7 +21,7 @@ export async function api<T>(action: string, input = {}, signal?: AbortSignal): 
   let response = await send();
   // The API returns 428 only before a protected change has been applied.
   if (response.status === 428 && ["family","pair","forget"].includes(action)) {
-    if (!await askParent() || signal?.aborted) throw new Error("Canceled. No changes were made.");
+    if (!await askParent() || signal?.aborted) throw new Error("The original request wasn’t approved. Try again to continue.");
     response = await send();
   }
   const result = await response.json();
@@ -91,6 +91,11 @@ export function ParentCheck({ options, cancel, signIn, switched }: {
     } finally { setBusy(false); }
   }
 
+  let signInLabel = "Sign in as a parent";
+  if (options.parentPin && options.pin) signInLabel = "Forgot PIN? Sign in as a parent";
+  if (!options.parentPin && !needsLogin && options.canSetPin)
+    signInLabel = options.pin ? "Sign in to reset PIN" : "Sign in to set a PIN";
+
   return <>
     <h2>{approval ? "Who’s playing next?" : "Switch player"}</h2>
     {approval ? <div className={styles.picker}>
@@ -117,7 +122,7 @@ export function ParentCheck({ options, cancel, signIn, switched }: {
         {usePin ? "Use parent password" : "Use Family Games PIN"}
       </button>}
       {!approval && <button type="button" disabled={busy} onClick={signIn}>
-        {options.parentPin ? "Sign in as a parent" : needsLogin || !options.canSetPin ? "Sign in as a parent" : options.pin ? "Sign in to reset PIN" : "Sign in to set a PIN"}
+        {signInLabel}
       </button>}
       <button type="button" disabled={busy} onClick={cancel}>Cancel</button>
     </div>

@@ -15,17 +15,26 @@ export async function POST(request: NextRequest) {
     return send({ error: "Open parent controls on BodeeBooks or BodeeGuard." }, 403);
   try {
     if (!(await auth()).isAuthenticated) return send({ error: "Please sign in as a parent." }, 401);
-    const { mode, value } = JSON.parse(await boundedBody(request, 256) || "{}") ?? {};
-    if (!["status","lock","setup","unlock","change","remove"].includes(mode) ||
-      (["unlock","setup","change"].includes(mode) && (typeof value !== "string" || !/^[0-9]{4}$/.test(value))))
+    const { mode, value, currentPin, code } = JSON.parse(await boundedBody(request, 256) || "{}") ?? {};
+    const fourDigits = (v:unknown) => typeof v === "string" && /^[0-9]{4}$/.test(v);
+    const needsPin = ["unlock","setup","change","reset"].includes(mode);
+    const confirm = mode === "remove" || mode === "change";
+    if (!["status","lock","setup","unlock","change","remove","request-reset","reset"].includes(mode) ||
+        (needsPin && !fourDigits(value)) || (confirm && !fourDigits(currentPin)))
       return send({ error: "Use a four-digit parent PIN." }, 400);
-    if (!await admit(mode === "status" ? "family" : "pairing",network(request)))
+    if (mode === "reset" && (typeof code !== "string" || !/^[0-9]{6}$/.test(code)))
+      return send({ error: "Enter the six-digit code from your email." }, 400);
+    const feature = mode === "status" ? "family" : mode === "request-reset" ? "email" : "pairing";
+    if (!await admit(feature,network(request)))
       return send({ error: "Please wait a minute before trying again." },429);
-    const result = await cloudApi<{pin?:boolean; unlocked?:boolean; locked?:boolean; remaining?:number}>("/games/family-account",{
-      method:"POST", body:JSON.stringify({operation:"parent-access",mode,value}),
+    // The account service resolves the verified primary address itself.
+    const result = await cloudApi<{pin?:boolean; unlocked?:boolean; locked?:boolean; remaining?:number;
+      recovery?:boolean; needsRecovery?:boolean; sent?:boolean; notified?:boolean}>("/games/family-account",{
+      method:"POST", body:JSON.stringify({operation:"parent-access",mode,
+        ...(needsPin ? {value} : {}), ...(confirm ? {currentPin} : {}), ...(mode==="reset" ? {code} : {})}),
     });
-    const {pin,unlocked,locked,remaining} = result;
-    return send({pin,unlocked,locked,remaining});
+    const {pin,unlocked,locked,remaining,recovery,needsRecovery,sent,notified} = result;
+    return send({pin,unlocked,locked,remaining,recovery,needsRecovery,sent,notified});
   } catch (e) {
     if (e instanceof SyntaxError) return send({error:"Invalid request."},400);
     if (e instanceof CloudApiError && e.status === 412)

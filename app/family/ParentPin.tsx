@@ -6,11 +6,19 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { askParent } from "./parent-unlock";
 import styles from "./parent-pin.module.css";
 
-type Mode = "unlock" | "setup" | "change" | "remove";
-type State = { pin?: boolean; locked?: boolean; unlocked?: boolean; remaining?: number; error?: string };
-const post = (mode: Mode | "status" | "lock", value?: string) => fetch("/api/parent-controls/", {
+type Mode = "unlock" | "setup" | "change" | "remove" | "request-reset" | "reset";
+const titles:Record<Mode,string> = {
+  unlock:"Unlock parent controls",setup:"Set your parent PIN",change:"Change parent PIN",remove:"Remove parent PIN?",
+  "request-reset":"Forgot your PIN?", reset:"Reset your parent PIN",
+};
+const submitLabels:Record<Mode,string> = {
+  unlock:"Unlock and continue",setup:"Set PIN and continue",change:"Save PIN",remove:"Remove PIN",
+  "request-reset":"Email me a code",reset:"Reset PIN",
+};
+type State = { needsRecovery?: boolean; recovery?: boolean; sent?: boolean; notified?: boolean; pin?: boolean; locked?: boolean; unlocked?: boolean; remaining?: number; error?: string };
+const post = (mode: Mode | "status" | "lock", value?: string, verification?:{code?:string;currentPin?:string}) => fetch("/api/parent-controls/", {
   method:"POST", credentials:"same-origin", redirect:"error", cache:"no-store",
-  headers:{"Content-Type":"application/json"}, body:JSON.stringify({mode,value}),
+  headers:{"Content-Type":"application/json"}, body:JSON.stringify({mode,value,...verification}),
 });
 async function read(response: Response) {
   const result: State = await response.json();
@@ -24,6 +32,8 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
   const generation = useRef(0);
   const [mode,setMode] = useState<Mode | null>(null);
   const [busy,setBusy] = useState(false);
+  const [recovery,setRecovery] = useState(false);
+  const [resetNotice,setResetNotice] = useState("");
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
   const [until,setUntil] = useState(0);
@@ -63,14 +73,19 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     if (pending.current) return resolve(false);
     pending.current = resolve;
     const run = ++generation.current;
-    setMessage(""); setError(""); setMode(null); setBusy(true);
+    setMessage(""); setError(""); setMode(null); setBusy(true);setRecovery(false);setResetNotice("");
     try {
       const state = await read(await post("status"));
       if (generation.current !== run) return;
       sync(state);
+      setRecovery(state.recovery===true);
       if (state.unlocked && !action) return close(true);
-      if (state.locked) throw new Error("Too many incorrect attempts. Wait 15 minutes after the last attempt and try again.");
-      setMode(state.unlocked && action ? action : state.pin ? "unlock" : "setup");
+      if (state.needsRecovery) {
+        if (!state.recovery) throw new Error("Your old PIN expired. Please contact BodeeBooks support to recover access.");
+        setMode("request-reset");
+        setError("Your old PIN expired after a parent password change. Reset it by email to continue.");
+      } else if (state.locked) throw new Error("Too many incorrect attempts. Wait 15 minutes after the last attempt and try again.");
+      else setMode(state.unlocked && action ? action : state.pin ? "unlock" : "setup");
     } catch (e) {
       if (run !== generation.current) return;
       setError(e instanceof Error ? e.message : "Couldn’t check parent controls.");
@@ -127,8 +142,16 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     };
   },[begin,close,sync,guard,account]);
   useEffect(()=>{
-    if (mode && !busy) dialog.current?.querySelector("input")?.focus();
-  },[mode,busy]);
+    if (resetNotice) dialog.current?.querySelector("button")?.focus();
+    else if (mode && !busy) dialog.current?.querySelector("input")?.focus();
+  },[mode,busy,resetNotice]);
+
+  const creating=mode==="setup"||mode==="change"||mode==="reset";
+  const confirming=mode==="change"||mode==="remove";
+  function go(next:Mode) {
+    dialog.current?.querySelector("form")?.reset();
+    setMode(next); setError("");
+  }
 
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -137,7 +160,7 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     const data = new FormData(form);
     const value = String(data.get("value") || "");
     form.reset();
-    if ((mode==="setup" || mode==="change") && value!==data.get("repeat")) {
+    if (creating && value!==data.get("repeat")) {
       setError("Those PINs didn’t match. Enter the same four digits twice.");
       form.querySelector("input")?.focus();
       return;
@@ -147,14 +170,28 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     try {
       // Leave the top layer free for Clerk's own verification dialog.
       if (mode==="setup") dialog.current?.close();
-      const result = mode==="setup" ? await verifySetup(value) : await post(mode,value).then(response=>{
+      const verification = mode==="reset" ? {code:String(data.get("code") || "")}
+        : confirming ? {currentPin:String(data.get("currentPin") || "")} : undefined;
+      const result = mode==="setup" ? await verifySetup(value) : await post(mode,value || undefined,verification).then(response=>{
+        if (response.status===410 && mode==="reset") setMode("request-reset");
         if (response.status===428) {sync({});setMode("unlock");}
         return read(response);
       });
       if (!result) throw new Error("Parent verification canceled. No changes were made.");
       if (result.error) throw new Error(result.error);
       if (run!==generation.current) return;
+      if (mode==="request-reset") {
+        if (!result.sent) throw new Error("The code couldn’t be sent. Please try again later.");
+        go("reset");setBusy(false);return;
+      }
       sync(result);
+      if (mode==="reset") {
+        if (result.pin!==true || result.unlocked!==false) throw new Error("Couldn’t confirm your PIN reset.");
+        setResetNotice("Parent controls are locked on all devices. Retry your original request and enter your new PIN to continue."+
+          (result.notified===false?" We couldn’t send the confirmation email.":""));
+        // Recovery never approves the action which originally opened the prompt.
+        setBusy(false);return;
+      }
       if (!result.unlocked && (mode==="setup" || mode==="unlock")) throw new Error("Please verify your PIN again.");
       if (mode==="change" || mode==="remove") setMessage(mode==="change" ? "PIN changed. Controls are locked." : "PIN removed. Set a new PIN before making changes.");
       close(true);
@@ -175,7 +212,6 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     } catch {setMessage("Couldn’t lock. Try again or sign out.");}
     finally {setBusy(false);}
   }
-  const creating=mode==="setup"||mode==="change";
   return <>
     {(!guard || seconds>0 || message) && <div className={styles.bar} data-floating={guard || undefined} data-compact={compact || undefined}>
       <span>{seconds ? <LockKeyholeOpen size={16} aria-hidden/> : <LockKeyhole size={16} aria-hidden/>}
@@ -187,27 +223,51 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
         </>}
         <button type="button" disabled={busy} onClick={lock}>Lock now</button>
       </> : !guard && <button type="button" disabled={busy} onClick={()=>void askParent()}>Unlock</button>}
-      {message && <span role="status">{message}</span>}
+      {message && <span role="status">{message} <button type="button" onClick={()=>setMessage("")}>Dismiss</button></span>}
     </div>}
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="pin-heading" onCancel={e=>{e.preventDefault();if(!busy)close(false);}}>
-      <form onSubmit={submit} autoComplete="off">
+      {resetNotice ? <form onSubmit={event=>{event.preventDefault();close(false);}}>
         <ShieldCheck size={29} color="#166340" aria-hidden/>
-        <h2 id="pin-heading">{mode==="setup"?"Set your parent PIN":mode==="remove"?"Remove parent PIN?":mode==="change"?"Change parent PIN":"Unlock parent controls"}</h2>
-        {mode && <p>{mode==="remove"?"This removes the PIN for the whole family and locks all sessions. You’ll need to verify your sign-in and set a new PIN before changing settings or switching players.":
-          mode==="change"?"This changes the PIN for your family and locks all sessions.":
+        <h2 id="pin-heading">Your parent PIN has been reset</h2>
+        <p role="status">{resetNotice}</p>
+        <div className={styles.actions}><button type="submit">Done</button></div>
+      </form> : <form onSubmit={submit} autoComplete="off">
+        <ShieldCheck size={29} color="#166340" aria-hidden/>
+        <h2 id="pin-heading">{mode ? titles[mode] : "Parent controls"}</h2>
+        {mode==="request-reset" ? <>
+          <p>We’ll send a six-digit code to your verified parent email. Keep the code private.</p>
+          <p>Open your email on a device your child can’t access. Enter the code here within 10 minutes.</p>
+          <button type="button" className={styles.link} disabled={busy} onClick={()=>go("reset")}>I already have a code</button>
+        </> : mode==="reset" ? <>
+          <p>Use the latest code sent to your verified parent email. It expires after 10 minutes and works only in this signed-in browser.</p>
+          <p>Resetting the PIN locks parent controls everywhere. You’ll need to retry any pending change.</p>
+          <label>Six-digit email code
+            <input name="code" type="text" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6}
+              disabled={busy} autoComplete="one-time-code" required aria-describedby="pin-message"/>
+          </label>
+        </> : mode && <p>{mode==="remove"?"Confirm your current PIN to remove it for your family. You’ll need to verify your sign-in and set a new PIN before making changes.":
+          mode==="change"?"Enter your current PIN again. Saving a new PIN locks parent controls on every device.":
           (creating?"Choose four digits only parents know. You may need to verify your sign-in. ":"Use your four-digit Family Games PIN. ")+
           "Controls stay open for five minutes or until you hand this browser to a player."}</p>}
-        {mode && mode!=="remove" && (creating?["value","repeat"]:["value"]).map(name=>
+        {confirming && <label>Current parent PIN
+          <input name="currentPin" type="password" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4}
+            disabled={busy} autoComplete="off" required aria-describedby="pin-message"/>
+        </label>}
+        {(creating || mode==="unlock") && (creating?["value","repeat"]:["value"]).map(name=>
           <label key={mode+name}>{name==="repeat"?"Confirm new PIN":creating?"New parent PIN":"Parent PIN"}
             <input name={name} type="password" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4}
               disabled={busy} autoComplete="off" required aria-describedby="pin-message"/>
           </label>)}
         <div role="alert" id="pin-message">{error}</div>
+        {recovery && (mode==="unlock" || confirming || !mode) &&
+          <button type="button" disabled={busy} className={styles.link} onClick={()=>go("request-reset")}>Forgot PIN?</button>}
+        {mode==="reset" && <button type="button" disabled={busy} className={styles.link}
+          onClick={()=>go("request-reset")}>Need a new code?</button>}
         <div className={styles.actions}>
           <button disabled={busy} type="button" onClick={()=>close(false)}>Cancel</button>
-          {mode && <button type="submit" disabled={busy}>{busy?"Checking…":mode==="setup"?"Set PIN and continue":mode==="change"?"Save PIN":mode==="remove"?"Remove PIN":"Unlock and continue"}</button>}
+          {mode && <button type="submit" disabled={busy}>{busy?mode==="request-reset"?"Sending…":"Checking…":submitLabels[mode]}</button>}
         </div>
-      </form>
+      </form>}
     </dialog>
   </>;
 }
