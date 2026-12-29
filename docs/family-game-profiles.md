@@ -15,9 +15,17 @@ In **Admin → Statistics → Guest demos**, choose **Pause new demos** or
 **Resume new demos**. This setting persists across deployments. Refresh
 the status to see current occupancy. A stale admin change is rejected.
 Family access, existing trials and their original deadlines are independent
-of the pause. The Hub hides unavailable offers on its next lookup. An old
+of the pause. The Hub hides paused offers on its next lookup. An old
 offer is checked again at launch. A refused launch consumes no time or
 network claim.
+
+During temporary congestion, the anonymous Hub lookup can return
+`demoBusy:true`. All three cards share one availability check. While the
+tab is visible, the Hub waits 15, 30 and 60 seconds between checks, adding
+up to 10 seconds of random delay each time. After three unsuccessful retries
+visitors can select **Check again**. These checks never launch a game or
+reserve a slot. A busy response grants no eligibility. A confirmed family
+restriction, expired trial or administrative pause stops these retries.
 
 Apply `migrations/20261229_demo_admission.sql` after the shared trial
 migration. Initial limits are 10 new admissions in a rolling second and

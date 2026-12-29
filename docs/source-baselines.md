@@ -4,6 +4,19 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Guest demo availability on the Games Hub · December 29, 2026 UTC
+
+[Website `82a472b`](https://github.com/vexonastudios/bodeebooks/commit/82a472bf567d486d1934c3e6935c606810245009)
+on `07b7257` serves www, Guard and the apex on `dpl_EP5JyPFwEqy3nSpZV35DBWAz2BKF`.
+[Hub `e0a8cc1`](https://github.com/vexonastudios/typingflyinggame/commit/e0a8cc1170082dabfbcc19bc30c7383f6aa6604f)
+on `7f9e25e` serves games on `dpl_Ct8F7esoAUweRzUHXYaCvS9oLL21`.
+The website uses explicit promotion. Hub pushes to main publish through Vercel.
+
+The website tests, type check, 110-file Bikes release check and 53 Hub tests passed.
+Isolated Chrome tests at 390px and 1280px simulated busy responses, automatic
+recovery and manual retry. The production Hub HTML, clock and CSS matched
+the tested source. Chrome verified the live game links and family restrictions.
+
 ## Family priority and guest controls · December 29, 2026 UTC
 
 [Website `3e3e3f8`](https://github.com/vexonastudios/bodeebooks/commit/3e3e3f84ada50b59b4e3049aefb85e417f87579e)
