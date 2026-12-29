@@ -4,6 +4,30 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Recorded audio and abuse protection · December 29, 2026 UTC
+
+[Website release](https://github.com/vexonastudios/bodeebooks/commit/880a66c3bc989344b2e5df1749b6889b879d70b2)
+is tagged `audio-safeguards-20261229` and shipped as `dpl_CUP9kkGLudbTtWNvjUp6c1bdQHmK`.
+Development commit `af1c04c` carries the same changes. The subsequent Bikes
+release `df887f7` (`dpl_GCDgWvXGrBapT3ctDqR4nVudNzqh`) retained the routes,
+limits, parent form and private stats panel. Keep the additive
+`migrations/20261229_abuse_limits.sql` tables in place across releases.
+
+Game Hub `7051301` shipped as `dpl_BaBiVdX9bvdCxpCuXLKuMaMQ926K`. The next
+release `a850a16` (`dpl_BpyivV6zD42oXRfM4TWow3Tb8Yjj`) still serves the
+same three game scripts and recorded audio. Keep the Spelling Bee dictionary
+and clip map together. The retired generation routes both returned 404.
+BodeeFit `b2c7547` shipped as `dpl_2RxgJeHYg1JEDTrae7uUZzbcnkvA`. Keep the
+quota service configured on the website and Fit before generating plans or
+coaching audio. The budgets reset at midnight UTC.
+
+The release passed 419 website tests and the 108-asset Bikes check, 48 Game
+Hub tests and 125 Fit tests. Chrome loaded the live sites. Isolated Chrome
+games requested recorded clips without using a family's play time. Sample
+data exercised both dashboard alerts. The live email preflight returned 204
+then 429 for an immediate repeat without sending mail. The aggregate report
+recorded both decisions. Live Fit returned audio from the coaching provider.
+
 ## Remembered players on shared browsers · December 29, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/4a941772128cfc012e8b901050d21467f12ad443)
