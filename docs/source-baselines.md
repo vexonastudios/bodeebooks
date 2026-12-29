@@ -22,6 +22,31 @@ same-family returns, sibling switching and mismatched accounts. Live Chrome
 verified the mismatch notices on both sites, the family dashboard, Bikes,
 Paintball and Tank Battle without starting play or changing a pairing.
 
+## Five-minute guest demos · December 29, 2026 UTC
+
+The [website release](https://github.com/vexonastudios/bodeebooks/tree/guest-demos-20261229)
+is tagged `guest-demos-20261229` at `7e4406e`. Deployment
+`dpl_BkW4kTLvbdZHPQxHXPbG45F2sgT8` replaced the initial demo release
+`dpl_ETJQMP5Rgmp1NJW2mP3LBVTmncu4`. The previous website was
+`dpl_GCDgWvXGrBapT3ctDqR4nVudNzqh` at `df887f7`. Development commits
+`b1ecde3` and `3be8c6d` carry the same demo changes. The production bike
+archive has 110 files and the development archive has 106. Preserve the
+production bike assets and family protections when publishing from either line.
+The Games Hub shipped `f4152f0` in `dpl_BqspiDWfhYQ4r7QomdjVsQ8MMRCs`.
+
+Apply `migrations/20261229_game_demos.sql` after the request limit migration.
+The clock for Paintball and Tank Battle uses the signed browser launcher and
+the game shell's field-ready callbacks. When updating those builds, check
+first entry, retries and expiry. Keep the original Bikes export pinned and
+test both solo and managed launches when changing its markup.
+
+Chrome verified guest offers, the Bikes countdown, refresh, exit, resume,
+a course change, expiry and signup options. Both other games loaded up to
+their adult license screens. Server checks verified expiry and refused
+restarts for all three. A separate Chrome session lost the open demo and
+required a profile on all three games after verified family activity on
+the same network. See [demo eligibility](family-game-profiles.md#guest-demos).
+
 ## Algebra I practice · December 28, 2026 UTC
 
 [Production source](https://github.com/vexonastudios/bodeebooks/commit/d79ea9a6a39f5ad6299e2f9b6bed8a9367723095)
