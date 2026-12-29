@@ -35,6 +35,11 @@ export default function FeedbackPage() {
         body: JSON.stringify(payload),
       });
 
+      if (res.status === 429) {
+        setStatus("error");
+        setErrorMessage("Please wait a few minutes before sending feedback again.");
+        return;
+      }
       if (!res.ok) {
         throw new Error("Failed to send feedback");
       }

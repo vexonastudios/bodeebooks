@@ -1,3 +1,4 @@
+import { boundedBody } from "@/shared/abuse";
 import { NextRequest, NextResponse } from "next/server";
 import { authorized, cookieName, cookieOptions, adminHeaders, endSession, lifetime, localRequest, login } from "@/shared/admin-session";
 
@@ -11,7 +12,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!localRequest(req) || !req.headers.get("content-type")?.startsWith("application/json")) return reply(403);
   if (Number(req.headers.get("content-length")) > 1024) return reply(413);
-  const {password} = await req.json().catch(() => null) ?? {};
+  const raw = await boundedBody(req,1024).catch(()=>null);
+  if (!raw) return reply(400);
+  let password: unknown;
+  try { password = JSON.parse(raw)?.password; } catch { return reply(400); }
   if (typeof password !== "string" || !password || password.length>512) return reply(400);
   try {
     const {status, token} = await login(req,password);

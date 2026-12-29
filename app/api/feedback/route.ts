@@ -1,3 +1,4 @@
+import { admit, boundedBody, network } from "@/shared/abuse";
 import { adminHeaders, authorized } from "@/shared/admin-session";
 import { database } from "@/shared/stats-db";
 import { NextRequest, NextResponse } from "next/server";
@@ -6,6 +7,7 @@ const ALLOWED_ORIGINS = [
   "https://bodeebooks.com",
   "https://www.bodeebooks.com",
   "https://fit.bodeebooks.com",
+  "https://guard.bodeebooks.com",
   "https://games.bodeebooks.com",
 ];
 
@@ -31,7 +33,11 @@ export async function POST(req: NextRequest) {
   const headers = corsHeaders(origin);
 
   try {
-    const body = await req.json();
+    if (!origin || !ALLOWED_ORIGINS.includes(origin)) return new NextResponse(null,{status:403,headers});
+    if (req.headers.get("content-type")?.split(";")[0] !== "application/json") return new NextResponse(null,{status:415,headers});
+    const raw = await boundedBody(req, 52000);
+    if (raw === null) return new NextResponse(null,{status:413,headers});
+    const body = JSON.parse(raw) ?? {};
     const { source, type, name, email, message, submittedAt, appVersion, userAgent } = body;
 
     if (!message || typeof message !== "string" || !message.trim()) {
@@ -43,6 +49,11 @@ export async function POST(req: NextRequest) {
 
     const clean = (s: unknown, max: number) => typeof s === "string" ? s.trim().slice(0,max) : "";
     if (message.length>12000) return NextResponse.json({error:"Message too long."},{status:413,headers});
+    const ip = network(req);
+    const normalized = message.trim().toLowerCase().replace(/\s+/g," ");
+    if (!await admit("feedback",ip,ip + ":" + normalized)) {
+      return NextResponse.json({error:"Please wait before sending more feedback."},{status:429,headers});
+    }
     const submission = {
       source:clean(source,120) || "Unknown", type:clean(type,80) || "General",
       name:clean(name,160) || "Anonymous", email:clean(email,320), message:message.trim(),
@@ -52,7 +63,8 @@ export async function POST(req: NextRequest) {
     await database()`INSERT INTO bodee_stats.feedback (details) VALUES (${JSON.stringify(submission)}::jsonb)`;
 
     return NextResponse.json({ ok: true }, { status: 200, headers });
-  } catch {
+  } catch (error) {
+    if (error instanceof SyntaxError) return new NextResponse(null,{status:400,headers});
     console.error("[feedback POST] request failed");
     return NextResponse.json(
       { error: "Internal server error." },
