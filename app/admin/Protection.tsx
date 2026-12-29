@@ -3,7 +3,7 @@ import css from "./stats.module.css";
 
 export type GuardRow = {feature:string;allowed:string;blocked:string;units:string;todayBlocked:string};
 const labels:Record<string,string> = {
-  demoLaunch:"Demo launches", demo:"Demo time checks",
+  demoLaunch:"Demo launches", demo:"Demo setup and completion", demoLookup:"Guest game lookups",
   analytics:"Site counts", attribution:"Account attribution", feedback:"Feedback",
   email:"Parent email requests", emailHour:"Hourly email checks", family:"Family requests",
   pairing:"Player pairing and switches", progress:"Progress and scores", session:"Game time updates",

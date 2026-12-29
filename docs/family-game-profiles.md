@@ -9,6 +9,35 @@ Switching games closes the previous game's access on its next check.
 The trial has no daily reset. A parent can create a free family account
 or sign in to continue.
 
+### Protect family play during traffic spikes
+
+In **Admin → Statistics → Guest demos**, choose **Pause new demos** or
+**Resume new demos**. This setting persists across deployments. Refresh
+the status to see current occupancy. A stale admin change is rejected.
+Family access, existing trials and their original deadlines are independent
+of the pause. The Hub hides unavailable offers on its next lookup. An old
+offer is checked again at launch. A refused launch consumes no time or
+network claim.
+
+Apply `migrations/20261229_demo_admission.sql` after the shared trial
+migration. Initial limits are 10 new admissions in a rolling second and
+1,000 occupied slots across all games. Slots include loading and menu
+reservations for up to 25 minutes from the last launch, then five minutes
+from first play or until completion. Abandoned games retain their slots
+until expiry. Pressure clears automatically. A manual pause requires an
+admin to resume. These starting limits have not been load tested.
+
+Public game lookups have a separate request allowance. Each server
+instance limits concurrent anonymous setup requests to 16 and backs off
+for three seconds after a failure or a response taking over 1.5 seconds.
+Family requests and active game checks bypass that gate. Successful browser
+preflights can be reused for ten minutes. Actual authorization and time
+checks remain private and uncached. The guest clock checks again after
+10.5–12 seconds, fails closed after 20 seconds without verification, and
+keeps the original five-minute deadline even while switching games.
+
+### Storage and setup
+
 Launch reserves one trial per public network address for 24 hours, even
 if another window has no cookies. The two browser cookies last up to
 400 days. A first-play marker prevents a fresh trial after the 95-day

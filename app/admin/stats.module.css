@@ -12,6 +12,13 @@
 .tools button,.tools select { background:#fff; min-height:42px; border:1px solid #cedbd5; padding:8px 12px; border-radius:10px; max-width:100%; }
 .tools button:hover,.tools select:hover,.wrap tbody tr:hover,.selected { background:#eaf6ef; }
 .tools button:disabled { opacity:.55; cursor:default; }
+.guestControl { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; background:#f7fbf8; border:1px solid #ceded5; border-radius:14px; padding:16px 20px; }
+.guestControl h2 { display:flex; gap:10px; align-items:center; font-size:1.12rem; margin:0 0 6px; }
+.guestControl h2 span { font-weight:700; padding:2px 10px; border-radius:20px; }
+.guestControl h2 .open { color:#14694a; background:#def4e8; }
+.guestControl h2 .held { color:#794409; background:#ffedc7; }
+.guestControl p[role="alert"] { color:#933c21; font-weight:650; }
+.guestControl .tools button { min-height:44px; min-width:44px; justify-content:center; }
 .metrics,.split { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
 .split { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .metric,.panel { padding:clamp(16px,2vw,24px); border:1px solid #dfe7df; border-radius:17px; background:#fff; }

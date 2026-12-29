@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   if(!html.includes(boot) || !html.includes(script) || !html.includes('id="'+(race?"hud":"intro")+'"')) return back();
   const page=html.replace(/ data-race-server="[^"]*"/g,"")
     .replace("<head>",'<head><base href="/play/bodee-bikes/"><style>.familyLaunch,#familyOpen,#familyCreate,a[href*="couch.html"],.profile{display:none!important}</style>')
-    .replace(boot,'<script src="/game-demo-clock.js?v=1" data-receipt="'+receipt+'" data-game="family-bikes"></script>')
+    .replace(boot,'<script src="/game-demo-clock.js?v=2" data-receipt="'+receipt+'" data-game="family-bikes"></script>')
     .replace(script,"")
     .replace(/href="race\.html(?:\?([^"]*))?"/g,(_,query)=>'href="/play/bikes-demo/?race=1'+(query?'&amp;'+query:'')+'"')
     .replaceAll('href="./"','href="/play/bikes-demo/"')

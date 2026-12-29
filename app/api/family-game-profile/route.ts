@@ -1,4 +1,4 @@
-import { admit, boundedBody, familyFeature, network, demoNetwork, guestState } from "@/shared/abuse";
+import { admit, boundedBody, familyFeature, network, demoNetwork, guestState, guestSetup } from "@/shared/abuse";
 import { gameTimeChanged } from "../../../shared/family-events.js";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -127,7 +127,7 @@ export async function OPTIONS(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (!isEnabled() || (origin !== PLAY && !companion(origin)) ||
       request.headers.get("access-control-request-method") !== "POST") return new Response(null, { status: 403 });
-  return new Response(null, { status: 204, headers: { ...headers(origin), "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type" } });
+  return new Response(null, { status: 204, headers: { ...headers(origin), "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -150,6 +150,28 @@ export async function POST(request: NextRequest) {
     const input = JSON.parse(raw);
     action = input?.action;
     const paired = request.cookies.get(COOKIE)?.value;
+    // Public Hub and game-page lookups must not spend a family's request
+    // allowance, even when many visitors share a public address.
+    const guestLookup = (origin===HUB && action==="player") || (origin===BOOKS_ORIGIN && action==="status");
+    if (guestLookup && familyEnabled() &&
+        ![COOKIE,PRIVATE,MANAGED,FRESH,"__Host-bodee-link"].some(name=>request.cookies.has(name)) &&
+        !request.cookies.getAll().some(c=>/^__client_uat(?:_|$)/.test(c.name) && Number(c.value)>0) &&
+        !(await auth()).userId) {
+      const ip=network(request);
+      const released=request.cookies.get(RELEASED)?.value==="1";
+      const empty=()=>send({player:null,...(released?{disconnected:true}:{})});
+      const status=(allowed:boolean)=>send({profile:null,demoEligible:allowed,disconnected:released});
+      return await guestSetup(async()=>{
+        if(!await admit("demoLookup",ip))
+          return send({error:"Please wait a minute and try again."},429);
+        if(origin!==HUB) return status(await demoNetwork(ip));
+        const trial=await guestState(request.cookies.get("__Host-bodee-demo")?.value,ip,
+          request.cookies.has("__Host-bodee-tried"));
+        if(trial.protected || trial.hold || !trial.left) return empty();
+        return send({player:null,demoEligible:true,...(trial.started?{demoRunning:true}:{}),
+          ...(released?{disconnected:true}:{})});
+      }).catch(()=>null) ?? (origin===HUB ? empty() : status(false));
+    }
     const feature = familyFeature(action, input?.operation);
     if (!await admit(feature, network(request), paired)) {
       const response = send({error:"Too many requests. Please wait a minute and try again."},429);
@@ -162,10 +184,6 @@ export async function POST(request: NextRequest) {
       // the family's own access. Guest checks fail closed if unavailable.
       if (familyEnabled()) await demoNetwork(network(request),true).catch(()=>false);
     };
-    const guestsAllowed = async () => familyEnabled() &&
-      ![COOKIE,PRIVATE,MANAGED,FRESH,"__Host-bodee-link"].some(name=>request.cookies.has(name)) &&
-      !request.cookies.getAll().some(c=>/^__client_uat(?:_|$)/.test(c.name) && Number(c.value)>0) &&
-      await demoNetwork(network(request)).catch(()=>false);
     // Keep parent management and closing an outstanding receipt available.
     // A missing/revoked grant can be replaced, an active foreign one cannot.
     const management = origin === BOOKS_ORIGIN && (action === "family" || action === "profiles");
@@ -255,12 +273,7 @@ export async function POST(request: NextRequest) {
         if (!paired) {
           if (request.cookies.has(PRIVATE) || request.cookies.has(MANAGED)) return send({error:"Ask a parent to reconnect this browser."},401);
           const released = request.cookies.get(RELEASED)?.value === "1";
-          const trial = origin === HUB && await guestsAllowed() ?
-            await guestState(request.cookies.get("__Host-bodee-demo")?.value,network(request),
-              request.cookies.has("__Host-bodee-tried")).catch(()=>null) : null;
-          return send({ player: null, ...(trial && trial.left>0 ?
-            { demoEligible:true, ...(trial.started?{demoRunning:true}:{}) } : {}),
-            ...(released ? { disconnected: true } : {}) });
+          return send({ player: null, ...(released ? { disconnected: true } : {}) });
         }
         const extras = progress && origin === HUB && process.env.BODEE_GAME_EXTRAS_ENABLED === "true";
         const { profile, playerKey, orchardOutfit, remembered } = await child<{ profile: { name: string; allowed: boolean; remainingSeconds: number };
@@ -357,7 +370,7 @@ export async function POST(request: NextRequest) {
       return response;
     }
     if (action === "status" && !paired) return send({ profile: null,
-      demoEligible: await guestsAllowed(),
+      demoEligible: false,
       disconnected: request.cookies.has(RELEASED) });
     if (action === "status") {
       const { remembered, ...data } = await child<{ remembered?: boolean }>(paired, { action });

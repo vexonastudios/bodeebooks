@@ -38,11 +38,14 @@ test("browser profile route exposes only scoped game passes and only to the inte
   let billingUrl = "https://checkout.stripe.com/fixture";
   let invited = false, parentSignedIn = true, verified = false;
   let membership = true;
-  let lookups = 0, marks = 0, guestNetwork = true;
+  let lookups = 0, marks = 0, guestNetwork = true, demosHeld=false, busy=false;
+  const admissions=[];
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
-    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async()=>true,network:()=>"test",guestState:async()=>({left:300000,started:false}),demoNetwork:async (_,mark)=>{if(mark)marks++;return guestNetwork;},familyFeature:()=>"family" };
+    if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async feature=>{admissions.push(feature);return true;},network:()=>"test",
+      guestSetup:async f=>busy?null:f(),guestState:async()=>({left:300000,started:false,protected:!guestNetwork,hold:demosHeld}),
+      demoNetwork:async (_,mark)=>{if(mark)marks++;return guestNetwork;},familyFeature:()=>"family" };
     if (name === "@/shared/stats-db") return { database: () => async (sql, ...params) => {
       lookups++;
       assert.match(sql.join("?"), /commercial_household_members[\s\S]*m.household_id = p.household_id/);
@@ -224,7 +227,7 @@ test("browser profile route exposes only scoped game passes and only to the inte
     for (const action of ["family","profiles","pair","forget","switch-unlock","switch-player","status","bikes-start","tutor-plan","tutor-launch","math-practice"]) {
       assert.equal((await post({action},origin,true)).status, 403);
     }
-    assert.deepEqual(await (await post({action:"player"},origin)).json(), origin === hub ? {player:null,demoEligible:true} : {player:null});
+    assert.deepEqual(await (await post({action:"player"},origin)).json(),{player:null}); // signed-in parent
     const res = await post({action:"player"},origin,true);
     assert.equal(res.headers.get("access-control-allow-credentials"), "true");
     assert.deepEqual(await res.json(), { player:{key:"a".repeat(32), name:"Test Child",
@@ -288,6 +291,14 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.equal((await marked(cookieHeader+"; __Host-bodee-refreshed=1")).headers.has("set-cookie"),false);
   assert.equal((await marked("__Host-bodee-private=1")).status,401);
   assert.deepEqual(await (await marked("__Host-bodee-released=1")).json(),{player:null,disconnected:true,demoEligible:true});
+  assert.equal(admissions.at(-1),"demoLookup");
+  demosHeld=true;
+  assert.deepEqual(await (await marked("")).json(),{player:null});
+  busy=true;
+  assert.equal((await (await post({action:"status"})).json()).demoEligible,false);
+  assert.equal((await (await marked(cookieHeader)).json()).player.name,"Test Child");
+  assert.equal(admissions.at(-1),"family");
+  busy=demosHeld=false;
   assert.equal((await marked("__Host-bodee-managed=1")).status,401);
   assert.ok(marks>0);
   guestNetwork=false;

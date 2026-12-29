@@ -5,6 +5,7 @@ import { ArrowUpRight, RefreshCw, Download } from "lucide-react";
 import { siteKeys, sites, windows, type Count, type Days, type Site } from "@/shared/site-stats";
 import { Sources, type SourceTotal } from "./Sources";
 import { Protection, type GuardRow } from "./Protection";
+import DemoControl from "./DemoControl";
 import { Onboarding } from "./Onboarding";
 import type { Totals } from "@/shared/onboarding";
 import css from "./stats.module.css";
@@ -74,6 +75,7 @@ export default function SiteDashboard({expired}:{expired:()=>void}) {
         <button onClick={()=>reload(days)}><RefreshCw size={15}/>Refresh</button>
       </div>
     </header>
+    <DemoControl expired={expired}/>
     {error ? <p role="alert">{error}</p> : !report ? <p role="status">Loading site totals…</p> :
       <Results report={report} site={site} choose={setSite}/>}
   </section>;

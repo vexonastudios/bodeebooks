@@ -1,7 +1,7 @@
 import { createHmac, randomUUID, randomBytes } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
-import { admit, boundedBody, network, demoNetwork, allowBurst, guestState } from "@/shared/abuse";
+import { admit, boundedBody, network, demoNetwork, allowBurst, guestState, guestSetup } from "@/shared/abuse";
 import { database } from "@/shared/stats-db";
 import { BOOKS_ORIGIN } from "@/shared/guard-domain";
 
@@ -18,8 +18,11 @@ function headers(origin: string | null) {
 }
 export function OPTIONS(req:NextRequest) {
   const origin = req.headers.get("origin");
-  return new Response(null,{status:origin===PLAY?204:403,headers:{...headers(origin),
-    "Access-Control-Allow-Methods":"POST", "Access-Control-Allow-Headers":"Content-Type"}});
+  if(origin!==PLAY || req.headers.get("access-control-request-method")!=="POST")
+    return new Response(null,{status:403,headers:headers(null)});
+  return new Response(null,{status:204,headers:{...headers(origin),
+    "Access-Control-Allow-Methods":"POST", "Access-Control-Allow-Headers":"Content-Type",
+    "Access-Control-Max-Age":"600"}});
 }
 
 export async function POST(req:NextRequest) {
@@ -27,6 +30,11 @@ export async function POST(req:NextRequest) {
   const send = (body:object,status=200)=>NextResponse.json(body,{status,headers:headers(origin)});
   const deny = ()=>send({error:"Open your family account to choose a player."},403);
   const unavailable = ()=>send({error:"Couldn’t verify the demo. Reconnect and try again."},503);
+  const hold = (reason:string)=>{
+    const res=send({hold:reason},503);
+    res.headers.set("Retry-After",reason==="paused"?"60":"15");
+    return res;
+  };
   if (process.env.BODEE_FAMILY_ACCOUNTS_ENABLED !== "true" || req.nextUrl.origin !== BOOKS_ORIGIN ||
       (origin !== PLAY && origin !== BOOKS_ORIGIN) || req.headers.get("content-type")?.split(";")[0] !== "application/json") return deny();
   // Reject a managed browser even after sign-out, partial cookie loss, revocation
@@ -63,8 +71,7 @@ export async function POST(req:NextRequest) {
     // Reject bursts locally before incurring a round trip. Launch and setup
     // additionally use the persistent per-network limits across instances.
     if(!ip || ip==="unknown") return deny();
-    if(!allowBurst(net,action) || (action!=="watch" &&
-        !await admit(action==="launch"?"demoLaunch":"demo",ip,bucket)))
+    if(!allowBurst(net,action))
       return send({error:"Please wait a minute and try again."},429);
     if(action==="watch") {
       const [row]=await sql`SELECT started_at IS NOT NULL AS started,completed,
@@ -76,17 +83,22 @@ export async function POST(req:NextRequest) {
       if(row.completed || (row.started && Number(row.left_ms)<=0)) return ended();
       return send(row.started?{started:true,left:Number(row.left_ms)}:{started:false,left:300000});
     }
-    if (!await demoNetwork(ip)) return deny();
-    if(action==="check" || action==="launch") {
+    if(setup) return await guestSetup(async()=>{
+      if(!await admit(action==="launch"?"demoLaunch":"demo",ip,bucket))
+        return send({error:"Please wait a minute and try again."},429);
       const state=await guestState(browser,ip,used);
+      if(state.protected) return deny();
       if(state.left===0) return ended();
+      if(state.hold) return hold(state.hold);
       if(action==="check") {
-        const result=send(state);
+        const result=send({started:state.started,left:state.left});
         if(fresh) result.cookies.set(BROWSER,browser,options);
         return result;
       }
       const receipt=randomUUID().replace(/^(.{14})..../,(_,prefix)=>prefix+"8ded");
-      const [row]=await sql`WITH cleanup AS (
+      const [row]=await sql`WITH admission AS MATERIALIZED (
+        SELECT bodee_stats.admit_demo(${bucket}) AS decision
+      ), cleanup AS (
         DELETE FROM bodee_stats.game_demos WHERE receipt IN (
           SELECT receipt FROM bodee_stats.game_demos WHERE day < ${day}::date-95 LIMIT 64 FOR UPDATE SKIP LOCKED
         )
@@ -97,21 +109,25 @@ export async function POST(req:NextRequest) {
         )
       ), claim AS (
         INSERT INTO bodee_stats.guest_networks AS n(network_tag,trial_tag,expires_at)
-        VALUES (${net},${bucket},now()+interval '24 hours')
+        SELECT ${net},${bucket},now()+interval '24 hours' FROM admission WHERE decision='open'
         ON CONFLICT(network_tag) DO UPDATE SET trial_tag=excluded.trial_tag,
           expires_at=CASE WHEN n.expires_at<=now() THEN excluded.expires_at ELSE n.expires_at END
           WHERE n.expires_at<=now() OR n.trial_tag=excluded.trial_tag
         RETURNING 1
-      )
-      INSERT INTO bodee_stats.game_demos AS d(day,game,active_game,bucket,receipt,measure)
-      SELECT ${day},${game},${game},${bucket},${receipt}::uuid,${measure} FROM claim
+      ), issued AS (
+      INSERT INTO bodee_stats.game_demos AS d(day,game,active_game,bucket,receipt,measure,admitted_at)
+      SELECT ${day},${game},${game},${bucket},${receipt}::uuid,${measure},clock_timestamp() FROM claim
       ON CONFLICT(bucket) DO UPDATE SET issued_at=now(),measure=d.measure AND excluded.measure,
+        admitted_at=CASE WHEN d.started_at IS NULL AND d.issued_at<=now()-interval '25 minutes'
+          THEN excluded.admitted_at ELSE d.admitted_at END,
         active_game=excluded.active_game,
         game=CASE WHEN d.started_at IS NULL THEN excluded.game ELSE d.game END,
         receipt=CASE WHEN d.started_at IS NULL THEN excluded.receipt ELSE d.receipt END
         WHERE NOT d.completed AND (d.started_at IS NULL OR d.started_at>now()-interval '5 minutes')
-      RETURNING receipt`;
-      if(!row) return ended();
+      RETURNING receipt)
+      SELECT decision, (SELECT receipt FROM issued) AS receipt FROM admission`;
+      if(row?.decision==="busy" || row?.decision==="paused") return hold(row.decision);
+      if(!row?.receipt) return ended();
       const data:{id:string;pass?:string}={id:row.receipt};
       if (!bikes) {
         const prefix=game==="family-paintball"?"PAINTBALL":"TANK_BATTLE";
@@ -124,7 +140,9 @@ export async function POST(req:NextRequest) {
       result.cookies.set(BROWSER,browser,options);
       if(bikes) result.cookies.set("__Host-bodee-bike-demo",row.receipt,{...options,maxAge:1200});
       return result;
-    }
+    }) ?? hold("busy");
+    if(!await admit("demo",ip,bucket)) return send({error:"Please wait a minute and try again."},429);
+    if(!await demoNetwork(ip)) return deny();
     // The first field reveal starts the only clock across all three games.
     const [row]=await sql`UPDATE bodee_stats.game_demos SET
       started_at=CASE WHEN ${action}='begin' THEN coalesce(started_at,now()) ELSE started_at END,

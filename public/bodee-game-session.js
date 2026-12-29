@@ -11,7 +11,7 @@
   // as a family game. A demo receipt can never request a child's game time.
   if (receipt.split("-")[2] === "8ded") {
     const script = document.createElement("script");
-    script.src = site + "/game-demo-clock.js?v=1";
+    script.src = site + "/game-demo-clock.js?v=2";
     script.dataset.game = game;
     script.dataset.receipt = receipt;
     window.bodeeFamilyGameReady = new Promise((resolve,reject) => {

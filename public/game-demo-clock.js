@@ -62,7 +62,10 @@
         expires=wall+20000;
         clearTimeout(timer); clearTimeout(renew);
         timer=setTimeout(()=>left()<=0?end():exit("connection"),Math.max(0,Math.min(expires-Date.now(),left())));
-        renew=setTimeout(()=>void check("watch"),8500);
+        // Spread out simultaneous launches. Keep the original 20 s lease,
+        // including the 7.5 s network timeout. Never extend either deadline.
+        const next=10500+Math.floor(Math.random()*1500);
+        if(left()>next) renew=setTimeout(()=>void check("watch"),next);
         draw();
         return !closed;
       } catch {exit("connection");return false;}

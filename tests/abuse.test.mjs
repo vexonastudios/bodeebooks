@@ -33,6 +33,23 @@ test('guest network checks share only a temporary code after verified family use
   assert.equal(await demoNetwork('192.0.2.31'),true);
 });
 const guard=load('shared/abuse',{'./fit-budgets':budgets,'./stats-db':{database:()=>async (sql,...args)=>{queries.push(args);return [{ok:true}]}}});
+test('guest overload stays separate from family time and automatically recovers',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:5000});
+  const {guestSetup}=load('shared/abuse',{'./fit-budgets':budgets,'./stats-db':{}});
+  let done;
+  const wait=new Promise(resolve=>{done=resolve;});
+  const pending=Array.from({length:16},()=>guestSetup(()=>wait));
+  assert.equal(await guestSetup(async()=>assert.fail('guest SQL should not run')),null);
+  done(true);
+  await Promise.all(pending);
+  assert.equal(await guestSetup(async()=>true),true);
+  await guestSetup(async()=>{t.mock.timers.tick(1600);});
+  assert.equal(await guestSetup(async()=>true),null);
+  t.mock.timers.tick(3001);
+  assert.equal(await guestSetup(async()=>true),true);
+  await assert.rejects(guestSetup(async()=>{throw Error('unavailable')}));
+  assert.equal(await guestSetup(async()=>true),null);
+});
 test('a guest request burst is bounded before SQL and does not crowd out other visitors or timer checks',()=>{
   const visitor='trial-client';
   for(let i=0;i<60;i++)assert.equal(guard.allowBurst(visitor,'check'),true);
