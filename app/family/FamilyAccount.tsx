@@ -2,7 +2,7 @@
 
 import { onGameTimeChange, onParentExit, parentSignedOut, watchBrowserConflict } from "../../shared/family-events.js";
 import { SignIn, useAuth, useClerk } from "@clerk/nextjs";
-import { Activity, ArrowRight, ArrowRightLeft, Gamepad2, RefreshCw, GraduationCap, LockKeyhole, LogOut, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
+import { Activity, ArrowRight, ArrowRightLeft, Gamepad2, Clock3, Pencil, RefreshCw, GraduationCap, LockKeyhole, LogOut, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
 import { gameRestriction } from "../play/game-restriction";
@@ -76,12 +76,12 @@ export default function FamilyAccount({ from, review, changePlayer, tutor, pract
       setOpening(false);
     }
   }
-  return <div className={styles.shell}>
+  return <div className={styles.shell} data-parent={isSignedIn || undefined}>
     {!isSignedIn && <a className={styles.back} href={origin.url}>← Back to {origin.name}</a>}
     <div className={isSignedIn ? styles.signedIn : styles.layout}>
       {direct ? <div className={styles.gameIntro}>
         <div className={styles.eyebrow}><Gamepad2 aria-hidden/> {destination.name}</div>
-        <h1>{review ? "Review this browser" : isSignedIn ? "Family access" : "Keep playing for free"}</h1>
+        <h1>{review ? "Review this browser" : isSignedIn ? "Players & game limits" : "Keep playing for free"}</h1>
         {!isSignedIn ? <p>One account for your family. No card needed.</p> : <a href="/family/">All family settings</a>}
       </div> : <div className={styles.intro}>
         <div className={styles.eyebrow}><UsersRound aria-hidden /> BodeeBooks family account</div>
@@ -94,11 +94,11 @@ export default function FamilyAccount({ from, review, changePlayer, tutor, pract
         </>}
         {isSignedIn && <nav className={styles.shortcuts} aria-label="Family settings">
           <a href="#overview">Overview</a>
-          <a href="#children">Children &amp; devices</a>
+          <a href="#children">Players, limits &amp; devices</a>
           {current && <a href="#preferences">Progress &amp; email</a>}
           <a href="#plans">Family plan &amp; extras</a>
         </nav>}
-        {isSignedIn && <a className={styles.dashboard} href="/guard/dashboard/"><ShieldCheck size={19} aria-hidden /> Open BodeeGuard dashboard <ArrowRight size={16} aria-hidden /></a>}
+        {isSignedIn && current === "guard" && <a className={styles.dashboard} href="/guard/dashboard/"><ShieldCheck size={19} aria-hidden /> Open BodeeGuard dashboard <ArrowRight size={16} aria-hidden /></a>}
       </div>}
       <section id="profiles" className={styles.panel} aria-label="Family access">
         {!isLoaded ? <p role="status">Checking sign-in…</p> : isSignedIn ?
@@ -238,6 +238,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
   const [pinMode, setPinMode] = useState("keep");
   const [editing, setEditing] = useState("");
   const [saved, setSaved] = useState("");
+  const [limitSaved, setLimitSaved] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [choice, setChoice] = useState(destination.key);
   const planValue = family?.options?.plan;
@@ -289,6 +290,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
     setBusy(true);
     setError("");
     setSaved("");
+    setLimitSaved("");
     try { await fn(); }
     catch (e) { setError(e instanceof Error ? e.message : "Try again in a moment."); }
     finally { setBusy(false); }
@@ -325,7 +327,8 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
         if(direct) requestAnimationFrame(()=>document.querySelector("#profiles")?.scrollIntoView({block:"start"}));
       } else {
         setEditing("");
-        setSaved(child ? "Daily limit saved." : data.differentFamily ? "Profile added." : "Profile added. Choose who will use this browser.");
+        if (child) setLimitSaved(child.id);
+        else setSaved(data.differentFamily ? "Profile added." : "Profile added. Choose who will use this browser.");
       }
     });
   }
@@ -367,7 +370,13 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
         {self && <small>Your player uses the same game limits as other players. Switch back before giving this browser to a child.</small>}
         <label>{self?"Your nickname":"Child’s nickname"}<input key={String(self)} autoComplete="off" name="name" required maxLength={40} defaultValue={self?"Parent":""} placeholder="First name or nickname" /></label>
       </>}
-      <label>Daily game minutes<input type="number" name="minutes" min="0" max="240" step="1" required defaultValue={child?.dailyMinutes ?? 30} /></label>
+      <label>Daily game minutes<input type="number" name="minutes" inputMode="numeric" min="0" max="240" step="1" required defaultValue={child?.dailyMinutes ?? 30} /></label>
+      {child && <div className={styles.presets} role="group" aria-label="Common daily limits">
+        {[15, 30, 45, 60].map(minutes => <button type="button" key={minutes} disabled={busy} onClick={event => {
+          const field = event.currentTarget.form?.elements.namedItem("minutes");
+          if (field instanceof HTMLInputElement) { field.value = String(minutes); field.focus(); }
+        }}>{minutes} min</button>)}
+      </div>}
       <small>0–240 minutes across games. Books and PE don’t use game time.</small>
       {family?.profiles.length === 0 && family.options && !family.options.sync && <div className={styles.syncChoice}>
         <label className={styles.check}>
@@ -500,22 +509,43 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
         const control=target instanceof HTMLButtonElement ? target : target?.querySelector<HTMLElement>("input,button");
         control?.focus({preventScroll:true});
       }}/>}
-    <div id="children" className={styles.actions}><h2>{direct ? (editing.startsWith("use-") ? "Confirm this browser" : "Who’s playing?") : "Player profiles"}</h2></div>
+    <div id="children" className={styles.rosterHeading}>
+      <h2>{direct ? (editing.startsWith("use-") ? "Confirm this browser" : "Who’s playing?") : "Players & game limits"}</h2>
+      {family && family.profiles.length > 0 && <span><Clock3 size={16} aria-hidden /> Resets at midnight{family.timeZone && " · " + family.timeZone.replaceAll("_", " ")}</span>}
+    </div>
     {!family?.differentFamily && alert}
     {saved && !(editing.startsWith("use-") && saved.includes("parent updates")) && <p role="status">{saved}</p>}
     {!family && !error && <p role="status">Loading your family…</p>}
     {family && <>
-      {!direct && family.profiles.length > 0 && <p>Game time resets at midnight ({family.timeZone}). A connected browser remembers the selected child until you disconnect it.</p>}
+      {family.profiles.length > 0 && <p className={styles.limitHint}>
+        {family.profiles.some(child => !child.planned) && <>Use <b>Edit limit</b> to change daily game time here. </>}
+        {family.profiles.some(child => child.planned) && <>For players managed by BodeeGuard, open <b>Daily Plan</b> in the dashboard. </>}
+        Books and PE don’t use game time.
+      </p>}
       <div className={styles.children}>
-        {family.profiles.map(child => <div key={child.id} className={styles.child}>
-          <div className={styles.actions}><h3>{child.name}</h3>
-            {child.planned ? <a href="/guard/dashboard/">Edit in Daily Plan</a> :
-              <button className={styles.link} disabled={busy} onClick={() => setEditing(child.id)}>Edit limit</button>}</div>
-          <p>{child.dailyMinutes} min daily · {duration(child.usedSeconds)} used today</p>
+        {family.profiles.map(child => <div key={child.id} className={styles.child} data-editing={editing === child.id || editing === "use-" + child.id || undefined}>
+          <div className={styles.playerHeader}>
+            <span className={styles.initial} aria-hidden>{Array.from(child.name.trim())[0]?.toUpperCase()}</span>
+            <h3>{child.name}</h3>
+          </div>
+          <div className={styles.daily}>
+            <strong>{child.dailyMinutes} min daily</strong>
+            {child.planned ? <a href="/guard/dashboard/"><ShieldCheck size={16} aria-hidden />Daily Plan<ArrowRight size={14} aria-hidden /></a> :
+              editing !== child.id && <button type="button" disabled={busy} onClick={() => { setLimitSaved(""); setEditing(child.id); }}>
+                <Pencil size={14} aria-hidden />Edit limit
+              </button>}
+          </div>
+          {limitSaved === child.id && <div className={styles.savedLimit} role="status">Daily limit saved.</div>}
+          {editing === child.id && !child.planned && editor(child)}
           {child.reason && <GameLimitNotice reason={child.reason} />}
-          {child.remainingSeconds !== undefined && <div className={styles.balance}><strong>{duration(child.remainingSeconds)} {child.reason ? "unused today" : "left today"}</strong><progress aria-label={child.name + " game time left"} value={child.remainingSeconds} max={Math.max(1, child.dailyMinutes * 60, child.usedSeconds + child.remainingSeconds)} /></div>}
-          {!direct && (family.differentFamily || editing !== "use-" + child.id) && <Week child={child} />}
-          {editing === child.id ? editor(child) : family.differentFamily ? null : editing === "use-" + child.id ?
+          <div className={styles.balance}>
+            <div><span>{duration(child.usedSeconds)} used today</span>
+              {child.remainingSeconds !== undefined && <strong>{duration(child.remainingSeconds)} {child.reason ? "unused" : "left"}</strong>}
+            </div>
+            {child.remainingSeconds !== undefined && <progress aria-label={child.name + " game time left"} value={child.remainingSeconds} max={Math.max(1, child.dailyMinutes * 60, child.usedSeconds + child.remainingSeconds)} />}
+          </div>
+          {!direct && editing !== child.id && (family.differentFamily || editing !== "use-" + child.id) && <Week child={child} />}
+          {editing === child.id || family.differentFamily ? null : editing === "use-" + child.id ?
             <form data-select className={styles.editor} autoComplete="off" onSubmit={e => connect(e, child)}>
               {!direct && family.options?.pairing && <div className={styles.another}>
                 <strong>Setting up another device?</strong>

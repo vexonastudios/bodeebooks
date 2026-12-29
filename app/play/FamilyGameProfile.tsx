@@ -334,6 +334,10 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
             <option value="" disabled>Choose a player</option>
             {children.map(child => <option key={child.id} value={child.id}>{child.name}</option>)}
           </select>
+          {publicFamily && <div className={styles.profileLimits}>
+            {chosen && typeof chosen.dailyMinutes === "number" && <span>{chosen.dailyMinutes} min daily</span>}
+            <a href={familyAccount}><SlidersHorizontal size={16} aria-hidden />Manage game limits</a>
+          </div>}
           {chosen?.allowed === false && <GameLock reason={chosen.reason} parent />}
           <p>We’ll sign you out and remember this player {publicFamily ? "until you disconnect this browser" : "for up to 7 days"}.</p>
           {options?.canSetPin && <>
