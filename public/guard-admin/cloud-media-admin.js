@@ -20,7 +20,17 @@ for(const type of ['click','change'])document.addEventListener(type,event=>{
   const match=/^(?:window\.)?(\w+)\((.*)\)$/.exec(raw);if(!match||!calls.has(match[1]))return;
   try{Promise.resolve(window[match[1]](...argumentsFor(match[2],element))).catch(error=>window.showToast(error.message,true));}catch(error){window.showToast(error.message,true);}
 },true);
-setupVideoTab();setupAudiobookTab();setupLearningVideosTab();setupFamilyWatchTab();setupYouTubeSearch();
+let installed = false;
+export function setupMedia() {
+  if (installed) return;
+  setupVideoTab(); setupAudiobookTab(); setupLearningVideosTab(); setupFamilyWatchTab(); setupYouTubeSearch();
+  installed = true;
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){active='';refresh();}});
+  const observer = new MutationObserver(refresh);
+  observer.observe(document.querySelector('.main-content'), { attributes:true, attributeFilter:['class','data-loading-panel'], subtree:true });
+  observer.observe(document.body, { attributes:true, attributeFilter:['class'] });
+  refresh();
+}
 document.addEventListener('click',event=>{
   const link=event.target.closest('#tab-music a[href*="youtube.com/watch"],#tab-videos a[href*="youtube.com/watch"],#tab-audiobooks a[href*="youtube.com/watch"],#tab-learning-videos a[href*="youtube.com/watch"]');
   if(!link)return;event.preventDefault();const id=new URL(link.href).searchParams.get('v');if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))return;
@@ -30,7 +40,9 @@ document.addEventListener('click',event=>{
   dialog.append(close,player);dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
 });
 let active='';
-function refresh(){if(document.hidden)return;const panel=document.querySelector('.tab-content.active'),next=panel?.id,adding=panel?.classList.contains('mobile-media-add')&&document.body.classList.contains('cloud-mobile'),view=next+':'+adding;if(view===active)return;active=view;
+function refresh(){if(document.hidden)return;const panel=document.querySelector('.tab-content.active');
+  if (panel?.hasAttribute('data-loading-panel')) return;
+  const next=panel?.id,adding=panel?.classList.contains('mobile-media-add')&&document.body.classList.contains('cloud-mobile'),view=next+':'+adding;if(view===active)return;active=view;
   if(adding&&['tab-videos','tab-audiobooks'].includes(next)){
     if(next==='tab-videos') void loadVideoRecipients();
     else void loadBookRecipients();
@@ -44,7 +56,5 @@ function refresh(){if(document.hidden)return;const panel=document.querySelector(
   void loaded?.catch(error=>window.showToast(error.message,true));
   window.refreshIcons();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){active='';refresh();}});
-const observer=new MutationObserver(refresh);
-observer.observe(document.querySelector('.main-content'),{attributes:true,attributeFilter:['class'],subtree:true});
-observer.observe(document.body,{attributes:true,attributeFilter:['class']});refresh();
+// Standalone media pages include their forms directly.
+if (!document.querySelector('#tab-music > template[data-dashboard-panel]')) setupMedia();

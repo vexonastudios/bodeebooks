@@ -1,3 +1,4 @@
+import { ensureDashboardStyle } from './cloud-dashboard-style.js';
 import { inlineChildren, inlineSchool, setupField, setupSections, lockControls, decorateSetup } from './cloud-setup-controls.js?v=20261125-first-day';
 import { editSchedule } from './cloud-workspace-model.js';
 import { dailyPlanCards } from './cloud-daily-plan-model.js';
@@ -22,7 +23,7 @@ export function setupParentStart({endpoint,getSnapshot,mutate:mutateRequest,navi
     await refreshApproval(approval);
   }});
   const mutate=(action,data)=>mutateRequest(action,data,{notify:false});
-  const style=node('link');style.rel='stylesheet';style.href='/guard-admin/cloud-parent-setup.css?v=20261125-pairing-dialog';document.head.append(style);
+  ensureDashboardStyle('/guard-admin/cloud-parent-setup.css?v=20261125-pairing-dialog');
   const dialog=node('dialog','','parent-setup-dialog parent-start-dialog');dialog.setAttribute('aria-labelledby','parent-start-title');
   const frame=node('div','','setup-frame'),header=node('header'),title=node('h2'),progress=node('p','','setup-progress');title.id='parent-start-title';
   const body=node('div','','setup-body'),error=node('p','','setup-error'),footer=node('footer');error.setAttribute('role','alert');

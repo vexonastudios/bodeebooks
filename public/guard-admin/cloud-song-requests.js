@@ -1,14 +1,15 @@
+import { ensureDashboardStyle } from './cloud-dashboard-style.js';
 import { reviewSongRequest } from './cloud-song-request-review.js?v=20261223-song-review';
 
-export function setupSongRequests({ endpoint, navigate }) {
+export function setupSongRequests({ endpoint, navigate, openMediaPage = (id, configure) => { navigate(id); configure(); } }) {
   const el = (tag, text = '', cls = '') => { const n = document.createElement(tag); n.textContent = text; n.className = cls; return n; };
   const button = (text, icon, action) => {
     const n = el('button', '', 'btn btn-secondary'); n.type = 'button';
     const mark = el('i'); mark.dataset.lucide = icon; n.append(mark, el('span', text)); n.onclick = action; return n;
   };
-  const sheet = el('link'); sheet.rel = 'stylesheet'; sheet.href = '/guard-admin/cloud-song-requests.css?v=20261223-song-review'; document.head.append(sheet);
+  ensureDashboardStyle('/guard-admin/cloud-song-requests.css?v=20261223-song-review');
   let pending = 0, reading = null, dirty = true, lastRead = 0, loading = null, generation = 0, displayedPending = null;
-  const list = document.getElementById('mreq-list');
+  let list = document.getElementById('mreq-list');
   async function call(path, body, method = 'GET', requestId) {
     const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(25000),
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'media', path, method, body,
@@ -87,11 +88,14 @@ export function setupSongRequests({ endpoint, navigate }) {
   }
   function open() {
     const panel = document.getElementById('tab-music'); panel?.classList.remove('mobile-media-add');
-    document.body.classList.remove('cloud-media-form-active'); navigate('music');
-    document.querySelector('[data-stab="mreq"]')?.click();
+    document.body.classList.remove('cloud-media-form-active');
+    openMediaPage('music', () => document.querySelector('[data-stab="mreq"]')?.click());
   }
   window.loadCloudSongRequests = load; window.refreshMusicRequestsCount = refreshPending;
   document.addEventListener('cloud-open-song-requests', open);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && dirty) void refreshPending(); });
-  return { refreshPending, open };
+  return { refreshPending, open, attachList() {
+    list = document.getElementById('mreq-list');
+    announce(pending);
+  } };
 }

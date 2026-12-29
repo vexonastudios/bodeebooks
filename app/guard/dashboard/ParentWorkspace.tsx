@@ -87,7 +87,18 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
     window.addEventListener('message', message);
     window.addEventListener('online', visible);
     document.addEventListener('visibilitychange', visible);
-    void renew();
+    // The page and the frame each check server-side access. A confirmed
+    // session can open immediately. Leave lastAttempt untouched so that even
+    // an immediate 401 from the frame can request a fresh token.
+    if (isSignedIn && !document.hidden) {
+      queueMicrotask(() => {
+        if (disposed || document.hidden) return;
+        opened = true;
+        setReady(true);
+      });
+    } else {
+      void renew();
+    }
     return () => { disposed = true; stop(); stopClock(); window.removeEventListener('message', message); window.removeEventListener('online', visible); document.removeEventListener('visibilitychange', visible); };
   }, [getToken, isLoaded, isSignedIn, query]);
   useEffect(() => {

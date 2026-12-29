@@ -13,7 +13,7 @@ export function createSchoolSchedulePanel({
   }
   function scheduleValue(value) {
     return { enabled: false, timeZone: 'America/Chicago', days: [1, 2, 3, 4, 5], start: '08:00', end: '15:00',
-      termStart: null, termEnd: null, breaks: [], exceptions: [], ...(value || {}),
+      termStart: null, termEnd: null, ...(value || {}),
       breaks: [...(value?.breaks || [])], exceptions: [...(value?.exceptions || [])] };
   }
   function renderSchoolCalendar() {

@@ -1,10 +1,10 @@
+import { createDashboardFeatures } from './cloud-dashboard-features.js';
 import { createFamilyRoster } from './cloud-workspace-family.js?v=20261227-overview';
 import { createSchoolSchedulePanel } from './cloud-workspace-schedule.js';
 import { createWorkspaceEditor } from './cloud-workspace-editor.js';
 import { setupParentExitControls } from './cloud-parent-exit-controls.js?v=20261103-overview1';
 import {setupAbekaAssessments} from './cloud-abeka-assessments.js?v=20261125-report-locks';
 import { setupQuizletReview } from './cloud-quizlet-review.js?v=clarity3';
-import { setupCloudBible } from './cloud-bible-family.js';
 import { setupWhiteNoise } from './cloud-white-noise.js?v=20261109-white-noise1';
 import { setupStudentPreview } from './cloud-student-preview.js?v=20261007-preview1';
 import './cloud-push-client.js?v=games1';
@@ -35,8 +35,6 @@ import { setupUpdateProgress } from './cloud-update-progress.js?v=20261228-inlin
 import { setupCloudRecords } from './cloud-records.js?v=20261214-reports1';
 import { setupCloudFiles } from './cloud-files.js?v=20261214-send';
 import { setupCloudDocuments } from './cloud-documents.js?v=20261214-sent1';
-import { setupCloudGames } from './cloud-games-ui.js?v=20261227-family-clock';
-import { setupCloudLearningVideos } from './cloud-learning-videos-ui.js';
 import { setupCloudAssistant } from './cloud-assistant.js?v=clarity3';
 import { setupCloudDailyQuestions } from './cloud-daily-questions.js?v=20261214-reports1';
 import { setupCloudPractice } from './cloud-practice.js?v=20261214-reports1';
@@ -45,15 +43,7 @@ import { setupCloudSpanish } from './cloud-spanish.js?v=20261214-reports1';
 import { setupCloudColoringStudio } from './cloud-coloring-studio.js?v=20261213-review';
 import { setupCloudScreenshots } from './cloud-screenshots.js';
 import { setupMonitoring } from './cloud-monitoring.js?v=20261227-connections';
-import { setupCloudMathCoach } from './cloud-math-coach.js?v=20261007-family1';
-import { setupCloudSpelling } from './cloud-spelling.js?v=20261005-multi1';
-import { setupCloudVocabulary } from './cloud-vocabulary.js?v=20261005-multi1';
-import { setupCloudPoems } from './cloud-poems.js?v=20261110-written1';
-import { setupCloudQuizzes } from './cloud-quizzes.js';
-import { setupCloudWorksheets } from './cloud-worksheets.js';
 import { setupCloudReading } from './cloud-reading.js?v=20261214-reports1';
-import { setupCloudTyping } from './cloud-typing.js?v=20260911-controls1';
-import { setupCloudEconomy } from './cloud-economy.js?v=20261223-inline-gift';
 import { setupCloudLegacyArchive } from './cloud-legacy-archive.js';
 
 import { setupNotificationNavigation } from './cloud-notification-navigation.js?v=20261217-safari1';
@@ -109,7 +99,7 @@ function button(text, callback, className = 'btn btn-secondary') {
 function feedback(text, error = false) {
   parentActionFeedback().page(text,error);
 }
-function selectTab(id, report, gameTarget) {
+function selectTab(id, report, gameTarget, configure) {
   quizletReview.update(id);
   chores.setActive(id === 'chores');
   weeklyActivity.setActive(id === 'overview');
@@ -130,22 +120,14 @@ function selectTab(id, report, gameTarget) {
   activateSidebarGroupForItem(item);
   messaging.setActive(id === 'messages');
   reports.setActive(id, report);
-  spelling.setActive(id === 'spelling');
   coloringStudio.setActive(id === 'coloring-studio');
   whiteNoise.setActive(id === 'white-noise');
   screenshots.setActive(id === 'screenshots');
-  mathCoach.setActive(id === 'math-coach');
-  vocabulary.setActive(id === 'vocabulary');
-  poems.setActive(id === 'poems'); bibleFamily.setActive(id === 'bible');
-  quizzes.setActive(id === 'quizzes');
-  worksheets.setActive(id === 'worksheets');
-  economy.setActive(id === 'economy'); typing.setActive(id === 'typing');
   legacy.setActive(id === 'settings');
   recoveryBackups.setActive(id === 'settings');
   files.setActive(id === 'grades');
   documents.setActive(id === 'documents');
-  games.setActive(id === 'family-games', gameTarget);
-  learningVideos.setActive(id === 'learning-videos');
+  deferred.select(id, gameTarget, configure);
   byId(`tab-${id}`).querySelector('h1')?.setAttribute('tabindex', '-1');
   byId(`tab-${id}`).querySelector('h1')?.focus();
   mobile?.setActive(id);
@@ -175,7 +157,7 @@ function showSnapshot() {
   parentStart.update();
   reports.update();
   schoolReview.update();
-  economy.update(); typing.update(snapshot.students);
+  deferred.get('economy')?.update(); deferred.get('typing')?.update(snapshot.students);
   files.update(snapshot.students);
   documents.update();
   renderSchedule();
@@ -279,7 +261,7 @@ function renderSubjects() { activityLibrary.render(); }
 
 const { renderSchedule, renderSchoolCalendar, addSchoolBreak, addDayException } = createSchoolSchedulePanel({
   byId, node, button, getSnapshot: () => snapshot, field, selectField, editor, mutate,
-  renderCalendar: () => calendar.render(), showTerm: false,
+  renderCalendar: () => { if (currentTab === 'calendar') calendar.render(); }, showTerm: false,
 });
 
 function editSubject(subject = null, options = {}) {
@@ -341,43 +323,25 @@ const schoolReview = setupCloudSchoolReview({ before: byId('activity-library-rev
 const recoveryBackups = setupRecoveryBackups({ endpoint, root: byId('cloud-settings-backups') || byId('tab-settings') });
 const files = setupCloudFiles({ endpoint, gradePaper: records.gradePaper });
 const documents = setupCloudDocuments({ request: files.request, gradePaper: records.gradePaper, getStudents: () => snapshot?.students || [], navigate: selectTab });
-const songRequests = setupSongRequests({ endpoint, navigate: selectTab });
+const openMediaPage = (id, configure) => selectTab(id, undefined, undefined, configure);
+const songRequests = setupSongRequests({ endpoint, navigate: selectTab, openMediaPage });
 const dailyQuestions = setupCloudDailyQuestions({ endpoint, getSnapshot: () => snapshot });
 const practice = setupCloudPractice({ endpoint, getSnapshot: () => snapshot });
 const geography = setupCloudGeography({ endpoint, getSnapshot: () => snapshot });
 const spanish = setupCloudSpanish({ endpoint, getSnapshot: () => snapshot });
 const coloringStudio = setupCloudColoringStudio({ endpoint, navigate: selectTab });
 const screenshots = setupCloudScreenshots({ endpoint });
-const mathCoach = setupCloudMathCoach({ endpoint, navigate: selectTab });
-const spelling = setupCloudSpelling({ endpoint });
-const vocabulary = setupCloudVocabulary();
-const poems = setupCloudPoems();
-const bibleFamily = setupCloudBible();
 const whiteNoise = setupWhiteNoise({ endpoint });
-const quizzes = setupCloudQuizzes();
-const worksheets = setupCloudWorksheets();
 const reading = setupCloudReading({ endpoint, getSnapshot: () => snapshot });
 const reports = setupCloudReports({ records, getSnapshot: () => snapshot, connectionNow: () => monitoring.connectionNow(), node, button,
   updateProgress,
   learning: { reading, daily: dailyQuestions, practice, geography, spanish }, abekaAssessments });
-const typing = setupCloudTyping({ endpoint, mutate, editor, node, button });
-const economy = setupCloudEconomy({ endpoint, mutate, editor, field, node, button });
 const legacy = setupCloudLegacyArchive({ root: byId('cloud-legacy-import'), onApplied: refresh });
-const games = setupCloudGames({ root: byId('cloud-family-games'), parent: true, assetBase: new URL('/guard-admin/family-games/v1/', location.href), request: async (kind, input = {}) => {
-  if(kind==='unlock') return mutate('computer-command',{kind:'game-unlock',studentId:input.studentId,unlocked:input.unlocked});
-  const body = kind === 'action' ? { action: 'game-action', gameAction: input.action, id: input.id, matchId: input.matchId, revision: input.revision }
-    : { ...input, action: kind === 'license' ? 'game-license' : kind === 'tabletop' ? 'game-tabletop' : kind === 'settings' ? 'game-settings' : kind === 'add-time' ? 'game-add-time' : 'game-room' };
-  const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const value = await response.json();
-  if (!response.ok) { const error = new Error(value.error || 'Family games could not connect.'); error.status = response.status; throw error; }
-  return value;
-} });
-const learningVideos = setupCloudLearningVideos({ root: byId('cloud-learning-videos'), parent: true, request: async (kind, input = {}) => {
-  const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...input, action: kind === 'save' ? 'save-learning-video' : 'list-learning-videos' }) });
-  const value = await response.json();
-  if (!response.ok) throw new Error(value.error || 'Learning videos could not connect.');
-  return value;
-} });
+const deferred = createDashboardFeatures({
+  endpoint, mutate, getSnapshot: () => snapshot, navigate: selectTab, getMobile: () => mobile,
+  songRequests, editor, field, node, button, setControls,
+});
+
 const dailyPlan = setupDailyPlan({ getSnapshot: () => snapshot, mutate, navigate: selectTab, editSubject, chooseSchool: studentId => { selectTab('students'); mainSchool.open(studentId); }, endpoint });
 const mainSchool = setupMainSchool({getSnapshot:()=>snapshot,editor,field,selectField,node,button,mutate});
 const parentStart = setupParentStart({endpoint,getSnapshot:()=>snapshot,navigate:selectTab,mutate,refresh:async()=>{
@@ -456,14 +420,14 @@ window.addEventListener('pagehide', () => { connectionRefresh.stop(); pushTicket
 window.addEventListener('pageshow', event => { if (event.persisted) { usable = false; setControls(); connectionRefresh.start(); refresh(); } });
 setupCloudAssistant({ endpoint, navigate: selectTab, onChange: feature => {
   void refresh();
-  if (feature === 'math-coach') mathCoach.update();
-  if (feature === 'games' || feature === 'family-games') void games.refresh();
+  if (feature === 'math-coach') deferred.get('math-coach')?.update();
+  if (feature === 'games' || feature === 'family-games') void deferred.get('family-games')?.refresh();
   if (feature === 'coloring-studio' && currentTab === 'coloring-studio') coloringStudio.setActive(true);
   if (feature === 'chores') void chores.refresh(true);
   window.dispatchEvent(new CustomEvent('cloud-parent-settings-saved',{detail:{feature}}));
 } });
 setupStudentPreview({getSnapshot:()=>snapshot,endpoint});
-mobile = setupCloudMobile({ navigate: selectTab, refresh: refreshDashboard });
+mobile = setupCloudMobile({ navigate: selectTab, refresh: refreshDashboard, openMediaPage });
 mobile.setActive('overview');
 mobileBack = setupMobileBack({ navigate: selectTab, messaging });
 const notificationNavigation = setupNotificationNavigation({ messaging, coloringStudio, navigate: selectTab, getStudents: () => snapshot?.students || [] });

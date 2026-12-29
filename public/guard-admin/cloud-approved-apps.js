@@ -1,3 +1,4 @@
+import { ensureDashboardStyle } from './cloud-dashboard-style.js';
 import { studentAvatar } from './cloud-student-profile.js';
 import { isTool, publisherName, searchText, referenceIde, reviewable, scheduleText, needsUpdate } from './cloud-approved-app-model.js';
 import { createAppReview } from './cloud-approved-app-review.js';
@@ -23,10 +24,7 @@ export function setupApprovedApps({endpoint, students = () => [], manageGame}) {
     el.append(icon(name), node('span', text));
     return el;
   }
-  const style = document.createElement('link');
-  style.rel = 'stylesheet';
-  style.href = '/guard-admin/cloud-approved-apps.css?v=20261215-access1';
-  document.head.append(style);
+  ensureDashboardStyle('/guard-admin/cloud-approved-apps.css?v=20261215-access1');
   const header = node('div', '', 'tab-header');
   const refresh = button('Refresh', 'refresh-cw');
   refresh.classList.add('cloud-apps-refresh');

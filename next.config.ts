@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { buildDashboardAssets } from "./scripts/build-guard-dashboard.cjs";
 
 const nextConfig: NextConfig = {
   trailingSlash: true,
@@ -43,6 +45,8 @@ const nextConfig: NextConfig = {
       { key: "Service-Worker-Allowed", value: "/math-review" }
     ] }, { source: "/guard-admin/:path*", headers: [
       { key: "Cache-Control", value: "public, max-age=0, must-revalidate" }
+    ] }, { source: "/guard-admin/packed-:name([a-zA-Z0-9-]+).:ext(js|css)", headers: [
+      { key: "Cache-Control", value: "public, max-age=31536000, immutable" }
     ] }, { source: "/guard-admin/family-games/v1/:file*", headers: [
       { key: "Cache-Control", value: "public, max-age=31536000, immutable" }
     ] }];
@@ -52,4 +56,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default async function config(phase: string): Promise<NextConfig> {
+  if (phase !== PHASE_PRODUCTION_BUILD) return nextConfig;
+  return { ...nextConfig, env: { ...nextConfig.env, ...await buildDashboardAssets() } };
+}

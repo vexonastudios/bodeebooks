@@ -1,3 +1,4 @@
+import { ensureDashboardStyle } from './cloud-dashboard-style.js';
 import {
   PLAN_GROUPS,
   activitySearch,
@@ -24,10 +25,7 @@ export function setupDailyPlan({
   chooseSchool,
   endpoint = '/guard/dashboard/bridge/',
 }) {
-  const stylesheet = make('link');
-  stylesheet.rel = 'stylesheet';
-  stylesheet.href = '/guard-admin/cloud-daily-plan.css?v=20261228-search';
-  document.head.append(stylesheet);
+  ensureDashboardStyle('/guard-admin/cloud-daily-plan.css?v=20261228-search');
   const nav = action('Daily plan', 'list-checks', () => navigate('daily-plan'), 'nav-item');
   nav.dataset.tab = 'daily-plan';
   document.querySelector('.sidebar-nav .nav-item[data-tab="overview"]')?.after(nav);

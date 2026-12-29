@@ -1,6 +1,6 @@
 // The parent phone layout uses the same authenticated cloud actions as desktop.
 import { preparePhotoForUpload } from './parent-photo-upload.js';
-export function setupCloudMobile({ navigate, refresh }) {
+export function setupCloudMobile({ navigate, refresh, openMediaPage = (id, configure) => { configure(); navigate(id); } }) {
   const byId = id => document.getElementById(id);
   const make = (tag, className, text = '') => { const el = document.createElement(tag); el.className = className; el.textContent = text; return el; };
   const button = (label, action, className = 'secondary') => {
@@ -128,8 +128,10 @@ export function setupCloudMobile({ navigate, refresh }) {
     const nav = root.querySelector(`.sidebar .nav-item[data-tab="${id}"]`);
     return byId('tab-' + id) && !nav?.hidden && nav?.style.display !== 'none';
   });
-  for (const current of videoIds) {
+  function decorateVideo(current) {
     const panel = byId('tab-' + current);
+    if (panel.querySelector(':scope > template[data-dashboard-panel]')) return;
+    rename(panel.querySelector('h1'), labels[current]);
     if (current === 'learning-videos') {
       const back = button('', () => navigate('mobile-add'), 'text-button cloud-mobile-only video-hub-back');
       back.append(icon('arrow-left'), document.createTextNode('Add media'));
@@ -148,7 +150,7 @@ export function setupCloudMobile({ navigate, refresh }) {
         rename(form.querySelector('h3 + .settings-hint'), 'Paste public or unlisted YouTube links, or search for public videos.');
       }
     }
-    if (videoIds.length < 2) continue;
+    if (videoIds.length < 2) return;
     const choices = make('nav', 'video-destinations');
     choices.setAttribute('aria-label', 'Choose a video library');
     for (const id of videoIds) {
@@ -164,6 +166,7 @@ export function setupCloudMobile({ navigate, refresh }) {
     }
     panel.querySelector('.tab-header')?.after(choices);
   }
+  videoIds.forEach(decorateVideo);
   const videoChoices = make('div', 'mobile-video-choices');
   if (videoIds.length) menus['mobile-add'].before(make('h2', 'mobile-video-title', 'Add a video'), videoChoices);
   if (videoIds.includes('learning-videos')) {
@@ -230,6 +233,9 @@ export function setupCloudMobile({ navigate, refresh }) {
     library.prepend(icon('library'));
     card.append(open, library); (id === 'videos' ? videoChoices : mediaChoices).append(card);
     function openMedia(add) {
+      openMediaPage(id, () => configureMedia(add));
+    }
+    function configureMedia(add) {
       const panel = byId('tab-' + id);
       const input = byId(inputId);
       const form = input?.closest('.settings-section');
@@ -253,7 +259,6 @@ export function setupCloudMobile({ navigate, refresh }) {
         form.querySelector('[id$="preview"]')?.classList.add('mobile-media-preview');
       }
       if (!add) panel.querySelector(subtab)?.click();
-      navigate(id);
       window.lucide?.createIcons();
     }
   }
@@ -362,16 +367,19 @@ export function setupCloudMobile({ navigate, refresh }) {
       finally { camera.value = ''; takePhoto.disabled = false; submit.disabled = wasDisabled; }
     });
   }
-  const spellingCoach = byId('tab-spelling')?.querySelector('.spelling-coach-panel');
   let coachDetails;
-  if (spellingCoach) {
+  function decorateSpelling() {
+    const spellingCoach = byId('tab-spelling')?.querySelector('.spelling-coach-panel');
+    if (!spellingCoach || coachDetails) return;
     coachDetails = make('details', 'mobile-spelling-coach');
+    coachDetails.open = !media.matches;
     const summary = make('summary', '');
     summary.append(icon('brain-circuit'), make('span', '', 'Spelling coach settings'), icon('chevron-down'));
     const content = make('div', 'mobile-spelling-coach-body');
     while (spellingCoach.firstChild) content.append(spellingCoach.firstChild);
     coachDetails.append(summary, content); spellingCoach.append(coachDetails);
   }
+  decorateSpelling();
   const dailyPlanShortcut = root.querySelector('#overview-actions .cloud-daily-plan-shortcut');
   const lockAll = byId('cloud-lock-all');
   const dailyPlanAnchor = document.createComment('Desktop Daily Plan position');
@@ -400,6 +408,8 @@ export function setupCloudMobile({ navigate, refresh }) {
   }
   media.addEventListener('change', resize); resize();
   return {
+    decorateMedia() { videoIds.forEach(decorateVideo); },
+    decorateSpelling,
     setActive(id) {
       if (id !== 'mobile-more' && search.value) {
         search.value = '';

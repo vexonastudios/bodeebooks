@@ -1,3 +1,4 @@
+import { ensureDashboardStyle } from './cloud-dashboard-style.js';
 import { CHORE_CATEGORIES, chorePresetDefinition, findChorePresets } from './cloud-chore-library.js';
 import { choreOverview, coinLabel, dayLabel, nextDateThrough, prettyNote, targets } from './cloud-chores-model.js';
 import { button, icon, node, paintIcons, renderChoreCards } from './cloud-chores-view.js';
@@ -6,7 +7,7 @@ const section = (form,title,glyph,copy='') => {const el=node('fieldset','','chor
 
 export function setupCloudChores({endpoint,navigate}) {
   const root=document.getElementById('tab-chores');if(!root)return {setActive(){},refresh(){},updateCard(){}};
-  const css=node('link');css.rel='stylesheet';css.href='/guard-admin/cloud-chores.css?v=20261212-refunds';document.head.append(css);
+  ensureDashboardStyle('/guard-admin/cloud-chores.css?v=20261212-refunds');
   let data=null,saving=false,reading=false,readVersion=0,view='today',request=null,lastRead=0,active=false,lastChildren=[];
   const status=node('div','','chore-status');status.setAttribute('role','status');
   const tools=node('div','','chore-actions chore-toolbar'),tabs=node('div','','chore-tabs'),list=node('div','','chore-list');

@@ -1,4 +1,5 @@
 .cloud-workspace .main-content.cloud-startup-loading > :not(#cloud-dashboard-loading) { display: none !important; }
+.cloud-workspace .tab-content[data-loading-panel] > :not(.cloud-panel-status) { display: none !important; }
 .cloud-dashboard-loading { width: min(100%, 1056px); min-height: calc(100dvh - 80px); margin: 0 auto; padding: 36px 0; display: flex; flex-direction: column; justify-content: center; gap: 36px; }
 .cloud-dashboard-loading-heading { text-align: center; }
 .cloud-dashboard-loading-heading img { display: block; width: 64px; height: 64px; margin: 0 auto 20px; border-radius: 16px; box-shadow: 0 8px 24px #0003; }

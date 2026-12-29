@@ -42,3 +42,5 @@ next-env.d.ts
 
 .vercel
 .env*
+/public/guard-admin/packed-*.js
+/public/guard-admin/packed-*.css
