@@ -1,0 +1,102 @@
+import { fitBudgets } from "./fit-budgets";
+import { createHmac } from "node:crypto";
+import { database } from "./stats-db";
+
+// Network ceilings leave room for multiple children behind one router.
+// The second window applies independently to each paired device or address.
+export const rules = {
+  analytics: [180, 60, 0, 0],
+  attribution: [60, 60, 0, 0],
+  feedback: [6, 600, 1, 300],
+  email: [12, 600, 1, 30],
+  emailHour: [45, 3600, 8, 3600],
+  progress: [240, 60, 45, 60],
+  family: [300, 60, 0, 0],
+  pairing: [60, 60, 0, 0],
+  session: [300, 60, 90, 60],
+  fitVoice: [40, 60, 240, 86400],
+  fitPlan: [3, 60, 12, 86400],
+} as const;
+export type Feature = keyof typeof rules;
+const budgets: Partial<Record<Feature, number>> = fitBudgets;
+
+export function familyFeature(action: unknown, operation: unknown): Feature {
+  if (action === "progress" && operation === "save") return "progress";
+  if (["renew","finish","bikes-renew","bikes-finish"].includes(String(action))) return "session";
+  if (["pair","switch-player","switch-unlock","device-link"].includes(String(action))) return "pairing";
+  return "family";
+}
+
+export function network(req: Request) {
+  return (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-forwarded-for") || "unknown")
+    .split(",")[0].trim();
+}
+
+// Enforce a fixed window using one atomic upsert. Use distinct HMAC namespaces
+// per purpose and period. Neither addresses nor credentials enter SQL or logs.
+export async function admit(feature: Feature, ip: string, subject = "", units = 1) {
+  const secret = process.env.ADMIN_PASSWORD ?? "";
+  if (!secret) throw new Error("Request limits unavailable");
+  const [burst, seconds, cap, period] = rules[feature];
+  const now = Math.floor(Date.now()/1000);
+  const day = Math.floor(now/86400);
+  function key(kind:string, id:string, length:number) {
+    return createHmac("sha256",secret)
+      .update(JSON.stringify(["limits-v1",feature,kind,Math.floor(now/length),id])).digest("hex");
+  }
+  const until = (length:number) => now - now % length + length;
+  const useSecond = Boolean(cap && subject);
+  const daily = budgets[feature] ?? 0;
+  const sql = database();
+  const [result] = await sql`
+    WITH network_limit AS (
+      INSERT INTO bodee_stats.guard_windows AS w VALUES
+        (${key("network",ip,seconds)},1,to_timestamp(${until(seconds)}))
+      ON CONFLICT(bucket) DO UPDATE SET used=w.used+1 WHERE w.used < ${burst} RETURNING 1
+    ), subject_limit AS (
+      INSERT INTO bodee_stats.guard_windows AS w
+        SELECT ${key("subject",subject,period || 60)},1,to_timestamp(${until(period || 60)})
+        FROM network_limit WHERE ${useSecond}::boolean
+      ON CONFLICT(bucket) DO UPDATE SET used=w.used+1 WHERE w.used < ${cap} RETURNING 1
+    ), eligible AS (
+      SELECT 1 FROM network_limit WHERE NOT ${useSecond}::boolean OR EXISTS (SELECT FROM subject_limit)
+    ), budget AS (
+      INSERT INTO bodee_stats.guard_windows AS w
+        SELECT ${key("budget","global",86400)},${units}::int,to_timestamp(${until(86400)})
+        FROM eligible WHERE ${daily}::int >= ${units}::int
+      ON CONFLICT(bucket) DO UPDATE SET used=w.used+excluded.used
+        WHERE w.used + excluded.used <= ${daily} RETURNING 1
+    ), decision AS (
+      SELECT EXISTS(SELECT FROM eligible) AND
+        (${daily}::int = 0 OR EXISTS(SELECT FROM budget)) AS ok
+    ), record AS (
+      INSERT INTO bodee_stats.guard_totals AS t(day,feature,allowed,blocked,units)
+        SELECT date '1970-01-01' + ${day}::int,${feature},ok::int,(NOT ok)::int,
+          CASE WHEN ok THEN ${units}::int ELSE 0 END FROM decision
+      ON CONFLICT(day,feature) DO UPDATE SET allowed=t.allowed+excluded.allowed,
+        blocked=t.blocked+excluded.blocked,units=t.units+excluded.units,updated_at=now()
+    ), cleanup AS (
+      DELETE FROM bodee_stats.guard_windows WHERE bucket IN (
+        SELECT bucket FROM bodee_stats.guard_windows WHERE expires_at < now()-interval '5 minutes'
+        ORDER BY expires_at LIMIT 32 FOR UPDATE SKIP LOCKED
+      )
+    )
+    SELECT ok FROM decision`;
+  return result.ok === true;
+}
+
+// Count bytes on the stream too, even with no Content-Length.
+export async function boundedBody(req:Request, max:number) {
+  if (Number(req.headers.get("content-length")) > max) return null;
+  const reader = req.body?.getReader();
+  if (!reader) return "";
+  let bytes = 0, text = "";
+  const decoder = new TextDecoder();
+  for (;;) {
+    const {done,value} = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > max) { await reader.cancel(); return null; }
+    text += decoder.decode(value,{stream:true});
+  }
+}

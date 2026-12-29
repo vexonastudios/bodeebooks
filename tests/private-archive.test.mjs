@@ -11,6 +11,7 @@ function fixture(route, staff, rows) {
   }).outputText;
   const queries = [];
   const stubs = {
+    "@/shared/abuse": {},
     "next/server": { NextResponse },
     "@/shared/admin-session": { authorized: async () => staff, adminHeaders: {} },
     "@/shared/site-stats": {},

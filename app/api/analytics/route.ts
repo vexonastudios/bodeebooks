@@ -1,3 +1,4 @@
+import { admit, boundedBody, network } from "@/shared/abuse";
 import { NextRequest, NextResponse } from "next/server";
 import { adminHeaders, authorized } from "@/shared/admin-session";
 import { database, increment } from "@/shared/stats-db";
@@ -27,11 +28,16 @@ export async function POST(req: NextRequest) {
   if (req.headers.get("sec-gpc")==="1" || req.headers.get("dnt")==="1") return respond(204);
   if (!/^(?:text\/plain|application\/json)(?:;|$)/i.test(req.headers.get("content-type") || "")) return respond(415);
   if (Number(req.headers.get("content-length"))>200) return respond(413);
-  const raw = await req.text().catch(() => "");
+  const raw = await boundedBody(req,200).catch(() => "");
   if (!raw || raw.length>200) return respond(400);
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return respond(400); }
   const arrival = parseArrival(origin,body);
+  const milestone = parseStep(origin,body);
+  const event = parseCount(origin,body);
+  if (!arrival && !milestone && !event) return respond(400);
+  try { if (!await admit("analytics",network(req))) return respond(429); }
+  catch { return respond(503); }
   if (arrival) {
     try {
       await database()`INSERT INTO bodee_stats.arrivals AS a (site,source,starts)
@@ -40,7 +46,6 @@ export async function POST(req: NextRequest) {
       return respond(204);
     } catch { return respond(503); }
   }
-  const milestone = parseStep(origin,body);
   if (milestone) {
     try {
       await database()`INSERT INTO bodee_stats.onboarding AS o(day,step,attempts)
@@ -49,7 +54,6 @@ export async function POST(req: NextRequest) {
       return respond(204);
     } catch { return respond(503); }
   }
-  const event = parseCount(origin,body);
   if (!event) return respond(400);
   try { await increment(event); return respond(204); }
   catch { return respond(503); }

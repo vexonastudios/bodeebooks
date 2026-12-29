@@ -1,0 +1,59 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import ts from 'typescript';
+const local=createRequire(import.meta.url);
+function load(file,mocks={}) {
+  const out={};
+  const js=ts.transpileModule(readFileSync(file+'.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  Function('exports','require',js)(out,k=>Object.hasOwn(mocks,k)?mocks[k]:local(k));
+  return out;
+}
+const budgets=load('shared/fit-budgets');
+const queries=[];
+const guard=load('shared/abuse',{'./fit-budgets':budgets,'./stats-db':{database:()=>async (sql,...args)=>{queries.push(args);return [{ok:true}]}}});
+test('progress writes and time receipts have independent windows and no raw identifiers enter SQL', async t=>{
+  const old=process.env.ADMIN_PASSWORD;
+  t.after(()=>{if(old===undefined)delete process.env.ADMIN_PASSWORD;else process.env.ADMIN_PASSWORD=old;});
+  process.env.ADMIN_PASSWORD='fixture';
+  const {admit,familyFeature}=guard;
+  assert.equal(familyFeature('progress','save'),'progress');
+  assert.equal(familyFeature('bikes-renew'),'session');
+  assert.equal(familyFeature('finish'),'session');
+  assert.equal(familyFeature('switch-player'),'pairing');
+  for(const area of ['progress','session','email']) await admit(area,'192.0.2.5','fixture@example.test');
+  assert.equal(new Set(queries.map(q=>q[0])).size,3);
+  assert.doesNotMatch(JSON.stringify(queries),/192\.0\.2|fixture/);
+});
+test('enforce body ceiling even if length header missing',async()=>{
+  const read=(s,n)=>guard.boundedBody(new Request('https://example.org',{method:'POST',body:s}),n);
+  assert.equal(await read('🍏',4),'🍏');
+  assert.equal(await read('🍏',3),null);
+});
+test('only the Fit server may reserve bounded generation units',async t=>{
+  const old=process.env.BODEE_FIT_QUOTA_TOKEN;
+  t.after(()=>{if(old===undefined)delete process.env.BODEE_FIT_QUOTA_TOKEN;else process.env.BODEE_FIT_QUOTA_TOKEN=old;});
+  const token=process.env.BODEE_FIT_QUOTA_TOKEN='x'.repeat(48);
+  let calls=0;
+  const {POST}=load('app/api/fit-quota/route',{'@/shared/abuse':{...guard,admit:async()=>++calls===1}});
+  const reserve=(feature,units,auth=token)=>POST(new Request('https://example.org',{method:'POST',headers:{authorization:'Bearer '+auth},body:JSON.stringify({feature,units,tag:'a'.repeat(64)})}));
+  assert.equal((await reserve('fitPlan',1,'bad')).status,403);
+  assert.equal((await reserve('fitVoice',5000)).status,400);
+  assert.equal((await reserve('fitPlan',0)).status,400);
+  assert.equal((await reserve('fitVoice',90)).status,204);
+  assert.equal((await reserve('fitPlan',1)).status,429);
+  assert.equal(calls,2);
+});
+test('cross-origin and throttled requests never write feedback or dispatch login mail',async()=>{
+  const origin='https://www.bodeebooks.com';
+  const stubs={'next/server':local('next/server.js'),'@/shared/admin-session':{},'@/shared/stats-db':{database:()=>assert.fail('no insert')},
+    '@/shared/guard-domain':{BOOKS_ORIGIN:origin,GUARD_ORIGIN:'https://guard.bodeebooks.com'},
+    '@/shared/abuse':{...guard,admit:async()=>false}};
+  for(const area of ['email-limit','feedback']){
+    const {POST}=load('app/api/'+area+'/route',stubs);
+    const request=o=>new Request(origin,{method:'POST',headers:{origin:o,'content-type':'application/json','sec-fetch-site':'same-origin'},body:JSON.stringify({email:'fixture@example.test',message:'Test'})});
+    assert.equal((await POST(request('https://other.example'))).status,403);
+    assert.equal((await POST(request(origin))).status,429);
+  }
+});

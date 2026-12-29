@@ -179,7 +179,16 @@ function parentEmailForm({ base = '', path = '/sign-in/', status = 'complete', e
   }
   const type = value => find('input').onChange({target: {value}});
   const click = label => find('button', label).onClick();
-  const submit = () => find('form').onSubmit({preventDefault() {}});
+  const submit = async (status=204) => {
+    const previous = globalThis.fetch;
+    globalThis.fetch = async (url,init) => {
+      assert.equal(url,"/api/email-limit/");
+      assert.equal(init.method,"POST");
+      return {status};
+    };
+    try { return await find('form').onSubmit({preventDefault() {}}); }
+    finally { globalThis.fetch = previous; }
+  };
   return {
     click, type, submit, sent, verified, navigated, tasks,
     html: () => renderToStaticMarkup(render()), finalized: () => finalized, resets: () => resets,
@@ -342,4 +351,15 @@ test('bookstore analytics are never mounted on parent sign-in or Family Games pr
       assert.equal(html.includes('bodee-analytics.js'), false);
     }
   } finally { globalThis.window = previous; }
+});
+
+test('a throttled or unavailable email check never sends a code', async () => {
+  for (const status of [429,503]) {
+    const form=parentEmailForm();
+    form.click("Email code");
+    form.type("fixture@example.test");
+    await form.submit(status);
+    assert.equal(form.sent.length,0);
+    assert.match(form.html(),/Please wait before|temporarily unavailable/);
+  }
 });

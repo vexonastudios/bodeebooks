@@ -22,6 +22,9 @@ const lockHelp = "A lock pauses both passwords and email codes. Wait for the tim
 
 function signInError(error: unknown, verifying: boolean) {
   if (error && isClerkAPIResponseError(error)) {
+    if (!verifying && error.errors.some(item => item.code === "form_identifier_not_found")) {
+      return "Check the email address or use another sign-in method.";
+    }
     const locked = error.errors.find(item => item.code === "user_locked");
     if (locked) return [locked.longMessage, lockHelp].filter(Boolean).join(" ");
     const warning = error.errors.find(item => item.code === "account_lockout_warning");
@@ -101,6 +104,16 @@ export default function GuardParentSignIn(props: Props) {
     setError("");
     setPending(true);
     try {
+      const limit = await fetch("/api/email-limit/", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({email: email.trim()}), cache:"no-store",
+      });
+      if (limit.status !== 204) {
+        setError(limit.status === 429
+          ? "Please wait before requesting another code. Check your inbox for the latest one."
+          : "Email codes are temporarily unavailable. Try the other sign-in method.");
+        return;
+      }
       const result = verifying
         ? await signIn.emailCode.sendCode()
         : await signIn.emailCode.sendCode({ emailAddress: email.trim() });

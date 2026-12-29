@@ -1,3 +1,4 @@
+import { admit, network } from "@/shared/abuse";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { validSource } from "@/shared/site-stats";
@@ -16,6 +17,7 @@ export async function POST(req: NextRequest) {
   try {
     const {userId} = await auth();
     if (!userId) return done();
+    if (!await admit("attribution",network(req))) return done(429);
     // The browser never supplies a household or a sign-up count.
     await database()`INSERT INTO bodee_stats.signup_sources (household_id,source)
       SELECT h.id,${source} FROM commercial_households h
