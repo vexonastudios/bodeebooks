@@ -302,6 +302,26 @@ export async function POST(request: NextRequest) {
     if (origin === BOOKS_ORIGIN && action === "family" && familyEnabled()) {
       const account=await parent();
       const { operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId } = input;
+      // A label can help the original parent find this browser on another
+      // device. Never accept it as proof of ownership or return the full ID.
+      const browserLabel = paired && (conflict === "different_family" || !conflict)
+        ? paired.split(".")[1]?.slice(0, 8).toUpperCase() : undefined;
+      if (operation === "browser-help") {
+        if (conflict !== "different_family" || !browserLabel || input.browserLabel !== browserLabel)
+          return send({ error: "This connection has changed. Check again before requesting help." }, 409);
+        const email = account?.primaryEmailAddress?.emailAddress;
+        if (!email) return send({ error: "Verify your email before requesting help." }, 403);
+        if (!await admit("feedback", network(request), "browser-help:" + browserLabel))
+          return send({ error: "Please wait a few minutes before requesting help again." }, 429);
+        const requestDetails = {
+          source: "BodeeBooks Family", type: "Browser connection", name: "Signed-in parent", email,
+          message: "Help me identify or disconnect Browser " + browserLabel +
+            ". Verify the original family’s approval before making any changes.",
+          receivedAt: new Date().toISOString(),
+        };
+        await database()`INSERT INTO bodee_stats.feedback (details) VALUES (${JSON.stringify(requestDetails)}::jsonb)`;
+        return send({ requested: true });
+      }
       if (!progress && !["read", "add", "minutes"].includes(operation)) return send({error:"Feature not enabled."}, 404);
       const family = await cloudApi<{options?: {pairing:boolean;updates?:boolean}}>("/games/family-account", {
         method: "POST", body: JSON.stringify({ operation, studentId, revision, name, dailyMinutes, timeZone, enabled, remove, notice, code, deviceId,
@@ -317,7 +337,7 @@ export async function POST(request: NextRequest) {
       if (!progress) delete family.options;
       if (family.options && (process.env.BODEE_FAMILY_LINK_SECRET?.length ?? 0) < 32) family.options.pairing = false;
       // Only a current pairing verified for this parent can offer a local disconnect.
-      const result = send({ ...family, ...browserInfo, connectedHere: !!paired && !conflict });
+      const result = send({ ...family, ...browserInfo, browserLabel, connectedHere: !!paired && !conflict });
       if (["sync", "disconnect", "minutes", "add"].includes(operation)) gameTimeChanged(result);
       return result;
     }

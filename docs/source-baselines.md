@@ -4,6 +4,17 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Browser identification and help · December 29, 2026 UTC
+
+[Website `148358e`](https://github.com/vexonastudios/bodeebooks/commit/148358e8ecb0305b07417cf67e3ba1674c5295ce)
+on `006f9c7` was promoted as `dpl_26qkG1Y2CfMF6K5n4AZBfFigPae1` for
+the website, apex and Guard. All 1,332 uploaded files matched the Git archive
+with only `.gitignore` excluded. Type checks, lint, the Bikes asset check
+and all 448 tests passed. Chrome verified the browser number, help panel,
+remote disconnect, recheck and the live Bikes player chooser after a reload.
+An isolated Chrome test exercised help submission, retry and timed play.
+No help request was sent to production and no live game was started.
+
 ## Shared browser recovery · December 29, 2026 UTC
 
 [Website `f41446b`](https://github.com/vexonastudios/bodeebooks/commit/f41446b9b9bae6f850bda59264f39cd163bcc301)
