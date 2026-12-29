@@ -4,7 +4,22 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
 const {spawnSync}=require('node:child_process');
-const recipes=require('./recipes.cjs');
+const core=require('./recipes.cjs');
+const plans=require('./drafts/plans.cjs');
+const released=list=>[...core,...plans.filter(p=>list.some(g=>g.id===p.id))];
+
+// The recorder loads this before serving the demo. Its console can disappear
+// mid-recording and report EPIPE after console.log returns. Keep website builds
+// that import the catalog free of process-wide listeners.
+if(require.main===module || (process.versions.electron && process.type==='browser')){
+  const onConsoleError=error=>{
+    if(error.code!=='EPIPE')throw error;
+  };
+  process.stdout.on('error',onConsoleError);
+  process.stderr.on('error',onConsoleError);
+}
+
+const recipes=[...core,...plans];
 const ids=new Set(recipes.map(r=>r.id));
 if(ids.size!==recipes.length||[...ids].some(id=>!/^([a-z0-9]+-)*[a-z0-9]+$/.test(id)))throw Error('Invalid video guide ID');
 const root=path.resolve(__dirname,'../..');
@@ -27,7 +42,7 @@ const watched = recipe => {
   if(recipe.category==='Rewards') names.push('cloud-economy.js','economy.css','cloud-economy-controls.css');
   if(recipe.action==='assign') names.push('cloud-workspace-family.js','cloud-student-assignment.js');
   if(recipe.action==='download') names.push('cloud-installer-code.js');
-  if(recipe.fixture==='media'){
+  if(recipe.fixture==='media'||(recipe.fixture==='draft'&&recipe.kind)){
     names.push('cloud-dashboard-features.js');
     if(recipe.kind==='games'){
       names.push('cloud-games-ui.js','cloud-games-catalog.js','cloud-game-settings.js','cloud-games.css');
@@ -56,7 +71,11 @@ function fingerprint(recipe){
     if(!assistant)throw Error('Check assistant markup');
     sections.push(assistant[0]);
   }
-  if(recipe.fixture==='media'){
+  if(recipe.fixture==='draft'){
+    sections.push(read(path.join(__dirname,'drafts/demo.cjs')));
+    if(!recipe.kind)sections.push(read(path.join(__dirname,'guard-record.electron.cjs')));
+  }
+  if(recipe.fixture==='media'||(recipe.fixture==='draft'&&recipe.kind)){
     for(const file of ['media-demo.cjs','media-frame.cjs','guard-record.electron.cjs'])
       sections.push(read(path.join(__dirname,file)));
     sections.push(read(path.join(dash,'workspace/route.ts')));
@@ -70,7 +89,7 @@ function fingerprint(recipe){
       sections.push(panel);
     }
   }
-  if(recipe.fixture==='parent'){
+  if(recipe.fixture==='parent'||(recipe.fixture==='draft'&&!recipe.kind)){
     sections.push(read(path.join(__dirname,'parent-demo.cjs')));
     const tab={'School schedules':'calendar',Chores:'chores',Rewards:'economy'}[recipe.category] || 'overview';
     for(const name of new Set([tab,...(recipe.action==='settings'?['settings']:[])])){
@@ -117,6 +136,7 @@ function problem(recipe,row,where=output){
 }
 function main([op,...ids]){
   const list=approved();
+  const recipes=op==='approve' || (op==='record' && ids.length) ? [...core,...plans] : released(list);
   const byId=new Map(list.map(r=>[r.id,r]));
   const states=recipes.map(r=>[r.id,problem(r,byId.get(r.id))]).filter(([,reason])=>reason);
   const choose=ids.length?ids:states.map(([id])=>id);
@@ -135,8 +155,11 @@ function main([op,...ids]){
     if(!selected.length)return console.log('No guides need refreshing.');
     const cloud=process.env.BODEEGUARD_ROOT;
     if(!cloud||!path.isAbsolute(cloud))throw Error('Set BODEEGUARD_ROOT to the absolute development checkout path.');
-    for(const {id} of selected){
-      const run=spawnSync(process.execPath,[path.join(cloud,'scripts/run-electron-fixture.js'),path.join(__dirname,'guard-record.electron.cjs'),'--guide='+id],{cwd:cloud,stdio:'inherit',windowsHide:true,timeout:165000});
+    for(const {id,fixture} of selected){
+      // Keep the launcher connected to this process even if our terminal closes.
+      const run=spawnSync(process.execPath,[path.join(cloud,'scripts/run-electron-fixture.js'),path.join(__dirname,'guard-record.electron.cjs'),'--guide='+id,...(fixture==='draft'?['--private-draft']:[])],{cwd:cloud,stdio:['ignore','pipe','pipe'],windowsHide:true,timeout:165000});
+      if(run.stdout?.length)process.stdout.write(run.stdout);
+      if(run.stderr?.length)process.stderr.write(run.stderr);
       if(run.status!==0)throw run.error||Error('Recording failed for '+id);
     }
     return console.log('Review the MP4s and contact sheets in .tmp/guard-guides before approval.');
@@ -155,7 +178,7 @@ function main([op,...ids]){
   }
   throw Error('Choose check, record [ids], or approve <reviewed ids>');
 }
-module.exports={receipt,fingerprint,problem,watched,approved,generate,check:()=>main(['check'])};
+module.exports={released,entry,receipt,fingerprint,problem,watched,approved,generate,check:()=>main(['check'])};
 if(require.main===module){
   try { main(process.argv.slice(2)); }
   catch(error) { console.error(error.message); process.exitCode=1; }

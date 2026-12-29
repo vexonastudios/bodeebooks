@@ -276,7 +276,7 @@ export const videoGuides = [
       "Look for Added for Mia. Her time limits still apply."
     ],
     "sha256": "870aace1f2b33892581b337b44d49b086cd54cef4c2a710fef38e326f9ca35ae",
-    "inputs": "88b2a06ade935ef4d88b4cee17b204b909d363c2d6d83b6116b76e06d11f3ae3"
+    "inputs": "06e776a6c3e196044d7ebd41de56d5b68121fb49cbc40183034aad6ef6d4bf5d"
   },
   {
     "id": "share-video",
@@ -294,7 +294,7 @@ export const videoGuides = [
       "Look for Already added beside Mia’s name."
     ],
     "sha256": "6b380dd43900568046f67666e35247a5a9fc151b98c203d4edf3324ed066e21b",
-    "inputs": "c9b57935c474c01a137a72d6d51c882d8a5b81daaf8bd320ced09a722db63dcf"
+    "inputs": "d56142356131de281763eb02d7fc752e62a1c0ba0bfc091ae4a48d45fca429a3"
   },
   {
     "id": "bulk-videos",
@@ -314,7 +314,7 @@ export const videoGuides = [
       "Check both videos succeeded before leaving the page."
     ],
     "sha256": "7cade474354c3225d4726a37b7d6f2b68e57cbdd773ce3442e85e599e4134aba",
-    "inputs": "a028af295e6c19157bd1c58b370d26f9ffa57a6b6196f8d546aa80109e9273bd"
+    "inputs": "ed96513105f9bfbf7590fedc116f5025a83f41d99316b0bd666cc0a1bf93f47a"
   },
   {
     "id": "add-music",
@@ -333,7 +333,7 @@ export const videoGuides = [
       "Look for Added for Mia. Her time limits still apply."
     ],
     "sha256": "d17bb13488578f2eaa3c64d1bbae673f7c940462e5168e0dd7572f9173234073",
-    "inputs": "9113ed3cd217659b4b2a821de03e7bebbe72f3a2978b1d8b8e0ea77d599ebb5c"
+    "inputs": "0f672a85fdb000e06a249a57e84529d9c89d492522630fc380e6d65a30f94b8b"
   },
   {
     "id": "share-music",
@@ -351,7 +351,7 @@ export const videoGuides = [
       "Find the song in Mia’s playlist."
     ],
     "sha256": "5ae9f7496c225664e19e99522e379ccb8738b123981b54c87b1edc411d18908b",
-    "inputs": "f120cd10743be19d4bdf33940b555a4dd34bd64e0808b47d11decbe7d8ad045b"
+    "inputs": "98c5fe57a4673a51d57b4864afdb6bd710afe786024030466f458169b191800b"
   },
   {
     "id": "bulk-music",
@@ -370,7 +370,7 @@ export const videoGuides = [
       "Check both songs succeeded before leaving the page."
     ],
     "sha256": "0f8fc1a94bf1a57cc79b97c2eebc2b190a4adcbfd21ff1671f57144bdd88429f",
-    "inputs": "7ef7002df22b87f9034a81bec96a405dbeda0ab2831cd50f85afd62a1f43c6bb"
+    "inputs": "59dd6e8ff3417a55534321e6ac33251b2c8d6ce798155693dc5edd9e4c9f62c7"
   },
   {
     "id": "add-audiobook",
@@ -389,7 +389,7 @@ export const videoGuides = [
       "Look for Added for Mia. Her time limits still apply."
     ],
     "sha256": "2a9246a5b87e05c366415f3fa8a671516a7f4e1071e03de71a6b71c4f7453c9f",
-    "inputs": "da72cdd263bdec9d52359a5f8d7dca4b6c89caad378a48ce3eb0a9124ef8076b"
+    "inputs": "687dfcdb10d373e63a7ec414dcabbdc166f470fdc5e9c5ba76804b8a5776e250"
   },
   {
     "id": "share-audiobook",
@@ -407,7 +407,7 @@ export const videoGuides = [
       "Look for Already added beside Mia’s name."
     ],
     "sha256": "64069ccff2093e10dd0e6f7197df893e5f0c44d35d701112d81d795ca1e30545",
-    "inputs": "188238b1eabc4a0094feac44da204634ee80cbdfa6113ff4f2cad9f1131be2be"
+    "inputs": "bb9e1822f15e7f5ec91ae147a5aaea6980e6e8ae6e2b4261c183abbf96e32992"
   },
   {
     "id": "game-limit",
@@ -424,7 +424,7 @@ export const videoGuides = [
       "Look for Settings saved and the right child."
     ],
     "sha256": "2e0eef42023cefe6b3ef5941c3abdc25cf0bb12a1013cffcd7837514b3e12eda",
-    "inputs": "74b7c2d16333078c099d6824a831433067cae8999914ec229fec840aa1536a44"
+    "inputs": "0ebe55f85110c319073c322d6505099e8742665da562c626d5a5b81567990c62"
   },
   {
     "id": "game-hours",
@@ -442,7 +442,7 @@ export const videoGuides = [
       "Look for Settings saved and the right child."
     ],
     "sha256": "b36c44b48be969a207a77ec91d7668a6a3cf500d77951f72ea070bbd6946d773",
-    "inputs": "21c1a6680b8f9092a42cbb280e7d99fc601f60d0353445c22726d7509766ebea"
+    "inputs": "d7ed5c26b0319fb2ffd838b80572a40760ee0f753553765266bd53450af89273"
   },
   {
     "id": "game-choices",
@@ -459,7 +459,7 @@ export const videoGuides = [
       "Look for Settings saved and the right child."
     ],
     "sha256": "9aa4de7ec7a4bdd8e7cc0048c62347679ced4997fb9bbea5cb73e82efcf45a88",
-    "inputs": "fee8f9cd5294352824131d5a75a02e8e6cd676a3cd251d9620c218eb2014ceba"
+    "inputs": "ef78beca27aa07da2de0bbd42c3a8a67b63157f90c1c8e6512c927c4992c1ce8"
   },
   {
     "id": "game-approval",
@@ -477,7 +477,7 @@ export const videoGuides = [
       "Check the approved name. On the updated PC, tap Play."
     ],
     "sha256": "82f4a42e00ab9e55cbbbf6346f0aab02abb66c1df8f32e4eb966ecd3cabb2253",
-    "inputs": "4f84a2ac15d5a81d3f99655694c58a19149cace97a6e79e2b6191a18f89f81f2"
+    "inputs": "828698011282826eaf9e580ef96fe3cd24c765ef6085ba06ee5c59aa1476ea20"
   },
   {
     "id": "extra-games-time",
@@ -505,8 +505,8 @@ export const videoGuides = [
       "Check the time and kids. Tap Yes, add to confirm.",
       "Look for Saved. Usual game hours still apply."
     ],
-    "sha256": "ebdd713314aa3c593ca5d3b8c1c4044ca92bc1abf890a1fa076df8d87f1230b7",
-    "inputs": "b354e9bbf2ffd3df696e8f18b8b318a3d8500e9339d5796b887460eb3db20402"
+    "sha256": "56a84a3886287a9c53849bf889f1d5171d6161ada769a5c0b5ddb4e45a3fd99b",
+    "inputs": "bfacbba7e3f8da6a116218afec2571fbf619b0ccb059ab043e057ba430ee596a"
   },
   {
     "id": "extra-video-time",
@@ -623,5 +623,127 @@ export const videoGuides = [
     ],
     "sha256": "7a00ce144d005e25df57ae87617c8ea7345f3f4e4960fc3f334405c0cc595e48",
     "inputs": "cbd96596ae5bf6d298a1ffe85f17150534f81de09e227b34dfac7f37fcf60ad3"
+  },
+  {
+    "id": "music-hours",
+    "title": "Set family music hours",
+    "category": "Music",
+    "seconds": 26,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Music, tap View library and playlists.",
+      "Check that Music is on. These hours apply to everyone.",
+      "Choose a start time. Here we choose 2 PM.",
+      "Set the end time. Here we choose 6 PM.",
+      "Review both times. Tap Save.",
+      "Look for Saved. Daily limits still apply."
+    ],
+    "sha256": "72e64f3ed892e256e4272ef540e0ff2054e121cd3c5263726ab10cad817cd02c",
+    "inputs": "16a7853b7838acd1363da1003169c58fe77988bfab17b8e460c4b5659969c062"
+  },
+  {
+    "id": "video-hours",
+    "title": "Set family video hours",
+    "category": "Videos",
+    "seconds": 29,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Free-time videos, tap View library and playlists.",
+      "Tap Video hours to see the family schedule.",
+      "Check that Videos is on. These hours apply to everyone.",
+      "Choose a start time. Here we choose 2 PM.",
+      "Set the end time. Here we choose 6 PM.",
+      "Review both times. Tap Save.",
+      "Look for Saved. Daily limits still apply."
+    ],
+    "sha256": "dfc370a21c00f075047808b40f76074a58fe5ce1d599018117ecdea6efd068a7",
+    "inputs": "24163118ebb80734a26b20c35f6850d23683382c9add8a869e50b8a3dead65c0"
+  },
+  {
+    "id": "music-limit",
+    "title": "Set a daily music limit",
+    "category": "Music",
+    "seconds": 26,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Music, tap View library and playlists.",
+      "Choose Per-Student Settings.",
+      "Choose one child. Here we choose Mia.",
+      "Set the daily minutes. Here we choose 45.",
+      "Check the schoolwork rule. Tap Save.",
+      "Look for Saved. Other children keep their limits."
+    ],
+    "sha256": "0d3da805adb26cdd9111f6d3aa41408626e25a134d78f500490edc1f47d2fa26",
+    "inputs": "881b56018539b4e9cfb08223ddfc113c389673200ea01bdee90d3b7d4dd4889a"
+  },
+  {
+    "id": "video-limit",
+    "title": "Set a daily video limit",
+    "category": "Videos",
+    "seconds": 26,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Free-time videos, tap View library and playlists.",
+      "Choose Per-Student Settings.",
+      "Choose one child. Here we choose Mia.",
+      "Set the daily minutes. Here we choose 45.",
+      "Check the schoolwork rule. Tap Save.",
+      "Look for Saved. Other children keep their limits."
+    ],
+    "sha256": "8401cbcdcf80e5203a1b04bd234cc25be11b58d8b061efe952134ce792beb1b7",
+    "inputs": "245efcf55858eda1d73a0e0224cfb141f7117d2f280369ff0d8d1e6d99e6085f"
+  },
+  {
+    "id": "book-limit",
+    "title": "Set a daily audiobook limit",
+    "category": "Audiobooks",
+    "seconds": 26,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Audiobooks, tap View library and playlists.",
+      "Choose Per-Student Settings.",
+      "Choose one child. Here we choose Mia.",
+      "Set the daily minutes. Here we choose 45.",
+      "Check the schoolwork rule. Tap Save.",
+      "Look for Saved. Other children keep their limits."
+    ],
+    "sha256": "88f20fa70f5365aae76e1bcd942910562322356ad3712751640be4ea548b73c7",
+    "inputs": "13bc2c198e1e7b6658b2246909e72aad29f18c54abc4621a61dd4fe48b98b795"
+  },
+  {
+    "id": "coin-balance",
+    "title": "Correct a coin balance",
+    "category": "Rewards",
+    "seconds": 29,
+    "steps": [
+      "On your phone, tap More.",
+      "Open Rewards.",
+      "Find your child and check the current balance.",
+      "Tap Adjust next to the child.",
+      "Enter the change. Here −5 takes away five coins.",
+      "Add a short reason. “Duplicate bonus”",
+      "Review the amount and name. Tap Save.",
+      "Check the new balance. 125 minus 5 leaves 120."
+    ],
+    "sha256": "d313eb28fccea20be13606a3f2726d5553f8f9ca7e0d25202c0ac3f7295f6bde",
+    "inputs": "ce90f4b9ae7cc3309ebf6d3717c0bbf37bf6ff494cd5fc875bb621c2547ae407"
+  },
+  {
+    "id": "workflow-term-dates",
+    "title": "Set the first and last school days",
+    "category": "School schedules",
+    "seconds": 29,
+    "steps": [
+      "On your phone, tap More.",
+      "Open Calendar.",
+      "Open Edit dates, hours & coins.",
+      "Pick the first day of school.",
+      "Under Last day of school, select Choose a date.",
+      "Select the last day.",
+      "Check the days and hours. Tap Save.",
+      "Check both dates in the schedule summary."
+    ],
+    "sha256": "f4b88a51fc9af54c599107333e9567c2393e38969aa098785c58a776ecf6d5fe",
+    "inputs": "d05d61ae4a05fec0cc090afbc19c97c9a28fe29da35554755ac1cce379cae775"
   }
 ];
