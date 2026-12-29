@@ -4,25 +4,31 @@
 const ink=0x15202c,rubber=0x24262b,chrome=0xdbe5e4,cream=0xffefc6,leather=0x994e29,gold=0xedaf45;
 const tau=Math.PI*2;
 export function wheelSet(g,front,style,draw){
- const {turned,box,wire,spindle,paint,rim}=draw;
+ const {turned,box,wire,spindle,paint,rim,custom={}}=draw;
  const road=style==='road',fat=style==='fat',trail=style==='trail',mag=style==='wheelie';
- const width=road?.018:fat?.062:trail?.043:.036;
- const bead=road?.289:fat?.212:trail?.244:.266;
- const inner=road?.208:fat?.163:bead-.033;
- const side=style==='cruiser'?cream:mag?0xe7a944:trail?0x876043:0x34343c;
- const section=[[.56,bead-.006,ink],[.91,bead+.004,side],[1,bead+(.32-bead)*.52,side],
+ const kind=custom.wheels||(!road?mag?3:1:front?2:5),tire=custom.tires||0;
+ const accent=custom.accent?custom.ink:paint;
+ const width=[road?.018:fat?.062:trail?.043:!style?.032:.036,.024,.038,.036,fat?.062:.042,.034][tire];
+ const bead=[road?.289:fat?.212:trail?.244:!style?.258:.266,.279,.25,.258,fat?.212:.242,.265][tire];
+ const inner=bead-(custom.wheels?[0,.029,.052,.041,.05,.032][kind]:road?.081:fat?.049:.033);
+ const side=[style==='cruiser'?cream:mag?0xe7a944:trail?0x876043:0x34343c,0x252932,0xfff6db,0xd98a40,0x393940,ink][tire];
+ const stripe=tire===5?(custom.accent?accent:0xffd33e):side;
+ const section=[[.56,bead-.006,ink],[.91,bead+.004,side],[.97,bead+(.32-bead)*.25,stripe],
+   [1,bead+(.32-bead)*.44,stripe],[1,bead+(.32-bead)*.52,side],
    [.92,bead+(.32-bead)*.63,rubber],[.59,.314,rubber]].map(([x,y,c])=>[x*width,y,c]);
- turned(g,[...section.map(([x,r,c])=>[-x,r,c]),[0,.32,0x36373c],...section.reverse()]);
+ if(tire||style)turned(g,[...section.map(([x,r,c])=>[-x,r,c]),[0,.32,0x36373c],...section.reverse()]);
  const edge=width*.65;
  const lip=[[edge,bead,chrome],[edge,bead-.006,rim],[edge*.92,inner+.006,rim],[edge*.66,inner,ink]];
  turned(g,[...lip.map(([x,r,c])=>[-x,r,c]),...lip.reverse()]);
- if(fat||trail){
+ if(tire===4||!tire&&(fat||trail)){
    // Alternating chevrons leave an uninterrupted centre contact strip.
    for(let i=0;i<36;i++)for(const s of [-1,1]){
      const a=(i+(s>0?.38:0))*tau/36;
      const knob=box(s*width*.49,.304*Math.cos(a),.304*Math.sin(a),width*.94,.016,fat?.033:.024,0x10161d,g);
      knob.rotation.set(a,-s*.43,-s*.19);
    }
+ }
+ if(fat||trail){
    // Vented brake rotor and caliper-side carrier.
    turned(g,[[-.055,.071,ink],[-.055,.093,chrome],[-.052,.093,chrome],[-.052,.071,ink]],24);
    for(let i=0;i<6;i++){
@@ -30,29 +36,34 @@ export function wheelSet(g,front,style,draw){
      box(-.053,.051*Math.cos(a),.051*Math.sin(a),.006,.069,.014,ink,g).rotation.x=a;
    }
  }
- if(road&&!front){
+ if(kind===5){
    // Lenticular rear disc with three contrasting sections by the valve.
-   turned(g,[[-.029,.021,ink],[-.011,inner+.004,0x26303c],[.011,inner+.004,0x26303c],[.029,.021,ink]],36);
+   const face=custom.wheels?rim:0x26303c;
+   turned(g,[[-.029,.021,ink],[-.011,inner+.004,face],[.011,inner+.004,face],[.029,.021,ink]],36);
    for(let i=0;i<3;i++){
      const a=i*tau/3;
      for(const s of [-1,1]){
-       const stripe=box(s*.019,.131*Math.cos(a),.131*Math.sin(a),.006,.152,.021,i?paint:cream,g);
-       stripe.rotation.set(a,0,s*.091);
+       const r=inner*.57;
+       const slash=box(s*.021,r*Math.cos(a),r*Math.sin(a),.006,inner*.74,.025,i?accent:cream,g);
+       slash.rotation.set(a,0,s*.018/inner);
      }
    }
- }else if(road||mag){
-   const count=road?3:5;
+ }else if(kind!==1){
+   const count=kind===2?3:kind===4?10:5;
    for(let i=0;i<count;i++){
      const a=i*tau/count,r=inner*.56;
-     const blade=box(0,r*Math.cos(a),r*Math.sin(a),.024,inner,road?.052:.035,mag?rim:ink,g);
-     blade.rotation.set(a+.19,0,0);
-     box(0,r*Math.cos(a),r*Math.sin(a),.027,inner*.65,.009,paint,g).rotation.x=a+.19;
+     const rake=kind===4?.41:kind===3?0:.16;
+     const blade=box(0,r*Math.cos(a),r*Math.sin(a),.024,inner,kind===2?.059:kind===4?.023:.039,custom.wheels||mag?rim:ink,g);
+     blade.rotation.x=a+rake;
+     box(0,r*Math.cos(a),r*Math.sin(a),.027,inner*.72,kind===4?.006:.011,accent,g).rotation.x=a+rake;
    }
+   if(kind===4)turned(g,[[-.019,.039,ink],[-.019,.076,rim],[.019,.076,rim],[.019,.039,ink]],24);
  }else{
-   for(const s of [-1,1])for(let i=0;i<14;i++){
-     const a=(i+(s>0?.5:0))*tau/14,b=a+(i%2?1:-1)*.81;
+   const laced=custom.wheels===1,count=laced?12:14;
+   for(const s of [-1,1])for(let i=0;i<count;i++){
+     const a=(i+(s>0?.5:0))*tau/count,b=a+(i%2?1:-1)*(laced?1.42:.81);
      wire(g,[s*.036,.031*Math.cos(b),.031*Math.sin(b)],
-       [s*edge*.55,(inner+.006)*Math.cos(a),(inner+.006)*Math.sin(a)],.003,trail?ink:chrome);
+       [s*edge*.55,(inner+.006)*Math.cos(a),(inner+.006)*Math.sin(a)],laced?.0046:.003,(laced||custom.accent)&&i%2?accent:trail?ink:chrome);
    }
  }
  for(const s of [-1,1]){
@@ -122,23 +133,25 @@ export function frameSet(style,bb,seat,head,low,draw){
 // Contact coordinates in fork space. Both the handlebar geometry and the
 // articulated rider use these positions, so the hands follow a spinning bar.
 export const gripsByStyle={
+ bmx:[.303,.222,-.047],
  road:[.236,.156,.007],trail:[.346,.18,-.016],cruiser:[.309,.241,-.098],
  fat:[.329,.193,-.031],wheelie:[.297,.288,-.077]
 };
 export function barSet(style,draw){
- const {paint,tube,box,sweep,spindle,fork}=draw;
+ const {paint,tube,box,sweep,spindle,fork,custom}=draw;
  const [x,y,z]=gripsByStyle[style];
- const road=style==='road',beach=style==='cruiser',high=style==='wheelie';
- const finish=beach||high?chrome:ink,wrap=beach?leather:high?0x49204d:ink;
+ const road=style==='road',beach=style==='cruiser',high=style==='wheelie',bmx=style==='bmx';
+ const finish=beach||high?chrome:ink,wrap=custom?.accent?custom.ink:beach?leather:high?0x49204d:ink;
  // Faceplate, headset cap and corner fasteners.
- const clampY=high?.07:.145;
+ const clampY=high||bmx?.07:.145;
  tube([0,.01,0],[0,clampY,-.023],.03,finish,fork);
  box(0,clampY,-.023,.092,.055,.078,ink,fork);
  box(0,clampY+.029,-.023,.082,.007,.063,paint,fork);
  for(const s of [-1,1]){
    for(const d of [-1,1])tube([s*.03,clampY+.031,-.023+d*.019],[s*.03,clampY+.035,-.023+d*.019],.006,chrome,fork);
    const start=[0,clampY,-.023];
-   const points=high?[start,[.111,.07,-.023],[.151,.108,-.022],[.185,.26,-.052]]:
+   const points=bmx?[start,[.091,.07,-.023],[.148,.118,-.022],[.18,.21,-.034]]:
+     high?[start,[.111,.07,-.023],[.151,.108,-.022],[.185,.26,-.052]]:
      beach?[start,[.09,.156,.012],[.166,.207,.024],[.195,.235,-.021]]:
      [start,[.105,clampY,-.023],[x-.109,y-.011,z+.012]];
    points.push([x-.07,y,z+.012],[x+.074,y,z-.013]);
@@ -146,7 +159,7 @@ export function barSet(style,draw){
    const at=d=>[s*(x+d),y,z-d*.17];
    const stripe=(a,b,r,c)=>tube(at(a),at(b),r,c,fork);
    stripe(-.073,.073,.026,wrap);
-   for(let i=0;i<14;i++)stripe(-.07+i*.01,-.067+i*.01,.027,beach?0xb56936:0x35424d);
+   for(let i=0;i<14;i++)stripe(-.07+i*.01,-.067+i*.01,.027,custom?.accent?ink:beach?0xb56936:0x35424d);
    for(const d of [-.073,.068])stripe(d,d+.007,.028,paint);
    stripe(-.083,-.073,.029,chrome);
    const lever=[s*(x-.07),y+.006,z+.056];
@@ -162,14 +175,18 @@ export function barSet(style,draw){
    }
  }
  if(high)spindle(fork,.196,-.038,-.173,.173,.012,paint);
+ if(bmx){
+   spindle(fork,.163,-.029,-.168,.168,.012,chrome);
+   spindle(fork,.163,-.029,-.112,.112,.025,paint);
+   for(const s of [-1,1])spindle(fork,.163,-.029,s*.087,s*.105,.026,wrap);
+ }
  const bellX=high?.13:.104;
  tube([bellX,clampY,-.02],[bellX,clampY+.053,-.02],.012,ink,fork);
  tube([bellX,clampY+.035,-.02],[bellX,clampY+.061,-.02],.029,gold,fork);
  tube([bellX,clampY+.061,-.02],[bellX,clampY+.068,-.02],.018,gold,fork);
- if(beach)basket(draw);
 }
 
-function basket({box,tube,fork,paint}){
+export function basket({box,tube,fork,paint}){
  // Wood slats, painted steel rails and leather ties. The basket and
  // stays steer with the fork and clear the tyre through the full turn.
  for(const s of [-1,1]){

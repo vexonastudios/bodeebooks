@@ -33,10 +33,10 @@ const bikes=closets.map((book,i)=>{
  const base=n=>uniform(n,i),key=i?'b':'a';
  const build=()=>{
    $(key+'Frame').textContent=lineup[book.bike].name;
-   return makeBike(scene,styled(base(book.bike),book.look));
+   return makeBike(scene,styled(base(book.bike),book.look,book.design));
  };
- const edit=tab=>workshop(book,base,book.bike,(n,look,favorites)=>{
-   book.equip(n,look,favorites);bikes[i].dispose();bikes[i]=build();
+ const edit=tab=>workshop(book,base,book.bike,(...choices)=>{
+   book.equip(...choices);bikes[i].dispose();bikes[i]=build();
  },false,{racing:true,tab});
  $(key+'Kit').onclick=()=>edit('Outfits');
  $(key+'Bike').onclick=()=>edit('Bike');

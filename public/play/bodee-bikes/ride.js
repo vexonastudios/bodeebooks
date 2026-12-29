@@ -219,16 +219,17 @@ let book=garage(shared||benchmark?null:'local'),profileRide=false;
 const baseBike=i=>shared?uniform(i,crew.seat):bikes[i];
 function rank(){
  $('rank').textContent=book.xp+' XP';
- $('bikePlay').querySelector('span').textContent=bikes.length+' bikes & colors';
+ $('bikePlay').querySelector('span').textContent='Parts, paint & decals';
 }
 rank();
-let bikeIndex=0;
+let bikeIndex=0,equippedDesign=0;
 let model,eye,setHelmetView;
-function selectBike(i){
- if(ride&&i===bikeIndex)return;
+function selectBike(i,design=book.design){
+ if(ride&&i===bikeIndex&&design===equippedDesign)return;
  ride?.dispose();
  bikeIndex=i;
- ride=makeBike(scene,styled(baseBike(i),book.look));
+ equippedDesign=design;
+ ride=makeBike(scene,styled(baseBike(i),book.look,design));
  ride.bike.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
  ({model,eye,setHelmetView}=ride);
 }
@@ -622,9 +623,9 @@ function closeGuide(){guide.close();clear();last=0;document.activeElement?.blur(
 $('resumeRide').onclick=closeGuide;
 guide.onclose=()=>{clear();last=0};
 function openStudio(tab,fromHome=false){
- workshop(book,baseBike,bikeIndex,(i,look,favorites)=>{
+ workshop(book,baseBike,bikeIndex,(i,look,...parts)=>{
    if(look!==book.look){ride?.dispose();ride=null}
-   book.equip(i,look,favorites);
+   book.equip(i,look,...parts);
    if(fromHome){start();$('places').children[8].click()}
    selectBike(i);state.bike=i;
    parked=false;camReady=false;rank();closeGuide();
@@ -835,7 +836,7 @@ function frame(t){
    (s.vert&&view===helmetViewIndex||s.move==='back'||s.move==='front'||s.doneMoves?.some(id=>id==='back'||id==='front')||
     inPark(s)&&(s.move||s.doneMoves?.length||Math.abs(s.spin)>.3));
  if(s.fakie&&started&&!clip&&!photo)flipCam=true;
- const watching=crew?.update(t,pose,bikeIndex,s.move,parked?2:paused?1:0,clip,book.look);
+ const watching=crew?.update(t,pose,bikeIndex,s.move,parked?2:paused?1:0,clip,book.look,equippedDesign);
  setHelmetView(!watching&&started&&!clip&&!photo&&!parked&&!flipCam&&view===helmetViewIndex);
  $('stunts').hidden=parked||s.done;
  const highlighted=(s.queued||s.move||'')+(s.followUp?' '+s.followUp:'')+(s.plan?.length?' '+s.plan.join(' '):'');
@@ -875,12 +876,12 @@ function frame(t){
 if(shared){
  $('meetCity').onclick=()=>$('places').children[0].click();
  $('meetPark').onclick=()=>$('places').children[6].click();
- crew=createCrew(scene,(seat,saved,cityTime,profileBook,game)=>{
+ crew=createCrew(scene,(seat,saved,cityTime,profileBook,game,lockedDesign)=>{
    profileRide=!!profileBook;book=profileBook??garage();restoreStars();
    if(profileRide){best=book.best('street');$('best').textContent=best.toLocaleString()}
    start('street');
    const entry=game?.rows.find(r=>r.id===seat);
-   selectBike(entry?entry.bike??0:saved?.bike??book.bike);state.bike=bikeIndex;
+   selectBike(entry?entry.bike??0:saved?.bike??book.bike,entry?lockedDesign:book.design);state.bike=bikeIndex;
    state.x=lane(seat%4);state.z+=2.6*Math.floor(seat/4);
    if(game?.kind==='tag'){
      state.tag=true;

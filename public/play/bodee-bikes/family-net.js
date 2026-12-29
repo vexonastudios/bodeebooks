@@ -176,9 +176,9 @@ export function makeFamilyNet(onSnapshot,onStatus,endpoint=server(),socketFactor
      if(gen===generation&&wasHop&&performance.now()-sent<170)queuedHop=true;
    }).finally(()=>{pending=false;});
  }
- function ride(pose,serial,run){
+ function ride(pose,serial,run,design){
    if(!ticket||pending||newer?.value.phase!=='free'||serial!==newer.value.serial)return;
-   const data={seq:++seq,serial,pose,...(run?{run}:{})};
+   const data={seq:++seq,serial,pose,...(run?{run}:{}),...(design!==undefined?{design}:{})};
    if(online){online.input(data);return;}
    pending=true;
    call(base('input'),'POST',data).catch(()=>{}).finally(()=>{pending=false});

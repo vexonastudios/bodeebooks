@@ -149,6 +149,43 @@ button[aria-busy=true]:is(.rideChoices button,.garageBar button,.raceGarage butt
 .kitColors button{border-radius:50%;padding:0;aspect-ratio:1;width:100%;min-height:0;font-size:20px;border-color:#ffffff42}
 .kitColors button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--lime)}
 .kitColors button[aria-disabled=true]{opacity:.58;color:#051920;font-size:14px;border:2px dashed #112b36}
+.kitRoom .kitShow{position:absolute;top:9px;right:9px;padding:6px 12px;border-radius:24px;font-size:12px;background:#0d2b37dc;color:white}
+.kitRoom .kitShow[hidden]{display:none}
+.partRail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.partRail button{flex-direction:column;gap:3px;padding:7px 0;font-size:12px;line-height:1.15}
+.partRail svg,.partShortcut svg{width:25px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.partRail button[aria-pressed=true]{color:var(--ink);background:var(--lime)}
+.kitEdit:has(.partRail) h3{font-size:14px;line-height:1.1;margin:10px 1px 7px}
+.kitEdit .partCards{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.kitEdit .partCards canvas{height:clamp(48px,9.3dvh,75px);object-fit:cover}
+.partShortcut button{margin-top:8px;padding:5px 12px;font-size:12px;color:var(--teal)}
+.partShortcut svg{height:17px;width:20px}
+.kitEdit:has(.partRail) .kitColors{gap:9px 12px;padding:4px 5px}
+.kitEdit:has(.partRail) .kitColors button{max-width:40px;justify-self:center}
+.kitRoom.bikeVisit[open]{width:min(560px,96vw);height:min(585px,92dvh)}
+.bikeVisit .kitCamera button:nth-child(2){font-size:13px;padding:6px 14px}
+.kitRoom .kitStand:has(.kitShow:not([hidden])):after,.bikeVisit .kitStand:after{display:none}
+.kitRoom.bikeVisit .kitTop small{display:block}
+.bikeSpecs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.bikeSpecs div{background:#173640;border-radius:10px;padding:9px 2px;text-align:center;font-size:13px}
+.bikeSpecs b{display:block;color:var(--teal);font-size:11px;margin-bottom:3px}
+#familySeats button.raceBike{display:block;width:fit-content;max-width:100%;margin:3px 0 0;border-radius:7px;padding:5px 9px;min-height:30px;background:#1d434e;color:#a4eee6;border:1px solid #69cfc04a;font:750 12px/1 system-ui;text-align:left}
+#familySeats button.raceBike:after{content:' ↗'}
+#familySeats button.raceBike:hover{border-color:#92efda}
+@media(max-width:800px),(max-height:630px){
+ .partRail{gap:3px;margin-bottom:6px}
+ .partRail button{font-size:11px;min-height:45px;padding:4px 0}
+ .partRail svg{height:18px}
+ .kitEdit .partCards button{font-size:12px;padding:3px 3px 6px;gap:4px}
+ .kitEdit .partCards canvas{height:clamp(47px,7dvh,60px);object-fit:contain}
+ .kitRoom .kitShow{top:6px;right:6px;min-height:34px;font-size:11px}
+ .kitEdit:has(.partRail) .kitColors{gap:9px}
+}
+@media(max-width:365px){
+ .partRail button,.bikeSpecs b{font-size:10px}
+ .bikeSpecs div{font-size:11px}
+ .kitEdit .partCards button{font-size:11px}
+}
 .kitLocker>div{display:grid;grid-template-columns:1fr minmax(92px,32%);gap:12px;align-items:center;padding:6px 0}
 .kitLocker canvas{width:24%;height:40px;border-radius:6px}
 .kitLocker .kitIcon{width:25%;object-fit:contain}
@@ -217,4 +254,20 @@ button[aria-busy=true]:is(.rideChoices button,.garageBar button,.raceGarage butt
  .kitTabs button,.kitTools button{min-height:32px}
  .kitTabs{padding:1px}
  .kitBottom{padding-top:4px}
+}
+/* Make both rows of parts reachable at a glance on short screens. */
+@media(max-height:450px) and (orientation:landscape),(max-height:680px) and (orientation:portrait){
+ .kitEdit .partCards{gap:4px}
+ .kitEdit .partCards button{gap:2px;padding:2px 1px 4px;font-size:10px}
+ .kitEdit .partCards canvas{height:29px}
+ .kitEdit .partRail{margin-bottom:4px}
+ .kitEdit .partRail~h3:has(+.partCards){display:none}
+ .kitRoom.bikeVisit .kitTop small{font-size:10px}
+ .kitRoom.bikeVisit[open]{height:98dvh;border-radius:12px}
+}
+@media(max-height:620px) and (orientation:portrait){
+ .kitRoom[open]{gap:5px;padding-top:5px;padding-bottom:5px}
+ .kitRoom:has(.partRail) .kitGrid{grid-template-rows:32dvh minmax(0,1fr);gap:4px}
+ .kitRoom:has(.partRail) .kitRank{display:none}
+ .kitRoom:has(.partRail) .kitLeft{grid-template-rows:1fr}
 }

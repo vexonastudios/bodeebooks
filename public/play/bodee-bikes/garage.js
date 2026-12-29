@@ -1,4 +1,5 @@
 import {validBike} from './bikes.js';
+import {validDesign,finishBike} from './bike-design.js';
 // No names or credentials belong in a save. Family keys are stable across
 // renewed tickets and seat changes, scoped to one family and one player.
 export async function familySlot(family,player){
@@ -79,7 +80,7 @@ export const setPlate=(look,n)=>edit(look,(n-plateOf(look))*plateUnit);
 export function applyKit(look,[,pattern,...swatches]){
  return swatches.reduce((v,n,i)=>repaint(v,i+2,n),setPrint(look,pattern));
 }
-export function styled(base,look){
+export function styled(base,look,design=0){
  const result={...base};
  if(!validLook(look))return result;
  parts.forEach((part,i)=>{const n=tint(look,i);if(n)result[part]=colors[n][1]});
@@ -87,8 +88,13 @@ export function styled(base,look){
  if(Math.abs(look)>=tag+portraitUnit)for(const key of Object.keys(traits))result[key]=trait(look,key);
  if(printOf(look))result.print=printOf(look);
  if(plateOf(look))result.number=String(plateOf(look)).padStart(2,'0');
- return result;
+ return finishBike(result,design);
 }
+// A null slot is an older outfit-only favorite. It should leave the
+// current bike alone. New favorites restore the whole bike as well.
+export const packBuild=(bike,design)=>design*16+bike;
+export const unpackBuild=code=>({bike:code%16,design:Math.floor(code/16)});
+const validBuild=n=>Number.isSafeInteger(n)&&validBike(n%16)&&validDesign(Math.floor(n/16));
 export function garage(slot='local',store){
  try{store??=localStorage}catch{}
  const key=slot&&'bodee-bikes:garage:v1:'+slot;
@@ -116,15 +122,17 @@ export function garage(slot='local',store){
    return entry!=null&&entry===valid(entry)?entry:null;
  });
  let favorites=closet(saved?.favorites);
+ const locker=list=>favorites.map((look,i)=>look!=null&&Array.isArray(list)&&validBuild(list[i])?list[i]:null);
+ let builds=locker(saved?.builds),design=validDesign(saved?.design)?saved.design:0;
  let paint=valid(saved?.look),model=bike(saved?.bike),persistent=!!(store&&key);
- const snapshot=()=>({bike:model,look:paint,favorites:favorites.slice(),badges:stamps.filter(id=>earned.has(id)),records:{...records}});
- function save(equip=false,designs){
-   if(designs)favorites=closet(designs);
+ const snapshot=()=>({bike:model,look:paint,design,favorites:favorites.slice(),builds:builds.slice(),badges:stamps.filter(id=>earned.has(id)),records:{...records}});
+ function save(equip=false,designs,frames){
+   if(designs){favorites=closet(designs);builds=locker(frames)}
    if(!key)return;
    const other=read(key);
    merge(other);
-   if(other&&!designs)favorites=closet(other.favorites);
-   if(other&&!equip){paint=valid(other.look);model=bike(other.bike)}
+   if(other&&!designs){favorites=closet(other.favorites);builds=locker(other.builds)}
+   if(other&&!equip){paint=valid(other.look);model=bike(other.bike);design=validDesign(other.design)?other.design:0}
    try{store.setItem(key,JSON.stringify(snapshot()));persistent=true}
    catch{persistent=false}
  }
@@ -138,13 +146,16 @@ export function garage(slot='local',store){
    best:id=>records[id]||0,
    get persistent(){return persistent},get xp(){return earned.size*25},
    get favorites(){return favorites.slice()},
+   get design(){return design},get builds(){return builds.slice()},
    get bike(){return model},get look(){return paint},
    has:id=>earned.has(id),
    earn(id){
      if(!stamps.includes(id)||earned.has(id))return false;
      earned.add(id);save();return true;
    },
-   equip(n,look,designs){model=bike(n);paint=valid(look);save(true,designs)},
+   equip(n,look,designs,code=design,frames){
+     model=bike(n);paint=valid(look);design=validDesign(code)?code:0;save(true,designs,frames);
+   },
    finish(id,place,seconds){
      if(seconds>0&&id!=='street'&&id!=='jam')this.record(id,Math.round(seconds*1000));
      const gain=this.earn(id);

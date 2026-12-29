@@ -73,7 +73,7 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    if(first){
      const save=m.poses[m.seat];
      const book=m.managed?cityBook(m.garage,data=>post('crew-garage',{serial:m.serial,data}),()=>frame.sync):null;
-     launch(m.seat,save?decodePose(save):null,m.cityTime,book,m.contest);
+     launch(m.seat,save?decodePose(save):null,m.cityTime,book,m.contest,m.seats[m.seat]?.design??0);
      $('changeRide').textContent=m.managed?'Back to Family Game Room':'Leave family ride';
    }
    if(m.contest){
@@ -97,14 +97,16 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    }
  });
  post('crew-ready');
- function update(now,pose,bike,move,rest,replay,look){
+ function update(now,pose,bike,move,rest,replay,look,design){
    if(!frame)return;
    if(frame.contest?.stage!=='done'&&frame.connected&&!replay&&now>=nextCheck){
      nextCheck=now+75;
      const packed=encodePose({...pose,bike,move:Math.max(0,moves.indexOf(move)),rest,look});
      const run=events.packet();
-     if(!lastPose||run===true||run?.length>2||packed.some((v,i)=>v!==lastPose[i])||now-lastSent>=(frame.contest?350:1200)){
-       lastSent=now;lastPose=packed;post('crew-pose',{serial:frame.serial,pose:packed,run});
+     // Send a changed build until the room echoes it, even when parked.
+     const changed=!frame.contest&&design!==(frame.seats[frame.seat]?.design??0);
+     if(changed||!lastPose||run===true||run?.length>2||packed.some((v,i)=>v!==lastPose[i])||now-lastSent>=(frame.contest?350:1200)){
+       lastSent=now;lastPose=packed;post('crew-pose',{serial:frame.serial,pose:packed,run,design:changed?design:undefined});
      }
    }
    const ui=now-lastUI>160;
@@ -140,9 +142,10 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
      if(r.shadow)r.shadow.visible=visible;
      if(!visible){r.label.hidden=true;continue;}
      // Keep a single rig per seat even when every sibling tries all nine bikes.
-     if(!r.model||r.look!==p.look||r.bikeIndex!==p.bike){
-       r.model?.dispose();r.look=p.look;r.bikeIndex=p.bike;
-       r.model=makeBike(group,styled(uniform(p.bike,r.id),p.look));
+     const build=frame.seats[r.id]?.design??0;
+     if(!r.model||r.look!==p.look||r.bikeIndex!==p.bike||r.design!==build){
+       r.model?.dispose();r.look=p.look;r.bikeIndex=p.bike;r.design=build;
+       r.model=makeBike(group,styled(uniform(p.bike,r.id),p.look,build));
        if(!r.shadow){r.shadow=contactShadow();group.add(r.shadow);}
      }
      r.model.bike.visible=true;r.model.body.visible=p.rest!==2;

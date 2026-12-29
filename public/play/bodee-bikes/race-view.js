@@ -21,7 +21,7 @@ import {RACES as COURSES,localCup,cupSummary,RIDERS,DIFFICULTIES,makeRace,tickRa
 import {familyAvailable,makeFamilyNet} from './family-net.js';
 import {fabric} from './fabric.js';
 import {suitColors} from './bmx-rider.js';
-import {workshop,dressing,closeWorkshop} from './workshop.js';
+import {workshop,dressing,closeWorkshop,inspectBike,refreshInspection} from './workshop.js';
 import {bikes,uniform,validBike} from './bikes.js';
 import {garage,styled,plateOf} from './garage.js';
 import {managed,garageReady} from './guard-net.js';
@@ -73,25 +73,28 @@ const sky=makeSky();scene.add(sky);
 const equipped=racers.map((_,i)=>i?0:soloGarage?.look??0);
 // Human riders share the garage models. CPU entries keep their original kit.
 const raceFrames=racers.map((_,i)=>i?null:soloGarage?.bike??null);
-const paint=i=>styled(raceFrames[i]===null?racers[i]:uniform(raceFrames[i],i),equipped[i]);
+const designs=racers.map((_,i)=>i?0:soloGarage?.design??0);
+const paint=i=>styled(raceFrames[i]===null?racers[i]:uniform(raceFrames[i],i),equipped[i],designs[i]);
 const jerseyColor=i=>'#'+paint(i).jersey.toString(16).padStart(6,'0');
 racers[0].color=jerseyColor(0);
 const bikeModels=RIDERS.map((_,i)=>makeBike(scene,paint(i)));
-function dress(i,look=0,bike=null){
- if(equipped[i]===look&&raceFrames[i]===bike)return;
+function dress(i,look=0,bike=null,design=0){
+ if(equipped[i]===look&&raceFrames[i]===bike&&designs[i]===design)return;
+ designs[i]=design;
  raceFrames[i]=bike;
  equipped[i]=look;racers[i].color=jerseyColor(i);
+ refreshInspection(i,bike===null?null:paint(i));
  bikeModels[i]?.dispose();bikeModels[i]=null;
  shadows[i].visible=tags[i].o.visible=false;
 }
 $('soloGarage').hidden=managed;
 function soloChoice(){
  $('soloFrame').textContent=bikes[soloGarage.bike].name;
- dress(0,soloGarage.look,soloGarage.bike);
+ dress(0,soloGarage.look,soloGarage.bike,soloGarage.design);
 }
 function editSolo(tab){
- workshop(soloGarage,i=>uniform(i,0),soloGarage.bike,(n,look,favorites)=>{
-   soloGarage.equip(n,look,favorites);soloChoice();tags[0].draw(racers[0].name);
+ workshop(soloGarage,i=>uniform(i,0),soloGarage.bike,(...choices)=>{
+   soloGarage.equip(...choices);soloChoice();tags[0].draw(racers[0].name);
  },false,{racing:true,tab});
 }
 let ghostModel;
@@ -648,7 +651,7 @@ addEventListener('message',e=>{
    clearTimeout(loadTimer);rideReady=true;notice.hidden=rideConnected;world.focus();shareWorld();
  }else if(m?.type==='crew-garage'&&managed&&cityProfile&&m.serial===citySerial){
    cityProfile.change(m.data,citySave);citySave=m.data;
- }else if(m?.type==='crew-pose'&&rideConnected)net.ride(m.pose,m.serial,m.run);
+ }else if(m?.type==='crew-pose'&&rideConnected)net.ride(m.pose,m.serial,m.run,m.design);
  else if(m?.type==='crew-exit')leaveFamily();
  else if(m?.type==='crew-lobby'&&rideConnected)net.command('lobby').catch(err=>{
    if(world)world.contentWindow.postMessage({type:'crew-error',message:err.message},location.origin);
@@ -689,8 +692,13 @@ function copyStyleList(id,data,own,ranking=false){
    }
    const name=document.createElement('strong');name.textContent=d.name+(d.id===own?' (you)':'');
    if((id==='familySeats'||id==='familyStanding')&&raceFrames[d.id]!==null){
-     const frame=document.createElement('small');frame.className='raceBike';
+     const visit=id==='familySeats';
+     const frame=document.createElement(visit?'button':'small');frame.className='raceBike';
      frame.textContent=bikes[raceFrames[d.id]].name;name.append(frame);
+     if(visit){
+       frame.type='button';frame.setAttribute('aria-label','View '+d.name+' on '+frame.textContent);
+       frame.onclick=()=>inspectBike(d.id,d.name,paint(d.id));
+     }
    }
    const label=document.createElement('span');label.textContent=d.info;
    if(ranking){const place=document.createElement('b');place.textContent=i+1;row.append(place);}
@@ -714,9 +722,9 @@ async function lobbyCloset(){
  if(!managed)soloGarage=book;
  const publish=()=>{
    const current=familySnapshot.seats[seat];
-   const {look,bike}=managed?profile.snapshot():book;
-   if((current?.look??0)!==look||(current?.bike??0)!==bike){
-     roomAction('outfit',{look,bike});
+   const {look,bike,design}=managed?profile.snapshot():book;
+   if((current?.look??0)!==look||(current?.bike??0)!==bike||(current?.design??0)!==design){
+     roomAction('outfit',{look,bike,design});
    }
  };
  button.disabled=bikeButton.disabled=false;
@@ -724,8 +732,8 @@ async function lobbyCloset(){
    // A guest editing their setup needs time to save before the host starts.
    if(seat!==familySnapshot.owner&&familySnapshot.seats[seat]?.ready)roomAction('ready',{value:false});
    if(managed)book=profile.book();
-   workshop(book,i=>uniform(i,seat),book.bike,(n,look,favorites)=>{
-     book.equip(n,look,favorites);publish();
+   workshop(book,i=>uniform(i,seat),book.bike,(...choices)=>{
+     book.equip(...choices);publish();
    },managed,{racing:true,tab});
  };
  button.onclick=()=>edit('Outfits');
@@ -743,7 +751,7 @@ function handleRoom(snap,ticket){
  const key=[snap.phase,snap.mode,snap.serial,snap.course,snap.level,snap.owner,JSON.stringify(snap.cup),JSON.stringify(snap.seats)].join('|');
  if(famUIKey!==key)racers.forEach((_,i)=>{
    const seat=snap.seats[i];
-   dress(i,seat?.look,!seat?null:validBike(seat.bike)?seat.bike:0);
+   dress(i,seat?.look,!seat?null:validBike(seat.bike)?seat.bike:0,seat?.design);
  });
  if(snap.phase==='lobby'){
    const entering=screen!=='familyLobby';
