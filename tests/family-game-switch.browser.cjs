@@ -11,6 +11,7 @@ const esbuild = require(process.env.ESBUILD_PATH || 'esbuild');
 const auth = `
   import {useState} from 'react';
   let setParent;
+  export const useReverification = callback => callback;
   export function useAuth() {
     const [parent, sign] = useState(sessionStorage.parent === "yes");
     setParent = sign;

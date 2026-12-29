@@ -17,6 +17,7 @@ async function render({ authenticated = true, unavailable = false } = {}) {
   const component = new Module(filename);
   component.filename = filename;
   component.require = name => {
+    if (name === '../../family/ParentPin') return { __esModule: true, default: () => null };
     if (name === '@clerk/nextjs/server') return {
       auth: async () => ({ isAuthenticated: authenticated }),
       currentUser: async () => ({ firstName: 'Jamie' }),

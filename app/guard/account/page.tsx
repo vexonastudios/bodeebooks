@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import ChildSetup from "./ChildSetup";
+import ParentPin from "../../family/ParentPin";
 import InstallerShareLink from "./InstallerShareLink";
 import InstallerReleaseRefresh, { AccountInstallerTime } from "./InstallerReleaseRefresh";
 import InstallerDownload from "../InstallerDownload";
@@ -424,6 +425,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
           {(!needsFamilySetup || childDevices.length > 0) && <details id="account-computers" className={accountStyles.section} open={params.computerRemoved === "1" || params.computerRenamed === "1"}>
             <summary className={accountStyles.sectionSummary}><span className={accountStyles.sectionIcon}><Laptop size={20} /></span><span className={accountStyles.sectionLabel}><strong>Child computers</strong><small>{childDevices.length} connected · Names & device access</small></span><ChevronDown className={accountStyles.chevron} size={18} /></summary>
             <div className={accountStyles.panelBody}>
+          {childDevices.length > 0 && <ParentPin account />}
           <div className={styles.computersHeading}>
             <div><span className={styles.kicker}><Laptop size={15} /> Child computers</span><h2>{childDevices.length} of {account.deviceLimits?.child || 10} computers connected</h2><p className={styles.channelExplanation}>Manage school activity in your <Link href="/guard/dashboard/">family dashboard</Link>.</p></div>
             {canConnectComputers && !needsFamilySetup && <Link className={styles.secondaryPortalButton} href="/guard/activate">Approve pairing code</Link>}
@@ -444,7 +446,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
                     </form>
                     <details className={styles.removeComputer}>
                       <summary><Trash2 size={14} /> Remove…</summary>
-                      <div><p>This computer will lose BodeeGuard access and must be deliberately paired again.</p><form action={removeBodeeGuardComputer}><input type="hidden" name="deviceId" value={device.id} /><button className={styles.removeButton} type="submit">Yes, remove computer</button></form></div>
+                      <div><p>This computer will lose BodeeGuard access and must be deliberately paired again.</p><form data-confirm-parent="" action={removeBodeeGuardComputer}><input type="hidden" name="deviceId" value={device.id} /><button className={styles.removeButton} type="submit">Yes, remove computer</button></form></div>
                     </details>
                   </div>
                 </article>

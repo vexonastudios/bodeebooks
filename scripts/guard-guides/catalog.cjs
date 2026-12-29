@@ -27,6 +27,18 @@ const watched = recipe => {
   if(recipe.category==='Rewards') names.push('cloud-economy.js','economy.css','cloud-economy-controls.css');
   if(recipe.action==='assign') names.push('cloud-workspace-family.js','cloud-student-assignment.js');
   if(recipe.action==='download') names.push('cloud-installer-code.js');
+  if(recipe.fixture==='media'){
+    names.push('cloud-dashboard-features.js');
+    if(recipe.kind==='games'){
+      names.push('cloud-games-ui.js','cloud-games-catalog.js','cloud-game-settings.js','cloud-games.css');
+    } else {
+      names.push('cloud-media-admin.js','cloud-media-transport.js','cloud-media-response-cache.js',
+        'media-children.js','media-recipient-picker.js','media-defaults.js','media-youtube-search.js');
+      const prefix='media-'+recipe.kind;
+      names.push(...fs.readdirSync(admin).filter(n=>n.startsWith(prefix)&&n.endsWith('.js')).sort());
+      if(recipe.kind==='video')names.push('media-learning-videos.js');
+    }
+  }
   return names;
 };
 function fingerprint(recipe){
@@ -43,6 +55,20 @@ function fingerprint(recipe){
     const assistant=html.match(/<button id="parent-assistant-launcher"[\s\S]*?<\/aside>/);
     if(!assistant)throw Error('Check assistant markup');
     sections.push(assistant[0]);
+  }
+  if(recipe.fixture==='media'){
+    for(const file of ['media-demo.cjs','media-frame.cjs','guard-record.electron.cjs'])
+      sections.push(read(path.join(__dirname,file)));
+    sections.push(read(path.join(dash,'workspace/route.ts')));
+    if(recipe.kind==='games'){
+      const covers=path.join(admin,'family-games/v1');
+      for(const file of fs.readdirSync(covers).sort())sections.push([file,hash(fs.readFileSync(path.join(covers,file)))]);
+    }else{
+      const panels=JSON.parse(read(path.join(dash,'generated/media.json')));
+      const panel=panels[recipe.category.toLowerCase()];
+      if(!panel)throw Error('Missing media panel for '+recipe.id);
+      sections.push(panel);
+    }
   }
   if(recipe.fixture==='parent'){
     sections.push(read(path.join(__dirname,'parent-demo.cjs')));
@@ -64,7 +90,7 @@ function fingerprint(recipe){
 }
 function entry(recipe,seconds,sha256){
   const {title,id,category}=recipe;
-  const steps=recipe.steps.map(s=>s.text.replace(/<br>/g,' ').replace(/<\/?strong>/g,'')+(s.type&&s.selector!=='#userCode'&&!s.text.includes(s.type)?' “'+s.type+'”':''));
+  const steps=recipe.steps.map(s=>s.text.replace(/<br>/g,' ').replace(/<\/?strong>/g,'')+(s.type&&recipe.fixture!=='media'&&s.selector!=='#userCode'&&!s.text.includes(s.type)?' “'+s.type+'”':''));
   return {id,title,category,seconds,steps,sha256,inputs:fingerprint(recipe)};
 }
 function receipt(recipe,seconds,initial){
