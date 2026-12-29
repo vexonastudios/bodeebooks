@@ -4,6 +4,25 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Parent PIN and five-minute unlock · December 29, 2026 UTC
+
+[Website `a4c225b`](https://github.com/vexonastudios/bodeebooks/commit/a4c225bc3f95ae40284a41caf4e2bd74ca18061c)
+on `11d1517` was promoted to the website, apex and Guard as
+`dpl_9z9VJAXyQeN7XU6no8yZyH5UzbxE`. The previous release was
+`dpl_GPMSeAhoFWTddLrsFpvosQShuMhd`. All 1,337 uploaded files matched
+the Git archive. Only `.gitignore` was omitted. Keep the family account service
+and website compatible when rolling back. The server enforces parent approval.
+
+Type checks, lint, 110 Bikes assets and all 450 website tests passed. Isolated
+Chrome checks with a test family covered setup, cancellation, wrong PIN, limits,
+extra time, adding a child, computer removal confirmation, PIN changes, removal
+and handoff. A separate Chrome run connected the family and PIN routes to the
+release API with a synthetic identity and a disposable database. Live Chrome
+confirmed the existing PIN prompt and cancellation on both Family views, the
+Games Hub and Fit switch destinations, Bikes, Paintball, Tank Battle and Guard
+Child computers. The Guard dashboard loaded the approval script. Live family
+settings and player selections were left unchanged.
+
 ## Family game limits and desktop layout · December 29, 2026 UTC
 
 [Website `b396eed`](https://github.com/vexonastudios/bodeebooks/commit/b396eedf906a7c2e197099c3f8faf9aa4ecb101b)
