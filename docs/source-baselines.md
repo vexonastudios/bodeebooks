@@ -4,6 +4,23 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Shared guest trial · December 29, 2026 UTC
+
+The [website release](https://github.com/vexonastudios/bodeebooks/tree/guest-trial-20261229)
+is `43f21f4` on `9b7d92a`. Deployment `dpl_Dd13h43zHCfxmoR7ikPzrngzwsEs`
+serves www, Guard and the apex. The [Games Hub](https://github.com/vexonastudios/typingflyinggame/commit/7f9e25e33c52e3df8ae78cad471719bc981f1510)
+is `7f9e25e` on `f4152f0`. Its Git deployment `dpl_hs2rMu69n1D1ZdwBEfg5naQebkoJ`
+matches the promoted candidate `dpl_7deQgvwCgzcRtMLkfg2TUSbAbksx`.
+
+The [trial migration](../migrations/20261229_guest_trial.sql) was applied
+before promotion. Keep the [shared trial rules](family-game-profiles.md)
+and Hub invitations together. Website checks passed for 427 MJS tests,
+six CJS tests and 110 Bikes assets. The Hub passed 49 tests. In an isolated
+database one of six concurrent browsers claimed the network trial, and
+switching games kept the original deadline. Chrome verified the account
+prompt on a shortened local trial. The linked Chrome profile and production
+API both withheld guest access on all three live launchers.
+
 ## Parent dashboard startup · December 29, 2026 UTC
 
 The [production website](https://github.com/vexonastudios/bodeebooks/tree/guard-parent-startup-20261229)
