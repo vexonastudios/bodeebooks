@@ -37,7 +37,13 @@
 .daily-plan-board { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; min-width: 0; min-height: 0; }
 .daily-plan-catalog-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:12px 0; }
 .daily-plan-catalog-tools .daily-plan-search { flex:1 1 280px; margin:0; }
-.daily-plan-catalog-tools .btn { display:inline-flex; align-items:center; gap:7px; font-size:13px; }
+.daily-plan-catalog-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:12px 0; }
+.daily-plan-catalog-tools .daily-plan-catalog-actions { display:contents; }
+.daily-plan-catalog-actions .btn,.daily-plan-results .btn { display:inline-flex; align-items:center; gap:7px; font-size:13px; }
+.daily-plan-results:not([hidden]) { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; font-size:14px; }
+.daily-plan-results .btn { flex-shrink:0; min-height:44px; }
+.daily-plan-results span { overflow-wrap:anywhere; }
+.daily-plan-results .daily-plan-save-result { display:none; }
 .daily-plan-blocked { min-height:0; }
 .daily-plan-blocked > .daily-plan-column { height:100%; }
 .daily-plan-column[data-plan-group=blocked] { border-top-color:#fb7185; background:#19121f; }
@@ -84,6 +90,9 @@
 .daily-plan-search { display: flex; align-items: center; gap: 7px; margin: 0 4px 10px; padding: 0 9px; border: 1px solid #48435e; border-radius: 8px; background: #111120; color: #aaa5c3; }
 .daily-plan-search .admin-input { width: 100%; min-width: 0; padding: 10px 0; margin: 0; background: transparent; border: 0; box-shadow: none; font: inherit; font-size: 13px; color: #f3f1ff; }
 .daily-plan-search:focus-within { outline: 2px solid #c4b5fd; }
+@media(min-width: 901px) {
+  .daily-plan-search .admin-input { scroll-margin-top:120px; }
+}
 #tab-daily-plan :focus-visible { outline: 3px solid #c4b5fd; outline-offset: 2px; }
 @media(max-width: 1350px) and (min-width: 901px) {
   .daily-plan-layout { grid-template-columns: 220px minmax(0,1fr); height: auto; max-height: none; align-items: start; }
@@ -96,6 +105,12 @@
   .daily-plan-board .daily-plan-list { grid-template-columns: 1fr; }
 }
 @media(max-width: 900px) {
+  .daily-plan-results:not([hidden]) { position:sticky; top:0; z-index:1; padding:5px 0; background:var(--bg-primary,#0d0c1d); }
+  .daily-plan-layout.is-searching :is(input,select,button,summary) { scroll-margin-top:88px; }
+  .daily-plan-results .daily-plan-save-result:not([hidden]) { display:inline-flex; flex:1; justify-content:center; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+  .daily-plan-results:not(.save-error):has(.daily-plan-save-result:not([hidden])) span { display:none; }
+  .daily-plan-results.save-error { flex-wrap:wrap; }
+  .daily-plan-results.save-error span { color:#fda4af; width:100%; }
   .daily-plan-layout { display: flex; flex-direction: column; height: auto; max-height: none; }
   .daily-plan-board { grid-template-columns: 1fr; }
   .daily-plan-available .daily-plan-list { max-height: 340px; }
@@ -107,6 +122,16 @@
   .daily-plan-column h2 { font-size: 17px; }
   .daily-plan-card { cursor: auto; }
 }
+/* Show the matching groups first, with a single page scroll even on phones.
+   Keep all destinations available during a drag or via the Move to menu. */
+.daily-plan-layout.is-searching { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); height:auto; max-height:none; align-items:start; }
+.daily-plan-layout.is-searching :is(.daily-plan-available,.daily-plan-blocked,.daily-plan-board) { display:contents; }
+.daily-plan-layout.is-searching .daily-plan-column { height:auto; max-width:640px; width:100%; }
+.daily-plan-layout.is-searching .daily-plan-list { display:block; max-height:none; overflow:visible; }
+.daily-plan-layout.is-searching .daily-plan-card:not(:last-child) { margin-bottom:10px; }
+.daily-plan-layout.is-searching .daily-plan-weekdays { display:none; }
+.daily-plan-layout.is-searching .is-empty { order:1; }
+.daily-plan-layout.is-searching:not(:has(.dragging)) .is-empty { display:none; }
 @media(pointer: coarse) {
   .daily-plan-weekdays { min-height: 44px; }
   .daily-plan-field input,.daily-plan-field select,.daily-plan-search .admin-input { min-height: 44px; font-size: 16px; }

@@ -27,9 +27,10 @@ test('dashboard refuses insecure API addresses before requesting or transmitting
 test('parent workspace delegates microphone access only to its own authenticated frame',async()=>{
   let authenticated=true;
   const route=load('app/guard/dashboard/workspace/route.ts',{
+    './styles.json':{default:JSON.parse(fs.readFileSync('app/guard/dashboard/workspace/styles.json','utf8'))},
     '@/shared/guard-domain': load('shared/guard-domain.ts'),
     '@clerk/nextjs/server':{auth:async()=>({isAuthenticated:authenticated}),currentUser:async()=>({firstName:'Test parent'})},
-    '../cloud-api':{cloudApi:async()=>({}),CloudApiError:class extends Error{}},
+    '../cloud-api':{cloudApi:async()=>({ready:true}),CloudApiError:class extends Error{}},
     '../generated/workspace.json':{default:{html:'<head></head><main class="main-content"></main>'}},'../generated/media.json':{default:{}},
     '../dashboardNotice':{dashboardNotice:()=>'<p>Sign in</p>'},'../dashboardLoading':{dashboardLoading:'<p>Loading</p>'}
   });
@@ -157,6 +158,48 @@ test('a trusted rejected read forces renewal even just after opening; foreign fr
 });
 
 
+for (const hidden of [false, true]) test('a confirmed session opens on first visibility and can renew immediately, initially hidden=' + hidden, async () => {
+  const previous = { window: globalThis.window, document: globalThis.document, setTimeout: globalThis.setTimeout };
+  const win = new EventTarget(), doc = new EventTarget(), posted = [], ready = [], calls = [];
+  const frame = { postMessage: (...args) => posted.push(args) };
+  win.location = { origin: 'https://guard.example' };
+  doc.hidden = hidden;
+  let effect, resolve;
+  const token = new Promise(done => { resolve = done; });
+  const getToken = options => { calls.push(options); return token; };
+  globalThis.window = win; globalThis.document = doc; globalThis.setTimeout = () => 0;
+  try {
+    const Workspace = load('app/guard/dashboard/ParentWorkspace.tsx', {
+      react: { useRef: () => ({ current: { contentWindow: frame } }), useState: () => [false, value => ready.push(value)], useEffect: fn => { effect ||= fn; } },
+      '@clerk/nextjs': { useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken }) },
+      'next/image': { default: props => props }, './workspace.module.css': { default: {} },
+    }).default;
+    Workspace({});
+    const cleanup = effect();
+    await Promise.resolve();
+    if (hidden) {
+      assert.deepEqual(ready, []);
+      assert.deepEqual(calls, []);
+      doc.hidden = false;
+      doc.dispatchEvent(new Event('visibilitychange'));
+    }
+    assert.deepEqual(ready, [true]);
+    const signal = (source = frame, origin = win.location.origin) => win.dispatchEvent(Object.assign(new Event('message'), {
+      source, origin, data: { type: 'bodeeguard-renew-session' }
+    }));
+    signal({}); signal(frame, 'https://foreign.example');
+    assert.deepEqual(calls, []);
+    signal(); signal();
+    assert.deepEqual(calls, [{ skipCache: true }]);
+    resolve('synthetic-secret');
+    await new Promise(done => setImmediate(done));
+    signal();
+    assert.equal(calls.length, 1);
+    assert.deepEqual(posted, [[{ type: 'bodeeguard-session-ready' }, win.location.origin]]);
+    cleanup();
+  } finally { Object.assign(globalThis, previous); }
+});
+
 test('a missing refresh token alone does not redirect a parent who is still signed in', async()=>{
   const previous={window:globalThis.window,document:globalThis.document,setTimeout:globalThis.setTimeout};
   const doc=new EventTarget(),win=new EventTarget();doc.hidden=false;const redirects=[],posted=[];let effect;
@@ -168,7 +211,9 @@ test('a missing refresh token alone does not redirect a parent who is still sign
       '@clerk/nextjs':{useAuth:()=>({isLoaded:true,isSignedIn:true,getToken:async()=>null})},
       'next/image':{default:props=>props},'./workspace.module.css':{default:{}}
     }).default;
-    Workspace({});const cleanup=effect();for(let i=0;i<12;i++)await Promise.resolve();
+    Workspace({});const cleanup=effect();await Promise.resolve();
+    doc.dispatchEvent(new Event('visibilitychange'));
+    for(let i=0;i<12;i++)await Promise.resolve();
     assert.deepEqual(redirects,[]);assert.deepEqual(posted,[],'no false renewal success is sent');cleanup();
   }finally{Object.assign(globalThis,previous);}
 });

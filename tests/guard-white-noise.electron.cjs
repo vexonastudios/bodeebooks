@@ -1,9 +1,10 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Isolated Electron browser fixture. */
 // Exercises the served website shell, parent bridge and real White Noise renderer.
 // All household data, uploads and audio are fictional and stay inside this fixture.
 const {app, BrowserWindow, session} = require('electron');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), crypto = require('node:crypto'), assert = require('node:assert/strict');
-const Module = require('node:module');
-const site = path.resolve(__dirname, '..'), ts = require(path.join(site, 'node_modules/typescript'));
+const { load, CloudApiError } = require('./guard-dashboard-loader.cjs');
+const site = path.resolve(__dirname, '..');
 const assets = 'https://bodeeguard-cloud-assets.james-7f8.workers.dev';
 const cloud = process.env.BODEEGUARD_SOURCE || 'C:/Projects/worktrees/bodee-guard/game-picker-tutorial';
 const bytes = fs.readFileSync(path.join(cloud, 'renderer/assets/game-sounds/game-start.mp3'));
@@ -13,8 +14,8 @@ const output = path.join(site, '.tmp/white-noise'); fs.mkdirSync(output, {recurs
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'guard-white-noise-')));
 let origin, pending, failSave = false, failFinish = true, uploads = 0;
 const calls = [], uploadIds = [], violations = [], errors = [];
-class CloudApiError extends Error {constructor(message, status) {super(message);this.status=status;}}
 async function api(route, init) {
+  if (route === '/session') return { ready: true };
   if (!route) return {students:[], devices:[], rules:{subjects:[]}};
   assert.equal(route, '/white-noise'); const input = JSON.parse(init.body); calls.push(input);
   if(input.action === 'list') return {students, tracks, canManageShared:false};
@@ -25,19 +26,8 @@ async function api(route, init) {
   if(input.action === 'remove') {tracks.splice(tracks.findIndex(t=>t.id===input.id),1);return {saved:true};}
   throw Error('Unexpected fixture operation');
 }
-function load(relative) {
-  const filename=path.join(site,'app/guard/dashboard',relative), mod=new Module(filename), localRequire=Module.createRequire(filename);
-  mod.filename=filename;mod.require=name=>{
-    if(name==='@clerk/nextjs/server')return {auth:async()=>({isAuthenticated:true}),currentUser:async()=>({firstName:'Johnson Family'})};
-    if(name==='../cloud-api')return {cloudApi:api,CloudApiError};
-    const file=path.resolve(path.dirname(filename),name+'.ts');
-    if(name.startsWith('.')&&fs.existsSync(file))return load(path.relative(path.join(site,'app/guard/dashboard'),file));
-    return localRequire(name);
-  };
-  mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,filename);
-  return mod.exports;
-}
-const workspace=load('workspace/route.ts'), bridge=load('bridge/route.ts');
+const options = { api, name: 'Johnson Family' };
+const workspace = load('workspace/route.ts', options), bridge = load('bridge/route.ts', options);
 const server=http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,origin);
   if(url.pathname==='/') {

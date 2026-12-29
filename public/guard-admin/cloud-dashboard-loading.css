@@ -1,4 +1,5 @@
 .cloud-workspace .main-content.cloud-startup-loading > :not(#cloud-dashboard-loading) { display: none !important; }
+.cloud-workspace .tab-content[data-loading-panel] > :not(.cloud-panel-status) { display: none !important; }
 .cloud-dashboard-loading { width: min(100%, 1056px); min-height: calc(100dvh - 80px); margin: 0 auto; padding: 36px 0; display: flex; flex-direction: column; justify-content: center; gap: 36px; }
 .cloud-dashboard-loading-heading { text-align: center; }
 .cloud-dashboard-loading-heading img { display: block; width: 64px; height: 64px; margin: 0 auto 20px; border-radius: 16px; box-shadow: 0 8px 24px #0003; }
@@ -22,10 +23,21 @@
 @keyframes cloud-skeleton-pulse { 50% { opacity: .4; } }
 @keyframes cloud-loading-refresh { to { transform: rotate(360deg); } }
 @media (max-width: 900px), (pointer: coarse) and (max-width: 1180px) {
-  .cloud-dashboard-loading { min-height: calc(100dvh - 220px); padding: 24px 0; gap: 28px; }
+  /* Match setupCloudMobile before its module graph loads. The assistant moves
+     from the body into the phone header when the controls are ready. */
+  #admin-dashboard.cloud-workspace > .sidebar,
+  body > #parent-assistant-launcher { display: none; }
+  .cloud-workspace > .main-content.cloud-startup-loading { min-width: 0; padding: 0 14px; }
+  /* Keep the placeholder centered while the header and bottom navigation mount. */
+  body:not(.cloud-mobile) .cloud-workspace > .main-content.cloud-startup-loading {
+    padding-block: calc(70px + env(safe-area-inset-top)) calc(63px + env(safe-area-inset-bottom));
+  }
+  .cloud-dashboard-loading { min-height: 100%; padding: 16px 0; gap: 28px; }
   .cloud-dashboard-skeletons { grid-template-columns: minmax(0, 1fr); width: min(100%, 460px); margin: 0 auto; gap: 12px; }
   .cloud-dashboard-skeleton-card { padding: 18px; }
   .cloud-dashboard-skeleton-identity { margin: 0; }
   .cloud-dashboard-skeleton-stats,.cloud-dashboard-skeleton-activity,.cloud-skeleton-action { display: none; }
+  @media (max-height: 650px) { .cloud-dashboard-skeleton-card:last-child { display: none; } }
+  @media (max-height: 550px) { .cloud-dashboard-skeletons { display: none; } }
 }
 @media (prefers-reduced-motion: reduce) { .cloud-skeleton,#cloud-refresh[aria-busy="true"] svg { animation: none; } }

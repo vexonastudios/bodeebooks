@@ -1,12 +1,12 @@
+import { createTransferControls } from './cloud-legacy-controls.js';
+
 export function setupCloudLegacyPoems({root,request,onApplied=()=>{}}){
   const node=(tag,text='')=>{const value=document.createElement(tag);value.textContent=text;return value;};
   const status=node('p'),summary=node('div'),review=node('div'),history=node('div');status.setAttribute('role','status');
-  let busy=false,archiveId=null,pending=null,plan=null;
-  const button=(label,action)=>{const value=node('button',label);value.type='button';value.className='btn btn-secondary';value.onclick=()=>void run(action);return value;};
+  let archiveId=null,pending=null,plan=null;
+  const { button, isBusy, run } = createTransferControls(root, status);
   const refresh=button('Refresh Poems comparison',load),prepare=button('Review family Poem history',createReview);
   root.append(node('h3','Transfer original Poems and recitations'),status,refresh,summary,prepare,review,history);
-  function freeze(){root.querySelectorAll('button').forEach(control=>{control.disabled=busy||control.dataset.permanentDisabled==='true';});}
-  async function run(action){if(busy)return;busy=true;freeze();try{await action();}catch(error){status.textContent=error.message;}finally{busy=false;freeze();}}
   function totals(detail){
     summary.replaceChildren();for(const[table,label]of [['poem_assignments','assignments'],['poem_lines','exact lines'],['poem_progress','line progress records'],['poem_sessions','practices'],['poem_session_items','issued lines'],['poem_recitations','recorded recitations']])summary.append(node('p',`${detail.counts[table]} original ${label}`));
     for(const child of detail.students)summary.append(node('p',`${child.name} → ${child.cloud?.name||'Original profile mapping is required'}`));
@@ -23,6 +23,6 @@ export function setupCloudLegacyPoems({root,request,onApplied=()=>{}}){
     const apply=button('Apply reviewed Poem history',async()=>{const result=await request('applyPoemTransfer',{planId:plan.id,digest:plan.digest});status.textContent=`Poem history connected: ${result.records} original records, ${result.coinsAdded} coins added. Remaining module transfers are still pending.`;pending=plan=null;review.replaceChildren();await afterChange();});if(detail.source.rehearsalOnly||detail.source.sourceChangedDuringCopy){apply.dataset.permanentDisabled='true';review.append(node('p','This rehearsal can be reviewed. Apply requires a verified final snapshot.'));}review.append(apply);status.textContent='Review the child mappings, exact source, practice history and retained recordings before applying.';
   }
   async function load(){pending=plan=null;review.replaceChildren();totals(await request('inspectPoemTransfer',{id:archiveId}));await loadHistory();status.textContent='Original Poems and recordings are ready for review.';}
-  async function open(id){if(busy)return;archiveId=id;await run(load);}
+  async function open(id){if (isBusy())return;archiveId=id;await run(load);}
   return{open};
 }

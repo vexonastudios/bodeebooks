@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const {dailyPlanCards,familyPlanCards,templateFromCards,applyFamilyPlan}=await import('data:text/javascript;base64,'+readFileSync(new URL('../public/guard-admin/cloud-daily-plan-model.js',import.meta.url)).toString('base64'));
+const {dailyPlanCards,familyPlanCards,templateFromCards,applyFamilyPlan,activitySearch}=await import('data:text/javascript;base64,'+readFileSync(new URL('../public/guard-admin/cloud-daily-plan-model.js',import.meta.url)).toString('base64'));
+test('Daily Plan finds the course by its common names without changing access',()=>{
+ const snapshot=family();
+ snapshot.schoolActivities.push({module:'drivers-education',url:'app://drivers-education',ready:true});
+ const cards=dailyPlanCards(snapshot,{},a);
+ for(const term of ['drivers ed',"driver's ed",'Driver’s Ed','Texas Road School']){
+   const found=cards.filter(activitySearch(term));
+   assert.equal(found.length,1);
+   assert.equal(found[0].module,'drivers-education');
+   assert.equal(found[0].placement,'blocked');
+ }
+});
 const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',archived='33333333-3333-4333-8333-333333333333';
 function family(){return {students:[{id:a},{id:b},{id:archived,archived_at:'2026-09-01'}],schoolActivities:['spelling','vocabulary','poems'].map(module=>({module,url:`app://${module}`,ready:true})),rules:{revision:4,subjects:[{id:'44444444-4444-4444-8444-444444444444',kind:'activity',title:'Spelling',url:'app://spelling',planOnly:true,assignments:[{studentId:a,active:false,dailyGoalMinutes:0},{studentId:archived,active:false,dailyGoalMinutes:20}]}],schedule:{enabled:false}}};}
 test('the served parent model applies allowed built-ins to all selected children and shows exclusions',()=>{
@@ -37,4 +48,16 @@ test('served parent plan omits retired Science Spelling but keeps regular Spelli
  assert.ok(childCards.every(card=>card.url!==science.url));
  const saved=applyFamilyPlan(snapshot,templateFromCards(familyCards),[a]);
  assert.deepEqual(saved.subjects.find(subject=>subject.id===science.id),science);
+});
+
+test('Driver’s Ed keeps the website compatibility restriction in both placement paths', async () => {
+  const {canMovePlanCard, movePlanCard} = await import('../public/guard-admin/cloud-daily-plan-model.js');
+  const card = {module:'drivers-education', placement:'scheduled', days:[1,2,3], start:'13:00', end:'16:00', limitMinutes:30};
+  const original = structuredClone(card);
+  assert.equal(canMovePlanCard(card, 'after_school'), false);
+  movePlanCard(card, 'after_school');
+  assert.deepEqual(card, original);
+  assert.equal(canMovePlanCard(card, 'unknown'), false);
+  assert.equal(canMovePlanCard(card, 'school'), true);
+  assert.equal(canMovePlanCard({...card,module:'games'}, 'after_school'), true);
 });

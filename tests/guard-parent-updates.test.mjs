@@ -120,9 +120,11 @@ test('failed Update leaves the dashboard open with an actionable reconnect messa
 });
 
 test('mutable dashboard assets revalidate while versioned games remain immutable', async () => {
-  const headers = await load('next.config.ts').default.headers();
+  const config = await load('next.config.ts').default('phase-development-server');
+  const headers = await config.headers();
   const value = source => headers.find(row => row.source === source).headers.find(header => header.key === 'Cache-Control').value;
   assert.equal(value('/guard-admin/:path*'), 'public, max-age=0, must-revalidate');
+  assert.equal(value('/guard-admin/packed-:name([a-zA-Z0-9-]+).:ext(js|css)'), 'public, max-age=31536000, immutable');
   assert.equal(value('/guard-parent.webmanifest'), 'public, max-age=0, must-revalidate');
   assert.match(value('/guard-admin/family-games/v1/:file*'), /immutable/);
   assert.ok(headers.findIndex(row => row.source === '/guard-admin/family-games/v1/:file*') > headers.findIndex(row => row.source === '/guard-admin/:path*'));

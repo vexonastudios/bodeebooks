@@ -12,8 +12,14 @@ function action(text, callback, { className = '', icon = null, label = null } = 
   if (label) result.setAttribute('aria-label', label);
   result.dataset.cloudMutation = 'true'; result.addEventListener('click', callback); return result;
 }
-function formatDate(date, options) {
-  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T12:00:00Z`));
+// Reuse the three calendar formats across all days and dashboard refreshes.
+const monthOptions = { timeZone: 'UTC', month: 'long' };
+const dayOptions = { ...monthOptions, weekday: 'long', day: 'numeric' };
+const monthHeading = new Intl.DateTimeFormat('en-US', { ...monthOptions, year: 'numeric' });
+const fullDay = new Intl.DateTimeFormat('en-US', { ...dayOptions, year: 'numeric' });
+const selectedDay = new Intl.DateTimeFormat('en-US', dayOptions);
+function formatDate(date, formatter) {
+  return formatter.format(new Date(`${date}T12:00:00Z`));
 }
 function dayLabel(state) {
   if (state.reason === 'not_enabled') return 'Calendar off';
@@ -57,7 +63,7 @@ export function setupCloudCalendar({ getSnapshot, editException, editBreak, setC
     byId('cloud-calendar-enabled-note').textContent = schedule.enabled
       ? `School dates use ${schedule.timeZone.replaceAll('_', ' ')}. Select a date to change that day.`
       : 'Choose Set school dates & hours above to turn on your calendar.';
-    byId('cloud-calendar-month').textContent = formatDate(`${month}-01`, { month: 'long', year: 'numeric' });
+    byId('cloud-calendar-month').textContent = formatDate(`${month}-01`, monthHeading);
     const first = new Date(`${month}-01T00:00:00Z`);
     const offset = first.getUTCDay();
     const next = new Date(first); next.setUTCMonth(next.getUTCMonth() + 1);
@@ -75,7 +81,7 @@ export function setupCloudCalendar({ getSnapshot, editException, editBreak, setC
       if (state.exception) button.dataset.exception = 'true';
       button.dataset.state = !schedule.enabled ? 'inactive' : state.allowed ? 'school' : 'off';
       button.setAttribute('aria-pressed', String(date === selectedDate));
-      button.setAttribute('aria-label', `${formatDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}: ${label}`);
+      button.setAttribute('aria-label', `${formatDate(date, fullDay)}: ${label}`);
       if (date === currentDate) button.setAttribute('aria-current', 'date');
       button.append(node('strong', '', String(day)), node('span', '', label));
       button.addEventListener('click', () => { selectedDate = date; render(); }); td.append(button);
@@ -92,7 +98,7 @@ export function setupCloudCalendar({ getSnapshot, editException, editBreak, setC
     details.dataset.state = !schedule.enabled ? 'inactive' : state.allowed ? 'school' : 'off';
     const summary = node('header', 'cloud-day-summary'), copy = node('div');
     copy.append(node('p', 'cloud-calendar-eyebrow', 'SELECTED DAY'),
-      node('h3', '', formatDate(selectedDate, { weekday: 'long', month: 'long', day: 'numeric' })),
+      node('h3', '', formatDate(selectedDate, selectedDay)),
       node('p', 'cloud-day-status', dayLabel(state)));
     summary.append(copy); details.append(summary);
     details.append(node('p', 'cloud-note', !schedule.enabled ? 'Enable the calendar to use your school days and breaks.'
@@ -104,7 +110,7 @@ export function setupCloudCalendar({ getSnapshot, editException, editBreak, setC
       { className: 'cloud-calendar-exception-action', icon: 'calendar-cog' }));
     if (state.schoolBreak && editBreak) actions.append(action('Edit this break', () => editBreak(state.schoolBreak), { icon: 'pencil' }));
     details.append(actions);
-    window.lucide?.createIcons();
+    window.lucide?.createIcons({ root: details });
   }
   function shiftMonth(amount) {
     if (!month) return;

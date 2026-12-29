@@ -39,6 +39,19 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.url === '/') {
     const workspace = JSON.parse(fs.readFileSync(path.join(site, 'app/guard/dashboard/generated/workspace.json'), 'utf8'));
+    // A classic script at the end of the document runs before the deferred
+    // workspace module. Measure what a slow phone can display during that gap.
+    workspace.html = workspace.html
+      .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-dashboard-loading.css"></head>')
+      .replace('<main class="main-content">', '<main class="main-content cloud-startup-loading" aria-busy="true"><section id="cloud-dashboard-loading" class="cloud-dashboard-loading"></section>')
+      .replace('</body>', `<script>
+        window.firstLayout = {
+          sidebar: document.querySelector('.sidebar').offsetWidth,
+          assistant: document.getElementById('parent-assistant-launcher').offsetWidth,
+          fullWidth: document.querySelector('main').offsetWidth === document.documentElement.clientWidth,
+          loading: document.getElementById('cloud-dashboard-loading').offsetHeight > 0
+        };
+      </script></body>`);
     res.setHeader('Content-Type', 'text/html');
     res.end(workspace.html.replace('</head>', '<script>window.chatViews=[];addEventListener("message",event=>{if(event.source===window&&event.origin===location.origin&&event.data?.type==="bodeeguard-conversation-view")chatViews.push(event.data.studentId);});window.WebSocket=class{constructor(){window.fixtureSocket=this;setTimeout(()=>this.onopen?.(),0)}send(){this.onmessage?.({data:"pong"})}close(){}};</script><link rel="stylesheet" href="/guard-admin/parent-mobile.css" media="(max-width:900px)"><link rel="stylesheet" href="/guard-admin/cloud-mobile.css"><link rel="stylesheet" href="/guard-admin/cloud-documents.css?v=20261028-document-alert1"></head>')); return;
   }
@@ -59,6 +72,7 @@ const server = http.createServer(async (req, res) => {
     const input = JSON.parse(raw); calls.push(input);
     let output = {};
     if (input.action === 'game-room') output = { children: [], matches: [] };
+    if (input.action === 'abeka-assessments-list') output = { term: input.term, terms: [], entries: [], sources: [] };
     if (input.action === 'approved-apps') output = { computers: [] };
     if (input.action === 'list-spelling') output = { students: fixture.students, defaults: {}, lists: [], date: '2026-12-21' };
     if (input.action === 'chores') output = { enabled: choresEnabled, revision: 1, date: new Date().toISOString().slice(0,10), timeZone: 'America/Chicago', students: fixture.students, items: [], history: [], computers: [] };
@@ -107,8 +121,30 @@ async function run() {
   const wait = async expression => { const end = Date.now() + 10000; while (Date.now() < end) { if (await js(expression)) return; await new Promise(resolve => setTimeout(resolve, 100)); } throw Error(`Timed out: ${expression}`); };
   win.webContents.on('console-message', (_event, level, message) => { if (level >= 3 && !message.includes('ERR_BLOCKED_BY_CLIENT') && !message.includes('404')) console.error(message); });
   await win.loadURL(origin);
+  assert.deepEqual(await js('window.firstLayout'), {sidebar:0, assistant:0, fullWidth:true, loading:true});
   await wait('document.querySelectorAll(".monitor-card").length===9');
+  assert.ok(await js('document.querySelector(".app-header #parent-assistant-launcher").offsetWidth > 0'));
   await wait('document.querySelectorAll(".chore-child-summary").length===9');
+  // Let the connection expire locally. No snapshot or chores request should be needed for the new cards.
+  const choreReads = () => calls.filter(call => call.action === 'chores').length;
+  const initialReads = choreReads();
+  fixture.devices[0].connection = { state: 'connected', checkedAt: new Date(Date.now() - 72500).toISOString() };
+  await wait('!document.getElementById("cloud-refresh").disabled');
+  await js('document.getElementById("cloud-refresh").click()');
+  await wait('document.querySelector(".monitor-card--active") && !document.getElementById("cloud-refresh").disabled');
+  await wait('document.querySelector(".monitor-card .monitor-status-badge").textContent === "Connection not checked"');
+  assert.equal(await js('document.querySelectorAll(".chore-child-summary").length'), 9, 'connection-only redraw keeps the chore badges');
+  assert.equal(choreReads(), initialReads, 'no extra chore reads during refresh or connection expiry');
+  delete fixture.devices[0].connection;
+  // Controls repaint frequently on a phone. Only the refreshed regions should get new SVGs.
+  await wait('!document.getElementById("cloud-refresh").disabled');
+  await js(`window.choreIcon = document.querySelector('.chore-tabs svg');
+    window.firstCard = document.querySelector('.monitor-card');
+    document.getElementById('cloud-refresh').click()`);
+  await wait('!firstCard.isConnected && document.querySelectorAll(".chore-child-summary").length===9');
+  assert.equal(await js('choreIcon.isConnected'),true,'overview refresh preserves unrelated toolbar icons');
+  assert.equal(await js('document.querySelectorAll(".chore-list .chore-card, .chore-list .chore-empty").length'),0,'closed tab skips the list');
+  assert.equal(await js('document.querySelectorAll("#overview-grid i[data-lucide], #students-list i[data-lucide], #family-school-setup i[data-lucide]").length'),0,'new controls have rendered icons');
   const visible = selector => js(`!!document.querySelector(${JSON.stringify(selector)})?.getClientRects().length`);
   await wait('document.querySelector("#tab-overview").dataset.familyDashboardActive==="true"');
   assert.equal(await visible('#parent-start-guide'),false,'active family sees daily controls before finishing the guide');
@@ -127,8 +163,15 @@ async function run() {
     const quick = await js(`(()=>{const card=document.querySelector('.monitor-card'),control=card.querySelector('.monitor-quick-unlock'),toggle=card.querySelector('.mobile-card-toggle');return {inHeader:control.parentElement===card.querySelector('.monitor-card-top'),icon:!!control.querySelector('svg'),label:control.getAttribute('aria-label'),button:control.getBoundingClientRect().toJSON(),toggle:toggle.getBoundingClientRect().toJSON(),ring:card.querySelector('.monitor-completion-ring').getBoundingClientRect().toJSON(),card:card.getBoundingClientRect().toJSON()};})()`);
     assert.ok(quick.inHeader && quick.icon && quick.label.includes('Quick Unlock') && quick.button.width>=44 && quick.button.height>=44,'the labeled icon control replaces the header timer');
     assert.equal(quick.button.top,quick.toggle.top,'Quick Unlock and expand are in the same header row');
-    assert.ok(quick.button.left>=quick.ring.right,'Quick Unlock does not overlap the school progress ring');
-    assert.ok(quick.card.height<100,'collapsed mobile card is one compact row');
+    assert.ok(quick.button.top>=quick.ring.bottom && quick.button.right<=quick.toggle.left,'actions stay clear of progress and each other');
+    assert.ok(quick.card.height<165,'collapsed mobile card fits two compact rows');
+    assert.ok(await js(`(() => {
+      const card = document.querySelector('.monitor-card');
+      const status = card.querySelector('.monitor-status-badge');
+      return status.scrollWidth <= status.clientWidth + 1 && status.scrollHeight <= status.clientHeight + 1 &&
+        card.querySelector('.monitor-quick-unlock').innerText.includes('Quick Unlock') &&
+        card.querySelector('.mobile-card-toggle').innerText.includes('Controls');
+    })()`), 'status and both action labels are readable');
     assert.equal(await js('document.querySelector(".mobile-card-time")'),null,'school duration is removed from the mobile header');
     assert.equal(await visible('.monitor-card .chore-child-summary'),false,'chores stay out of collapsed cards');
     assert.equal(await visible('.monitor-card .monitor-timer-row'),false,'school durations stay in expanded details');
@@ -145,7 +188,11 @@ async function run() {
   await js('document.querySelector("[data-mobile-tab=overview]").click()');
   fs.mkdirSync(path.join(site,'.tmp'),{recursive:true});
   fs.writeFileSync(path.join(site,'.tmp','mobile-overview-compact.png'),(await win.webContents.capturePage()).toPNG());
-  await js('document.querySelector(".monitor-quick-unlock").click()');
+  assert.equal(await js(`(() => {
+    const badge = document.querySelector('.monitor-card svg[data-lucide]');
+    document.querySelector('.monitor-quick-unlock').click();
+    return badge.isConnected && !!document.querySelector('#cloud-quick-unlock-dialog svg');
+  })()`),true,'Quick Unlock paints the dialog without redrawing the overview');
   assert.equal(await js('document.querySelector("#cloud-quick-unlock-dialog").open'),true,'collapsed Quick Unlock opens the existing dialog');
   await js('document.querySelector("#cloud-quick-unlock-dialog").close();document.querySelector(".chore-summary").click()');
   assert.equal(await js('document.querySelector("#tab-chores").classList.contains("active")'),true);
@@ -174,14 +221,36 @@ async function run() {
   assert.equal(await visible('#cloud-abeka-parent-shortcut'),false,'Overview has no standing Abeka shortcut');
   await js('document.querySelector("[data-tab=reports]").click()');
   await js('document.querySelector("[data-report=assessment]").click()');
+  await wait('document.querySelector("#tab-reports .cloud-assessment-empty")');
   assert.equal(await visible('#tab-reports #cloud-abeka-parent-shortcut'),true,'desktop keeps Abeka access in Reports');
   await js('document.querySelector("[data-tab=overview]").click()');
   assert.equal(await visible('.monitor-card .chore-child-summary'),true,'desktop card details remain visible');
   assert.equal(await js('document.querySelector(".monitor-quick-unlock").parentElement.classList.contains("monitor-primary-actions")'),true,'desktop restores the full Quick Unlock button');
   win.setContentSize(390,844); await new Promise(r=>setTimeout(r,100));
   assert.equal(await visible('.monitor-card .chore-child-summary'),false,'returning to mobile restores collapsed details');
-  console.log('Mobile overview passed: 320/390/768px compact icon row, collapsed Quick Unlock, expanded chores and power controls, existing shortcut actions, optional chores visibility and desktop restoration.');
+  console.log('Mobile overview passed: 320/390/768px labeled controls, collapsed Quick Unlock, expanded chores and power controls, existing shortcut actions, optional chores visibility and desktop restoration.');
   await js('document.querySelector("[data-mobile-tab=mobile-more]").click()');
+  const filterTools = query => js(`(() => {
+    const input = document.querySelector('.mobile-more-search');
+    input.value = ${JSON.stringify(query)};
+    input.dispatchEvent(new Event('input'));
+    return [...document.querySelectorAll('#tab-mobile-more [data-more-item]')].filter(row => row.getClientRects().length).map(row => row.dataset.moreItem);
+  })()`);
+  const toolsBeforeSearch = await filterTools('');
+  assert.ok((await filterTools('overview')).includes('overview'));
+  assert.ok((await filterTools('grades')).includes('grades'));
+  assert.deepEqual(await filterTools('school lesson videos'),['learning-videos']);
+  assert.deepEqual(await filterTools('entertainment videos'),['videos']);
+  for (const [id, name] of [['overview','Controls'],['grades','Papers']]) {
+    const labels = await js(`['.sidebar [data-tab="${id}"]','[data-more-item="${id}"] .mobile-more-label','[data-mobile-tab="${id}"]','#tab-${id} h1'].map(selector=>document.querySelector(selector)?.textContent.trim())`);
+    assert.ok(labels.every(label=>label?.includes(name)), JSON.stringify(labels));
+  }
+  assert.deepEqual(await filterTools('  PAIR computer '), ['approve-computer']);
+  assert.equal((await filterTools('coins')).length, 1);
+  assert.deepEqual(await filterTools('unlisted tool'), []);
+  assert.ok(await visible('.mobile-more-empty'));
+  assert.deepEqual(await filterTools(''), toolsBeforeSearch, 'clearing search restores only available tools');
+  assert.equal(await visible('.mobile-more-empty'), false);
   const moreRows = await js(`[...document.querySelectorAll('#tab-mobile-more .mobile-more-item:not([hidden])')].map(row => ({
     id: row.dataset.moreItem,
     icon: row.querySelector('.mobile-more-symbol svg')?.getAttribute('data-lucide'),

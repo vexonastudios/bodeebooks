@@ -93,7 +93,7 @@ const until = async (win, expression) => {
   await win.loadURL(base);await until(win,"Boolean(document.querySelector('[aria-label=\"Desktop message notifications\"]'))");
   assert.equal(await win.webContents.executeJavaScript('fixture.permissionCalls'),0);
   await win.webContents.executeJavaScript("document.querySelector('[aria-label=\"Desktop message notifications\"] button').click()");
-  await until(win,`document.querySelector('dialog[open] [aria-label="Message alerts on this device"]')?.checked===true`);
+  await until(win,`document.querySelector('dialog[open] [aria-label="Messages and Coloring Studio alerts on this device"]')?.checked===true`);
   assert.deepEqual(await win.webContents.executeJavaScript('({...fixture})'),{permissionCalls:1,subscriptions:1,unsubscriptions:0});
   assert.equal(calls.filter(x=>x.operation==='subscribe').length,1);
   await win.webContents.executeJavaScript("[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Send test notification')).click()");
@@ -178,7 +178,7 @@ const until = async (win, expression) => {
   await until(win,"!document.querySelector('dialog')");
   assert.equal(calls.filter(x=>x.operation==='school-check-in').length,1,'Done does not save twice');
   await openSettings();
-  await ui(`document.querySelector('[aria-label="Message alerts on this device"]').click()`);
+  await ui(`document.querySelector('[aria-label="Messages and Coloring Studio alerts on this device"]').click()`);
   await until(win,"document.querySelector('.alertEnable button:not(:disabled)')!==null");
   assert.equal(await ui('fixture.unsubscriptions'),1);
   assert.equal(await ui("document.querySelector('.testAlert')"),null);

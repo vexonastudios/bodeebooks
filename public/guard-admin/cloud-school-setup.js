@@ -97,7 +97,7 @@ export function setupMainSchool({getSnapshot,editor,field,selectField,node,butto
       const add=button('Add school website',()=>edit(student));add.dataset.cloudMutation='true';add.classList.add('cloud-school-change');add.prepend(profileIcon('plus'));add.setAttribute('aria-label',`Add school website for ${student.name}`);
       row.append(add);grid.append(row);
     }
-    window.lucide?.createIcons();
+    window.lucide?.createIcons({ root: panel });
   }
   function open(studentId) {
     render();

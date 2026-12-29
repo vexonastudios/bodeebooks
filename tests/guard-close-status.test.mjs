@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import fs from 'node:fs';
-import vm from 'node:vm';
+import { closeFeedback } from '../public/guard-admin/cloud-monitoring.js';
 import { createConnectionRefresh } from '../public/guard-admin/cloud-connection-refresh.js';
 
-const script = fs.readFileSync('public/guard-admin/cloud-monitoring.js','utf8')
-  .replace(/^import .*$/gm,'').replace(/^export /gm,'');
-const closeFeedback = vm.runInNewContext(script+'\ncloseFeedback;');
 const now=Date.parse('2026-12-26T23:47:14Z');
 function display(reason,remaining=119000,received=true) {
   return closeFeedback({connection:{closeStatus:{reason,received,expiresAt:new Date(now+remaining).toISOString()}}},now);

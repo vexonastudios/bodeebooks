@@ -1,10 +1,23 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { cloudApi, CloudApiError } from "../cloud-api";
+import assets from "./styles.json";
 import workspace from "../generated/workspace.json";
 import mediaPanels from "../generated/media.json";
 import { dashboardNotice } from "../dashboardNotice";
 import { dashboardLoading } from "../dashboardLoading";
 import { BOOKS_ORIGIN } from "@/shared/guard-domain";
+
+// Keep the development links and the production bundle in the same cascade order.
+const bundledStyles = new Set(assets.styles.map(file => file.split("?")[0]));
+function dashboardStyles() {
+  const bundle = process.env.GUARD_DASHBOARD_CSS;
+  if (bundle) return `<link data-dashboard-bundle id="cloud-subject-editor-style" rel="stylesheet" href="/guard-admin/${bundle}">`;
+  return assets.styles.map(file => {
+    const media = file === "parent-mobile.css" ? ` media="${assets.mobile}"` : "";
+    const id = file.startsWith("cloud-school-editor.css") ? ' id="cloud-subject-editor-style"' : "";
+    return `<link${id} rel="stylesheet" href="/guard-admin/${file}"${media}>`;
+  }).join("");
+}
 
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
@@ -28,9 +41,10 @@ export async function GET(request: Request) {
     return Response.redirect(new URL("/guard/dashboard/", request.url), 307);
   }
   try {
-    // Server-side household/complimentary Beta gate before serving the shell.
-    await cloudApi();
-    const user = await currentUser();
+    // The session endpoint checks household access without building the whole
+    // overview. Only the authenticated bridge needs the family snapshot.
+    const [session, user] = await Promise.all([cloudApi<{ ready: boolean }>("/session"), currentUser()]);
+    if (session?.ready !== true) return notice("BodeeGuard is temporarily unavailable.", 503);
     const name = user?.firstName?.trim() || user?.fullName?.trim() || "Parent account";
     const browserGames = process.env.BODEE_GAMES_CHILD_PROFILES_ENABLED === "true" ?
       `<template id="family-browser-games">
@@ -51,38 +65,41 @@ export async function GET(request: Request) {
           </div>
         </section>
       </template>` : "";
-    const html = Object.entries(mediaPanels).reduce((html,[id,panel]) => html.replace(new RegExp(`<section class="tab-content" id="tab-${id}"[\\s\\S]*?<\\/section>`),panel),workspace.html)
+    const html = Object.entries(mediaPanels).reduce((html,[id,panel]) => html.replace(new RegExp(`<section class="tab-content" id="tab-${id}"[\\s\\S]*?<\\/section>`), () => panel),workspace.html)
       .replace('<main class="main-content">', `<main class="main-content cloud-startup-loading" aria-busy="true">${dashboardLoading}`)
       .replace('</head>', `<script src="/guard-admin/parent-diagnostics.js?v=20260927" data-version="${/^[a-f0-9]{7,40}$/.test((process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA)||'')?(process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA):'unknown'}"></script></head>`)
-      .replace(/<link rel="stylesheet" href="\/guard-admin\/cloud-economy-controls\.css(?:\?[^"]*)?">/, '')
-      .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-student-preview.css?v=20261007-preview1"><link rel="stylesheet" href="/guard-admin/cloud-economy-controls.css?v=20261223-inline-gift"><link rel="stylesheet" href="/guard-admin/cloud-dashboard-loading.css?v=20260910-loading1"></head>')
-      .replace('</head>', '<link id="cloud-subject-editor-style" rel="stylesheet" href="/guard-admin/cloud-school-editor.css?v=20260910-wide1"></head>')
-      .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-student-profile.css?v=20260910-photos1"><link rel="stylesheet" href="/guard-admin/cloud-screenshots.css?v=20260911-screenshot1"></head>')
-      .replace('/guard-admin/cloud-games.css"', '/guard-admin/cloud-games.css?v=20261226-game-terms"')
-      .replace('/guard-admin/poems.css"', '/guard-admin/poems.css?v=20261005-photo-picker1"')
-      .replace('/guard-admin/cloud-messages.css"', '/guard-admin/cloud-messages.css?v=20261221-chat-back"')
-      .replace('/guard-admin/cloud-files.css"', '/guard-admin/cloud-files.css?v=20261007-grade-preview1"')
       .replace(/<section class="tab-content" id="tab-family-games"[\s\S]*?<\/section>/, `<section class="tab-content" id="tab-family-games" aria-label="Family Games">${browserGames}<div id="cloud-family-games"></div></section>`)
       .replace(/<button\b(?=[^>]*data-tab="science-spelling")[\s\S]*?<\/button>/, '')
       .replace(/<section class="tab-content" id="tab-science-spelling"[\s\S]*?<\/section>/, '')
       .replace(/(<div id="admin-badge-name"[^>]*>)[\s\S]*?(<\/div>)/, (_match, start, end) => `${start}${escapeHtml(name)}${end}`)
       .replace(/<section class="tab-content" id="tab-coloring-studio"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-coloring-studio" aria-label="Coloring Studio"><div id="cloud-coloring-studio"></div></section>')
       .replace(/<section class="tab-content" id="tab-math-coach"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-math-coach" aria-label="Math Coach"><div id="cloud-math-coach"></div></section>')
-      .replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/, '<script type="module" src="/guard-admin/cloud-workspace.js?v=20261228-inline"></script>')
-      .replace(/href="\/guard-admin\/cloud-reports\.css(?:\?[^"]*)?"/g, 'href="/guard-admin/cloud-reports.css?v=20261228-inline"')
-      .replace('href="/guard-admin/cloud-abeka-assessments.css"', 'href="/guard-admin/cloud-abeka-assessments.css?v=20261125-report-locks"')
-      .replace('src="/guard-admin/cloud-school-schedule.js"', 'src="/guard-admin/cloud-school-schedule.js?v=20261125-term"')
-      .replace('href="/guard-admin/cloud-school-hours.css"', 'href="/guard-admin/cloud-school-hours.css?v=20261124-calendar"')
-      .replace('href="/guard-admin/base.css"', 'href="/guard-admin/base.css?v=20261213-core"')
-      .replace('href="/guard-admin/monitoring.css"', 'href="/guard-admin/monitoring.css?v=20261213-core"')
-      .replace('href="/guard-admin/cloud-workspace.css"', 'href="/guard-admin/cloud-workspace.css?v=20261103-overview1"')
-      .replace('href="/guard-admin/cloud-assistant.css"', 'href="/guard-admin/cloud-assistant.css?v=20261226-dictation1"')
-      .replace('href="/guard-admin/cloud-monitoring.css"', 'href="/guard-admin/cloud-monitoring.css?v=20261104-progress-details1"')
       .replace(/<section class="tab-content" id="tab-documents"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-documents" aria-label="Documents"></section>')
-      .replace('</head>', '<link rel="stylesheet" href="/guard-admin/cloud-documents.css?v=20261214-sent1"><link rel="stylesheet" href="/guard-admin/media-learning-videos.css"><link rel="stylesheet" href="/guard-admin/media-family-watch.css"><script src="/guard-admin/media-defaults.js"></script><script type="module" src="/guard-admin/cloud-media-admin.js?v=20261221-batch-children"></script><link rel="stylesheet" href="/guard-admin/cloud-coloring-studio.css?v=20261213-review"><link rel="stylesheet" href="/guard-admin/cloud-math-coach.css?v=20261007-family1"><link rel="stylesheet" href="/guard-admin/parent-mobile.css" media="(max-width: 900px), (pointer: coarse) and (max-width: 1180px)"><link rel="stylesheet" href="/guard-admin/cloud-mobile.css?v=20261125-support-reply"><link rel="stylesheet" href="/guard-admin/cloud-spelling-photos.css?v=20260910-prompt1"></head>')
+      .replace(/<link [^>]*href="\/guard-admin\/([^"?]+\.css)[^"]*"[^>]*>/g,
+        (tag, name) => bundledStyles.has(name) ? "" : tag)
+      .replace("</head>", () => dashboardStyles() + '<script src="/guard-admin/media-defaults.js"></script></head>')
+      .replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/,
+        () => `<script type="module" src="/guard-admin/${process.env.GUARD_DASHBOARD_JS || "cloud-workspace.js?v=20261229-start"}"></script>`)
+      .replace('src="/guard-admin/cloud-school-schedule.js"', 'src="/guard-admin/cloud-school-schedule.js?v=20261125-term"')
       .replace('width=device-width, initial-scale=1.0', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
-    return new Response(html, { headers });
+    return new Response(deferPanels(html), { headers });
   } catch (error) {
     return notice(error instanceof CloudApiError ? error.message : "BodeeGuard is temporarily unavailable.", error instanceof CloudApiError ? error.status : 503);
   }
+}
+
+// Only the reviewed, static forms are inert. Keep the section itself in the
+// document so sidebar, mobile navigation, Back and deep links can all find it.
+function deferPanels(html: string) {
+  const lazy = new Set([...Object.keys(mediaPanels), "spelling", "vocabulary", "poems",
+    "quizzes", "worksheets", "typing", "economy"]);
+  let depth = 0;
+  return html.replace(/<section\b[^>]*>|<\/section>/g, tag => {
+    if (tag === "</section>") return depth && --depth === 0 ? "</template>" + tag : tag;
+    if (depth) { depth++; return tag; }
+    const name = tag.match(/\bid="tab-([a-z-]+)"/)?.[1];
+    if (!name || !lazy.has(name)) return tag;
+    depth = 1;
+    return tag + '<template data-dashboard-panel>';
+  });
 }

@@ -78,16 +78,23 @@ export default function ParentWorkspace({ query = "" }: { query?: string }) {
         window.open('/guard/sign-in/?redirect_url=' + encodeURIComponent(target), '_blank', 'noopener');
       }
     };
+    // Both server routes check access. A confirmed session can open on first
+    // visibility without a forced refresh. An immediate 401 can still renew.
+    const openOrRenew = () => {
+      if (disposed || document.hidden) return;
+      if (opened || !isSignedIn) return void renew();
+      opened = true;
+      setReady(true);
+    };
     const visible = () => {
-      if (!document.hidden) {
-        recoverDashboardStyles(frame.current);
-        void renew();
-      }
+      if (!document.hidden) recoverDashboardStyles(frame.current);
+      openOrRenew();
     };
     window.addEventListener('message', message);
     window.addEventListener('online', visible);
     document.addEventListener('visibilitychange', visible);
-    void renew();
+    if (isSignedIn) queueMicrotask(() => { if (!opened) openOrRenew(); });
+    else void renew();
     return () => { disposed = true; stop(); stopClock(); window.removeEventListener('message', message); window.removeEventListener('online', visible); document.removeEventListener('visibilitychange', visible); };
   }, [getToken, isLoaded, isSignedIn, query]);
   useEffect(() => {

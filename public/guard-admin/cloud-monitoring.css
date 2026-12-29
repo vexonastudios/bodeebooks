@@ -52,7 +52,24 @@
 .cloud-progress-list small { max-width: 36%; color: #bcb9cc; font-size: 11px; text-align: right; }
 
 .cloud-workspace .cloud-monitor-card .monitor-timer-label{font-size:10px}
-.cloud-monitor-card .monitor-status-badge{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;margin:3px 0 0}
+.cloud-monitor-card :is(.monitor-name,.monitor-status-badge) { white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
+.cloud-monitor-card .monitor-status-badge { font-size:13px; display:block; margin:3px 0 0; }
+.monitor-goal-summary { display:flex; align-items:center; gap:7px; font-weight:600; font-size:12px; color:var(--text-secondary); }
+.cloud-mobile .cloud-monitor-card .monitor-card-top {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 8px; align-items:center;
+}
+.cloud-mobile .cloud-monitor-card .monitor-card-identity { grid-area:1/1/2/-1; padding-right:92px; }
+.cloud-mobile .monitor-goal-summary { grid-area:1/1/2/-1; justify-self:end; }
+.cloud-mobile .cloud-monitor-card .monitor-card-top :is(.monitor-quick-unlock,.mobile-card-toggle) {
+  display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; width:100%;
+  align-self:stretch; min-height:44px; height:auto; margin:0; padding:7px 4px; border-radius:10px; font-size:13px; font-weight:650;
+}
+.cloud-mobile .cloud-monitor-card .monitor-card-top .monitor-quick-unlock span { display:block; }
+.cloud-mobile .cloud-monitor-card .monitor-card-top .monitor-quick-unlock svg { width:16px; height:16px; }
+@media(max-width:360px) {
+  .cloud-mobile .monitor-goal-summary { flex-direction:column-reverse; gap:1px; font-size:11px; }
+  .cloud-mobile .cloud-monitor-card .monitor-card-identity { padding-right:54px; }
+}
 .cloud-monitor-card .monitor-activity-list{max-height:190px;min-height:56px;overflow:auto}
 .cloud-monitor-card .monitor-activity-row>svg{width:14px;height:14px;flex-shrink:0;color:#a78bfa}
 .cloud-monitor-card .monitor-activity-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -64,7 +81,11 @@
 .cloud-monitor-actions [data-media=music]{--media-rgb:59,130,246;--media-color:#60a5fa}
 .cloud-monitor-actions [data-media=video]{--media-rgb:234,179,8;--media-color:#facc15}
 .cloud-monitor-actions [data-media=audiobook]{--media-rgb:249,115,22;--media-color:#fb923c}
-.cloud-monitor-actions [data-media=games]{--media-rgb:16,185,129;--media-color:#34d399;grid-template-columns:minmax(0,1fr) 44px}
+.cloud-monitor-actions [data-media=games]{--media-rgb:16,185,129;--media-color:#34d399}
+.cloud-monitor-actions .monitor-media-action { grid-template-columns:minmax(0,1fr) 68px; }
+.cloud-monitor-actions .monitor-media-time-menu > summary { gap:4px; font-size:12px; font-weight:600; }
+.cloud-monitor-actions :is(.monitor-media-time-menu > summary,.monitor-media-main,.monitor-student-action,.monitor-control) { min-height:44px; }
+.cloud-monitor-card :is(.monitor-timer-label,.monitor-activity-heading,.monitor-control-note) { color:var(--text-secondary); }
 .cloud-monitor-actions [data-media=games] :is(.monitor-media-main,summary,.monitor-media-time-popover .btn){min-height:44px}
 .cloud-monitor-actions [data-media=games] .monitor-media-time-popover{font-family:var(--font-body,system-ui,sans-serif)}
 .cloud-monitor-actions [data-media=games] .monitor-media-time-popover .btn{display:flex;align-items:center;justify-content:center;gap:8px;font:600 13px/1.3 var(--font-body,system-ui,sans-serif)}
@@ -96,7 +117,16 @@
 .cloud-computer-settings{margin-top:14px}
 .cloud-computer-controls{display:grid;gap:8px;min-width:0}
 .cloud-computer-controls .cloud-actions{margin:0}
-@media(min-width:769px){.cloud-monitor-card .mobile-card-body{display:flex;flex-direction:column;gap:12px}.cloud-monitor-card .monitor-primary-actions{order:1}.cloud-monitor-card .monitor-connect-link,.cloud-monitor-card .monitor-offline-note{order:2}}
+@media(min-width:769px) {
+  .cloud-monitor-card .mobile-card-body { display:flex; flex-direction:column; gap:12px; }
+  .cloud-monitor-card .monitor-primary-actions { order:1; margin-top:0; }
+  .cloud-monitor-card .cloud-monitor-actions:not(.monitor-primary-actions) {
+    display:grid; order:2; grid-template-columns:repeat(auto-fit,minmax(min(100%,max(226px,45%)),1fr)); gap:8px; margin-top:0;
+  }
+  .cloud-monitor-card .cloud-monitor-actions > :not(.monitor-media-action) { grid-column:1/-1; }
+  .cloud-monitor-card .monitor-media-action { min-width:0; }
+  .cloud-monitor-card .monitor-connect-link,.cloud-monitor-card .monitor-offline-note { order:3; }
+}
 @media(max-width:768px){.cloud-workspace #tab-overview .monitor-grid{grid-template-columns:1fr}.cloud-overview-assistant{flex-wrap:wrap}.cloud-overview-assistant-title{width:100%}.cloud-monitor-stats{padding:14px 10px;gap:14px}.cloud-monitor-stats .cc-stat{min-width:100px;padding:0;border:0;gap:8px}.cloud-monitor-stats .cc-stat-value{font-size:19px}.cloud-monitor-asof{width:100%;flex-direction:row;justify-content:flex-end;align-items:center}.cloud-computer-setting{grid-template-columns:1fr}}
 /* Overview controls share the same placement on phones and desktop. */
 #tab-overview > .tab-header { flex-wrap:wrap; gap:16px; align-items:center; }

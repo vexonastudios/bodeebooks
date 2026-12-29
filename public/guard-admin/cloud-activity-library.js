@@ -1,5 +1,5 @@
 import { activityAccent } from './cloud-activity-colors.js';
-import { assignmentFor } from './cloud-workspace-model.js';
+import { assignmentLookup } from './cloud-workspace-model.js?v=20261227-overview';
 
 const groups = [
   ['websites', 'Sites & school websites', 'globe', 'Parent-approved websites, local web apps and school portals.'],
@@ -64,7 +64,7 @@ export function setupActivityLibrary({ getSnapshot, editSubject, canEdit, handwr
     });
     choices.append(choice);
     }
-    window.lucide?.createIcons();
+    window.lucide?.createIcons({ root: choices });
   }
   byId('add-subject-btn').addEventListener('click', () => { if (canEdit()) { showChoices(); picker.showModal(); } });
   byId('activity-library-picker-close').addEventListener('click', () => picker.close());
@@ -77,9 +77,12 @@ export function setupActivityLibrary({ getSnapshot, editSubject, canEdit, handwr
     child.replaceChildren(new Option('All children', ''), ...students.map(student => new Option(student.name, student.id)));
     child.value = students.some(student => student.id === previous) ? previous : '';
     const query = search.value.trim().toLocaleLowerCase();
+    const assignments = new Map();
     const subjects = snapshot.rules.subjects.filter(subject => {
       if (subject.url === 'app://science-spelling') return false;
-      const assignment = child.value ? assignmentFor(subject, child.value) : null;
+      const lookup = assignmentLookup(subject);
+      assignments.set(subject, lookup);
+      const assignment = child.value ? lookup(child.value) : null;
       return (!child.value || assignment && assignment.active !== false)
         && (!query || [subject.title, subject.description, subject.url].some(value => String(value || '').toLocaleLowerCase().includes(query)));
     });
@@ -97,7 +100,11 @@ export function setupActivityLibrary({ getSnapshot, editSubject, canEdit, handwr
         card.setAttribute('aria-label', `Edit details for ${subject.title}`); card.addEventListener('click', () => { if (canEdit()) editSubject(subject); });
         const top = element('span', 'activity-library-card-heading'), badge = element('span', 'activity-library-icon'); badge.append(icon(subject.icon));
         top.append(badge, element('strong', '', subject.title));
-        const assigned = students.filter(student => { const assignment = assignmentFor(subject, student.id); return assignment && assignment.active !== false; });
+        const lookup = assignments.get(subject);
+        const assigned = students.filter(student => {
+          const assignment = lookup(student.id);
+          return assignment && assignment.active !== false;
+        });
         const state = element('span', 'activity-library-assignment'); state.append(icon('users'), element('span', '', assigned.length ? assigned.map(student => student.name).join(', ') : 'Not assigned yet'));
         card.append(top, element('span', 'activity-library-type', siteLabel(subject)));
         if (subject.description) card.append(element('span', 'activity-library-description', subject.description));
@@ -110,7 +117,7 @@ export function setupActivityLibrary({ getSnapshot, editSubject, canEdit, handwr
     if (!subjects.length) {
       const empty = element('div', 'activity-library-empty'); empty.append(icon(query || child.value ? 'search' : 'library-big'), element('h2', '', query || child.value ? 'No matching activities' : 'Start your activity library'), element('p', '', query || child.value ? 'Try a different search or choose All children.' : 'Add a school website, a built-in activity or offline work. Then organize it in Daily Plan.')); grid.append(empty);
     }
-    window.lucide?.createIcons();
+    window.lucide?.createIcons({ root: grid });
   }
   return { render };
 }

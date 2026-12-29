@@ -1,7 +1,9 @@
+import { createGameTimeRequest, GAME_TIME_REQUEST_MESSAGE } from './cloud-game-time-request.js';
+import { createGameSettings } from './cloud-game-settings.js';
 import { FAMILY_GAME_PREVIEWS, FAMILY_GAME_DOWNLOADS, familyGameDownloadUrl } from './cloud-games-catalog.js';
 import { setupTabletop } from './cloud-tabletop-ui.js';
 import { setupOnlineTabletop } from './cloud-online-tabletop.js';
-export const GAME_TIME_REQUEST_MESSAGE = "I'm out of game time. Can I have 30 more minutes of Family Games, please?";
+export { GAME_TIME_REQUEST_MESSAGE };
 function gameMessage(value) {
   const message = String(value?.message || value || '').replace(/^Error invoking remote method '[^']+':\s*/, '').replace(/^Error:\s*/, '');
   return message === 'Daily game time used' ? "You've used all of today's game time." : message;
@@ -14,8 +16,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   let unlockVersion=0, refreshAfterUnlock=false;
   const childLibrary = !parent && tabletop;
   let childView = 'adventures';
-  let messaging = null, timeRequest = null, exhaustedByAction = false;
-  const requestStates = new Map();
+  let exhaustedByAction = false;
   let active = false, room = null, selected = null, square = null, timer = null, loading = false, busy = false;
   let generation = 0, failures = 0, fresh = false, pending = null, settingsOpen = false;
   function node(tag, text = '', className = '') { const n = document.createElement(tag); n.textContent = text; n.className = className; return n; }
@@ -30,13 +31,10 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   const header = node('header', '', 'cloud-game-header');
   const currentAccess = node('div', '', 'cloud-game-current-access');
   header.append(title, ...(childLibrary ? [currentAccess] : []), toolbar);
-  const timeNotice = node('section', '', 'cloud-game-time-notice'); timeNotice.hidden = true; timeNotice.setAttribute('aria-label', 'Game time');
-  const timeCopy = node('div', '', 'cloud-game-time-copy');
-  const timeHeading = heading('h3', "You're out of game time", 'alarm-clock');
-  const timeHelp = node('p', "You've used today's game time. Your parent can add 30 more minutes.");
-  const timeStatus = node('p', '', 'cloud-game-request-status'); timeStatus.setAttribute('role', 'status');
-  const askTime = button('Ask for 30 more minutes', askForTime, false, 'message-circle'); askTime.classList.add('btn-primary');
-  timeCopy.append(timeHeading, timeHelp, timeStatus); timeNotice.append(timeCopy, askTime);
+  const { timeNotice, updateTimeNotice, setMessageState, clear: clearTimeRequest } = createGameTimeRequest({
+    parent, requestExtraTime, getRoom: () => room, isActive: () => active,
+    outOfTime, gameMessage, node, heading, button,
+  });
   const content = node('div', '', 'cloud-game-layout');
   const formArea = node('div');
   const browserGames = parent && document.getElementById('family-browser-games')?.content.firstElementChild?.cloneNode(true);
@@ -91,52 +89,12 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
   function blockedGames(){return room?.children.find(child=>child.id===room.studentId)?.settings?.blockedGames || [];}
   function canSeeGame(key){return parent || !!room?.studentId && !blockedGames().includes(key);}
   function outOfTime() { const access = ownAccess(); return exhaustedByAction || access?.allowed === false && access.reason === 'Daily game time used'; }
-  function requestKey() { return room?.studentId && room?.date ? room.studentId + ':' + room.date : null; }
-  function messageDate(value) {
-    if (!value) return '';
-    try { return new Intl.DateTimeFormat('en-CA', { timeZone: room.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)); }
-    catch (_) { return ''; }
-  }
-  function requestState() {
-    const key = requestKey();
-    if (key && messaging?.studentId === room.studentId) {
-      const matches = message => message.body === GAME_TIME_REQUEST_MESSAGE && messageDate(message.createdAt) === room.date;
-      if (messaging.messages?.some(message => message.sender === 'child' && matches(message))) requestStates.set(key, 'sent');
-      else if (messaging.pending?.some(matches)) requestStates.set(key, 'queued');
-    }
-    return requestStates.get(key);
-  }
-  function updateTimeNotice() {
-    timeNotice.hidden = parent || !outOfTime();
-    if (timeNotice.hidden) return;
-    const saved = requestState(), sending = timeRequest?.key === requestKey();
-    askTime.hidden = !requestExtraTime;
-    askTime.disabled = !active || sending || !!saved || !requestKey();
-    askTime.textContent = sending ? 'Sending request…' : saved === 'sent' ? 'Request sent' : saved === 'queued' ? 'Request saved' : 'Ask for 30 more minutes';
-    timeStatus.textContent = sending ? 'Sending your parent a message…' : saved === 'sent' ? 'Your parent has your request. Games stay locked until more time is available.' : saved === 'queued' ? 'Your request is saved and will send when connected. You can check it in Messages.' : timeRequest?.error || '';
-  }
-  async function askForTime() {
-    const key = requestKey(), studentId = room?.studentId;
-    if (!requestExtraTime || parent || !active || !outOfTime() || !key || timeRequest?.key === key || requestState()) return;
-    const attempt = {key}; timeRequest = attempt; updateTimeNotice();
-    try {
-      const receipt = await requestExtraTime(studentId, GAME_TIME_REQUEST_MESSAGE);
-      if (timeRequest !== attempt) return;
-      if (!receipt?.id || receipt.queued !== true) throw Error('The request could not be confirmed. Check Messages before trying again.');
-      requestStates.set(key, 'queued'); timeRequest = null;
-    } catch (error) {
-      if (timeRequest !== attempt) return;
-      timeRequest = {error: gameMessage(error) || 'The request could not be sent. Try again.'};
-    }
-    updateTimeNotice();
-  }
   function reportError(error) {
     note(gameMessage(error));
     if (/Daily game time used/.test(String(error?.message || error))) exhaustedByAction = true;
     updateCurrentAccess(); updateTimeNotice(); renderExternalState(); icons();
     void refresh();
   }
-  function setMessageState(value) { messaging = value; updateTimeNotice(); }
   function updateCurrentAccess() {
     if (!childLibrary) return;
     currentAccess.replaceChildren();
@@ -379,142 +337,12 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     if (!reopenPending || !active || document.hidden) return;
     void refresh();
   }
-  function openSettings(children, gameKey) {
-    const targets = structuredClone(Array.isArray(children) ? children : [children]);
-    if (!targets.length) return;
-    const group = Array.isArray(children), child = targets[0], date = room.date;
-    const remaining = new Map(targets.map(target => [target.id,target]));
-    let draft = null, saving = false;
-    settingsOpen = true; formArea.replaceChildren();
-    const opener = document.activeElement;
-    const dialog = node('dialog', '', 'cloud-game-dialog cloud-game-editor');
-    const title = group ? 'Family Games — all children' : child.name + ' — Family Games';
-    dialog.setAttribute('aria-label', title);
-    const form = node('form', '', 'cloud-game-settings');
-    const top = node('header', '', 'cloud-game-settings-header');
-    const close = button('Close', () => dialog.close(), false, 'x'); close.setAttribute('aria-label','Close game settings');
-    const titleHeading = heading('h3', title, 'sliders-horizontal'); titleHeading.tabIndex = -1; titleHeading.autofocus = true;
-    top.append(titleHeading,close);
-    const body = node('div', '', 'cloud-game-settings-body');
-    if (group) body.append(node('p', targets.length + ' children: ' + targets.map(c => c.name).join(', '), 'cloud-game-settings-targets'),
-      node('p', 'Starts with ' + child.name + '’s settings. Saving applies every choice below to all ' + targets.length + ' children. You can still edit each child separately.', 'cloud-note'));
-    const fields = node('div', '', 'cloud-game-settings-grid'); body.append(fields);
-    const field = (label, name, type, value) => {
-      const wrap = node('label', label, type === 'checkbox' ? 'cloud-game-check' : 'cloud-game-field'), input = document.createElement('input'); input.name = name; input.type = type;
-      if (type === 'checkbox') input.checked = value; else input.value = value;
-      if (type === 'checkbox') wrap.prepend(input); else wrap.append(input); fields.append(wrap); return input;
-    };
-    field('Enable family games', 'enabled', 'checkbox', child.settings.enabled);
-    const gameChoices=node('fieldset','','cloud-game-choices');gameChoices.append(node('legend','Games this child may play'),node('p','Uncheck a game to hide and block it. Changes apply to this child; games stay subject to the time and school rules below.','cloud-note'));
-    const availableGames=[['bodee-bikes','Bodee Bikes','BMX racing · 2–12 players · Private family races'],['tabletop-chess','Chess','Strategy board game'],['tabletop-connect-four','Connect Four','Four-in-a-row board game'],['tabletop-checkers','Checkers','Classic board game'],['tabletop-fleet-battle','Fleet Battle','Battleship-style board game'],...FAMILY_GAME_PREVIEWS.map(game=>[game.id,game.name,game.description])];
-    // A parent coming from App Launcher should see this game beside the
-    // master switch, even on a short phone screen. Use the same saved value.
-    let requested = null;
-    for (const [key,name,description] of availableGames) {
-      const item = node('div','','cloud-game-choice'), label = node('label','','cloud-game-check');
-      const copy = node('span'), check = document.createElement('input');
-      check.type = 'checkbox'; check.name = 'game'; check.value = key;
-      check.checked = !(child.settings.blockedGames || []).includes(key);
-      copy.append(node('strong', key === gameKey ? 'Allow ' + name : name));
-      if (key !== gameKey) copy.append(node('small',description,'cloud-note'));
-      label.append(check,copy); item.append(label);
-      if (FAMILY_GAME_PREVIEWS.some(game => game.id === key)) {
-        const show = button('Preview', () => preview(key,show), false, 'eye');
-        show.setAttribute('aria-label','Preview ' + name); item.append(show);
-      }
-      if (key === gameKey) {
-        requested = check;
-        fields.append(item);
-        gameChoices.querySelector('legend').textContent = 'Other games this child may play';
-      } else gameChoices.append(item);
-    }
-    body.append(gameChoices);
-    const minutes = field('Daily minutes (0–240)', 'dailyMinutes', 'number', child.settings.dailyMinutes); minutes.min = '0'; minutes.max = '240'; minutes.required = true;
-    field('Finish required schoolwork first', 'requireSchool', 'checkbox', child.settings.requireSchool);
-    field('Bypass schoolwork today only', 'unlock', 'checkbox', child.settings.unlockDate === date);
-    const opens = field('Opens', 'start', 'time', child.settings.start); opens.required = true;
-    const ends = field('Closes (blank means midnight)', 'end', 'time', child.settings.end === '24:00' ? '' : child.settings.end);
-    const days = node('fieldset'); days.append(node('legend','Allowed days'));
-    ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach((day,index) => { const label = node('label', day), check = document.createElement('input'); check.type = 'checkbox'; check.name = 'day'; check.value = index; check.checked = child.settings.days.includes(index); label.prepend(check); days.append(label); });
-    const dayPresets = node('div', '', 'cloud-game-day-presets');
-    for (const [label,values] of [['Every day',[0,1,2,3,4,5,6]],['Weekdays',[1,2,3,4,5]],['Weekends',[0,6]]]) dayPresets.append(button(label, () => {
-      days.querySelectorAll('input').forEach(input => { input.checked = values.includes(Number(input.value)); });
-    }));
-    body.append(days,dayPresets,node('p', 'Hours use ' + room.timeZone + '. These choices also update Daily Plan. A schoolwork bypass lasts today only; time limits, allowed hours and chores still apply.', 'cloud-note'));
-    const saveLabel = group ? 'Save for all ' + targets.length + ' children' : 'Save settings';
-    const save = button(saveLabel, () => {}, false, 'save'); save.classList.add('btn-primary'); save.type = 'submit';
-    const cancel = button('Cancel', () => dialog.close());
-    const review = button('Review latest settings', async () => { dialog.close(); await refresh(); if (fresh) openSettings(group ? room.children : room.children.find(c => c.id === child.id) || [], gameKey); }); review.hidden = true;
-    const actions = node('div', '', 'cloud-game-actions'); actions.append(cancel,review,save);
-    const message = node('p', '', 'cloud-game-settings-feedback'); message.setAttribute('role','status'); message.setAttribute('aria-live','polite');
-    const footer = node('footer', '', 'cloud-game-settings-footer'); footer.append(message,actions);
-    form.append(top,body,footer);
-    form.addEventListener('submit', async event => {
-      event.preventDefault(); if (saving) return;
-      if (!draft) {
-        const values = new FormData(form);
-        draft = { enabled:values.has('enabled'), requireSchool:values.has('requireSchool'), dailyMinutes:Number(values.get('dailyMinutes')), start:values.get('start'), end:values.get('end') || '24:00', days:values.getAll('day').map(Number), unlockDate:values.has('unlock') ? date : null, blockedGames:availableGames.map(([key])=>key).filter(key=>!values.getAll('game').includes(key)) };
-        if (!draft.days.length || draft.start >= draft.end) {
-          message.textContent = !draft.days.length ? 'Choose at least one allowed day.' : 'Choose a closing time after the opening time, or leave it blank for midnight.';
-          message.dataset.state = 'error'; (!draft.days.length ? days.querySelector('input') : ends).focus(); draft = null; return;
-        }
-      }
-      saving = true; save.disabled = cancel.disabled = close.disabled = true;
-      body.querySelectorAll('input,button').forEach(control => { control.disabled = true; });
-      message.dataset.state = ''; const errors = []; let conflict = false;
-      for (const target of remaining.values()) {
-        message.textContent = 'Saving ' + target.name + '…';
-        try {
-          const receipt = await request('settings', {studentId:target.id,revision:target.revision,expectedSettings:target.settings,settings:draft});
-          if (receipt?.saved !== true) throw new Error('The save was not confirmed. Please retry.');
-          remaining.delete(target.id);
-        } catch (error) { errors.push(target.name + ': ' + gameMessage(error)); conflict ||= error.status === 409; }
-      }
-      saving = false; cancel.disabled = close.disabled = false;
-      if (!remaining.size) {
-        dialog.close(); await refresh();
-        status.textContent = group ? 'Settings saved for all ' + targets.length + ' children.' : 'Settings saved for ' + child.name + '.';
-      } else {
-        message.dataset.state = 'error';
-        message.textContent = (group ? (targets.length - remaining.size) + ' of ' + targets.length + ' saved. ' : '') + errors.join(' ') + (conflict ? ' Review the latest settings before trying again.' : ' Retry keeps these choices and only saves children still waiting.');
-        save.textContent = group ? 'Retry remaining (' + remaining.size + ')' : 'Retry save'; save.disabled = conflict;
-        cancel.textContent = 'Close'; review.hidden = !conflict;
-      }
-    });
-    dialog.append(form); formArea.append(dialog); icons(); dialog.showModal();
-    requested?.focus({preventScroll:true});
-    dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
-    dialog.addEventListener('close', () => { dialog.remove(); settingsOpen = !!formArea.querySelector('dialog[open]'); if (!settingsOpen && opener?.isConnected) opener.focus({preventScroll:true}); });
-  }
-  function openExtraTime(child) {
-    settingsOpen = true; formArea.replaceChildren();
-    const opener = document.activeElement;
-    const dialog = node('dialog', '', 'cloud-game-dialog'); dialog.setAttribute('aria-label', `Extra game time for ${child.name}`);
-    const panel = node('div', '', 'cloud-game-settings');
-    panel.append(heading('h3', `Extra game time for ${child.name}`, 'clock-3'),
-      node('p', `Choose extra minutes for today (${room.date}). This does not change ${child.name}’s regular daily limit or bypass school, chore, or game-hour rules.`, 'cloud-note'));
-    const actions = node('div', '', 'cloud-game-actions');
-    const message = node('p'); message.setAttribute('role', 'status');
-    let pendingGrant = null;
-    for (const minutes of [15,30,60]) {
-      const grant = button(`+${minutes} minutes`, async () => {
-        if (!pendingGrant || pendingGrant.minutes !== minutes) pendingGrant = {requestId:crypto.randomUUID(),studentId:child.id,minutes};
-        [...actions.querySelectorAll('button')].forEach(control => { control.disabled = true; });
-        message.textContent = 'Saving extra game time…';
-        try {
-          await request('add-time', pendingGrant);
-          pendingGrant = null; dialog.close(); await refresh();
-        } catch (error) {
-          message.textContent = `${error.message} Retry the same amount if the response was interrupted.`;
-          if (error.status >= 400 && error.status < 500 && ![408,429].includes(error.status)) pendingGrant = null;
-        } finally { [...actions.querySelectorAll('button')].forEach(control => { control.disabled = false; }); }
-      }, false, 'clock-plus');
-      actions.append(grant);
-    }
-    actions.append(button('Cancel', () => dialog.close(), false, 'x'));
-    panel.append(actions, message); dialog.append(panel); formArea.append(dialog); icons(); dialog.showModal();
-    dialog.addEventListener('close', () => { settingsOpen = false; formArea.replaceChildren(); opener?.focus({preventScroll:true}); });
-  }
+  const { openSettings, openExtraTime } = createGameSettings({
+    request, node, icons, heading, button, status, formArea, preview, refresh, gameMessage,
+    getRoom: () => room,
+    isFresh: () => fresh,
+    setEditing: value => { settingsOpen = value; },
+  });
   async function changeGameUnlock(child) {
     if (unlockStates.get(child.id)?.pending) return;
     const unlocked=!(unlockStates.get(child.id)?.confirmed ? unlockStates.get(child.id).unlocked : (child.access.quickUnlocked ?? child.access.parentUnlock));
@@ -717,7 +545,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     requestedGame = parent && value && target ? target : null;
     if (!value) timeChanged = false;
     active = value; onlineUI.setActive(value); clearTimeout(timer); if (active) refresh(); else { generation++; fresh = false; square = null; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); } }
-  function clear() { reopenPending = false; timeChanged = false; requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;messaging = null; timeRequest = null; requestStates.clear(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
+  function clear() { reopenPending = false; timeChanged = false; requestedGame = null; unlockStates.clear();unlockVersion++;refreshAfterUnlock=false;clearTimeRequest(); exhaustedByAction = false; childView = 'adventures'; onlineUI.clear(); generation++; room = null; selected = null; square = null; pending = null; fresh = false; settingsOpen = false; root.querySelectorAll('dialog').forEach(dialog => dialog.close()); formArea.replaceChildren(); render(); }
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); fresh = false; if (!document.hidden && active) refresh(); else render(); });
   window.addEventListener('pagehide', () => { active = false; clear(); clearTimeout(timer); });
   return { setActive, clear, refresh, reportError, setMessageState, setExternalState, setLanState:value=>tabletopUI?.setState(value), isEditing: () => settingsOpen };

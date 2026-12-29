@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import Module, { createRequire } from 'node:module';
+import { sectionEntries } from '../scripts/build-guard-dashboard.cjs';
+import { load, CloudApiError } from './guard-dashboard-loader.cjs';
 import test from 'node:test';
 import ts from 'typescript';
 import vm from 'node:vm';
 
-class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
 const origin = 'https://www.bodeebooks.com';
 const deviceId = '10000000-0000-4000-8000-000000000001';
 
@@ -95,15 +95,19 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.equal((html.match(/data-tab="white-noise"/g) || []).length, 1);
   assert.equal((html.match(/id="cloud-white-noise"/g) || []).length, 1);
   assert.match(html, /cloud-white-noise\.css\?v=20261109-white-noise1/);
-  assert.match(html, /cloud-workspace\.js\?v=20261228-inline/);
+  assert.match(html, /cloud-workspace\.js\?v=20261229-start/);
+  assert.match(html, /cloud-monitoring\.css\?v=controls2/);
   assert.match(html, /cloud-assistant\.css\?v=20261226-dictation1/);
-  assert.match(fs.readFileSync('public/guard-admin/cloud-workspace.js', 'utf8'), /cloud-assistant\.js\?v=20261226-ask2/);
+  assert.match(fs.readFileSync('public/guard-admin/cloud-workspace.js', 'utf8'), /cloud-assistant\.js\?v=clarity3/);
   assert.equal((html.match(/cloud-economy-controls\.css/g) || []).length, 1);
   assert.match(html, /cloud-economy-controls\.css\?v=20261223-inline-gift/);
   assert.match(html, /id="reward-gift"/);
   assert.match(html, /cloud-messages\.css\?v=20261221-chat-back/);
   const workspace = fs.readFileSync('public/guard-admin/cloud-workspace.js','utf8');
-  assert.match(workspace, /cloud-mobile\.js\?v=20261217-safari1/);
+  assert.match(workspace, /cloud-mobile\.js\?v=clarity3/);
+  assert.match(html, /cloud-mobile\.css\?v=clarity3/);
+  assert.match(workspace, /cloud-daily-plan\.js\?v=20261228-search/);
+  assert.match(workspace, /cloud-monitoring\.js\?v=20261227-connections/);
   assert.match(workspace, /cloud-notification-navigation\.js\?v=20261217-safari1/);
   assert.match(html, /cloud-reports\.css\?v=20261228-inline/);
   assert.match(workspace, /cloud-records\.js\?v=20261214-reports1/);
@@ -116,7 +120,7 @@ test('served parent workspace includes White Noise, its maintained assets and bo
   assert.match(workspace, /cloud-push-client\.js\?v=games1/);
   assert.match(workspace, /cloud-update-progress\.js\?v=20261228-inline/);
   assert.match(workspace, /cloud-song-requests\.js\?v=20261223-song-review/);
-  assert.match(workspace, /cloud-economy\.js\?v=20261223-inline-gift/);
+  assert.match(fs.readFileSync('public/guard-admin/cloud-dashboard-features.js', 'utf8'), /cloud-economy\.js\?v=20261223-inline-gift/);
   const songs = fs.readFileSync('public/guard-admin/cloud-song-requests.js','utf8');
   assert.match(songs, /cloud-song-request-review\.js\?v=20261223-song-review/);
   assert.match(songs, /cloud-song-requests\.css\?v=20261223-song-review/);
@@ -212,6 +216,16 @@ test('full media panels do not crash dashboard initialization when the compact l
   library.setActive(true); library.setCategory('music'); library.clear();
   assert.equal(calls, 0);
   assert.match(html, /cloud-workspace\.js\?v=[a-zA-Z0-9-]+/);
+});
+
+test('the dashboard loads phone styles in the head at the same breakpoint used by mobile navigation', async () => {
+  const response = await load('workspace/route.ts').GET(new Request(`${origin}/guard/dashboard/workspace/`));
+  const head = (await response.text()).split('</head>')[0];
+  assert.match(head, /<link rel="stylesheet" href="\/guard-admin\/cloud-dashboard-loading\.css\?v=20261228-mobile-start">/);
+  const media = head.match(/parent-mobile\.css" media="([^"]+)"/)?.[1];
+  assert.ok(media);
+  assert.ok(fs.readFileSync('public/guard-admin/cloud-dashboard-loading.css', 'utf8').includes(`@media ${media} {`));
+  assert.ok(fs.readFileSync('public/guard-admin/cloud-mobile.js', 'utf8').includes(`matchMedia('${media}')`));
 });
 
 test('dashboard removes its initial loading cover after success or a visible connection failure', async () => {
@@ -331,26 +345,6 @@ test('legacy transfer uses parent-only fixed actions and bounded payloads withou
   assert.equal((await route.POST(request({...input,action:'constructor'}))).status,400);
   assert.equal((await route.POST(request({...input,data:'a'.repeat(3*1024*1024)}))).status,413);
 });
-function load(relative, { authenticated = true, api = async () => ({}), name = 'Jamie' } = {}) {
-  const filename = path.resolve('app/guard/dashboard', relative);
-  const localRequire = createRequire(filename);
-  const component = new Module(filename);
-  component.filename = filename;
-  component.require = nameToLoad => {
-    if (nameToLoad === '@/shared/guard-domain') return load('../../../shared/guard-domain.ts');
-    if (nameToLoad === '@clerk/nextjs/server') return { auth: async () => ({ isAuthenticated: authenticated }), currentUser: async () => ({ firstName: name }) };
-      if (nameToLoad === '../cloud-api') return { cloudApi: api, CloudApiError };
-      const relativeTypeScript = path.resolve(path.dirname(filename), `${nameToLoad}.ts`);
-      if (nameToLoad.startsWith('.') && fs.existsSync(relativeTypeScript)) {
-        return load(path.relative(path.resolve('app/guard/dashboard'), relativeTypeScript), { authenticated, api, name });
-      }
-      return localRequire(nameToLoad);
-  };
-  component._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText, filename);
-  return component.exports;
-}
 
 test('Transfer activation requires parent origin and exact reviewed plan, without submitted balance authority',async()=>{
   const calls=[];const route=load('legacy/route.ts',{api:async(path,init)=>{calls.push({path,body:JSON.parse(init.body)});return{saved:true};}});
@@ -536,10 +530,28 @@ test('workspace escapes identity, inherits real navigation, restricts scripts an
   assert.equal(result.headers.get('x-frame-options'), 'SAMEORIGIN');
   const html = await result.text();
   assert.match(html, /&lt;script&gt;attack&lt;\/script&gt;/);
-  assert.match(html, /cloud-workspace\.js\?v=20261228-inline/, 'current controls replace an already-versioned generated bundle');
+  assert.match(html, /cloud-workspace\.js\?v=20261229-start/, 'current controls replace an already-versioned generated bundle');
   assert.match(html, /cloud-reports\.css\?v=20261228-inline/, 'desktop and mobile receive the update panel styles');
   assert.doesNotMatch(html, /<script>attack|admin123|admin-password|kioskAPI/);
   for (const label of ['Live Monitoring', 'Student Management', 'Activity library', 'Learning Videos', 'Calendar / Schedule', 'Family Games', 'Account &amp; billing']) assert.ok(html.includes(label), label);
+});
+test('workspace checks household access and only the bridge builds the family overview', async () => {
+  const calls = [];
+  const api = async path => { calls.push(path); return { ready: true }; };
+  const req = new Request(`${origin}/guard/dashboard/workspace/`);
+  assert.equal((await load('workspace/route.ts', { api }).GET(req)).status, 200);
+  assert.deepEqual(calls, ['/session']);
+  assert.equal((await load('bridge/route.ts', { api }).GET()).status, 200);
+  assert.deepEqual(calls, ['/session', undefined]);
+  const unavailable = load('workspace/route.ts', { api: async () => ({ ready: false }) });
+  assert.equal((await unavailable.GET(req)).status, 503);
+  for (const status of [401, 403, 503]) {
+    const denied = load('workspace/route.ts', { api: async () => { throw new CloudApiError('Unavailable', status); } });
+    const result = await denied.GET(req);
+    assert.equal(result.status, status);
+    assert.match(result.headers.get('cache-control'), /private, no-store/);
+    assert.doesNotMatch(await result.text(), /cloud-workspace|overview-grid|packed-|data-dashboard-panel/);
+  }
 });
 test('direct workspace navigation returns to the Clerk-managed page for long-lived sessions', async () => {
   const route = load('workspace/route.ts');
@@ -903,7 +915,10 @@ test('large assessment summaries use a dedicated bounded parent import without b
 
 test('parent dashboard startup imports all resolve to deployed assets', () => {
   const assetRoot = path.resolve('public/guard-admin');
-  const pending = ['cloud-workspace.js', 'cloud-media-admin.js'];
+  const pending = ['cloud-workspace.js', ...sectionEntries];
+  const featureSource = fs.readFileSync(path.join(assetRoot, 'cloud-dashboard-features.js'), 'utf8');
+  const lazy = [...featureSource.matchAll(/loadSection\('\.\/(cloud-[^'?]+\.js)/g)].map(match => match[1]);
+  assert.deepEqual(new Set(sectionEntries), new Set(lazy));
   const visited = new Set();
   while (pending.length) {
     const asset = pending.pop();

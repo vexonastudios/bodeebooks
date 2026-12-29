@@ -1,13 +1,13 @@
+import { createTransferControls } from './cloud-legacy-controls.js';
+
 export function setupCloudLegacyTyping({root,request,onApplied=()=>{}}){
   const node=(tag,text='')=>{const value=document.createElement(tag);value.textContent=text;return value;};
   const status=node('p'),select=node('select'),summary=node('div'),review=node('div'),history=node('div');status.setAttribute('role','status');select.className='admin-select';select.setAttribute('aria-label','Original Typing student');
-  let busy=false,generation=0,archiveId=null,data=null,pending=null,plan=null;
-  const button=(label,action)=>{const value=node('button',label);value.type='button';value.className='btn btn-secondary';value.onclick=()=>void run(action);return value;};
+  let generation=0,archiveId=null,data=null,pending=null,plan=null;
+  const { button, freeze, isBusy, run } = createTransferControls(root, status);
   const refresh=node('button','Refresh Typing comparison');refresh.type='button';refresh.className='btn btn-secondary';refresh.onclick=()=>{if(archiveId)void open(archiveId);};
   const prepare=button('Review selected Typing history',createReview);
   root.append(node('h3','Transfer original Typing history'),status,refresh,select,summary,prepare,review,history);
-  function freeze(){root.querySelectorAll('button,select').forEach(control=>{control.disabled=busy||control.dataset.permanentDisabled==='true';});}
-  async function run(action){if(busy)return;busy=true;freeze();try{await action();}catch(error){status.textContent=error.message;}finally{busy=false;freeze();}}
   function renderStudent(){
     pending=plan=null;review.replaceChildren();summary.replaceChildren();
     const student=data?.students.find(item=>item.sourceId===select.value);prepare.dataset.permanentDisabled=String(!student?.cloud||!!student?.imported||!!student?.issues.length);
@@ -44,7 +44,7 @@ export function setupCloudLegacyTyping({root,request,onApplied=()=>{}}){
     if(detail.source.rehearsalOnly||detail.source.sourceChangedDuringCopy){apply.dataset.permanentDisabled='true';review.append(node('p','This rehearsal can be reviewed. Apply requires a verified final snapshot.'));}
     review.append(apply);status.textContent='Review the original scores, progress and settings before connecting this history.';freeze();
   }
-  async function open(id){if(busy)return;await run(async()=>{
+  async function open(id){if (isBusy())return;await run(async()=>{
     const epoch=++generation;archiveId=id;pending=plan=null;review.replaceChildren();summary.replaceChildren();history.replaceChildren();status.textContent='Loading the original Typing comparison…';
     const value=await request('inspectTypingTransfer',{id});if(epoch!==generation)return;data=value;
     const previous=select.value;select.replaceChildren(...data.students.map(student=>{const option=node('option',student.name);option.value=student.sourceId;return option;}));if(data.students.some(student=>student.sourceId===previous))select.value=previous;
