@@ -21,6 +21,24 @@ const grammar = () => ({ key:'preset:grammar', preset:'grammar', title:'Grammar'
 const names = { 'drivers-education':'Driver’s Education', games:'Games', 'art-studio': 'Art Studio', 'coloring-studio': 'Coloring Studio', notebook: 'Writing', typing: 'Typing School', words: 'Confused Words', 'math-coach': 'Math Coach', 'long-division': 'Long Division', 'learning-videos': 'Learning Videos', poems: 'Poems' };
 const icons = { 'drivers-education':'car-front', music: 'music', videos: 'video', audiobooks: 'headphones', typing: 'keyboard', spelling: 'spell-check', vocabulary: 'book-a', poems: 'mic', notebook: 'notebook-pen', 'art-studio': 'palette', 'coloring-studio': 'paintbrush', 'math-coach': 'calculator', 'long-division': 'divide', geography: 'globe', piano: 'piano', logic: 'brain', reading: 'book-open' };
 icons.games = 'gamepad-2';
+const searchAliases = {
+  'drivers-education': ['Texas Road School', 'Driver Education', 'Driving'],
+  games: ['Family Games', 'Family Game Room'],
+  notebook: ['Notebook'],
+};
+
+// Compare the words parents type, independently of punctuation in display names.
+function searchKey(text) {
+  return text.normalize('NFKC').toLowerCase().replace(/[\s'’‘.·‐‑–—-]+/gu, '');
+}
+
+export function activitySearch(text) {
+  const query = searchKey(text);
+  return (card) => {
+    const labels = [card.title, names[card.module], ...(searchAliases[card.module] || [])];
+    return labels.some(label => label && (query ? searchKey(label).includes(query) : label.includes(text.trim())));
+  };
+}
 const mediaKinds = { music: 'music', videos: 'video', audiobooks: 'audiobook', games:'family_game' };
 const defaultDays = placement => placement === 'school' ? [1,2,3,4,5] : [0,1,2,3,4,5,6];
 // The menu and drag-and-drop must use the same placement rules.
