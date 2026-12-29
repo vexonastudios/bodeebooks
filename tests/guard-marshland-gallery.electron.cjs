@@ -35,8 +35,13 @@ let window;async function run(){
  await wait('document.querySelector("dialog[open] img")?.src.endsWith("tank-battle-garage.webp") && document.querySelector("dialog[open] img").naturalWidth>0');
  await evaluate('document.querySelector("dialog[open]").close()');
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'app/guard/dashboard/generated/workspace.json'),'utf8'));
- for(const name of ['cloud-games-catalog.js','cloud-games-ui.js'])assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(assets,name),'utf8').replace(/\r\n/g,'\n')).digest('hex'),manifest.hashes['renderer/js/'+name]);
- await evaluate('window.gameTest.setActive(false)');console.log('Parent Critter County Hunting gallery passed: verified official download enabled, three real screenshots, content/saves guidance, 390/320px layout, exact export hashes.');
+ // The catalog is exported. The website UI gained cross-tab time updates in
+ // 2fb528a and quick-return handling in 4508abe after that export. Pin the
+ // reviewed website file separately so a stale export cannot replace it.
+ const digest = name => crypto.createHash('sha256').update(fs.readFileSync(path.join(assets, name), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
+ assert.equal(digest('cloud-games-catalog.js'), manifest.hashes['renderer/js/cloud-games-catalog.js']);
+ assert.equal(digest('cloud-games-ui.js'), '2f70720789e3b2e4e62c3cf822f6b2773cce59a683ac9167b0b9aa79d0223502');
+ await evaluate('window.gameTest.setActive(false)');console.log('Parent Critter County Hunting gallery passed: verified official download enabled, three real screenshots, content/saves guidance, 390/320px layout, verified catalog and hosted UI hashes.');
 }
 function cleanup(){window?.destroy();server.close();}
 run().then(()=>{cleanup();app.quit();}).catch(e=>{console.error(e);cleanup();app.exit(1);});
