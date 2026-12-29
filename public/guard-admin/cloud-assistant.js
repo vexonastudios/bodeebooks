@@ -20,6 +20,25 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
   const summary = document.createElement('summary');
   summary.innerHTML = '<i data-lucide="shield-check" aria-hidden="true"></i>Options &amp; privacy<i data-lucide="chevron-down" aria-hidden="true"></i>';
   help.append(summary, drawer.querySelector('.parent-assistant-safety'));
+  const element=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
+  const countTopics = document.createElement('input');
+  countTopics.type = 'checkbox';
+  countTopics.id = 'assistant-guide-counts';
+  const optOut = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
+  const preference = 'guard.skipVideoTopicCounts';
+  countTopics.disabled = optOut;
+  try { countTopics.checked = !optOut && localStorage.getItem(preference) !== 'yes'; }
+  catch { countTopics.checked = false; }
+  const choice = document.createElement('label');
+  choice.className = 'assistant-ai-setting';
+  choice.append(countTopics, element('span', 'Count missing video topics on this browser'));
+  const detail = element('small', optOut ? 'Off because of your browser privacy settings.' :
+    'Topic totals help us choose the next guides. These counts exclude your words, recordings and names.');
+  countTopics.addEventListener('change', () => {
+    try { localStorage.setItem(preference, countTopics.checked ? 'no' : 'yes'); }
+    catch { detail.textContent = 'This choice only applies until you reload.'; }
+  });
+  help.querySelector('#parent-assistant-privacy').parentElement.append(choice, detail);
   const composer = document.createElement('div'); composer.className = 'cloud-assistant-composer';
   composer.append(byId('parent-assistant-form'), drawer.querySelector('.parent-assistant-footnote'));
   drawer.append(content, composer);
@@ -48,7 +67,6 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
   function closeOptions() {
     help.open=false;catalogPanel.open=false;catalogVersion++;catalogBody.replaceChildren();
   }
-  const element=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
   async function loadCatalog() {
     const version=++catalogVersion,current=generation;catalogBody.replaceChildren(element('p','Loading current children and supported settings…'));
     try {
@@ -360,7 +378,7 @@ export function setupCloudAssistant({ endpoint, navigate, onChange }) {
     const pending = message('assistant', 'Working on your request…', 'loading');
     input.readOnly = true;
     try {
-      const response = videoAnswer(prompt, await request('assistant-ask', body), surface);
+      const response = videoAnswer(prompt, await request('assistant-ask', {...body, skipGuideCount: !countTopics.checked}), surface);
       if (current !== generation) return;
       pending.remove();
       const reply = message('assistant', response.message, '', response);

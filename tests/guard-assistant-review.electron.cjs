@@ -156,7 +156,14 @@ async function run(){
  assert.equal(calls.filter(c=>c.action.endsWith('-approve')).length,mutations,'navigation/guidance did not save settings');
  // Help must not trigger an approval, copy private chat into a report, or fetch videos up front.
  assert.deepEqual(videoFiles,[]);
+ assert.equal(await js('document.getElementById("assistant-guide-counts").checked'),true);
+ await js('document.querySelector(".cloud-assistant-help").open=true;document.getElementById("assistant-guide-counts").click()');
+ await ask('How do I print a worksheet?');
+ assert.equal(calls.at(-1).skipGuideCount,true);
+ assert.equal(await js('localStorage.getItem("guard.skipVideoTopicCounts")'),'yes');
+ await js('document.getElementById("assistant-guide-counts").click();document.querySelector(".cloud-assistant-help").open=false');
  await ask('How do I add game time for one child?');
+ assert.equal(calls.at(-1).skipGuideCount,false);
  await wait('document.querySelector("#parent-assistant-thread").lastElementChild.querySelector(".guide-match")');
  win.setSize(390,844);await delay(150);
  const snap=async name=>fs.writeFileSync(path.join(root,'.tmp/assistant-review/',name+'.png'),(await win.webContents.capturePage()).toPNG());

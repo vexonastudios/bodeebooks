@@ -4,6 +4,7 @@ import { videoGuides } from './cloud-guide-catalog.js';
 // about rules and mixed requests with the assistant's original answer.
 function parentGuide(q, all) {
   if (/\b(password|recovery|without|automatically|except|missing|lost|change.*pin|problem|wrong|reset|expired|again|unpair|reinstall|troubleshoot|reminders?|history|balance|deduct|penalty|undo|delete|cancel|instead of|and then)\b/.test(q)) return;
+  if (/\b(apps?|applications?|programs?)\b/.test(q)) return;
   const computer = /\b(computers?|pcs?|laptops?|windows|devices?)\b/.test(q);
   const school = /\b(school|class|calendar|classes|vacations?|holidays?|day off|days off|spring break|winter break)\b/.test(q);
   const chore = /\b(chores?|routines?)\b/.test(q);
@@ -49,6 +50,7 @@ function entertainmentGuide(q) {
     return;
   }
   if (kinds.length!==1 || /\b(time|minutes?|hours?|days?|limits?|schedule|youtube playlists?|playlist links?|playlists? from youtube|permissions?|unblock|unlocks?|download|record|upload|change|edit|replace|sync)\b/.test(q)) return;
+  if (/\bplaylists?\b/.test(q) && !/\b(add|put) .+ (?:to|on) .+ playlists?\b/.test(q)) return;
   const [kind] = kinds;
   if (!/\b(add|import|paste|share|assign|give|send|put|bulk|choose|approve)\b/.test(q)) return;
   if (/\b(batch|bulk|list of|several|multiple|at once|in one go|links|many)\b/.test(q))

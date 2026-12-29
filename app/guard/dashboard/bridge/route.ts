@@ -41,7 +41,8 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
   // Cookie-authenticated mutations must originate from this website. Never
   // accept submitted paths, household IDs, tokens, or LAN keys as authority.
   if (request.headers.get("origin") !== new URL(request.url).origin || request.headers.get("sec-fetch-site") === "cross-site") return response({ error: "Open this dashboard on BodeeBooks to make changes." }, 403);
-  if (!(await auth()).isAuthenticated) return response({ error: "Please sign in again." }, 401);
+  const parent = await auth();
+  if (!parent.isAuthenticated) return response({ error: "Please sign in again." }, 401);
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return response({ error: "Send a JSON dashboard request." }, 415);
   let input: Record<string, unknown>;
   try { input = await readBoundedJson(request, uploadOnly ? 3 * 1024 * 1024 : 96000); }
@@ -274,6 +275,15 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
   try {
     const result = await cloudApi<Record<string, unknown>>(path, { method, body: JSON.stringify(body) });
     if (path === "/notifications") return notificationResponse(result, input.operation === "unsubscribe");
+    // Score only successful authenticated answers. Never accept a topic, user or
+    // count from the browser, and never let measurement change the answer.
+    if (path === "/assistant/ask" && !input.skipGuideCount &&
+        request.headers.get("sec-gpc") !== "1" && request.headers.get("dnt") !== "1") {
+      try {
+        const { countMissingGuide } = await import("../../../../shared/guard-guide-demand");
+        countMissingGuide(parent.userId, input.prompt, result);
+      } catch { console.warn("Video topic counting unavailable."); }
+    }
     const saved = response(result);
     if (["game-settings", "game-add-time", "assistant-game-time-approve"].includes(String(input.action)) ||
         (input.action === "computer-command" && input.kind === "game-unlock")) return gameTimeChanged(saved);
