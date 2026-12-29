@@ -4,6 +4,17 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Family game limits and desktop layout · December 29, 2026 UTC
+
+[Website `b396eed`](https://github.com/vexonastudios/bodeebooks/commit/b396eedf906a7c2e197099c3f8faf9aa4ecb101b)
+on `da50a81` was promoted as `dpl_GPMSeAhoFWTddLrsFpvosQShuMhd` on the website, apex and Guard.
+All 1,332 uploaded files matched the Git archive. Only `.gitignore` was omitted.
+Type checking, lint, the Bikes asset check, 449 website tests and two account
+service tests passed. Isolated Chrome tests covered free parents editing
+individual limits, mixed Daily Plan ownership and phone through desktop layouts.
+Live Chrome checks followed Manage game limits from Bikes to both family views
+and confirmed the Daily Plan links. No live limits or player selections changed.
+
 ## Visible parent sign-out and automatic rechecks · December 29, 2026 UTC
 
 [Website `9a569bc`](https://github.com/vexonastudios/bodeebooks/commit/9a569bc0683db2f2110c80c1e72cbae9989e5af3)
