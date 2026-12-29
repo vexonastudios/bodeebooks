@@ -4,6 +4,24 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Video guide ideas · December 29, 2026 UTC
+
+[Website `64cc23e`](https://github.com/vexonastudios/bodeebooks/commit/64cc23e06b96f4d20b970ce7c0751f7aa0be09dd)
+on `a5b59ac` was promoted to the website, apex and Guard as
+`dpl_EewWxwg7jcZbfkXAMNJc95e5BqS7`. The previous release was
+`dpl_4zM9a68ktVLwj8G2v5BhQvRBqzsv`. All 1,398 uploaded source files matched
+the Git archive. Only `.gitignore` was omitted.
+
+Applied `20261229_video_guide_demand.sql` to the website stats database after
+testing on an isolated branch. Three requests from two fictional parents
+for the same topic on the same day counted twice. All test data stayed on
+the disposable branch. The build, 448 tests and 110 Bikes asset checks passed.
+
+Verified all three production domains, all 37 guide videos and 23 dashboard
+assets. The staff report loaded in Chrome with no counts. Signed-out bridge
+requests returned 401. See [the guide process](guard-video-guides.md) for
+counting rules and rollback steps.
+
 ## Ask BodeeGuard video library · December 29, 2026 UTC
 
 [Website `93dc55d`](https://github.com/vexonastudios/bodeebooks/commit/93dc55d5deb02fded9642353450ed4f59018e080)
