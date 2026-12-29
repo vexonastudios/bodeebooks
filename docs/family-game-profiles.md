@@ -20,6 +20,12 @@ BodeeGuard owns the daily schedule, limit, bonus time, and usage history. The we
 
 The browser profiles use the same game time as supervised Windows games. Player changes apply to this browser. They leave the family’s usual schedule and time limits in place.
 
+## Shared browsers and different families
+
+When a parent is signed in, the server checks the saved browser connection against household membership before allowing child activity. Returning parents in that household keep the selected child. When no parent is signed in, children can continue using their remembered profile.
+
+If another family signs in, Game Hub and BodeeFit pause that connection. Open **Review connection** and select **Switch parent account**. The parent who connected the browser can use **Shared browser settings** to disconnect it. The new family can then select a child. A remote disconnect also allows a new selection. Signing in alone never transfers the browser or its progress.
+
 ## Timed LAN
 
 1. On an updated Windows host, create a LAN lobby and turn on **Browser Play**.

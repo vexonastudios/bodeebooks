@@ -68,6 +68,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
   useEffect(() => () => { closeRace.current?.(); }, []);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [children, setChildren] = useState<Student[]>([]);
+  const [differentFamily, setDifferentFamily] = useState(false);
   const [selected, setSelected] = useState("");
   const [switching, setSwitching] = useState<"check" | "login" | null>(null);
   const [options, setOptions] = useState<SwitchOptions>();
@@ -114,10 +115,12 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
       setPinAction("keep");
       setProfile(null);
       setChildren([]);
+      setDifferentFamily(false);
       try {
         if (isSignedIn) {
-          const { profiles, switching } = await api<{ profiles: Student[]; switching?: SwitchOptions }>("profiles", {}, controller.signal);
+          const { profiles, switching, differentFamily } = await api<{ profiles: Student[]; switching?: SwitchOptions; differentFamily?: boolean }>("profiles", {}, controller.signal);
           if (controller.signal.aborted) return;
+          if (differentFamily) { setDifferentFamily(true); return; }
           setOptions(switching);
           setChildren(profiles);
           setSelected(value => profiles.some(p => p.id === value) ? value : profiles.length === 1 ? profiles[0].id : "");
@@ -266,7 +269,10 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         status === "duplicate" ? "This game is already open in another tab." : "Your game is closed."}</p>}
       {isSignedIn ? <>
         <div className={styles.row}><h2>Who’s playing?</h2><UserButton /></div>
-        {paired ? <>
+        {differentFamily ? <div role="status">
+          <p>This browser is connected to another family. The parent who connected it needs to disconnect it before you can choose a player.</p>
+          <a href={familyAccount}>Open family settings</a>
+        </div> : paired ? <>
           {!error ? <p role="status">Signing you out before play…</p> : <>
             <p role="alert">The player is saved, but your parent account is still open. Sign out before handing the device back.</p>
             <button type="button" onClick={() => pair()}>Finish signing out</button>
@@ -300,7 +306,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           </>}
           <button type="submit" disabled={busy || !selected}><UserRoundCheck size={19} aria-hidden />{busy ? "Setting up…" : pinAction === "keep" ? "Use this profile" : "Save and use this profile"}</button>
         </form>}
-        {children.length === 0 && !error && <p>{publicFamily ? <a href={familyAccount}>Add a child to your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
+        {!differentFamily && children.length === 0 && !error && <p>{publicFamily ? <a href={familyAccount}>Add a child to your free family account</a> : "Add a child in BodeeGuard first, then come back to play."}</p>}
       </> : profile && !switching ? <>
         <h2 className={styles.player}><CircleUserRound aria-hidden size={27} />{profile.name}’s game time</h2>
         {!profile.allowed && <GameLock reason={profile.reason} />}

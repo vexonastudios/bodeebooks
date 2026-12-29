@@ -60,7 +60,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     const switching = {canSetPin:true,pin:false};
     let player = null, freeOnly = false;
     const options = {pairing:true,sync:false,revision:0,plan:'free',updates:false,notice:'test-notice'};
-    let approved = false, connected = false;
+    let approved = false, connected = false, differentFamily = false;
     const pick = child => { player = {name:child.name,key:child.id.repeat(32),remainingSeconds:300,allowed:true,progress:true,orchardOutfit:child.id==='a'}; };
     page.on('pageerror', error=>errors.push(error.message));
     await context.route('**/*', async route=>{
@@ -92,6 +92,8 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
         const body = request.postDataJSON();
         calls.push({caller,...body});
         const send = json=>route.fulfill({headers,json});
+        if (differentFamily && body.action==='player')
+          return route.fulfill({status:403,headers,json:{code:'different_family'}});
         if (body.action==='device-link') {
           if (body.operation==='request') return send({code:'010203',expiresAt:new Date(Date.now()+300000)});
           assert.ok(approved && body.confirmation==='300221');
@@ -135,7 +137,7 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
             approved=true;
             return send({confirmation:'300221',expiresAt:new Date(Date.now()+300000)});
           }
-          return send({profiles:profiles.map(p=>({...p,devices:connected && p.id==='a'?[{id:"browser-test",expiresAt:null}]:[],...(options.sync && p.name==='Alex'?{games}:{}),week:{gameSeconds:91,sessions:2,
+          return send({differentFamily,profiles:profiles.map(p=>({...p,devices:connected && p.id==='a'?[{id:"browser-test",expiresAt:null}]:[],...(options.sync && p.name==='Alex'?{games}:{}),week:{gameSeconds:91,sessions:2,
             ...(options.sync?{workouts:2,peSeconds:330,listeningSeconds:81}:{})}})),timeZone:'America/Chicago',switching,options});
         }
         if (body.action==='pair' || body.action==='switch-player') {
@@ -352,6 +354,40 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
     await click('Choose Sam');
     await click('Sign out and open Game Hub');
     await page.waitForURL(hub+'/');
+    await page.getByText('Sam · 5 min left today').waitFor();
+    await page.reload();
+    await page.getByText('Sam · 5 min left today').waitFor();
+    // Change the adult in another tab while the child remains paired.
+    const pe = await context.newPage();
+    await pe.goto(fit+'/');
+    await pe.getByText('PE for Sam').waitFor();
+    differentFamily = true;
+    await pe.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await pe.getByText('This browser is connected to another family').waitFor();
+    assert.equal(await pe.locator('.home-grid').isVisible(),false);
+    assert.equal(await pe.locator('#family-switch').isVisible(),false);
+    assert.equal(await pe.getByText('PE for Sam').count(),0);
+    await page.bringToFront();
+    await page.goto(hub+'/connect4.html');
+    await page.getByText('This browser is connected to another family').waitFor();
+    assert.equal(await page.locator('#familyResults').isVisible(),false);
+    assert.doesNotMatch(await page.locator('#welcomeName').innerText(),/Sam/);
+    await page.getByRole('link',{name:/Review connection/}).click();
+    await click('Fixture Google');
+    await page.getByRole('button',{name:'Switch parent account'}).waitFor();
+    assert.equal(await page.locator('[data-pick]').count(),0);
+    assert.equal(await page.getByText('Disconnect this browser',{exact:true}).count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    await click('Switch parent account');
+    differentFamily = false;
+    await click('Fixture Google');
+    await page.getByRole('button',{name:'Choose Sam'}).waitFor();
+    await pe.bringToFront();
+    await pe.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await pe.getByText('PE for Sam').waitFor();
+    await pe.close();
+    await page.goto(hub+'/');
+    await page.getByText('Sam · 5 min left today').waitFor();
     assert.equal(calls.filter(c=>c.action==='start').length,3);
     assert.equal(calls.filter(c=>c.action==='tutor-plan' && c.operation!=='read').length,0);
     assert.equal(steps.filter(s=>s==="child_saved").length,1);

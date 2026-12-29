@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import Module, { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,8 @@ const site = "https://www.bodeebooks.com";
 const play = "https://play.bodeebooks.com";
 const url = site + "/api/family-game-profile/";
 const id = "99052d93-ca2c-4783-84c1-f27c5fdcbf15";
-const credential = "fixture-only-child-credential";
+const device = "9a62c958-9015-432d-8a12-12b798a89afb";
+const credential = [id, device, "e".repeat(64)].join(".");
 const PAINT_KEY = "fixture-only-paintball-launch-key-0";
 const TANK_KEY = "fixture-only-tank-battle-launch-key";
 const filename = fileURLToPath(new URL("../app/api/family-game-profile/route.ts", import.meta.url));
@@ -36,10 +37,21 @@ test("browser profile route exposes only scoped game passes and only to the inte
   const parentCalls = [], childCalls = [];
   let billingUrl = "https://checkout.stripe.com/fixture";
   let invited = false, parentSignedIn = true, verified = false;
+  let membership = true;
+  let lookups = 0;
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
-    if (name === "@clerk/nextjs/server") return { currentUser: async () => parentSignedIn ?
+    if (name === "@/shared/stats-db") return { database: () => async (sql, ...params) => {
+      lookups++;
+      assert.match(sql.join("?"), /commercial_household_members[\s\S]*m.household_id = p.household_id/);
+      assert.deepEqual(params, ["test-parent",id,device,createHash("sha256").update("e".repeat(64)).digest("hex")]);
+      if (membership === "offline") throw new Error("unavailable");
+      return membership === null ? [] : [{matches: membership}];
+    }};
+    if (name === "@clerk/nextjs/server") return {
+      auth: async () => ({userId: parentSignedIn ? "test-parent" : null}),
+      currentUser: async () => parentSignedIn ?
       { id: "test-parent", primaryEmailAddress: { verification: { status: verified ? "verified" : "unverified" } } } : null };
     if (name === "@/app/guard/dashboard/cloud-api") return {
       CloudApiError,
@@ -89,7 +101,8 @@ test("browser profile route exposes only scoped game passes and only to the inte
       body.action === "lan-prepare" ? { invitation: id + "." + "b".repeat(64) } :
       body.action === "finish" ? { finished: true } : { id, availableSeconds: 59, remainingSeconds: 45 });
   });
-  const { POST, OPTIONS } = route.exports;
+  const { GET, POST, OPTIONS } = route.exports;
+  const refresh = origin => GET(new NextRequest(url, {headers:{Origin:origin}}));
   const post = (body, origin = site, paired = false) => POST(new NextRequest(url, { method: "POST", body: JSON.stringify(body),
     headers: { "Content-Type": "application/json", Origin: origin, ...(paired ? { Cookie: cookieHeader } : {}) } }));
   const options = origin => OPTIONS(new NextRequest(url, { method: "OPTIONS",
@@ -275,6 +288,42 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.equal((await marked("__Host-bodee-private=1")).status,401);
   assert.deepEqual(await (await marked("__Host-bodee-released=1")).json(),{player:null,disconnected:true});
   assert.equal((await post({action:"forget"},site,true)).status,401);
+  parentSignedIn=true;
+  // A valid player can remain connected across parent sign-ins. Only the
+  // verified household decides whether an existing connection can be used.
+  const same = await post({action:"player"},fit,true);
+  assert.equal((await refresh(fit)).status,204);
+  assert.equal((await refresh("https://other.invalid")).status,403);
+  assert.equal((await same.json()).player.name, "Test Child");
+  assert.equal(same.cookies.get("__Host-bodee-game-profile").value, credential);
+  membership = false;
+  const before = childCalls.length;
+  for (const [origin,action] of [[hub,"player"],[fit,"player"],[hub,"start"],[hub,"renew"],[fit,"progress"],
+    [hub,"progress"],[site,"status"],[site,"reader"],[site,"switch-unlock"],[site,"switch-player"],
+    [site,"bikes-start"],[site,"bikes-renew"],[site,"start"],[play,"renew"],[site,"pair"],[site,"forget"]]) {
+    const blocked = await post({action,id,studentId:id,playerKey,operation:"save",area:origin===fit?"fit":"games"},origin,true);
+    assert.equal(blocked.status,403,action);
+    assert.equal(blocked.headers.has("set-cookie"),false);
+    const body = await blocked.json();
+    assert.equal(body.code,"different_family");
+    assert.doesNotMatch(JSON.stringify(body), /Test Child|test-parent|99052d93|9a62c958/);
+  }
+  assert.equal(childCalls.length,before);
+  assert.equal((await (await post({action:"family",operation:"read"},site,true)).json()).differentFamily,true);
+  assert.equal((await (await post({action:"profiles"},site,true)).json()).differentFamily,true);
+  assert.equal((await post({action:"finish",id},hub,true)).status,200);
+  membership = "offline";
+  assert.equal((await post({action:"player"},fit,true)).status,503);
+  membership = null;
+  assert.equal((await (await post({action:"player"},hub,true)).json()).code,"choose_player");
+  assert.equal((await post({action:"pair",studentId:id},site,true)).status,200);
+  membership = true;
+  parentSignedIn = false;
+  const checks = lookups;
+  assert.equal((await refresh(hub)).status,401);
+  assert.equal((await (await marked(cookieHeader+"; __client_uat=123")).json()).code,"check_parent");
+  assert.equal((await (await marked(cookieHeader+"; __client_uat=0")).json()).player.name,"Test Child");
+  assert.equal(lookups,checks);
   parentSignedIn=true;
   await post({...create,sync:true,syncRevision:0,updates:true});
   assert.deepEqual(parentCalls.at(-1)[1],{operation:"add",name:"Alex",dailyMinutes:30,sync:true,syncRevision:0});
