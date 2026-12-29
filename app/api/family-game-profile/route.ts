@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
         !(await auth()).userId) {
       const ip=network(request);
       const released=request.cookies.get(RELEASED)?.value==="1";
-      const empty=()=>send({player:null,...(released?{disconnected:true}:{})});
+      const empty=(busy=false)=>send({player:null,...(released?{disconnected:true}:{}),...(busy?{demoBusy:true}:{})});
       const status=(allowed:boolean)=>send({profile:null,demoEligible:allowed,disconnected:released});
       return await guestSetup(async()=>{
         if(!await admit("demoLookup",ip))
@@ -167,10 +167,13 @@ export async function POST(request: NextRequest) {
         if(origin!==HUB) return status(await demoNetwork(ip));
         const trial=await guestState(request.cookies.get("__Host-bodee-demo")?.value,ip,
           request.cookies.has("__Host-bodee-tried"));
-        if(trial.protected || trial.hold || !trial.left) return empty();
+        if(trial.protected || !trial.left) return empty();
+        if(trial.hold) return empty(trial.hold==="busy");
         return send({player:null,demoEligible:true,...(trial.started?{demoRunning:true}:{}),
           ...(released?{disconnected:true}:{})});
-      }).catch(()=>null) ?? (origin===HUB ? empty() : status(false));
+      // Only capacity pressure merits a retry. Never advertise a trial on a
+      // failed lookup, and don't send anonymous clients polling a failed DB.
+      }).catch(()=>origin===HUB ? empty() : status(false)) ?? (origin===HUB ? empty(true) : status(false));
     }
     const feature = familyFeature(action, input?.operation);
     if (!await admit(feature, network(request), paired)) {

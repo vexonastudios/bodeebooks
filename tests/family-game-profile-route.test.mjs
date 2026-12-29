@@ -38,13 +38,16 @@ test("browser profile route exposes only scoped game passes and only to the inte
   let billingUrl = "https://checkout.stripe.com/fixture";
   let invited = false, parentSignedIn = true, verified = false;
   let membership = true;
-  let lookups = 0, marks = 0, guestNetwork = true, demosHeld=false, busy=false;
+  let lookups = 0, marks = 0, guestNetwork = true, demosHeld, busy=false, trialLeft=300000;
   const admissions=[];
   class CloudApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
   const route = new Module(filename);
   route.require = name => {
     if (name === "@/shared/abuse") return { boundedBody:req=>req.text(),admit:async feature=>{admissions.push(feature);return true;},network:()=>"test",
-      guestSetup:async f=>busy?null:f(),guestState:async()=>({left:300000,started:false,protected:!guestNetwork,hold:demosHeld}),
+      guestSetup:async f=>busy?null:f(),guestState:async()=>{
+        if (demosHeld==="error") throw new Error("Lookup failed");
+        return {left:trialLeft,started:false,protected:!guestNetwork,hold:demosHeld};
+      },
       demoNetwork:async (_,mark)=>{if(mark)marks++;return guestNetwork;},familyFeature:()=>"family" };
     if (name === "@/shared/stats-db") return { database: () => async (sql, ...params) => {
       lookups++;
@@ -292,13 +295,27 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.equal((await marked("__Host-bodee-private=1")).status,401);
   assert.deepEqual(await (await marked("__Host-bodee-released=1")).json(),{player:null,disconnected:true,demoEligible:true});
   assert.equal(admissions.at(-1),"demoLookup");
-  demosHeld=true;
+  demosHeld="paused";
   assert.deepEqual(await (await marked("")).json(),{player:null});
+  demosHeld="error";
+  assert.deepEqual(await (await marked("")).json(),{player:null});
+  demosHeld="busy";
+  assert.deepEqual(await (await marked("")).json(),{player:null,demoBusy:true});
+  guestNetwork=false;
+  assert.deepEqual(await (await marked("")).json(),{player:null});
+  guestNetwork=true;
+  trialLeft=0;
+  assert.deepEqual(await (await marked("")).json(),{player:null});
+  trialLeft=300000;
+  demosHeld=undefined;
   busy=true;
+  const saturated=await marked("__Host-bodee-released=1");
+  assert.deepEqual(await saturated.json(),{player:null,disconnected:true,demoBusy:true});
+  assert.equal(saturated.headers.has("set-cookie"),false);
   assert.equal((await (await post({action:"status"})).json()).demoEligible,false);
   assert.equal((await (await marked(cookieHeader)).json()).player.name,"Test Child");
   assert.equal(admissions.at(-1),"family");
-  busy=demosHeld=false;
+  busy=false;
   assert.equal((await marked("__Host-bodee-managed=1")).status,401);
   assert.ok(marks>0);
   guestNetwork=false;
