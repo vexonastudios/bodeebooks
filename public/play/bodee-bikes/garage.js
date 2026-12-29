@@ -1,3 +1,5 @@
+import {validBike} from './bikes.js';
+import {validDesign,finishBike} from './bike-design.js';
 // No names or credentials belong in a save. Family keys are stable across
 // renewed tickets and seat changes, scoped to one family and one player.
 export async function familySlot(family,player){
@@ -54,33 +56,45 @@ let capacity=1;
 for(const [key,options] of Object.entries(traits)){offsets[key]=capacity;capacity*=options.length}
 export const maxLook=tag+capacity*portraitUnit-1;
 if(!Number.isSafeInteger(maxLook))throw Error('Outfit exceeds the pose channel');
-export const validLook=n=>Number.isSafeInteger(n)&&n>=0&&(n<=4095||n>=tag&&n<=maxLook);
-export const tint=(look,i)=>look>=tag?Math.floor(look/16**i)%16:Math.floor((look||0)/8**i)%8;
-export const printOf=look=>Math.floor((look||0)/printUnit)%8;
-export const plateOf=look=>look>=tag?Math.floor((look-tag)/plateUnit)%100:0;
-const extend=look=>look>=tag?look:parts.reduce((v,_,i)=>v+tint(look,i)*16**i,tag);
+// Another portrait radix would overflow a safe integer. Only tagged looks
+// use the sign for the girl rider. Every previous code keeps its meaning.
+export const validLook=n=>Number.isSafeInteger(n)&&((n>=0&&n<=4095)||(Math.abs(n)>=tag&&Math.abs(n)<=maxLook));
+export const tint=(look,i)=>Math.abs(look)>=tag?Math.floor(Math.abs(look)/16**i)%16:Math.floor((look||0)/8**i)%8;
+export const printOf=look=>Math.floor(Math.abs(look||0)/printUnit)%8;
+export const plateOf=look=>Math.abs(look)>=tag?Math.floor((Math.abs(look)-tag)/plateUnit)%100:0;
+const extend=look=>Math.abs(look)>=tag?Math.abs(look):parts.reduce((v,_,i)=>v+tint(look,i)*16**i,tag);
+export const isGirl=look=>look<0;
+export const setGirl=(look,on)=>on?-extend(look):Math.abs(look);
+const edit=(look,delta)=>(isGirl(look)?-1:1)*(extend(look)+delta);
 export function trait(look,key){
- return look>=tag?Math.floor(Math.floor((look-tag)/portraitUnit)/offsets[key])%traits[key].length:0;
+ const value=Math.abs(look);
+ return value>=tag?Math.floor(Math.floor((value-tag)/portraitUnit)/offsets[key])%traits[key].length:0;
 }
 export function setTrait(look,key,index){
  if(!Object.hasOwn(traits,key)||!Number.isInteger(index)||index<0||index>=traits[key].length)return look;
- return extend(look)+(index-trait(look,key))*offsets[key]*portraitUnit;
+ return edit(look,(index-trait(look,key))*offsets[key]*portraitUnit);
 }
-export const repaint=(look,i,n)=>extend(look)+(n-tint(look,i))*16**i;
-export const setPrint=(look,n)=>extend(look)+(n-printOf(look))*printUnit;
-export const setPlate=(look,n)=>extend(look)+(n-plateOf(look))*plateUnit;
+export const repaint=(look,i,n)=>edit(look,(n-tint(look,i))*16**i);
+export const setPrint=(look,n)=>edit(look,(n-printOf(look))*printUnit);
+export const setPlate=(look,n)=>edit(look,(n-plateOf(look))*plateUnit);
 export function applyKit(look,[,pattern,...swatches]){
  return swatches.reduce((v,n,i)=>repaint(v,i+2,n),setPrint(look,pattern));
 }
-export function styled(base,look){
+export function styled(base,look,design=0){
  const result={...base};
  if(!validLook(look))return result;
  parts.forEach((part,i)=>{const n=tint(look,i);if(n)result[part]=colors[n][1]});
- if(look>=tag+portraitUnit)for(const key of Object.keys(traits))result[key]=trait(look,key);
+ if(isGirl(look))result.girl=true;
+ if(Math.abs(look)>=tag+portraitUnit)for(const key of Object.keys(traits))result[key]=trait(look,key);
  if(printOf(look))result.print=printOf(look);
  if(plateOf(look))result.number=String(plateOf(look)).padStart(2,'0');
- return result;
+ return finishBike(result,design);
 }
+// A null slot is an older outfit-only favorite. It should leave the
+// current bike alone. New favorites restore the whole bike as well.
+export const packBuild=(bike,design)=>design*16+bike;
+export const unpackBuild=code=>({bike:code%16,design:Math.floor(code/16)});
+const validBuild=n=>Number.isSafeInteger(n)&&validBike(n%16)&&validDesign(Math.floor(n/16));
 export function garage(slot='local',store){
  try{store??=localStorage}catch{}
  const key=slot&&'bodee-bikes:garage:v1:'+slot;
@@ -102,21 +116,23 @@ export function garage(slot='local',store){
    if(!validLook(look))return 0;
    return parts.every((_,i)=>colors[tint(look,i)][2]<=earned.size*25)?look:0;
  };
- const bike=n=>[0,1,2].includes(n)?n:0;
+ const bike=n=>validBike(n)?n:0;
  const closet=list=>Array.from({length:3},(_,i)=>{
    const entry=Array.isArray(list)?list[i]:null;
    return entry!=null&&entry===valid(entry)?entry:null;
  });
  let favorites=closet(saved?.favorites);
+ const locker=list=>favorites.map((look,i)=>look!=null&&Array.isArray(list)&&validBuild(list[i])?list[i]:null);
+ let builds=locker(saved?.builds),design=validDesign(saved?.design)?saved.design:0;
  let paint=valid(saved?.look),model=bike(saved?.bike),persistent=!!(store&&key);
- const snapshot=()=>({bike:model,look:paint,favorites:favorites.slice(),badges:stamps.filter(id=>earned.has(id)),records:{...records}});
- function save(equip=false,designs){
-   if(designs)favorites=closet(designs);
+ const snapshot=()=>({bike:model,look:paint,design,favorites:favorites.slice(),builds:builds.slice(),badges:stamps.filter(id=>earned.has(id)),records:{...records}});
+ function save(equip=false,designs,frames){
+   if(designs){favorites=closet(designs);builds=locker(frames)}
    if(!key)return;
    const other=read(key);
    merge(other);
-   if(other&&!designs)favorites=closet(other.favorites);
-   if(other&&!equip){paint=valid(other.look);model=bike(other.bike)}
+   if(other&&!designs){favorites=closet(other.favorites);builds=locker(other.builds)}
+   if(other&&!equip){paint=valid(other.look);model=bike(other.bike);design=validDesign(other.design)?other.design:0}
    try{store.setItem(key,JSON.stringify(snapshot()));persistent=true}
    catch{persistent=false}
  }
@@ -130,13 +146,16 @@ export function garage(slot='local',store){
    best:id=>records[id]||0,
    get persistent(){return persistent},get xp(){return earned.size*25},
    get favorites(){return favorites.slice()},
+   get design(){return design},get builds(){return builds.slice()},
    get bike(){return model},get look(){return paint},
    has:id=>earned.has(id),
    earn(id){
      if(!stamps.includes(id)||earned.has(id))return false;
      earned.add(id);save();return true;
    },
-   equip(n,look,designs){model=bike(n);paint=valid(look);save(true,designs)},
+   equip(n,look,designs,code=design,frames){
+     model=bike(n);paint=valid(look);design=validDesign(code)?code:0;save(true,designs,frames);
+   },
    finish(id,place,seconds){
      if(seconds>0&&id!=='street'&&id!=='jam')this.record(id,Math.round(seconds*1000));
      const gain=this.earn(id);

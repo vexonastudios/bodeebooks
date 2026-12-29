@@ -6,11 +6,12 @@ const audio=makeSound();
 import * as T from './vendor/three.module.min.js';
 import {workshop,dressing} from './workshop.js';
 import {garage,styled} from './garage.js';
+import {bikes as lineup,uniform} from './bikes.js';
 import {makeBike} from './bmx-model.js';
 import {cityPoint,clipStreetCamera,drawRoute} from './street-race-view.js';
 import {directions,startCity} from './street-race.js';
 import {raceCue} from './cerro.js';
-import {RACES as COURSES,localCup,cupSummary,RIDERS,courseById,makeRace,tickRace,positions,pointAt,hopCue,wildHint,nextThreat,raceFormat,surfaceY} from './race-core.js';
+import {RACES as COURSES,localCup,cupSummary,courseById,makeRace,tickRace,positions,pointAt,hopCue,wildHint,nextThreat,raceFormat,surfaceY} from './race-core.js';
 import {mountTrack,trackView,moveProps,THEMES} from './race-scenery.js';
 import {contactShadow,placeBikeShadow,makeSky,courseLighting} from './race-art.js';
 import {makePadSeats,padsInBrowser} from './pads.js';
@@ -29,10 +30,16 @@ sun.position.set(-35,55,-73);scene.add(hemi,sun);
 const cams=[new T.PerspectiveCamera(66,1,.18,190),new T.PerspectiveCamera(66,1,.18,190)];
 const closets=[garage(),garage('split-2')];
 const bikes=closets.map((book,i)=>{
- const base=()=>RIDERS[i],build=()=>makeBike(scene,styled(base(),book.look));
- $(i?'bKit':'aKit').onclick=()=>workshop(book,base,book.bike,(n,look,favorites)=>{
-   book.equip(n,look,favorites);bikes[i].dispose();bikes[i]=build();
- },false,true);
+ const base=n=>uniform(n,i),key=i?'b':'a';
+ const build=()=>{
+   $(key+'Frame').textContent=lineup[book.bike].name;
+   return makeBike(scene,styled(base(book.bike),book.look,book.design));
+ };
+ const edit=tab=>workshop(book,base,book.bike,(...choices)=>{
+   book.equip(...choices);bikes[i].dispose();bikes[i]=build();
+ },false,{racing:true,tab});
+ $(key+'Kit').onclick=()=>edit('Outfits');
+ $(key+'Bike').onclick=()=>edit('Bike');
  return build();
 });
 if(gfx){gfx.toneMapping=T.ACESFilmicToneMapping;gfx.toneMappingExposure=1.13;}
@@ -85,7 +92,7 @@ function pause(){
 function prepare(c){
  track=mountTrack(scene,cached,c);
  courseLighting(scene,sky,hemi,sun,c.theme,THEMES[c.theme]);
- state=makeRace(c);state.humans=[0,1];state.entries=[0,1];
+ state=makeRace(c,'club',2,closets.map(book=>book.bike));state.humans=[0,1];state.entries=[0,1];
  for(let i=0;i<2;i++){const r=state.riders[i];r.s=-1.1;r.l=i ? .92 : -.92;if(c.street)startCity(r,r.l);else r.y=surfaceY(c,r.s,r.l);}
  viewsReady=false;acc=0;
 }
@@ -146,7 +153,11 @@ function results(){
  const ranks=positions(state), first=ranks[0], second=ranks[1], gap=(second.finishTime??Infinity)-(first.finishTime??Infinity);
  $('resultLabel').textContent=course.title.toUpperCase()+' / SPLIT SCREEN';
  $('winner').textContent=first.finishTime===null?'Race ended':gap<.01?'Photo finish tie!':labels[first.index]+' wins!';
- $('times').replaceChildren(...ranks.map(r=>{const li=document.createElement('li');li.textContent=labels[r.index]+' · '+(r.finishTime===null?'Did not finish':raceFormat(r.finishTime)+(r.airFinish?' · Airborne finish':''));return li;}));
+ $('times').replaceChildren(...ranks.map(r=>{
+   const li=document.createElement('li');
+   li.textContent=labels[r.index]+' · '+lineup[r.bike].name+' · '+(r.finishTime===null?'Did not finish':raceFormat(r.finishTime)+(r.airFinish?' · Airborne finish':''));
+   return li;
+ }));
  $('splitCupBoard').hidden=!splitCup;
  $('again').textContent='Rematch';
  if(splitCup){
@@ -170,6 +181,7 @@ function draw(dt){
    const x=stack?0:i===0?0:Math.floor(w/2), y=stack?(i===0?Math.floor(h/2):0):0;
    const width=stack?w:i===0?Math.floor(w/2):w-Math.floor(w/2), height=stack?(i===0?h-Math.floor(h/2):Math.floor(h/2)):h;
    const camera=cams[i],r=state.riders[i], p=course.street?cityPoint(r):pointAt(course,r.s,r.l), isHelmet=helmet[i]&&screen!=='menu';
+   p.rise=bikes[i].rise;
    camera.aspect=width/height;
    if(isHelmet){
      const c=helmetFraming(camera.aspect,p.a+clamp(r.vl*.04,-.22,.22),r.pitch,r.steer), v=bikes[i].eye(wanted[i],camera.aspect);

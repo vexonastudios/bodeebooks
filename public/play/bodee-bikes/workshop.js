@@ -2,12 +2,17 @@ import * as T from './vendor/three.module.min.js';
 import {contactShadow,placeBikeShadow} from './race-art.js';
 import {suitColors,riderHead} from './bmx-rider.js';
 import {makeBike} from './bmx-model.js';
-import {helmets,faces,skinTones,haircuts,hairTones,trait,setTrait,colors,parts,names,prints,kits,applyKit,tint,repaint,goals,styled,printOf,plateOf,setPrint,setPlate} from './garage.js';
-import {bikes,finds} from './district.js';
+import {helmets,faces,skinTones,haircuts,hairTones,trait,setTrait,isGirl,setGirl,colors,parts,names,prints,kits,applyKit,tint,repaint,goals,styled,printOf,plateOf,setPrint,setPlate,packBuild,unpackBuild} from './garage.js';
+import {finds} from './district.js';
+import {bikes,raceBikes} from './bikes.js';
 import {fabric,jerseySample} from './fabric.js';
+import {options,detail,customize,finishes,accents} from './bike-design.js';
+import {partArt,partIcon} from './part-art.js';
 
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
 let room,renderer;
+const sections={model:'Model',wheels:'Wheels',tires:'Tires',bars:'Bars',paint:'Paint',decal:'Decals'};
+const labels={...sections,bars:'Handlebars'};
 export const dressing=()=>!!room?.open;
 export const closeWorkshop=()=>room?.close();
 
@@ -25,10 +30,11 @@ function preview(stage){
  scene.add(shadow);
  const canvas=renderer.domElement;stage.append(canvas);
  let bike,angle=-.65,zoom=true,frame=0,last,portrait=false,activeTab='Outfits';
+ let showPerson=false,section='model';
  const centre=new T.Vector3(),samples=new Map();
  function sample(palette,expression=false){
    const {shell,helmet,jersey,trim,face,hair,hairTone,skinTone}=palette;
-   const key=[expression,shell,helmet,jersey,trim,face,hair,hairTone,skinTone].join();
+   const key=[expression,shell,helmet,jersey,trim,face,hair,hairTone,skinTone,palette.girl].join();
    if(samples.has(key)){
      const cached=samples.get(key);
      if(!cached.isConnected)return cached;
@@ -58,14 +64,25 @@ function preview(stage){
    const width=Math.round(w*scale),height=Math.round(h*scale);
    if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
    const closeUp=Math.max(.207,.28*h/w);
-   const size=zoom&&portrait?closeUp:zoom?Math.max(.63,.65*h/w):Math.max(1.02,1.15*h/w);
+   const parts=activeTab==='Bike',alone=parts&&!showPerson;
+   bike.body.visible=!alone;
+   const wheel=section==='wheels'||section==='tires',bar=section==='bars';
+   const depth=bar?.34:wheel?.4:.39;
+   const size=parts&&zoom?Math.max(depth,(bar?.55:wheel?.47:.62)*h/w):
+     alone?Math.max(.66+bike.rise*.52,1.08*h/w):
+     zoom&&portrait?closeUp:zoom?Math.max(.63,.65*h/w):Math.max(1.02+bike.rise*.54,1.15*h/w);
    camera.left=-size*w/h;camera.right=-camera.left;
    camera.top=size;camera.bottom=-size;camera.updateProjectionMatrix();
-   if(zoom&&portrait){
+   if(parts&&zoom){
+     if(wheel)centre.set(0,.32,.63);
+     else if(bar)centre.set(0,.94+bike.rise,.46);
+     else centre.set(0,.535+bike.rise,.095);
+   }else if(alone)centre.set(0,.54+bike.rise*.5,0);
+   else if(zoom&&portrait){
      bike.body.getObjectByName('helmet').getWorldPosition(centre);
      centre.y-=.009;
-   }else centre.set(0,zoom?1.28:.87,zoom?.12:0);
-   camera.position.set(5*Math.sin(angle),zoom&&portrait?.18:1.24,-5*Math.cos(angle)).add(centre);
+   }else centre.set(0,zoom?1.28+bike.rise:.87+bike.rise*.5,zoom?.12:0);
+   camera.position.set(5*Math.sin(angle),parts?zoom&&bar?2.3:.88:zoom&&portrait?.18:1.24,-5*Math.cos(angle)).add(centre);
    camera.lookAt(centre);
    renderer.render(scene,camera);
  }
@@ -78,14 +95,23 @@ function preview(stage){
  };
  return {
    sample,
+   showRider(){
+     zoom=true;portrait=false;angle=1.07;draw();
+   },
    focus(tab){
      const next=tab==='Helmets'||tab==='Face';
-     if(next&&tab!==activeTab){zoom=true;angle=tab==='Face'?Math.PI+.12:Math.PI+.69}
+     if(next&&(tab!==activeTab||!portrait)){zoom=true;angle=tab==='Face'?Math.PI+.12:Math.PI+.69}
      if(!next&&portrait){zoom=true;angle=-.65}
      if(tab==='Bike'||tab==='Colors')zoom=false;
+     if(tab==='Bike'){angle=1.38;section='model';showPerson=false}
      if((tab==='Outfits'||tab==='Prints')&&tab!==activeTab)zoom=true;
      activeTab=tab;portrait=next;draw();return zoom;
    },
+   part(key){
+     section=key;zoom=key==='bars'||key==='decal';angle=key==='bars'?.36:1.4;
+     draw();return zoom;
+   },
+   rider(){showPerson=!showPerson;zoom=false;draw();return showPerson},
    set(palette){
      bike?.dispose();bike=makeBike(scene,{...palette,studio:true});
      bike.model({x:0,y:0,z:0,a:0,airSpin:0,roll:0,pitch:0,crank:1.2,wheel:0,steer:.06,speed:0,stand:.54});
@@ -110,6 +136,7 @@ const template=`
    <div class="kitStand">
     <div class="kitScene" aria-label="Drag to rotate your rider"></div>
     <strong class="kitNumber"></strong>
+    <button class="kitShow" data-act="rider" hidden>Show rider</button>
     <div class="kitCamera"><button data-act="left" aria-label="Rotate left">↶</button>
     <button data-act="zoom">Full bike</button><button data-act="right" aria-label="Rotate right">↷</button></div>
    </div>
@@ -124,7 +151,44 @@ const template=`
  </div>
  <div class="kitBottom"><div class="kitStorage"></div><button id="equip"></button></div>`;
 
-export function workshop(book,base,current,save,managed,racing=false){
+// A lobby inspection uses the exact public palette and no garage handle.
+export function refreshInspection(id,palette){
+ if(room?.seat!==id)return;
+ if(palette)room.display(palette);
+ else room.close();
+}
+export function inspectBike(id,name,palette){
+ if(dressing())return;
+ const dialog=room=document.createElement('dialog');
+ dialog.className='kitRoom bikeVisit';dialog.setAttribute('aria-labelledby','visitName');
+ dialog.innerHTML=`<div class="kitTop"><div><small></small><h2 id="visitName"></h2></div>
+   <button aria-label="Close bike preview">✕</button></div>
+   <div class="kitStand"><div class="kitScene" aria-label="Drag to turn the bike"></div>
+    <div class="kitCamera"><button aria-label="Rotate left">↶</button><button>Show rider</button><button aria-label="Rotate right">↷</button></div>
+   </div><div class="bikeSpecs"></div>`;
+ document.body.append(dialog);
+ dialog.querySelector('small').textContent=name;
+ const view=preview(dialog.querySelector('.kitScene'));
+ const [close,left,show,right]=dialog.querySelectorAll('button');
+ left.onclick=()=>view.turn(-Math.PI/4);right.onclick=()=>view.turn(Math.PI/4);
+ show.onclick=()=>show.textContent=view.rider()?'Hide rider':'Show rider';
+ dialog.seat=id;
+ dialog.display=spec=>{
+   dialog.querySelector('h2').textContent=spec.name;
+   const values=dialog.querySelector('.bikeSpecs');values.replaceChildren();
+   for(const key in options){
+     const item=document.createElement('div'),title=document.createElement('b');
+     title.textContent=labels[key];
+     item.append(title,options[key][spec.custom?.[key]??0]);values.append(item);
+   }
+   view.set(spec);
+ };
+ dialog.onclose=()=>{view.dispose();dialog.remove();if(room===dialog)room=null};
+ close.onclick=()=>dialog.close();
+ dialog.showModal();view.focus('Bike');dialog.display(palette);
+}
+
+export function workshop(book,base,current,save,managed,{racing=false,tab:startTab='Outfits'}={}){
  if(dressing())return;
  const el=room=document.createElement('dialog');
  el.className='kitRoom';el.setAttribute('aria-labelledby','kitTitle');
@@ -132,6 +196,8 @@ export function workshop(book,base,current,save,managed,racing=false){
  const find=s=>el.querySelector(s),act=id=>find('[data-act="'+id+'"]');
  const edit=find('.kitEdit'),view=preview(find('.kitScene')),undo=[];
  const initial=book.favorites;
+ let builds=book.builds,design=book.design,section='model';
+ const lineup=racing?raceBikes:bikes;
  let bike=current,look=book.look,favorites=initial,tab='Outfits',part=2;
  const next=colors.find(c=>c[2]>book.xp);
  find('#level').textContent='Level '+(1+colors.filter(c=>c[2]&&c[2]<=book.xp).length)+' · '+book.xp+' XP';
@@ -144,7 +210,7 @@ export function workshop(book,base,current,save,managed,racing=false){
  }
  syncStatus();
  const refresh=managed?setInterval(syncStatus,600):null;
- find('#equip').textContent=racing?'Save outfit':'Save & ride';
+ find('#equip').textContent=racing?'Save choices':'Save & ride';
  const status=message=>find('.kitStatus').textContent=message;
  function button(parent,label,selected,click){
    const b=document.createElement('button');b.type='button';b.textContent=label;
@@ -155,10 +221,14 @@ export function workshop(book,base,current,save,managed,racing=false){
    if(heading){const h=document.createElement('h3');h.textContent=heading;edit.append(h)}
    const div=document.createElement('div');div.className=cls;edit.append(div);return div;
  }
- function change(nextLook,message,nextBike=bike,refresh=true,designs=favorites){
-   if(nextLook!==look||nextBike!==bike||designs!==favorites){
-     undo.push({look,bike,favorites});if(undo.length>24)undo.shift();
-     look=nextLook;bike=nextBike;favorites=designs;update(refresh);
+ function change(nextLook,message,nextBike=bike,refresh=true,nextDesign=design,slot){
+   if(nextLook!==look||nextBike!==bike||nextDesign!==design||slot!=null){
+     undo.push({look,bike,favorites,design,builds});if(undo.length>24)undo.shift();
+     if(slot!=null){
+       favorites=favorites.slice();favorites[slot]=look;
+       builds=builds.slice();builds[slot]=packBuild(bike,design);
+     }
+     look=nextLook;bike=nextBike;design=nextDesign;update(refresh);
    }
    status(message);
  }
@@ -173,16 +243,27 @@ export function workshop(book,base,current,save,managed,racing=false){
  }
  function chooseTab(name,index){
    tab=name;part=index??(tab==='Bike'?0:2);
+   section='model';
+   act('rider').hidden=tab!=='Bike';act('rider').textContent='Show rider';
    act('zoom').textContent=view.focus(index==null?tab:'Helmets')?'Full bike':'Zoom in';
    act('passport').setAttribute('aria-pressed',tab==='Passport');
-   drawEditor();status('');edit.scrollTop=0;
+   drawEditor();status(tab==='Bike'?lineup[bike].hint:'');edit.scrollTop=0;
+   find('#kitTitle').textContent=tab==='Bike'?'Choose bike':'Rider studio';
  }
  function drawEditor(){
    const focus=edit.contains(document.activeElement)?[...edit.querySelectorAll('button')].indexOf(document.activeElement):-1;
    edit.replaceChildren();
-   const palette=styled(base(bike),look);
+   const palette=styled(base(bike),look,design);
    Object.assign(palette,suitColors(palette));
    for(const b of find('.kitTabs').children)b.setAttribute('aria-pressed',b.textContent===tab);
+   if(tab==='Outfits'||tab==='Face'){
+     const choose=row('kitFeatures kitRider');
+     const label=document.createElement('strong');label.textContent='Rider';choose.append(label);
+     for(const girl of [false,true])button(choose,girl?'Girl':'Boy',isGirl(look)===girl,()=>{
+       view.showRider();act('zoom').textContent='Full bike';
+       change(setGirl(look,girl),girl?'Ponytail · Choose a hair color in Face':'Boy rider');
+     });
+   }
    if(tab==='Outfits'){
      const list=row('kitCards kitTeams','Team kits');
      for(const kit of kits){
@@ -211,23 +292,24 @@ export function workshop(book,base,current,save,managed,racing=false){
      favorites.forEach((saved,i)=>{
        const line=document.createElement('div'),label='Kit '+(i+1);
        list.append(line);
+       const stored=builds[i]==null?{bike,design}:unpackBuild(builds[i]);
+       const active=saved===look&&builds[i]===packBuild(bike,design);
        if(saved==null){
          const slot=document.createElement('span');slot.textContent=label+' · Empty';line.append(slot);
        }else{
-         const kit=styled(base(bike),saved);
-         tile(line,label+' · #'+kit.number,printOf(saved),kit.jersey,suitColors(kit).trim,look===saved,
-           ()=>change(saved,label+' selected'));
+         const kit=styled(base(stored.bike),saved,stored.design);
+         tile(line,label+' · #'+kit.number+(builds[i]==null?'':' · '+lineup[stored.bike].name),printOf(saved),kit.jersey,suitColors(kit).trim,active,
+           ()=>change(saved,label+' selected',stored.bike,true,stored.design));
          const icon=view.sample(kit);icon.className='kitIcon';
          line.firstChild.prepend(icon);
        }
-       const keep=button(line,saved==null?'Keep current':saved===look?'In use':'Replace',false,()=>{
-         const copy=favorites.slice();copy[i]=look;
-         change(look,label+' updated · Save below to keep it',bike,true,copy);
+       const keep=button(line,saved==null?'Keep current':active?'In use':'Replace',false,()=>{
+         change(look,label+' updated · Save below to keep it',bike,true,design,i);
        });
-       keep.setAttribute('aria-label',keep.textContent+' · '+label);keep.disabled=saved===look;
+       keep.setAttribute('aria-label',keep.textContent+' · '+label);keep.disabled=active;
      });
      const hint=document.createElement('p');
-     hint.textContent='Tap a kit to try it on. Use Keep current or Replace, then save below. Undo brings your last design back.';
+     hint.textContent='Keep your bike and outfit together. Tap a kit to try it, or replace it and save below.';
      list.append(hint);
    }else if(tab==='Helmets'){
      const grid=row('kitHelmets','Choose a helmet');
@@ -246,7 +328,7 @@ export function workshop(book,base,current,save,managed,racing=false){
    }else if(tab==='Face'){
      if(!palette.shell){
        const message=row('kitCovered');
-       message.textContent='Choosing a feature switches Full face to Park Star so you can see it.';
+       message.textContent=palette.girl?'Choose a face or skin tone to switch to Park Star.':'Choosing a feature switches Full face to Park Star so you can see it.';
        button(message,'Choose helmet',false,()=>chooseTab('Helmets'));
      }
      const options=(label,key,items,swatches=false)=>{
@@ -256,7 +338,11 @@ export function workshop(book,base,current,save,managed,racing=false){
          const name=swatches?item[0]:item;
          const b=button(group,swatches?'':name,current===i,()=>{
            const next=setTrait(look,key,i);
-           change(palette.shell?next:setTrait(next,'shell',1),palette.shell?name:'Park Star fitted to show your face');
+           const pony=palette.girl&&key.startsWith('hair');
+           const keep=palette.shell||pony;
+           if(pony){view.showRider();act('zoom').textContent='Full bike'}
+           else act('zoom').textContent=view.focus('Face')?'Full bike':'Zoom in';
+           change(keep?next:setTrait(next,'shell',1),keep?name:'Park Star fitted to show your face');
          });
          b.setAttribute('aria-label',label+' · '+name);b.title=name;
          if(key==='face')b.prepend(view.sample({...palette,shell:palette.shell||1,face:i},true));
@@ -283,35 +369,92 @@ export function workshop(book,base,current,save,managed,racing=false){
        b.textContent=(done?'✓  ':'○  ')+name;b.classList.toggle('earned',done);list.append(b);
      }
    }else{
-     if(tab==='Bike'&&!racing){
-       const frames=row('kitParts','Bike model');
-       bikes.forEach((spec,i)=>button(frames,spec.name,i===bike,()=>change(look,['All-round handling','Quick starts · wide turns','Extra airtime · tight turns'][i],i)));
+     if(tab==='Bike'){
+       const nav=row('partRail');
+       for(const [key,title] of Object.entries(sections)){
+         const b=button(nav,title,section===key,()=>{
+           section=key;part=0;
+           act('zoom').textContent=view.part(key)?'Full bike':'Zoom in';
+           drawEditor();edit.scrollTop=0;
+           status(key==='model'?lineup[bike].hint:key==='paint'?'Choose a color for each part':'Try a part · Your speed stays the same');
+         });
+         b.prepend(partIcon(key));b.dataset.part=key;
+         if(key==='bars')b.setAttribute('aria-label','Handlebars');
+       }
      }
-     const choices=row('kitParts',tab==='Bike'?'Bike paint':'Gear colors');
-     for(const i of tab==='Bike'?[0,1]:[2,4,3,5,6,7]){
-       const b=button(choices,names[i],i===part,()=>{part=i;
-         act('zoom').textContent=view.focus(i===3?'Helmets':tab)?'Full bike':'Zoom in';
-         drawEditor();status('Choose a color for '+names[i].toLowerCase());
+     if(tab==='Bike'&&section==='model'){
+       const stats=row('kitStats');
+       for(const [label,key] of [['Speed','max'],['Start','drive'],['Turn','agility'],['Coast','drag'],['Brake','brakes'],['Hop','hop']]){
+         const values=lineup.map(spec=>spec[key]),min=Math.min(...values),max=Math.max(...values);
+         const rating=(values[bike]-min)/(max-min);
+         const points=1+Math.round(4*(key==='drag'?1-rating:rating));
+         const stat=document.createElement('span'),meter=document.createElement('i');
+         stat.textContent=label;stat.setAttribute('role','img');
+         stat.setAttribute('aria-label',label+' '+points+' out of 5');
+         meter.style.setProperty('--rating',points*20+'%');
+         stat.append(meter);stats.append(stat);
+       }
+       const frames=row('kitParts kitFrames');
+       frames.setAttribute('role','group');frames.setAttribute('aria-label','Bike model');
+       lineup.forEach((spec,i)=>{
+         const b=button(frames,spec.name,i===bike,()=>change(look,spec.hint,i));
+         b.style.setProperty('--paint',hex(spec.bike));b.title=spec.hint;
        });
-       const chip=document.createElement('i');chip.style.background=hex(palette[parts[i]]??({gloves:0x141f26,shoes:0x101a29,rim:0x394454}[parts[i]]));
-       b.prepend(chip);
-     }
-     const list=row('kitColors',names[part]+' · '+colors[tint(look,part)][0]);
-     for(const n of [0,1,2,3,8,9,10,11,12,13,14,15,4,5,6,7]){
-       const [name,col,xp]=colors[n],locked=xp>book.xp;
-       const label=names[part]+' · '+name+(locked?' · '+xp+' XP':'');
-       const b=button(list,locked?'◆':n?'':'↺',n===tint(look,part),()=>{
-         if(locked)status(name+' unlocks at '+xp+' XP');
-         else change(repaint(look,part,n),label);
+     }else if(tab==='Bike'&&options[section]){
+       const id=detail(design,section),title=labels[section];
+       const cards=row('kitCards partCards',title+' · '+options[section][id]);
+       const shade=palette.custom?.ink??0xfff4cf;
+       options[section].forEach((name,n)=>{
+         const b=button(cards,name,n===id,()=>change(look,title+' · '+name,bike,true,customize(design,section,n)));
+         const baseColor=section==='wheels'?(palette.rim??0x8cdad7):palette.bike;
+         b.prepend(partArt(section,n,hex(baseColor),hex(shade)));
        });
-       b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-disabled',locked);
-       b.style.backgroundColor=n?hex(col):'#294952';
-     }
+       const color=section==='wheels'?1:2;
+       if(section!=='tires'){
+         const b=button(row('partShortcut'),color===1?'Paint rims':'Paint accents',false,()=>{
+           section='paint';part=color;drawEditor();edit.scrollTop=0;status('Choose a color');
+         });
+         b.prepend(partIcon('paint'));
+       }
+     }else paintPicker(palette);
    }
    if(focus>=0)edit.querySelectorAll('button')[focus]?.focus({preventScroll:true});
  }
+ function paintPicker(palette){
+   const frame=tab==='Bike',label=i=>frame&&i===2?'Accents':names[i];
+   const choices=row('kitParts',frame?'':'Gear colors');
+   for(const i of frame?[0,1,2]:[2,4,3,5,6,7]){
+     const b=button(choices,label(i),i===part,()=>{
+       part=i;
+       if(!frame)act('zoom').textContent=view.focus(i===3?'Helmets':tab)?'Full bike':'Zoom in';
+       drawEditor();status(frame&&i===2?'Grips, wheel details and decals':'Choose a color for '+label(i).toLowerCase());
+     });
+     const swatch=frame&&i===2?palette.custom?.ink??0xfff4cf:palette[parts[i]]??({gloves:0x141f26,shoes:0x101a29,rim:0x394454}[parts[i]]);
+     const chip=document.createElement('i');chip.style.background=hex(swatch);b.prepend(chip);
+   }
+   const key=['framePaint','rimPaint','accent'][part],accent=frame&&part===2;
+   const extra=frame?detail(design,key):0;
+   const selected=accent?extra:extra?colors.length+extra-1:tint(look,part);
+   const shades=accent?accents:frame?[...colors,...finishes]:colors;
+   const order=Array.from(shades.keys());
+   if(!accent)order.push(...order.splice(4,4));
+   const list=row('kitColors',label(part)+' · '+shades[selected][0]);
+   for(const n of order){
+     const [name,col,xp]=shades[n],locked=xp>book.xp;
+     const text=label(part)+' · '+name+(locked?' · '+xp+' XP':'');
+     const b=button(list,locked?'◆':n?'':'↺',n===selected,()=>{
+       if(locked)return status(name+' unlocks at '+xp+' XP');
+       if(accent)return change(look,text,bike,true,customize(design,key,n));
+       const custom=n>=colors.length;
+       const next=frame?customize(design,key,custom?n-colors.length+1:0):design;
+       change(repaint(look,part,custom?0:n),text,bike,true,next);
+     });
+     b.title=text;b.setAttribute('aria-label',text);b.setAttribute('aria-disabled',locked);
+     b.style.backgroundColor=n?hex(col):'#294952';
+   }
+ }
  function update(refresh=true){
-   const palette=styled(base(bike),look);
+   const palette=styled(base(bike),look,design);
    view.set(palette);find('.kitNumber').textContent='#'+(palette.number||'07');
    act('undo').disabled=!undo.length;if(refresh)drawEditor();
  }
@@ -319,18 +462,30 @@ export function workshop(book,base,current,save,managed,racing=false){
    button(find('.kitTabs'),name,tab===name,()=>chooseTab(name));
  }
  act('passport').onclick=()=>chooseTab('Passport');
+ act('rider').onclick=()=>{
+   act('rider').textContent=view.rider()?'Hide rider':'Show rider';
+   act('zoom').textContent='Zoom in';
+ };
  act('shuffle').onclick=()=>{
    const available=colors.map((c,i)=>i).filter(i=>i&&colors[i][2]<=book.xp);
    const random=list=>list[Math.floor(Math.random()*list.length)];
+   if(tab==='Bike'){
+     let next=0;
+     for(const key in options)next=customize(next,key,1+Math.floor(Math.random()*(options[key].length-1)));
+     next=customize(next,'accent',random([1,3,4,5,6,7]));
+     return change(repaint(repaint(look,0,random(available)),1,random(available)),'New bike design · Undo to go back',bike,true,next);
+   }
    const primary=random(available),accent=random(available.filter(n=>n!==primary));
    change(applyKit(look,['',random([1,2,3,4,5,6,7]),primary,accent,accent,random([8,9,14,13]),accent,random([primary,9,8])]),'New combination · Undo to go back');
  };
- act('undo').onclick=()=>{if(undo.length){({bike,look,favorites}=undo.pop());update();status('Undone')}};
- act('reset').onclick=()=>change(0,'Original outfit, number and helmet',current);
+ act('undo').onclick=()=>{if(undo.length){({bike,look,favorites,design,builds}=undo.pop());update();status('Undone')}};
+ act('reset').onclick=()=>tab==='Bike'?change(repaint(repaint(look,0,0),1,0),'Factory parts and paint',bike,true,0):
+   change(0,'Original outfit, number and helmet',current);
  act('left').onclick=()=>view.turn(-Math.PI/4);act('right').onclick=()=>view.turn(Math.PI/4);
  act('zoom').onclick=()=>act('zoom').textContent=view.zoom()?'Full bike':'Zoom in';
  act('cancel').onclick=()=>el.close();
- find('#equip').onclick=()=>{save(bike,look,favorites===initial?undefined:favorites);el.close()};
+ find('#equip').onclick=()=>{save(bike,look,favorites===initial?undefined:favorites,design,builds);el.close()};
  el.onclose=()=>{clearInterval(refresh);view.dispose();el.remove();if(room===el)room=null};
- el.showModal();update();status('Drag to turn your rider');
+ el.showModal();update(false);chooseTab(startTab);
+ if(startTab==='Outfits')status('Drag to turn your rider');
 }

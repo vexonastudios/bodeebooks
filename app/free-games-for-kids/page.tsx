@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import {
   ShieldCheck,
   Gamepad2,
-  Bike,
   BanIcon,
   Globe,
   Users,
@@ -101,7 +100,7 @@ const faqs = [
   },
   {
     q: "Can multiple kids play together?",
-    a: "Yes! Many games let kids share a keyboard, and Spelling Bee supports up to six players. In Bodee Bikes, choose Family Race to play on two to four devices. One rider creates a room and shares the code with the others. Anyone with the code can join an open seat, so keep it in the family.",
+    a: "Yes! Many games let kids share a keyboard, and Spelling Bee supports up to six players. In Bodee Bikes, choose Family Race for 2–12 riders on separate devices. One rider creates a room and shares the code with the others. Anyone with the code can join an open seat, so keep it in the family.",
   },
   {
     q: "Is there a play timer or parental controls?",
@@ -124,8 +123,9 @@ type GameInfo = {
   players: string;
   desc: string;
   color: string;
+  playColor?: string;
   bg: string;
-  Icon: React.ElementType;
+  Icon?: React.ElementType;
   url: string;
 };
 
@@ -252,11 +252,11 @@ const categories: GameCategory[] = [
       {
         title: "Bodee Bikes",
         category: "BMX RACING",
-        players: "1–4 Players",
-        desc: "Find jumps in Street Ride, race a friend in split-screen, or choose Family Race to ride together on separate devices.",
+        players: "1–12 Players",
+        desc: "Choose your bike and gear, race downhill or try Trick Jam. Play solo, share a split screen or start a Family Race.",
         color: "#c9ff72",
-        bg: "linear-gradient(180deg, #185553 0%, #082428 100%)",
-        Icon: Bike,
+        playColor: "#082326",
+        bg: "url('/guard-admin/family-games/v1/bodee-bikes.jpg?v=market') center / cover #082428",
         url: "https://www.bodeebooks.com/play/bodee-bikes/",
       },
       {
@@ -499,15 +499,15 @@ export default function FreeGamesForKidsPage() {
                         id={`game-${game.title.toLowerCase().replace(/\s+/g, "-")}`}
                       >
                         <div
-                          className={styles.cardVisual}
+                          className={GameIcon ? styles.cardVisual : styles.cardPhoto}
                           style={{ background: game.bg }}
                         >
-                          <GameIcon
+                          {GameIcon && <GameIcon
                             size={48}
                             color="white"
                             className={styles.cardIcon}
                             strokeWidth={1.5}
-                          />
+                          />}
                         </div>
                         <div className={styles.cardBody}>
                           <div className={styles.cardBadges}>
@@ -524,9 +524,9 @@ export default function FreeGamesForKidsPage() {
                           <p className={styles.cardDesc}>{game.desc}</p>
                           <div
                             className={styles.cardPlay}
-                            style={{ backgroundColor: game.color }}
+                            style={{ backgroundColor: game.color, color: game.playColor }}
                           >
-                            Play Now <Play size={12} fill="white" />
+                            Play Now <Play size={12} fill="currentColor" />
                           </div>
                         </div>
                       </a>

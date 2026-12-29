@@ -1,7 +1,11 @@
-import {garage,cleanGarage,addProgress} from './garage.js';
+import {garage,cleanGarage,addProgress,packBuild} from './garage.js';
 
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const empty=cleanGarage(null);
+const sameSlot=(a,b,i)=>a.favorites[i]===b.favorites[i]&&a.builds[i]===b.builds[i];
+function copySlot(to,from,i){
+ to.favorites[i]=from.favorites[i];to.builds[i]=from.builds[i];
+}
 
 // Three-way merge. A stale screen earning a badge must never undo a newer
 // outfit. For simultaneous edits to one slot the confirmed profile wins.
@@ -9,14 +13,18 @@ export function reconcile(local,base,remote){
  if(!remote)return local;
  const choose=(next,old,other)=>old!==undefined&&next!==old&&other===old?next:other;
  const data=addProgress(remote,local);
- for(const key of ['bike','look'])data[key]=choose(local[key],base?.[key],remote[key]);
- data.favorites=remote.favorites.map((other,i)=>choose(local.favorites[i],base?.favorites[i],other));
+ for(const key of ['bike','look','design'])data[key]=choose(local[key],base?.[key],remote[key]);
+ // A locker slot is one outfit and bike. Never mix halves from two saves.
+ if(base)for(let i=0;i<3;i++)if(sameSlot(remote,base,i))copySlot(data,local,i);
  // One-time import of an older per-player garage on a second device.
  if(!base){
-   for(const look of [...local.favorites,local.look||null]){
+   for(const [i,look] of [...local.favorites,local.look||null].entries()){
      const free=data.favorites.indexOf(null);
      if(free<0)break;
-     if(look!=null&&look!==data.look&&!data.favorites.includes(look))data.favorites[free]=look;
+     const build=i<3?local.builds[i]:packBuild(local.bike,local.design);
+     if(look==null||look===data.look&&(build==null||build===packBuild(data.bike,data.design)))continue;
+     if(data.favorites.some((other,j)=>other===look&&data.builds[j]===build))continue;
+     data.favorites[free]=look;data.builds[free]=build;
    }
  }
  return data;
@@ -93,8 +101,8 @@ export function profileGarage(slot,initial,command,update=()=>{},storage){
    // A still-open city or editor can be showing an earlier revision.
    // A badge-only update must not also write the old bike or locker back.
    if(previous){
-     for(const key of ['bike','look'])if(previous[key]===clean[key])clean[key]=data[key];
-     clean.favorites=clean.favorites.map((look,i)=>previous.favorites[i]===look?data.favorites[i]:look);
+     for(const key of ['bike','look','design'])if(previous[key]===clean[key])clean[key]=data[key];
+     for(let i=0;i<3;i++)if(sameSlot(previous,clean,i))copySlot(clean,data,i);
    }
    if(same(clean,data))return;
    data=clean;persist();schedule();

@@ -25,7 +25,10 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   const net = join(site, bundle, 'guard-net.js');
   const current = readFileSync(net, 'utf8').replace(/\r?\n/g, '\r\n');
   writeFileSync(net, current);
-  assert.equal(check({ site }), 106);
+  assert.equal(check({ site }), 110);
+  for (const file of ['bike-design.js', 'part-art.js']) {
+    assert.ok(readFileSync(join(site, bundle, file), 'utf8').length > 0);
+  }
   for (const [page, entry] of [['index', 'ride'], ['race', 'race-view'], ['couch', 'couch']]) {
     const html = readFileSync(join(site, bundle, page + '.html'), 'utf8');
     assert.ok(html.includes('src="menu-start.js" data-entry="' + entry + '.js"'));
@@ -36,7 +39,17 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   const { games } = await import(new URL('../' + bundle + '/contest.js', import.meta.url));
   assert.deepEqual([games.tag.seconds, games.jam.seconds], [90, 60]);
   const lobby = readFileSync(join(site, bundle, 'race.html'), 'utf8');
-  assert.match(lobby, /id="lobbyKit"[^>]*>Outfit/);
+  assert.match(lobby, /id="lobbyKit"[^>]*>Outfit &amp; rider/);
+  assert.match(lobby, /id="lobbyBike"[^>]*>Choose bike/);
+  assert.match(lobby, /Race \+ Free Ride/);
+  const home = readFileSync(join(site, bundle, 'index.html'), 'utf8');
+  assert.match(home, /id="garagePlay"[^>]*><b>Choose rider/);
+  assert.match(home, /id="bikePlay"[^>]*><b>Choose bike/);
+  for (const page of [home, lobby]) {
+    assert.match(page, /data-key="go"[^>]*>(?:<span>)?HOLD TO GO/);
+  }
+  const { places } = await import(new URL('../' + bundle + '/district.js', import.meta.url));
+  assert.equal(places.find(place => place.name === 'Río Cycles')?.a, 0);
   assert.match(lobby, /touch-icons\.css/);
   const garage = await import(new URL('../' + bundle + '/garage.js', import.meta.url));
   const pose = await import(new URL('../' + bundle + '/free-pose.js', import.meta.url));
@@ -54,9 +67,36 @@ test('the archive includes twelve-rider rooms, Downhill Cup, contests and Wild C
   assert.equal(remote.look, look);
   assert.equal(garage.trait(remote.look, 'shell'), 5);
   assert.equal(garage.trait(remote.look, 'face'), 3);
+  const { bikes, raceBikes, validBike } = await import(new URL('../' + bundle + '/bikes.js', import.meta.url));
+  assert.deepEqual(raceBikes.map(b => b.name), bikes.map(b => b.name));
+  assert.ok(raceBikes[1].drive > raceBikes[0].drive);
+  assert.equal(validBike(bikes.length), false);
+  assert.equal(validBike(0), true);
+  assert.deepEqual(bikes.slice(3).map(b => b.name), [
+    'Tall Bike', 'Road Racer', 'Trail MTB', 'Beach Cruiser', 'Fat Bike', 'Wheelie Bike',
+  ]);
+  for (const bike of bikes.keys()) {
+    const girl = bike % 2 === 0;
+    const rider = garage.setGirl(garage.setPlate(look, 40 + bike), girl);
+    const saved = garage.cleanGarage({bike, look: rider, favorites: [rider]});
+    const sibling = pose.decodePose(JSON.parse(JSON.stringify(pose.encodePose(saved))));
+    assert.equal(sibling.bike, bike);
+    assert.equal(sibling.look, rider);
+    assert.equal(garage.isGirl(sibling.look), girl);
+    assert.equal(saved.favorites[0], rider);
+  }
   assert.match(lobby, /id="pickTag"[^>]*>Bike Tag/);
   assert.match(lobby, /id="pickJam"[^>]*>Trick Jam/);
+  assert.match(lobby, /id="soloBike"[^>]*>Choose bike/);
+  const split = readFileSync(join(site, bundle, 'couch.html'), 'utf8');
+  for (const button of ['aBike', 'bBike']) assert.ok(split.includes('id="' + button + '"'));
+  const { jamRun, jamStart } = await import(new URL('../' + bundle + '/contest.js', import.meta.url));
+  const run = jamRun({ id: 1, bike: 5, score: 200, best: 2 });
+  assert.equal(run.bike, 5);
+  assert.equal(jamStart(1, 1, run).bike, 5);
   const tracks = await import(new URL('../' + bundle + '/race-core.js', import.meta.url));
+  const racers = tracks.makeRace(tracks.courseById('canal'), 'club', 2, [5, 8]);
+  assert.deepEqual(racers.riders.map(r => r.bike), [5, 8]);
   assert.equal(tracks.courseById('cerro').downhill, true);
   assert.equal(tracks.courseById('cerro').length, 2280);
   assert.equal(tracks.courseById('cerro').checkpoints.length, 10);
@@ -105,10 +145,10 @@ for (const action of ['create', 'join', 'resume']) {
     directory(action);
     directory(action);
     assert.deepEqual(sent.slice(1), [{ type: action }]);
-    const { cleanGarage, familySlot, setPlate } = await import(new URL('../' + bundle + '/garage.js', import.meta.url));
+    const { cleanGarage, familySlot, setPlate, setGirl } = await import(new URL('../' + bundle + '/garage.js', import.meta.url));
     const slot = await familySlot('a'.repeat(32), 'b'.repeat(32));
     assert.match(slot, /^family-[a-f0-9]{32}$/);
-    const data = cleanGarage({look: setPlate(0, 42), bike: 2, badges: ['park']});
+    const data = cleanGarage({look: setGirl(setPlate(0, 42), true), bike: 8, badges: ['park']});
     socket.onmessage({ data: JSON.stringify({ type: 'joined', ticket: { seat: 1 }, garage: {revision: 3, data} }) });
     const profile = await client.garageReady;
     assert.deepEqual(profile.snapshot(), data);
@@ -118,7 +158,7 @@ for (const action of ['create', 'join', 'resume']) {
     const write = sent.at(-1);
     assert.deepEqual(write, {type: 'command', id: 1, action: 'garage', revision: 3, data: profile.snapshot()});
     assert.equal(write.data.look, data.look);
-    assert.equal(write.data.bike, 2);
+    assert.equal(write.data.bike, 8);
     assert.deepEqual(write.data.badges, ['bridge', 'park']);
     socket.onmessage({data: JSON.stringify({type: 'ok', id: write.id, garage: {revision: 4, data: write.data}})});
     await saving;

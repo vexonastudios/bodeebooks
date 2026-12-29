@@ -15,7 +15,11 @@
  <button type="button" data-stunt="table" aria-keyshortcuts="8" hidden><kbd>8</kbd> Tabletop</button>
  <button type="button" id="moreAir" hidden>More ›</button>
 </div>
-<div id="tricks" class="streetOnly"><button data-key="stand">Stand</button><button data-key="wheelie">Wheelie</button></div><div id="touch" aria-label="Touch controls"><div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div><div><button data-key="brake">BRAKE</button><button data-key="go">PEDAL</button><button data-key="jump" class="accent">HOP</button><button data-key="spinR">SPIN</button></div></div>
+<div id="tricks" class="streetOnly"><button data-key="stand">Stand</button><button data-key="wheelie">Wheelie</button></div>
+<div id="touch" role="group" aria-label="Touch controls">
+ <div><button data-key="left" aria-label="Steer left">LEFT</button><button data-key="right" aria-label="Steer right">RIGHT</button></div>
+ <div><button data-key="brake">BRAKE</button><button data-key="go">HOLD TO GO</button><button data-key="jump">HOP</button><button data-key="spinR">SPIN</button></div>
+</div>
 <div id="chain" hidden><span></span><i></i></div>
 <button type="button" id="coach" hidden></button>
 <div id="pierTools" hidden><button id="leavePocket" title="Return to the deck (G)" hidden>Exit bowl</button><button id="parkMenu">Park · 60s Jam</button><button id="retryLine" title="Restart this line (R)">Retry</button></div>
@@ -60,7 +64,7 @@
      <ol id="leaders"></ol>
    </div>
  </section>
- <section id="rack" hidden><button id="paintBike">Open garage</button><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
+ <section id="rack" hidden><button id="paintBike" data-icon="helmet">Rider &amp; bike garage</button><p>Choose your bike or park here.</p><div id="cycles"></div><button id="park">Park bike</button></section>
  <section id="actions" hidden>
    <div id="crewPanel">
      <strong id="crewInfo">Connecting…</strong>
@@ -68,17 +72,19 @@
      <div class="meet"><button id="meetCity">Market Square</button><button id="meetPark">BMX Park</button></div>
      <button id="endRide" hidden>Everyone back to race lobby</button>
    </div>
-   <button id="openGarage" class="streetOnly">Garage &amp; progress</button>
-   <button id="openPark" class="streetOnly">BMX Park · Practice &amp; Jam</button>
+   <button id="openGarage" class="streetOnly" data-icon="helmet">Choose rider</button>
+   <button id="openBike" class="streetOnly" data-icon="bike">Choose bike</button>
+   <button id="openPark" class="streetOnly" data-icon="ramp">BMX Park · Practice &amp; Jam</button>
    <button id="changeRide" class="homeLink">Main menu</button><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a>
    <button id="restartRide">Restart ride</button>
    <button id="clock">Night ride</button><button id="photo">Photo mode</button>
    <button id="wide">Wide / Low view</button><button data-sound>Sound</button>
    <button id="watch">Jump replay</button><a href="race.html">Race League</a>
+   <p class="touchHelp">Hold the green <b>GO</b> button with your right thumb. Use your left thumb to steer with the arrows. Let go to coast or hold <b>BRAKE</b> to stop.</p>
    <p><b>Air tricks</b> · In the park, queue up to three moves with 1–8 or tap More. Tap again to remove. Land straight and link jumps, grinds and 5 m balances before the timer runs out. Hold Wheelie with Brake for a nose manual. Try Trick school under <span id="practiceLink">Park · 60s Jam</span>.</p>
    <p class="exitHint">Main menu ends this ride. Your best scores stay saved.</p>
-   <p>WASD or arrows to ride · Space to hop · Q / E to spin in the air · C for First Person or Chase · F for Wide or Low</p>
-   <p class="streetOnly">Shift to stand and pump · Hold X while pedaling for a wheelie or coasting for a manual · Brake while turning to skid · B for bell · M for map · T for lighting · P for photo</p>
+   <p class="keyboardHelp">WASD or arrows to ride · Space to hop · Q / E to spin in the air · C for First Person or Chase · F for Wide or Low</p>
+   <p class="streetOnly keyboardHelp">Shift to stand and pump · Hold X while pedaling for a wheelie or coasting for a manual · Brake while turning to skid · B for bell · M for map · T for lighting · P for photo</p>
  </section>
 </dialog>
 <div id="photoTools" hidden>
@@ -90,24 +96,28 @@
  <section class="card" aria-label="Main menu">
   <div class="menuTop"><div class="eyebrow">BODEE BOOKS &nbsp; / &nbsp; BMX RACING</div><a class="gamesLink" href="https://games.bodeebooks.com/">Back to Games</a></div>
   <h1><img src="bodee-bikes.svg" width="426" height="82" alt="Bodee Bikes"></h1>
+  <div class="garageHeading"><b>My garage</b><span id="rank">0 XP</span></div>
+  <nav class="garageBar" aria-label="My garage">
+   <button id="garagePlay" type="button" data-icon="helmet"><b>Choose rider</b><span>Boy, girl &amp; gear</span></button>
+   <button id="bikePlay" type="button" data-icon="bike"><b>Choose bike</b><span>9 bikes &amp; colors</span></button>
+  </nav>
+  <nav class="rideChoices" aria-label="Play modes">
+   <a class="raceLaunch" data-icon="downhill" href="race.html?course=cerro&amp;cup=downhill"><b>Downhill Cup</b><span>4 descents</span></a>
+   <a class="wildLaunch" data-icon="cup" href="race.html?course=canyon"><b>Wild Cup</b><span>4 challenges</span></a>
+   <a data-icon="route" href="race.html?course=rally"><b>River City Rally</b><span>City shortcuts</span></a>
+   <a data-icon="flag" href="race.html"><b>Race League</b><span>Solo · 14 tracks</span></a>
+   <button id="play" data-icon="city" type="button"><b>Street Ride</b><span>Free ride</span></button>
+   <button id="parkPlay" data-icon="ramp" type="button"><b>BMX Park</b><span>Tricks &amp; jumps</span></button>
+   <button id="riverPlay" data-icon="river" type="button"><b>River Walk</b><span>Find stars</span></button>
+   <button id="roofPlay" data-icon="roof" type="button"><b>Rooftop Run</b><span>Time trial</span></button>
+   <a class="familyLaunch" data-icon="family" href="race.html?family"><b>Family Race</b><span>Online · 2–12 riders</span></a>
+   <a data-icon="split" href="couch.html"><b>Split-screen</b><span>2 on one PC</span></a>
+  </nav>
   <div class="profile">
    <label for="homeName">Rider nickname</label>
    <input id="homeName" maxlength="18" autocomplete="off" spellcheck="false" placeholder="Pick a nickname" aria-describedby="nameHint">
    <small id="nameHint">Use a nickname. Riders in your room will see it.</small>
   </div>
-  <nav class="rideChoices" aria-label="Play modes">
-   <a class="raceLaunch" href="race.html?course=cerro&amp;cup=downhill" style="grid-column:1/-1"><b>Downhill Cup</b><span>4 descents · 10.14 km</span></a>
-   <a href="race.html?course=rally"><b>River City Rally</b><span>City race · Two shortcuts</span></a>
-   <a class="wildLaunch" href="race.html?course=canyon"><b>Wild Cup</b><span>4 new challenge tracks</span></a>
-   <a href="race.html"><b>Race League</b><span>Solo · 14 courses</span></a>
-   <button id="riverPlay" type="button"><b>River Walk</b><span>Bridges · Secret stars</span></button>
-   <a class="familyLaunch" href="race.html?family"><b>Family Race</b><span>Online · 2–12 riders</span></a>
-   <a href="couch.html"><b>Split-screen</b><span>2 riders · One computer</span></a>
-   <button id="parkPlay" type="button"><b>BMX Park</b><span>Bowls · Rails · Jam</span></button>
-   <button id="garagePlay" type="button"><b>Bike Garage</b><span id="rank">Outfits · Bikes · Progress</span></button>
-   <button id="play" type="button"><b>Street Ride</b><span>Tricks · 11 ramps</span></button>
-   <button id="roofPlay" type="button"><b>Rooftop Run</b><span>Time trial · Four gaps</span></button>
-  </nav>
   <div class="options"><label><input type="checkbox" id="first" checked> First Person</label><button data-sound>Sound</button></div>
   <small id="how">WASD or arrows to ride · Space to hop · Esc for menu</small>
  </section>

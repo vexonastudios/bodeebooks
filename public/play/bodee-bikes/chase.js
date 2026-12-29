@@ -46,9 +46,10 @@ export function makeChase(){
 
    // Keep the rear tire above controls without hiding the next jump.
    // A little shoulder offset reveals the frame beside the rear wheel.
-   const back=2.86+.10*zoom+.18*narrow+(split?.10:0);
-   const height=1.76+.12*zoom+.10*narrow;
-   const side=(1.10+lead*.52)*(1-.84*narrow);
+   const rise=p.rise??0;
+   const back=2.86+.10*zoom+.18*narrow+(split?.10:0)+rise*.93;
+   const height=1.76+.12*zoom+.10*narrow+rise;
+   const side=(1.10+lead*.52)*(1-.84*narrow)+rise*(.36+.39*narrow);
    const dx=Math.sin(yaw),dz=Math.cos(yaw);
    const eye=baseY+height-dip;
    camera.position.set(p.x-dx*back+dz*side,eye,p.z-dz*back-dx*side);

@@ -47,7 +47,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     for (const [key,card] of featured) {
       const link = card.querySelector('a');
       if (key === 'bodee-bikes') {
-        link.querySelector('small').textContent = windows ? 'BMX racing · 2–4 players · No download' : 'BMX racing · 2–4 players · Play in browser';
+        link.querySelector('small').textContent = windows ? 'BMX racing · 2–12 players · No download' : 'BMX racing · 2–12 players · Play in browser';
         continue;
       }
       const game = FAMILY_GAME_PREVIEWS.find(item => item.id === key);

@@ -4,6 +4,28 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Parent dashboard startup · December 29, 2026 UTC
+
+The [production website](https://github.com/vexonastudios/bodeebooks/tree/guard-parent-startup-20261229)
+shipped from `4f90444` on `7e4406e`. Deployment
+`dpl_xrvHfpEfUrHhc6PTDQZK4fX3CD5j` replaced `dpl_BkW4kTLvbdZHPQxHXPbG45F2sgT8`.
+The Guard, www and apex domains all resolved to the promoted build. The
+[startup improvements](guard-dashboard-startup.md) from `e29cbbc` include
+the mobile layout and Daily Plan search. Keep the twelve-rider game cards,
+the current game export and the guest demo protections together.
+
+The release passed 431 tests, the production build, the 110-file Bikes
+comparison with `b24cc4c`, the Windows launcher check and the isolated
+dashboard startup and gallery scenarios. Chromium and WebKit tested
+simulated sessions and layouts. The release archive matched all 1,316
+uploaded files. The CLI excluded only the Git ignore file.
+
+Both candidate and production served all 20 packed dashboard files and ten
+other assets byte for byte. Signed-out workspace and bridge requests
+returned 401. The Windows recovery manifest stayed identical. A direct race
+request redirected to the family launcher. The live managed frame served
+the verified race HTML. No Windows or API release accompanied this change.
+
 ## Recorded audio and abuse protection · December 29, 2026 UTC
 
 [Website release](https://github.com/vexonastudios/bodeebooks/commit/880a66c3bc989344b2e5df1749b6889b879d70b2)

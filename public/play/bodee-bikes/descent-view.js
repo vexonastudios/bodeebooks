@@ -22,14 +22,15 @@ export function slopeCamera(cam,look,c,r,p,helmet=false,wide=false){
    return;
  }
  const narrow=1-ease(.54,1.16,cam.aspect);
- const back=wide?6:2.64+.09*rush+.22*narrow,station=r.s-back/p.distanceScale;
+ const rise=p.rise??0;
+ const back=wide?6:2.64+.09*rush+.22*narrow+rise*.93,station=r.s-back/p.distanceScale;
  const edge=widthAt(station,c)-.52;
  const shoulder=wide?(cam.aspect<.85?.13:.67):.96-.59*narrow;
  const rear=pointAt(c,station,Math.min(edge,Math.max(-edge,r.l+shoulder)));
  const target=pointAt(c,r.s+3.3,r.l*.93+r.vl*.053);
- const y=wide?3.22:1.86+narrow*.32;
+ const y=(wide?3.22:1.86+narrow*.32)+rise;
  cam.position.set(rear.x,rear.y+y+lift*(wide?.76:.87)-(r.compression||0)*.066,rear.z);
- look.set(target.x,target.y+.97+lift*.47,target.z);
+ look.set(target.x,target.y+.97+lift*.47+rise*.5,target.z);
  if(wide){
    cam.fov=68+(cam.aspect<.85?8:0)+rush*8;
    return;

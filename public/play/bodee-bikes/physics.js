@@ -1,4 +1,5 @@
 import {launchAt,returnArc,railHeight,rails,rideRail,deck,inPark} from './park.js';
+import {raceBikes} from './bikes.js';
 import {nearby, createWalkers, walk, traffic, trafficX, moveTraffic, pavement, groundAt, ramps, rampLocal, bikes} from './district.js';
 export {groundAt, ramps, lots} from './district.js';
 import {clamp, follow} from './presentation.js';
@@ -47,7 +48,7 @@ function resolve(s,hit,person=false){
 // the combined radii, even on a narrow diagonal approach.
 const probes=[[.63,.32],[.42,.42],[0,.33],[-.61,.32]];
 export function collide(s){
- // One fixed step moves the rider at most 17 cm. Recheck after a
+ // One fixed step moves the rider at most 19 cm. Recheck after a
  // correction so a second surface or a steering change can't leave a
  // wheel inside the first wall. Never reuse an already displaced probe.
  for(let pass=0;pass<4;pass++){
@@ -157,21 +158,21 @@ function advance(s,k,d,peers){
  s.jumpWas=!!k.jump;
  const jump=s.buffer>0&&!s.air&&!s.bail;
  if(jump)s.buffer=0;
- const spec=bikes[s.bike],turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
+ const spec=(s.streetRace||s.tag||s.competition?raceBikes:bikes)[s.bike],turn=clamp(k.turn??(+!!k.left-+!!k.right),-1,1);
  const speed=s.speed;
- s.turn=follow(s.turn,turn,d,turn?17:23);
+ s.turn=follow(s.turn,turn,d,turn?spec.response:23);
  s.braking=!!k.brake&&speed>.15&&!s.air;
- s.skid=follow(s.skid,s.braking&&turn?turn*clamp((speed-4)/4,0,1):0,d,s.braking?11:7);
+ s.skid=follow(s.skid,s.braking&&turn?turn*clamp((speed-4)/4,0,1)*spec.slide:0,d,s.braking?11:7);
  s.slip=follow(s.slip,s.skid*.31,d,12);
  s.stand=follow(s.stand,k.stand||s.air?1:0,d,9);
  // Coasting shifts the hips back into a lower manual. Braking sets the wheel down.
- s.lift=follow(s.lift,k.wheelie&&!k.brake&&!s.air&&speed>2?(k.go?1:.72):0,d,k.brake?17:8);
+ s.lift=follow(s.lift,k.wheelie&&!k.brake&&!s.air&&speed>2?(k.go?1:spec.manual):0,d,k.brake?17:spec.liftRate);
  const driving=k.go&&!k.brake&&!s.crash&&!s.air;
  s.drive=follow(s.drive,+!!driving,d,driving?18:27);
- if(driving)s.cadence+=(2.4+speed*.36)*d;
+ if(driving)s.cadence+=(2.4+speed*.36)*spec.cadence*d;
  s.load=follow(s.load,s.braking?1:driving?-.42*(1-speed/21):0,d,12);
  // Finite travel from rider and tyres. Integrate at the same rate as contact.
- s.rebound+=(-220*s.shock-21*s.rebound)*d;
+ s.rebound+=(-220*s.shock-21*spec.damping*s.rebound)*d;
  s.shock=clamp(s.shock+s.rebound*d,-.16,1);
  s.crash=Math.max(0,s.crash-d);
  if(!s.crash)s.bail=null;
@@ -184,21 +185,26 @@ function advance(s,k,d,peers){
  }
  if(!s.air){
    const stroke=1+(.074+.075*s.stand)*Math.sin(2*s.cadence);
-   const power=driving?(s.chasing?1.35:1)*s.drive*(10.2+2.55*s.stand)*spec.drive*stroke*(1-.35*(speed/20)**2):0;
-   const drag=.33+.031*speed+.005*speed*speed+.9*s.lift;
-   const brake=k.brake&&k.wheelie&&s.speed>2?4.3:k.brake?13.7+2.5*s.load-3.6*Math.abs(s.skid):0;
-   const yaw=(s.turn*(s.streetRace?2.73-.041*speed:2.46-.063*speed)*spec.agility*(1-.43*s.lift)+s.skid*.92);
+   const gear=1+(spec.highGear-1)*clamp((speed-3)/13,0,1);
+   const power=driving?(s.chasing?1.35:1)*s.drive*(10.2+2.55*s.stand)*spec.drive*gear*stroke*(1-.35*(speed/20)**2):0;
+   // A pumped suspension rolls through repeated transitions more efficiently.
+   const rolling=old.roller?1-(spec.pump-1)*s.stand*.64:1;
+   const drag=(.33+.031*speed+.005*speed*speed)*spec.drag*rolling+.9*s.lift/spec.balance;
+   const brake=k.brake&&k.wheelie&&s.speed>2?4.3:k.brake?(13.7+2.5*s.load-3.6*Math.abs(s.skid))*spec.brakes:0;
+   const yaw=(s.turn*(s.streetRace?2.73-.041*speed:2.46-.063*speed)*spec.agility*(1-.43*s.lift/spec.balance)+s.skid*.92);
    const scrub=Math.abs(yaw)*speed*(.021+.066*Math.abs(s.skid));
    // The gear limits drive. Momentum earned on a descent bleeds off
    // through drag rather than vanishing as soon as the rider sits down.
    const propelled=Math.min(speed+power*d,Math.max(speed,s.chasing?20:spec.max+s.stand));
-   s.speed=clamp(propelled-(drag+brake+scrub)*d,0,20);
+   s.speed=clamp(propelled-(drag+brake+scrub)*d,0,spec.limit);
    if(!s.grind)s.a+=yaw*d;
-   s.bank=follow(s.bank,clamp(Math.atan(speed*yaw/16)*.51,-.44,.44),d,10);
+   // With a high saddle, ease into the lean and limit sideways head travel.
+   const balanceScale=1/(1+spec.rise*.59);
+   s.bank=follow(s.bank,clamp(Math.atan(speed*yaw/16)*.51,-.44,.44)*balanceScale,d,10*balanceScale);
  }else{
    s.a+=s.turn*.33*d;
    const spin=+!!k.spinL-+!!k.spinR;
-   s.spin+=spin*8.7*d;
+   s.spin+=spin*8.7*spec.spin*d;
    if(inPark(s)){
      s.spin=clamp(s.spin,-TAU*2,TAU*2);
      // Ease a released spin to the nearest half turn inside the catch window.
@@ -225,12 +231,12 @@ function advance(s,k,d,peers){
    if(descent>0)s.pump=Math.min(1,s.pump+descent*s.stand*.72);
    if(descent<0)s.pump=Math.max(0,s.pump+descent*.24);
    if(descent!==0){
-     const gravity=descent>0?8.4+(g.roller?5:2)*s.stand:8.4-3*s.pump;
+     const gravity=descent>0?8.4+(g.roller?5:2)*s.stand*spec.pump:8.4-3*s.pump*spec.pump;
      // Near rest use a force step. The energy formula alone pins a
      // standing start to a steep slope when the first stroke is small.
      const v=s.speed;
      s.speed=v<1&&descent<0?Math.max(0,v+gravity*descent/Math.max(.001,v)):
-       Math.min(20,Math.sqrt(Math.max(0,v*v+2*gravity*descent)));
+       Math.min(spec.limit,Math.sqrt(Math.max(0,v*v+2*gravity*descent)));
    }
    s.pump=Math.max(0,s.pump-.12*d);
  }
@@ -293,8 +299,9 @@ function advance(s,k,d,peers){
    // Small kerbs load one tyre at a time. Neither axle should pop up a
    // whole pavement height when only the frame centre crosses its edge.
    const slope=Math.atan2(leading-rear.h,1.24);
-   s.pitch=(s.grind?Math.atan2(railHeight(s.grind,s.z+dz)-railHeight(s.grind,s.z-dz),1.24):s.z>96?clamp(slope,-.78,.78):clamp(slope,-.28,.33))+s.lift*.48-s.nose*.38;
-   s.y=(s.grind||s.z>96?Math.max(g.h,(leading+rear.h)*.5):(leading+rear.h)*.5)+Math.sin(s.lift*.48+s.nose*.38)*.61;
+   const lift=s.lift*spec.liftAngle;
+   s.pitch=(s.grind?Math.atan2(railHeight(s.grind,s.z+dz)-railHeight(s.grind,s.z-dz),1.24):s.z>96?clamp(slope,-.78,.78):clamp(slope,-.28,.33))+lift-s.nose*.38;
+   s.y=(s.grind||s.z>96?Math.max(g.h,(leading+rear.h)*.5):(leading+rear.h)*.5)+Math.sin(lift+s.nose*.38)*.61;
  }
 }
 export function step(s,k,dt,peers){

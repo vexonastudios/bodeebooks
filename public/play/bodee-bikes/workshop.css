@@ -1,12 +1,65 @@
 #familySeats li{grid-template-columns:32px minmax(0,1fr) auto}
-button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit){cursor:progress;position:relative}
-button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
+button[aria-busy=true]:is(.rideChoices button,.garageBar button,.raceGarage button){cursor:progress;position:relative}
+button[aria-busy=true]:is(.rideChoices button,.garageBar button,.raceGarage button)::after{
  content:"Loading…";position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;
  background:#12383d;color:#caff79;font:800 13px system-ui
 }
 .kitLoadError{position:fixed;inset:auto 12px 12px;z-index:100;padding:12px;border-radius:10px;background:#12383d;color:white;text-align:center}
+.choiceIcon{pointer-events:none;flex:none;display:block;width:100%;height:auto;grid-row:1/3;grid-column:1}
+.garageBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 14px;clear:both}
+:is(#intro,#familyLobby) .garageBar button{
+ --tile:#8cebd6;display:grid;grid-template-columns:clamp(30px,8vw,43px) 1fr;gap:3px 9px;
+ align-items:center;align-content:center;min-height:65px;padding:10px 12px;
+ border-radius:12px;border:1px solid #fff5;background:var(--tile);color:#092e35;
+ text-align:left;font:900 17px/1.15 system-ui;letter-spacing:-.03em;box-shadow:inset 0 -3px #06262e20
+}
+:is(#intro,#familyLobby) .garageBar [data-icon=bike]{--tile:#a2dcff;color:#102d47}
+.garageBar b{font-weight:inherit}
+.garageBar button span{font-size:13px;font-weight:650;letter-spacing:0}
+.garageBar button:hover{filter:brightness(1.1)}
+.garageBar button:disabled{opacity:.62}
+.garageBar button:active{transform:translateY(1px)}
+#familyLobby .roomModes button[data-icon]:not([hidden]){
+ display:grid;grid-template-columns:25px 1fr;column-gap:7px;align-items:center
+}
+#familyLobby .roomModes #startRide{grid-column:1/-1}
+#familyLobby .roomModes .choiceIcon{color:#87ebda}
+#familyLobby .roomModes button[hidden]{display:none}
+#familyLobby .roomModes button span{grid-column:2}
+#familyLobby .roomModes button[aria-pressed=true]:after{right:5px;top:3px}
+.raceGarage:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#soloGarage{margin:8px 0}
+.raceGarage button{
+ --tile:#8cebd6;display:grid;grid-template-columns:29px 1fr;align-items:center;align-content:center;gap:2px 8px;
+ background:var(--tile);border:1px solid #fff6;color:#092e35;text-align:left;border-radius:10px;
+ font:850 15px/1.15 system-ui;letter-spacing:-.025em;padding:7px 10px;min-height:50px;box-shadow:inset 0 -2px #06262e20
+}
+.raceGarage button[data-icon=bike]{--tile:#a2dcff;color:#102d47}
+.raceGarage button:hover{filter:brightness(1.08)}
+.raceGarage small{font:650 12px/1.15 system-ui;letter-spacing:0}
+@media(max-width:760px){
+ .keyCards .raceGarage{grid-template-columns:1fr}
+}
+.keyCards .raceGarage button{grid-template-columns:24px 1fr;gap:2px 6px;padding:6px 7px;font-size:14px}
+.keyCards .raceGarage small{font-size:11px}
+@media(max-width:430px){
+ #soloGarage button{grid-template-columns:24px 1fr;gap:2px 6px;padding:6px 7px;font-size:14px}
+ #soloGarage small{font-size:11px}
+}
+#familyLobby .garageBar{margin-bottom:7px}
+#familyLobby #profileSync:not([hidden]){display:block;color:#b0f1d5;margin:0 0 8px}
+@media(max-width:480px){
+ :is(#intro,#familyLobby) .garageBar button{font-size:15px;gap:3px 6px;padding:8px;min-height:61px}
+ .garageBar button span{font-size:12px}
+}
+@media(max-width:370px){
+ :is(#intro,#familyLobby) .garageBar button{font-size:14px;grid-template-columns:24px 1fr;gap:3px 5px;padding:7px 6px}
+ .garageBar button span{font-size:11.5px}
+ #familyLobby .roomModes button[data-icon]:not([hidden]){grid-template-columns:19px 1fr;column-gap:5px;padding:8px 6px}
+}
 #familySeats i{justify-self:center}
 #familySeats .teamPatch canvas{display:block;width:32px;height:20px;border-radius:5px}
+.raceBike{display:block;margin-top:2px;color:#a4e6ee;font:650 12px/1.2 system-ui;letter-spacing:0}
  /* One studio for the street, race lobby and split-screen. */
 .kitRoom[open] {
  --lime:#ccff73;--teal:#84e5d4;--ink:#0c222a;--line:#35515a;
@@ -72,6 +125,9 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
 .kitHelmets button{flex-direction:column;gap:2px;padding:4px 0 7px;font-size:13px}
 .kitHelmets canvas{display:block;width:100%;height:clamp(50px,11dvh,85px);object-fit:contain}
 .kitFeatures,.kitPaint,.kitCovered{display:flex;gap:7px}
+.kitRider{align-items:center;margin-top:3px}
+.kitRider strong{margin-right:6px;font-size:14px}
+.kitEdit:has(.kitRider) h3{margin:7px 0 5px;font-size:14px}
 .kitPaint{margin-top:10px}
 .kitPaint i{display:block;height:15px;width:15px;border:1px solid #fff9;border-radius:6px}
 .kitFeatures button,.kitPaint button{flex:1;padding:5px 1px;font-size:13px}
@@ -81,12 +137,55 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
 .kitCovered button{font-size:12px;flex:none}
 .kitEdit:has(.kitFeatures) h3{margin:7px 0 5px;font-size:14px}
 .kitParts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kitStats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:3px 0 9px;color:#b8d4d3;font-size:12px}
+.kitStats i{display:block;margin-top:4px;height:6px;border-radius:2px;background:linear-gradient(to right,var(--teal) var(--rating),#38555c var(--rating));mask:repeating-linear-gradient(to right,black 0 calc(20% - 3px),transparent calc(20% - 3px) 20%)}
+.kitFrames button:before{content:'';width:7px;height:14px;transform:skew(-14deg);border-radius:2px;background:var(--paint);flex:none}
+.kitFrames button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--lime)}
+.kitFrames+.kitParts{margin:10px 0 6px;align-items:center;color:#b8d4d3;font-size:12px;text-align:center}
+.kitFrames~.kitColors{gap:7px 9px}
 .kitParts button{padding:7px 2px;font-size:13px}
 .kitParts i{width:15px;height:15px;border-radius:5px;border:1px solid #ffffff7a}
 .kitColors{grid-template-columns:repeat(8,minmax(0,1fr));gap:11px 9px;padding:5px}
 .kitColors button{border-radius:50%;padding:0;aspect-ratio:1;width:100%;min-height:0;font-size:20px;border-color:#ffffff42}
 .kitColors button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--lime)}
 .kitColors button[aria-disabled=true]{opacity:.58;color:#051920;font-size:14px;border:2px dashed #112b36}
+.kitRoom .kitShow{position:absolute;top:9px;right:9px;padding:6px 12px;border-radius:24px;font-size:12px;background:#0d2b37dc;color:white}
+.kitRoom .kitShow[hidden]{display:none}
+.partRail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.partRail button{flex-direction:column;gap:3px;padding:7px 0;font-size:12px;line-height:1.15}
+.partRail svg,.partShortcut svg{width:25px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.partRail button[aria-pressed=true]{color:var(--ink);background:var(--lime)}
+.kitEdit:has(.partRail) h3{font-size:14px;line-height:1.1;margin:10px 1px 7px}
+.kitEdit .partCards{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.kitEdit .partCards canvas{height:clamp(48px,9.3dvh,75px);object-fit:cover}
+.partShortcut button{margin-top:8px;padding:5px 12px;font-size:12px;color:var(--teal)}
+.partShortcut svg{height:17px;width:20px}
+.kitEdit:has(.partRail) .kitColors{gap:9px 12px;padding:4px 5px}
+.kitEdit:has(.partRail) .kitColors button{max-width:40px;justify-self:center}
+.kitRoom.bikeVisit[open]{width:min(560px,96vw);height:min(585px,92dvh)}
+.bikeVisit .kitCamera button:nth-child(2){font-size:13px;padding:6px 14px}
+.kitRoom .kitStand:has(.kitShow:not([hidden])):after,.bikeVisit .kitStand:after{display:none}
+.kitRoom.bikeVisit .kitTop small{display:block}
+.bikeSpecs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.bikeSpecs div{background:#173640;border-radius:10px;padding:9px 2px;text-align:center;font-size:13px}
+.bikeSpecs b{display:block;color:var(--teal);font-size:11px;margin-bottom:3px}
+#familySeats button.raceBike{display:block;width:fit-content;max-width:100%;margin:3px 0 0;border-radius:7px;padding:5px 9px;min-height:30px;background:#1d434e;color:#a4eee6;border:1px solid #69cfc04a;font:750 12px/1 system-ui;text-align:left}
+#familySeats button.raceBike:after{content:' ↗'}
+#familySeats button.raceBike:hover{border-color:#92efda}
+@media(max-width:800px),(max-height:630px){
+ .partRail{gap:3px;margin-bottom:6px}
+ .partRail button{font-size:11px;min-height:45px;padding:4px 0}
+ .partRail svg{height:18px}
+ .kitEdit .partCards button{font-size:12px;padding:3px 3px 6px;gap:4px}
+ .kitEdit .partCards canvas{height:clamp(47px,7dvh,60px);object-fit:contain}
+ .kitRoom .kitShow{top:6px;right:6px;min-height:34px;font-size:11px}
+ .kitEdit:has(.partRail) .kitColors{gap:9px}
+}
+@media(max-width:365px){
+ .partRail button,.bikeSpecs b{font-size:10px}
+ .bikeSpecs div{font-size:11px}
+ .kitEdit .partCards button{font-size:11px}
+}
 .kitLocker>div{display:grid;grid-template-columns:1fr minmax(92px,32%);gap:12px;align-items:center;padding:6px 0}
 .kitLocker canvas{width:24%;height:40px;border-radius:6px}
 .kitLocker .kitIcon{width:25%;object-fit:contain}
@@ -118,6 +217,8 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
  .kitEdit:has(.kitFeatures) h3{margin:5px 0 4px;font-size:13px}
  .kitTools button{font-size:12px}
  .kitRight{gap:5px}
+ .kitStats{font-size:11px;gap:5px;padding:1px 0 7px}
+ .kitFrames+.kitParts{margin:6px 0 2px}
  .kitEdit h3{margin:6px 0;font-size:14px}
  .kitBottom{padding-top:7px}
  .kitRoom #equip{padding:9px 18px}
@@ -139,6 +240,7 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
  .kitTabs button{min-height:37px}
 }
 @media(max-width:365px){
+ .kitFrames button:before{display:none}
  .kitTabs button{font-size:10px}
  .kitRank progress{display:none}
  .kitRank{justify-content:space-between}
@@ -152,4 +254,20 @@ button[aria-busy=true]:is(.rideChoices button,#soloKit,#aKit,#bKit)::after{
  .kitTabs button,.kitTools button{min-height:32px}
  .kitTabs{padding:1px}
  .kitBottom{padding-top:4px}
+}
+/* Make both rows of parts reachable at a glance on short screens. */
+@media(max-height:450px) and (orientation:landscape),(max-height:680px) and (orientation:portrait){
+ .kitEdit .partCards{gap:4px}
+ .kitEdit .partCards button{gap:2px;padding:2px 1px 4px;font-size:10px}
+ .kitEdit .partCards canvas{height:29px}
+ .kitEdit .partRail{margin-bottom:4px}
+ .kitEdit .partRail~h3:has(+.partCards){display:none}
+ .kitRoom.bikeVisit .kitTop small{font-size:10px}
+ .kitRoom.bikeVisit[open]{height:98dvh;border-radius:12px}
+}
+@media(max-height:620px) and (orientation:portrait){
+ .kitRoom[open]{gap:5px;padding-top:5px;padding-bottom:5px}
+ .kitRoom:has(.partRail) .kitGrid{grid-template-rows:32dvh minmax(0,1fr);gap:4px}
+ .kitRoom:has(.partRail) .kitRank{display:none}
+ .kitRoom:has(.partRail) .kitLeft{grid-template-rows:1fr}
 }

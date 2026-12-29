@@ -14,8 +14,7 @@ const drawings={
  right:line('M4 12h23m-9-9 9 9-9 9'),
  brake:line('M11 2h10l6 6v8l-6 6H11l-6-6V8Z')+
    '<path fill="currentColor" stroke="none" d="M10 10h12v4H10Z"/>',
- go:line('M6 4h6l2 6 9 2q3 1 3 4H6l-1-4Zm0 12h20M9 20h11m-6 0 6 3')+
-   line('M22 2v6m-3-3 3 3 3-3'),
+ go:line('M5 12 16 4l11 8M5 21l11-8 11 8'),
  jump:wheels+line('M6 18l6-5h9l5 5M16 17V2m-5 5 5-5 5 5'),
  spinR:line('M24 7C14 3 2 7 2 13s12 9 22 5c8-3 7-9 1-11m-5 4 5-4-2-5M16 10v6'),
  stand:bike+head(16,3)+line('M15 6l-3 4 4 3v5m-1-12 4 3 3-1M5 10V2m-3 3 3-3 3 3'),

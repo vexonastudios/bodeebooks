@@ -106,7 +106,7 @@ export function directions(r){
 }
 function place(r,grid){
  const p=r.checkpoint?gates[r.checkpoint-1]:start;
- r.sim=Object.assign(createState(),{x:p.x+grid*Math.cos(p.a),z:p.z-grid*Math.sin(p.a),a:p.a,
+ r.sim=Object.assign(createState(),{bike:r.bike??0,x:p.x+grid*Math.cos(p.a),z:p.z-grid*Math.sin(p.a),a:p.a,
    people:[],cars:[],streetRace:[{...cart},...fixed],raceRamps});
  r.launch=null;r.passUntil=0;r.blocked=0;r.boostUntil=0;
  r.x=r.sim.x;r.z=r.sim.z;r.heading=p.a;r.y=p.z*grade;r.pitch=Math.atan(grade*Math.cos(p.a));r.s=p.at;r.resetHold=0;

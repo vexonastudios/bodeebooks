@@ -38,7 +38,15 @@ header{position:absolute;inset:10px 12px auto;z-index:2;display:flex;align-items
  .strip,.strip span,.cameraHUD small{font-size:.76rem}
  .cameraHUD{padding:4px 7px}
 }
-.keyCards div{min-width:0}
+#menu .box{width:min(100%,770px)}
+#menu h1{font-size:clamp(2rem,5vw,3.15rem)}
+#menu .box>p{margin:.46em 0 .7em}
+#menu .box>#error:empty{margin:0}
+.keyCards div{min-width:0;align-content:start}
+@media(max-width:365px){
+ .keyCards strong{font-size:.83rem}
+ #menu .raceGarage button{grid-template-columns:20px 1fr;font-size:12px;padding:5px;gap:2px 4px}
+}
 .keyCards input{box-sizing:border-box;min-width:0;width:100%;background:#183333;border:1px solid var(--line);color:var(--ink);border-radius:6px;font:1rem system-ui;padding:7px 8px}
 .keyCards input::placeholder{font-size:.82rem;color:#b3c9c7}
 .strip strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,6 +1,7 @@
 // Only these numeric animation channels cross a family room. No identities,
 // messages, earned points or physics inputs come from a free-ride packet.
 import {maxLook,validLook} from './garage.js';
+import {bikes} from './bikes.js';
 const channels=[
  ['x',-103,160],['y',-1,35],['z',-103,198],['a',-3.15,3.15],
  ['speed',0,23],['pitch',-2,2],['roll',-2,2],['steer',-2,2],
@@ -8,9 +9,16 @@ const channels=[
  ['load',-1,1],['lift'],['nose'],['sway',-.1,.1],['fall',-1,1],
  ['airSpin',-3.15,3.15],['flip',-3.15,3.15],['barTurn',-3.15,3.15],
  ['whip',-3.15,3.15],['release'],['noHands'],['kickOut'],['superman'],
- ['feet'],['tabletop'],['curl'],['bike',0,2,1],['move',0,8,1],['rest',0,2,1],['look',0,maxLook,1]
+ ['feet'],['tabletop'],['curl'],['bike',0,bikes.length-1,1],['move',0,8,1],['rest',0,2,1],['look',-maxLook,maxLook,1]
 ];
 const angles=new Set(['a','crank','wheel','airSpin','flip','barTurn','whip']);
+const bikeChannel=channels.findIndex(([name])=>name==='bike');
+// Both versions of the pose packet use the same bike channel.
+export function copyPose(packet,lockedBike){
+ const copy=packet.slice();
+ if(lockedBike!==undefined)copy[bikeChannel]=lockedBike;
+ return copy;
+}
 export const moves=['','back','front','bars','hands','whip','superman','feet','table'];
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function encodePose(p){

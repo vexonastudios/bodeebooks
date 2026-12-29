@@ -1,19 +1,39 @@
 .field {
-  background: linear-gradient(90deg, #061e24 0%, #061e24eb 33%, #061e2433 80%), url('/play/bodee-bikes/canal.jpg') center / cover;
+  position: relative;
+  background: #061e24;
   min-height: 90svh;
   padding: clamp(36px, 6vw, 88px) 8vw;
   color: #f5fff8;
 }
-.content { max-width: 480px; line-height: 1.45; }
+.field::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(68%, 160svh);
+  aspect-ratio: 5 / 4;
+  max-height: 100%;
+  background: linear-gradient(90deg, #061e24, #061e24f2 20%, transparent 34%),
+    url('/play/bodee-bikes-market.webp') center / cover;
+  mask-image: linear-gradient(black 84%, transparent);
+}
+.content { position: relative; max-width: min(480px, 40vw); line-height: 1.45; }
 .badge { margin: 0 0 12px; color: #adffcf; letter-spacing: .08em; font-size: 13px; font-weight: 800; text-transform: uppercase; }
 .content h1 { margin: 0 0 18px; }
 .content h1 img { display: block; width: min(100%, 385px); height: auto; }
 .intro { margin: 16px 0 22px; font-size: 17px; }
-@media (max-width: 740px) {
-  .field {
-    background: linear-gradient(180deg, #061e2414 8vw, #061e24 27vw), url('/play/bodee-bikes/canal.jpg') center -22vw / 100% auto no-repeat, #061e24;
-    padding: min(23vw, 24svh) 16px 36px;
+@media (max-width: 1000px) {
+  .field { padding: 0 0 36px; }
+  .field::before {
+    display: block;
+    position: static;
+    width: min(100%, 640px);
+    margin: auto;
+    aspect-ratio: 2;
+    background: linear-gradient(90deg, #061e24, transparent 17% 83%, #061e24),
+      url('/guard-admin/family-games/v1/bodee-bikes.jpg?v=market') center / cover;
+    mask-image: linear-gradient(black 78%, transparent);
   }
-  .content { margin: auto; }
+  .content { max-width: min(480px, 100% - 32px); margin: auto; }
   .intro { margin: 12px 0 16px; font-size: 16px; }
 }

@@ -2,7 +2,8 @@ import * as T from './vendor/three.module.min.js';
 import {matchDisplay} from './contest-view.js';
 import {styled} from './garage.js';
 import {makeBike} from './bmx-model.js';
-import {bikes,places} from './district.js';
+import {places} from './district.js';
+import {uniform} from './bikes.js';
 import {groundAt} from './physics.js';
 import {lines,practiceLine} from './park.js';
 import {tricks} from './stunts.js';
@@ -13,8 +14,7 @@ import {cityBook} from './profile-garage.js';
 export const shared=window.parent!==window&&new URLSearchParams(location.search).get('crew')==='1';
 const $=id=>document.getElementById(id);
 const post=(type,data={})=>parent.postMessage({type,...data},location.origin);
-import {colours,jerseys,maxRiders,plate} from './roster.js';
-export const uniform=(bike,seat)=>({...bikes[bike],jersey:jerseys[seat],helmet:Number('0x'+colours[seat].slice(1)),number:plate(seat)});
+import {colours,maxRiders} from './roster.js';
 const text=(el,s)=>{if(el.textContent!==s)el.textContent=s};
 // Only travel to hand-authored starts. A peer may be airborne, on a
 // narrow rail or at the bottom of a bowl.
@@ -44,7 +44,7 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    row.style.setProperty('--rider',colours[id]);$('crewList').append(row);
    follow.onclick=()=>{if(peers[id].p)watch(id);};
    meet.onclick=()=>{if(peers[id].p)onMeet(meetingPoint(peers[id].p));};
-   return {id,label,row,follow,meet,point:new T.Vector3(),models:[],track:new RiderTrack()};
+   return {id,label,row,follow,meet,point:new T.Vector3(),track:new RiderTrack()};
  });
  function watch(id){
    watched=id;
@@ -73,7 +73,7 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    if(first){
      const save=m.poses[m.seat];
      const book=m.managed?cityBook(m.garage,data=>post('crew-garage',{serial:m.serial,data}),()=>frame.sync):null;
-     launch(m.seat,save?decodePose(save):null,m.cityTime,book,m.contest);
+     launch(m.seat,save?decodePose(save):null,m.cityTime,book,m.contest,m.seats[m.seat]?.design??0);
      $('changeRide').textContent=m.managed?'Back to Family Game Room':'Leave family ride';
    }
    if(m.contest){
@@ -97,14 +97,16 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    }
  });
  post('crew-ready');
- function update(now,pose,bike,move,rest,replay,look){
+ function update(now,pose,bike,move,rest,replay,look,design){
    if(!frame)return;
    if(frame.contest?.stage!=='done'&&frame.connected&&!replay&&now>=nextCheck){
      nextCheck=now+75;
      const packed=encodePose({...pose,bike,move:Math.max(0,moves.indexOf(move)),rest,look});
      const run=events.packet();
-     if(!lastPose||run===true||run?.length>2||packed.some((v,i)=>v!==lastPose[i])||now-lastSent>=(frame.contest?350:1200)){
-       lastSent=now;lastPose=packed;post('crew-pose',{serial:frame.serial,pose:packed,run});
+     // Send a changed build until the room echoes it, even when parked.
+     const changed=!frame.contest&&design!==(frame.seats[frame.seat]?.design??0);
+     if(changed||!lastPose||run===true||run?.length>2||packed.some((v,i)=>v!==lastPose[i])||now-lastSent>=(frame.contest?350:1200)){
+       lastSent=now;lastPose=packed;post('crew-pose',{serial:frame.serial,pose:packed,run,design:changed?design:undefined});
      }
    }
    const ui=now-lastUI>160;
@@ -139,16 +141,15 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
      if(r.model)r.model.bike.visible=visible;
      if(r.shadow)r.shadow.visible=visible;
      if(!visible){r.label.hidden=true;continue;}
-     if(r.look!==p.look){
-       for(const m of r.models)m?.dispose();
-       r.models=[];r.model=null;r.look=p.look;
-     }
-     if(r.model!==r.models[p.bike]||!r.model){
-       if(r.model)r.model.bike.visible=false;
-       r.model=r.models[p.bike]??=makeBike(group,styled(uniform(p.bike,r.id),p.look));
+     // Keep a single rig per seat even when every sibling tries all nine bikes.
+     const build=frame.seats[r.id]?.design??0;
+     if(!r.model||r.look!==p.look||r.bikeIndex!==p.bike||r.design!==build){
+       r.model?.dispose();r.look=p.look;r.bikeIndex=p.bike;r.design=build;
+       r.model=makeBike(group,styled(uniform(p.bike,r.id),p.look,build));
        if(!r.shadow){r.shadow=contactShadow();group.add(r.shadow);}
      }
      r.model.bike.visible=true;r.model.body.visible=p.rest!==2;
+     p.rise=r.model.rise;
      r.model.model(p);
      const h=groundAt(p.x,p.z).h;
      placeBikeShadow(r.shadow,p,h,p.a,p.lift||p.nose?0:p.pitch);
@@ -161,7 +162,7 @@ export function createCrew(scene,launch,onWatch,onMeet,events){
    for(const r of peers){
      const p=r.p;
      if(!p||!r.model?.bike.visible||watched===r.id){r.label.hidden=true;continue}
-     const v=r.point.set(p.x,p.y+2.06,p.z).project(camera);
+     const v=r.point.set(p.x,p.y+2.06+p.rise,p.z).project(camera);
      r.label.hidden=!(v.z<1&&v.z>0&&Math.abs(v.x)<.96&&Math.abs(v.y)<.96);
      if(!r.label.hidden)r.label.style.transform='translate('+Math.round(innerWidth*(1+v.x)/2)+'px,'+Math.round(innerHeight*(1-v.y)/2)+'px) translate(-50%,-100%)';
    }

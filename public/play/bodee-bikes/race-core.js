@@ -1,6 +1,7 @@
 import {wildCup,netY} from './wild-cup.js';
 import {downhillCup,descentHint,downhillPilot,stairsAt,streetWidth,forkAt,keepLane} from './descent.js';
 import {bikeContact,brace,glance} from './bike-contact.js';
+import {raceBikes,validBike} from './bikes.js';
 import {collide} from './physics.js';
 import {cityCourse,startCity,rideCity,scoreCity,grade} from './street-race.js';
 import {clamp, follow} from './presentation.js';
@@ -166,9 +167,11 @@ export function surfaceY(c,s,l){
 function newRider(i){
  return {index:i,s:-1-(i%2)*1.3,l:[0,-2.15,2.25,4.01][i%4],speed:0,vl:0,y:0,vy:0,air:false,pitch:0,crash:0,tuck:0,spin:0,roll:0,steer:0,wheel:0,crank:0,jumpDown:false,boost:0,slow:0,finishTime:null,airFinish:false,faults:0,jumps:0,clears:0,passed:new Set(),checkpoint:0,splits:[],notice:'',noticeUntil:0,maxSpeed:0};
 }
-export function makeRace(course=COURSES[0],level='club',size=RIDERS.length){
+export function makeRace(course=COURSES[0],level='club',size=RIDERS.length,bikeIds=[]){
  const state={course,level:Object.hasOwn(DIFFICULTIES,level)?level:'club',clock:-3,phase:'staging',riders:Array.from({length:size},(_,i)=>newRider(i)),doneAt:null};
  for(const r of state.riders){
+   // Rally builds its city simulator here and reads the same frame on resets.
+   r.bike=validBike(bikeIds[r.index])?bikeIds[r.index]:0;
    if(course.street)startCity(r,[0,-1.55,1.55,3.1][r.index%4]);
    else{
      r.y=surfaceY(course,r.s,r.l);
@@ -288,23 +291,27 @@ function tickRider(state,r,k,d){
  r.boost=Math.max(0,r.boost-d);r.slow=Math.max(0,r.slow-d);r.crash=Math.max(0,r.crash-d);
  const human=state.humans?state.humans.includes(r.index):r.index===0;
  const difficulty=human?1:diff.scale*prof.pace;
+ const bike=raceBikes[r.bike??0];
+ const pedal=bike.drive*(1+(bike.highGear-1)*clamp((r.speed-3)/13,0,1));
  const bend=tech&&cornerAt(prevS,c);
- const load=tech?cornerLoad(r,bend,d):0;
- const cap=hill?(29.4+(tech&&r.sling>0?1.4:0))*difficulty:(17.1+(r.boost>0?3.4:0))*difficulty;
+ const load=tech?cornerLoad(r,bend,d,bike.slide):0;
+ // Keep the same downhill terminal speed and automatic kicker trajectories.
+ // Gearing affects the run-up, not the minimum jump needed to cross a gap.
+ const cap=hill?(29.4+(tech&&r.sling>0?1.4:0))*difficulty:(17.1+(bike.max-19)+(r.boost>0?3.4:0))*difficulty;
  const mud=c.hazards.some(h=>h.type==='mud'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
  const detour=c.hazards.some(h=>h.type==='detour'&&Math.abs(prevS-h.s)<h.l/2&&Math.abs(prevL-h.x)<h.w/2)&&!r.air;
  const shoulder=Math.abs(prevL)>half-.76;
- let accel=(k.go&&!k.brake?(r.air?3.3:9.65)*difficulty:0)-(.67+.093*r.speed)-Math.sin(slope)*8.8;
+ let accel=(k.go&&!k.brake?(r.air?3.3:9.65*pedal)*difficulty:0)-(.67+.093*r.speed)*bike.drag-Math.sin(slope)*8.8;
  if(hill){
    // Gravity still works when coasting. Above spin-out speed the legs
    // contribute very little. A launch preserves the approach velocity.
    const v=r.speed,steps=stairsAt(prevS,c),island=forkAt(prevS,c);
-   const pedals=k.go&&!k.brake?10.8*difficulty*clamp(1-v*v/660,.06,1):0;
-   accel=r.air?-.22:pedals-.35-.0036*v*v-10.7*Math.sin(slope);
+   const pedals=k.go&&!k.brake?10.8*pedal*difficulty*clamp(1-v*v/660,.06,1):0;
+   accel=r.air?-.22:pedals-(.35+.0036*v*v)*bike.drag-10.7*Math.sin(slope);
    if(!r.air&&island&&prevL*island.fast<0)accel-=(island.bow?.006:island.gap?.008:.010)*v*v;
    if(!r.air&&r.boost>0)accel+=3;
    if(!r.air&&steps){
-     accel-=.027*v*v;
+     accel-=.027*v*v/Math.sqrt(bike.damping);
      r.compression=.18+.18*Math.sin(prevS*11);
      if(prevS-steps.s<.28)feedback(r,now,'STAIRS');
    }
@@ -320,12 +327,12 @@ function tickRider(state,r,k,d){
  }else if(shoulder)accel-=r.speed*.38;
  if(mud)accel-=r.speed*.72;if(detour)accel-=6.1+Math.max(0,r.speed-12)*2.6;
  if(r.crash>0)accel-=7;if(r.slow>0)accel-=2.1;
- if(k.brake)accel-=r.air?(tech?0:3.5):tech?17.3:15.5;
+ if(k.brake)accel-=r.air?(tech?0:3.5):(tech?17.3:15.5)*bike.brakes;
  r.speed=clamp(r.speed+accel*d,0,cap);
  let drift=hill?clamp(curve*r.speed*r.speed*.063,-12,12)*(k.brake?.54:1):curve*r.speed*.20*(c.theme==='pines'?1.3:1)*(r.air?.62:1);
  if(tech)drift=drift*(r.air?.32:.66)+(bend?bend[1]*load*r.slide*9:0);
- const lateral=turn*(r.air?3.55:mud?4.55:5.1+Math.min(2.45,r.speed*.15))-drift;
- r.vl=follow(r.vl,stopped?0:lateral,d,r.air?3.5:tech?9.2-r.slide*5.6:7.6);
+ const lateral=turn*(r.air?3.55:bike.agility*(mud?4.55:5.1+Math.min(2.45,r.speed*.15)))-drift;
+ r.vl=follow(r.vl,stopped?0:lateral,d,r.air?3.5:(tech?9.2-r.slide*5.6:7.6)*(bike.response/17));
  r.s+=r.speed*d/road.distanceScale*(hill?Math.cos(slope)/clamp(1-r.l*curve/(5*road.distanceScale),.82,1.2):1);
  if(bend&&r.lastApex!==bend[0]&&prevS<bend[0]&&r.s>=bend[0]&&!r.air&&!r.crash&&r.slide<.22&&
     r.l*bend[1]>.55&&r.speed>=bend[2]-3&&r.speed<bend[2]+2.1){
@@ -383,9 +390,12 @@ function tickRider(state,r,k,d){
    const pop=tech&&ramp&&(wantHop||r.popUntil>=now);
    if(tech){r.hopBuffer=0;r.popUntil=-1;r.flightFaults=r.faults}
    if(ramp&&!hill){r.boost=Math.max(.7,r.boost);r.speed=Math.min(20.5,r.speed+1.35)}
-   r.vy=hill?r.speed*Math.sin(slope)+(ramp?4.55+r.speed*.12+(ramp.kick??0):5.75):ramp?5.25+r.speed*.095:5.45+r.speed*.047;r.y=prevGround;r.jumps++;r.tuck=.16;
+   const hop=(hill?5.75:5.45+r.speed*.047)*bike.hop;
+   if(hill)r.vy=r.speed*Math.sin(slope)+(ramp?4.55+r.speed*.12+(ramp.kick??0):hop);
+   else r.vy=ramp?5.25+r.speed*.095:hop;
+   r.y=prevGround;r.jumps++;r.tuck=.16;
    if(hill&&ramp)r.takeoff=ramp.s;
-   if(pop)r.vy+=1.05;
+   if(pop)r.vy+=1.05*bike.hop;
    if(ramp&&(r.index===0||tech))feedback(r,now,pop?'LIP POP':'KICKER');
  }
  if(r.air){
@@ -420,7 +430,7 @@ function tickRider(state,r,k,d){
  r.steer=follow(r.steer,.25*turn,d,tech?15:10);
  const roll=turn*(tech?.23:.29)+curve*.16+lean+(r.crash?-.22:0);
  r.roll=follow(r.roll,tech?clamp(roll,-.62,.62):roll,d,9);
- r.crank+=k.go&&!k.brake&&!r.air&&r.speed>.3?d*Math.min(9,2.4+r.speed*.38):0;
+ r.crank+=k.go&&!k.brake&&!r.air&&r.speed>.3?d*Math.min(9,2.4+r.speed*.38)*bike.cadence:0;
  r.wheel+=r.speed*d/.319;r.maxSpeed=Math.max(r.maxSpeed,r.speed);
  for(const h of c.hazards){
    if(h.type==='mud'||h.type==='ramp'||h.type==='detour'||r.passed.has(h))continue;
