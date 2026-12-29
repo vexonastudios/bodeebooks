@@ -6,7 +6,7 @@
   box-shadow: 0 16px 36px #03132238;
   scroll-margin-top: calc(var(--nav-height) + 12px);
 }
-.card > h2, .row h2 { margin: 0 0 8px; font-size: clamp(23px, 5vw, 31px); line-height: 1.15; }
+.card > h2 { color:white; margin: 0 0 8px; font-size: clamp(23px, 5vw, 31px); line-height: 1.15; }
 .card > p { margin: 8px 0 13px; color: #d3e3ee; }
 .check, .picker { display: grid; gap: 9px; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .check label { font-weight: 650; }
@@ -90,9 +90,11 @@
 .parentCheck :global(.cl-rootBox), .parentCheck :global(.cl-cardBox) { max-width: 100%; }
 .card .eyebrow { color: #7df8e0; letter-spacing: .12em; font-size: 12px; font-weight: 800; text-transform: uppercase; }
 .card .error { color: #ffd477; margin-top: 12px; }
-.row, .links { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
-.row { justify-content: space-between; }
-.row h2 { color: white; }
+.parentBar { display:flex; gap:3px 10px; align-items:center; flex-wrap:wrap; color:#d3e3ee; font-size:.92rem; line-height:1.4; margin:0 0 16px; padding-bottom:10px; border-bottom:1px solid #385469; }
+.parentBar > span { flex:1 1 148px; overflow-wrap:anywhere; min-width:0; }
+.parentBar strong { color:white; }
+.parentBar > button { display:inline-flex; align-items:center; gap:6px; border:0; background:none; padding:0; min-height:44px; font:inherit; font-weight:650; cursor:pointer; color:#a1f6e5; text-decoration:underline; text-underline-offset:3px; }
+.links { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .links { margin-top: 14px; }
 .links a, .links button { display: inline-flex; align-items: center; color: #b6f5e9; background: transparent; padding: 5px 0; font-size: 15px; font-weight: 600; text-decoration: underline; min-height: 44px; }
 .legacy { margin-top: 14px; padding: 10px 15px; border-radius: 10px; background: #0a1a2cf2; color: #d3e3ee; }

@@ -55,5 +55,28 @@ function watch(name, changed) {
   };
 }
 
+// A remote disconnect sets no cookie on this browser. Revalidate an open
+// conflict on return and while visible, without polling other game screens.
+export function watchBrowserConflict(check) {
+  let last = -Infinity;
+  const visible = () => {
+    if (document.hidden || Date.now() - last < 1000) return;
+    last = Date.now();
+    void check();
+  };
+  const timer = window.setInterval(visible, 30000);
+  document.addEventListener("visibilitychange", visible);
+  window.addEventListener("focus", visible);
+  window.addEventListener("pageshow", visible);
+  window.addEventListener("online", visible);
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", visible);
+    window.removeEventListener("focus", visible);
+    window.removeEventListener("pageshow", visible);
+    window.removeEventListener("online", visible);
+  };
+}
+
 export const onParentExit = changed => watch(signedOut, changed);
 export const onGameTimeChange = changed => watch(clock, changed);

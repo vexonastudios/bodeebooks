@@ -92,7 +92,9 @@ The browser profiles use the same game time as supervised Windows games. Player 
 
 When a parent is signed in, the server checks the saved browser connection against household membership before allowing child activity. Returning parents in that household keep the selected child. When no parent is signed in, children can continue using their remembered profile.
 
-If another family signs in, games and PE pause the saved player. In a game, open **Review browser connection** and select **Switch parent account**. Sign in with the parent account that connected the browser. Choose **Keep connected** to leave the player in place or **Disconnect this browser** and confirm to end play here. After disconnecting, sign back in with the new family and choose a player. The sign-in page remembers which game you came from.
+If another family signs in, games and PE pause the saved player. **Sign out** next to your email ends the parent session and leaves the saved player and game limits in place.
+
+If the email is correct, stay signed in. The family page and game chooser recheck a blocked browser when you return to the tab and every 30 seconds while the warning is visible. Another parent can disconnect it from their device. To do it yourself with a different account, open **Review browser connection** and select **Switch parent account**. Sign in with the parent account that connected the browser. Choose **Keep connected** to leave the player in place or **Disconnect this browser** and confirm to end play here. After disconnecting, sign back in with the new family and choose a player. The sign-in page remembers which game you came from.
 
 If you’re unsure which account connected the browser, open **Can’t remember the account?**. Match the eight-character browser number in the original family’s connected browsers list. A parent can disconnect that entry remotely. If you need help, **Send a help request** sends only the signed-in email and browser number to BodeeBooks support. That number is a reference for locating the browser. It never authorizes a disconnect. Support must verify the original family before acting.
 

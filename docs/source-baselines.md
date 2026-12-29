@@ -4,6 +4,17 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Visible parent sign-out and automatic rechecks · December 29, 2026 UTC
+
+[Website `9a569bc`](https://github.com/vexonastudios/bodeebooks/commit/9a569bc0683db2f2110c80c1e72cbae9989e5af3)
+on `7f901dd` was promoted as `dpl_Dov39yPYcyYGMgekdR5N8TmsYfnz` on the website, apex and Guard.
+All 1,332 uploaded files matched the Git archive, except that Vercel omitted
+`.gitignore`. Type checking, lint, the Bikes asset check and 448 tests passed.
+Chrome verified sign-out visibility beside the current parent email on
+the family and Bikes player choosers. Isolated tests exercised sign-out
+without releasing the device and a remote disconnect followed by tab focus.
+The live parent stayed signed in and no live player was selected.
+
 ## Browser identification and help · December 29, 2026 UTC
 
 [Website `148358e`](https://github.com/vexonastudios/bodeebooks/commit/148358e8ecb0305b07417cf67e3ba1674c5295ce)
