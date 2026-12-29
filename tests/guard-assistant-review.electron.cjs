@@ -172,7 +172,7 @@ async function run(){
  assert.deepEqual(videoFiles,['extra-games-time.mp4']);
  assert.equal(await js('document.querySelectorAll(".guide-body li").length'),4);
  await js('document.querySelector(".cloud-guide-panel").requestClose()');
- await wait('document.querySelectorAll(".guide-choice").length>=25');
+ await wait('document.querySelectorAll(".guide-choice").length>=37');
  await snap('guide-library');
  assert.equal(await js('!!document.querySelector(".cloud-guide-panel video")'),false);
  for(const width of [1200,320,390]){
@@ -180,6 +180,10 @@ async function run(){
    assert.equal(await js('[...document.querySelectorAll(".guide-choice,.guide-body,.cloud-guide-panel")].every(el=>el.scrollWidth<=el.clientWidth+1)'),true);
  }
  const search=term=>js('(()=>{const field=document.querySelector(".guide-search");field.value='+JSON.stringify(term)+';field.dispatchEvent(new Event("input"));return [...document.querySelectorAll(".guide-choice:not([hidden]) span")].map(n=>n.textContent)})()');
+ const filterTopic=name=>js('(()=>{const group=document.querySelector("select.guide-search");group.value='+JSON.stringify(name)+';group.dispatchEvent(new Event("change"));return document.querySelectorAll(".guide-choice:not([hidden])").length})()');
+ assert.equal(await filterTopic('Music'),5);
+ assert.deepEqual(await search('share saved'),['Share a saved song']);
+ assert.equal(await filterTopic(''),3);
  assert.deepEqual(await search('chores'),['Turn on Chores & Routines','Assign a recurring chore','Approve a completed chore','Send a chore back with a note']);
  assert.deepEqual(await search('missing-topic'),[]);
  assert.equal(await js('!!document.querySelector(".guide-library p[role=status]:not([hidden])")'),true);

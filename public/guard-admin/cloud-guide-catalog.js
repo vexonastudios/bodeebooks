@@ -13,8 +13,8 @@ export const videoGuides = [
       "Type your code on that PC. It lasts 30 minutes.",
       "Download and run setup. Leave the pairing code open."
     ],
-    "sha256": "2f03a454bb9cdc2aaf5ee5d6c02e859b92fcd40b7b09a306c0dc9421615ca6cb",
-    "inputs": "4d766f345e5cef5cc60e9015af4ffd235e81719b92796f61fac288e1de078708"
+    "sha256": "72cc0ee76071ef5c029c7168c3efddcd476ef93e4bfcec48cf278c879405ee5f",
+    "inputs": "e3de2f118f4b1916bbc0a0eb55d498a4903e4e704a0f1eebdaaa1aa3eea3a881"
   },
   {
     "id": "approve-computer",
@@ -260,6 +260,226 @@ export const videoGuides = [
     "inputs": "618106b6c18abc669f7822e8dc1da4f830eff0ccbf2a8eeb17db477bdd136d1c"
   },
   {
+    "id": "add-video",
+    "title": "Add a video for one child",
+    "category": "Videos",
+    "seconds": 33,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Choose Free-time videos.",
+      "Paste the YouTube link for your video.",
+      "Tap Review video.",
+      "Check the title. Preview it before sharing.",
+      "Check who gets it. Here we pick Mia.",
+      "Check the approval box only after reviewing it.",
+      "Check the name and tap Add for Mia.",
+      "Look for Added for Mia. Her time limits still apply."
+    ],
+    "sha256": "870aace1f2b33892581b337b44d49b086cd54cef4c2a710fef38e326f9ca35ae",
+    "inputs": "88b2a06ade935ef4d88b4cee17b204b909d363c2d6d83b6116b76e06d11f3ae3"
+  },
+  {
+    "id": "share-video",
+    "title": "Share a saved video",
+    "category": "Videos",
+    "seconds": 31,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Free-time videos, tap View library and playlists.",
+      "Find the approved video you want to share.",
+      "Tap Choose children.",
+      "Check who gets it. Here we pick Mia.",
+      "Tap Add for 1 child.",
+      "To verify access, reopen Choose children.",
+      "Look for Already added beside Mia’s name."
+    ],
+    "sha256": "6b380dd43900568046f67666e35247a5a9fc151b98c203d4edf3324ed066e21b",
+    "inputs": "c9b57935c474c01a137a72d6d51c882d8a5b81daaf8bd320ced09a722db63dcf"
+  },
+  {
+    "id": "bulk-videos",
+    "title": "Import several videos at once",
+    "category": "Videos",
+    "seconds": 37,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Choose Free-time videos.",
+      "Paste your YouTube links, one per line.",
+      "Tap Review links.",
+      "Preview each video. Check all titles before sharing.",
+      "Approve only the selected videos you reviewed.",
+      "Pick the children for the entire list. Here we pick Mia.",
+      "Choose Noah too. Check both names.",
+      "Tap Add & share 2 videos.",
+      "Check both videos succeeded before leaving the page."
+    ],
+    "sha256": "7cade474354c3225d4726a37b7d6f2b68e57cbdd773ce3442e85e599e4134aba",
+    "inputs": "a028af295e6c19157bd1c58b370d26f9ffa57a6b6196f8d546aa80109e9273bd"
+  },
+  {
+    "id": "add-music",
+    "title": "Add a song for one child",
+    "category": "Music",
+    "seconds": 33,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Choose Music.",
+      "Paste the YouTube link for your song.",
+      "Tap Review links.",
+      "Check the title. Preview it before sharing.",
+      "Check who gets it. Here we pick Mia.",
+      "Check the approval box only after reviewing it.",
+      "Check the name and tap Add for Mia.",
+      "Look for Added for Mia. Her time limits still apply."
+    ],
+    "sha256": "d17bb13488578f2eaa3c64d1bbae673f7c940462e5168e0dd7572f9173234073",
+    "inputs": "9113ed3cd217659b4b2a821de03e7bebbe72f3a2978b1d8b8e0ea77d599ebb5c"
+  },
+  {
+    "id": "share-music",
+    "title": "Share a saved song",
+    "category": "Music",
+    "seconds": 30,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Music, tap View library and playlists.",
+      "Choose Individual songs.",
+      "Choose a child. Here we choose Mia.",
+      "Find the song, then tap Choose children.",
+      "Check Mia is selected.",
+      "Tap Add for 1 child.",
+      "Find the song in Mia’s playlist."
+    ],
+    "sha256": "5ae9f7496c225664e19e99522e379ccb8738b123981b54c87b1edc411d18908b",
+    "inputs": "f120cd10743be19d4bdf33940b555a4dd34bd64e0808b47d11decbe7d8ad045b"
+  },
+  {
+    "id": "bulk-music",
+    "title": "Import several songs at once",
+    "category": "Music",
+    "seconds": 33,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Choose Music.",
+      "Paste your YouTube links, one per line.",
+      "Tap Review links.",
+      "Preview each song. Check all titles before sharing.",
+      "Pick the children for the entire list. Here we pick Mia.",
+      "Choose Noah too. Check both names.",
+      "Tap Approve 2 songs for 2 children.",
+      "Check both songs succeeded before leaving the page."
+    ],
+    "sha256": "0f8fc1a94bf1a57cc79b97c2eebc2b190a4adcbfd21ff1671f57144bdd88429f",
+    "inputs": "7ef7002df22b87f9034a81bec96a405dbeda0ab2831cd50f85afd62a1f43c6bb"
+  },
+  {
+    "id": "add-audiobook",
+    "title": "Add an audiobook for one child",
+    "category": "Audiobooks",
+    "seconds": 33,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Choose Audiobooks.",
+      "Paste the YouTube link for your audiobook.",
+      "Tap Look Up.",
+      "Check the title. Preview it before sharing.",
+      "Check who gets it. Here we pick Mia.",
+      "Check the approval box only after reviewing it.",
+      "Check the name and tap Add for Mia.",
+      "Look for Added for Mia. Her time limits still apply."
+    ],
+    "sha256": "2a9246a5b87e05c366415f3fa8a671516a7f4e1071e03de71a6b71c4f7453c9f",
+    "inputs": "da72cdd263bdec9d52359a5f8d7dca4b6c89caad378a48ce3eb0a9124ef8076b"
+  },
+  {
+    "id": "share-audiobook",
+    "title": "Share a saved audiobook",
+    "category": "Audiobooks",
+    "seconds": 31,
+    "steps": [
+      "On your phone, tap Add media.",
+      "Under Audiobooks, tap View library and playlists.",
+      "Find the approved audiobook you want to share.",
+      "Tap Choose children.",
+      "Check who gets it. Here we pick Mia.",
+      "Tap Add for 1 child.",
+      "To verify access, reopen Choose children.",
+      "Look for Already added beside Mia’s name."
+    ],
+    "sha256": "64069ccff2093e10dd0e6f7197df893e5f0c44d35d701112d81d795ca1e30545",
+    "inputs": "188238b1eabc4a0094feac44da204634ee80cbdfa6113ff4f2cad9f1131be2be"
+  },
+  {
+    "id": "game-limit",
+    "title": "Set a daily game time limit",
+    "category": "Family Games",
+    "seconds": 26,
+    "steps": [
+      "On your phone, tap More.",
+      "Open Family Games.",
+      "By the child’s name, tap Access & game time.",
+      "Set Daily minutes. Here we choose 45 minutes.",
+      "Keep schoolwork first if you want that rule.",
+      "Review the changes. Tap Save settings.",
+      "Look for Settings saved and the right child."
+    ],
+    "sha256": "2e0eef42023cefe6b3ef5941c3abdc25cf0bb12a1013cffcd7837514b3e12eda",
+    "inputs": "74b7c2d16333078c099d6824a831433067cae8999914ec229fec840aa1536a44"
+  },
+  {
+    "id": "game-hours",
+    "title": "Choose game days and hours",
+    "category": "Family Games",
+    "seconds": 30,
+    "steps": [
+      "On your phone, tap More.",
+      "Open Family Games.",
+      "By the child’s name, tap Access & game time.",
+      "Set Opens. Here it’s 2 PM.",
+      "Set Closes. Here it’s 5 PM.",
+      "Pick allowed days. Here we choose Weekends.",
+      "Review the changes. Tap Save settings.",
+      "Look for Settings saved and the right child."
+    ],
+    "sha256": "b36c44b48be969a207a77ec91d7668a6a3cf500d77951f72ea070bbd6946d773",
+    "inputs": "21c1a6680b8f9092a42cbb280e7d99fc601f60d0353445c22726d7509766ebea"
+  },
+  {
+    "id": "game-choices",
+    "title": "Choose which games a child can play",
+    "category": "Family Games",
+    "seconds": 27,
+    "steps": [
+      "On your phone, tap More.",
+      "Open Family Games.",
+      "By the child’s name, tap Access & game time.",
+      "Check that Enable family games is on.",
+      "Check Bodee Bikes to allow it. Uncheck to block a game.",
+      "Review the changes. Tap Save settings.",
+      "Look for Settings saved and the right child."
+    ],
+    "sha256": "9aa4de7ec7a4bdd8e7cc0048c62347679ced4997fb9bbea5cb73e82efcf45a88",
+    "inputs": "fee8f9cd5294352824131d5a75a02e8e6cd676a3cd251d9620c218eb2014ceba"
+  },
+  {
+    "id": "game-approval",
+    "title": "Approve a Windows game for a child",
+    "category": "Family Games",
+    "seconds": 31,
+    "steps": [
+      "On your phone, tap More.",
+      "Open Family Games.",
+      "Find Paintball and tap Review Windows terms.",
+      "Read the full terms. This example uses sample text.",
+      "Select the child who can install it.",
+      "If you agree, check I accept.",
+      "Check the name. Tap Approve.",
+      "Check the approved name. On the updated PC, tap Play."
+    ],
+    "sha256": "82f4a42e00ab9e55cbbbf6346f0aab02abb66c1df8f32e4eb966ecd3cabb2253",
+    "inputs": "4f84a2ac15d5a81d3f99655694c58a19149cace97a6e79e2b6191a18f89f81f2"
+  },
+  {
     "id": "extra-games-time",
     "title": "Add game time for one child",
     "category": "Extra time",
@@ -286,7 +506,7 @@ export const videoGuides = [
       "Look for Saved. Usual game hours still apply."
     ],
     "sha256": "5f636e6372e78eec8441bd4d408b6b0ec5f3f547b9a229548c238b460b5e0fe2",
-    "inputs": "dd1edac0ef49e24ff0f37fbcf4f4713889599a8b6be31e446dba67aa402dddbf"
+    "inputs": "d993814beb23f4e4dcd3d01c5dd7e1ac53f35851be4bb97605c7f454985ba95c"
   },
   {
     "id": "extra-video-time",
@@ -368,8 +588,8 @@ export const videoGuides = [
       "Check who will get it. Tap the send arrow once.",
       "Find your sent message in the conversation."
     ],
-    "sha256": "451c6628ce04c19c22a1f623d0b17e0eb8571e5996481bccd08c7f8b40f49f4c",
-    "inputs": "093fd0ba621b211018648c66fade06229147dbe1bc6d35a1d4a858a45e9ba0b3"
+    "sha256": "b90cf0d7b8872a42b88e1874a068556f0b377a2be746c1f044cc100921315733",
+    "inputs": "b85f3040366a79923e8be781c820dd2598fb4e14ac6413287a80720f89af843f"
   },
   {
     "id": "message-family",
@@ -384,8 +604,8 @@ export const videoGuides = [
       "Check who will get it. Tap the send arrow once.",
       "Find your sent message in the conversation."
     ],
-    "sha256": "db08af6c47294638691cc4b0ec3ea95fe76db35f0c10bbb7d89d9981ff39a36c",
-    "inputs": "231488fb49842be4fe37d9aae598728e06623b424ae84a381091119c7d41308a"
+    "sha256": "92907e960ff5fca77c44635f86b5022a3a68267ff3b16b463bf5fc8eb0e00d39",
+    "inputs": "385d00e28996ebb27f124769ce30947b108f2eb079afc90bd1ad49bc715861ed"
   },
   {
     "id": "message-group",
@@ -401,7 +621,7 @@ export const videoGuides = [
       "Check who will get it. Tap the send arrow once.",
       "Find your sent message in the conversation."
     ],
-    "sha256": "2fea887fef2fe1f8c90dabf8e78a926193bbaef22f6fa1859780a4192d91b42b",
-    "inputs": "a951040104a8ed2b9094d632fc9d886fc383b5ca92fe4f524d49f43172fb4f56"
+    "sha256": "7a00ce144d005e25df57ae87617c8ea7345f3f4e4960fc3f334405c0cc595e48",
+    "inputs": "cbd96596ae5bf6d298a1ffe85f17150534f81de09e227b34dfac7f37fcf60ad3"
   }
 ];

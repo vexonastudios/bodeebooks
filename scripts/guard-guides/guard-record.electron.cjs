@@ -11,9 +11,10 @@ const recipe=require('./recipes.cjs').find(g=>process.argv.includes('--guide='+g
 if(!recipe||app.isPackaged)throw Error('Choose a known guide in a development checkout.');
 const catalog=require('./catalog.cjs');
 const initial=catalog.fingerprint(recipe);
-const {sample,bridge,verify,portal}=recipe.fixture==='parent' ? require('./parent-demo.cjs')(cloud,recipe) : require('./demo.cjs')(cloud);
+const {sample,bridge,verify,portal,metadata}=recipe.fixture==='media' ? require('./media-demo.cjs')(cloud,recipe) : recipe.fixture==='parent' ? require('./parent-demo.cjs')(cloud,recipe) : require('./demo.cjs')(cloud);
 const setupPage=['download','pair'].includes(recipe.action)?require('./portal.cjs')(site,recipe.action):null;
-const {workspace,framePage}=require('./frame.cjs')(site,recipe);
+const {workspace:source,framePage}=require('./frame.cjs')(site,recipe);
+const workspace=metadata?require('./media-frame.cjs')(site,source):source;
 fs.mkdirSync(out,{recursive:true});
 const file=name=>path.join(out,recipe.id+name);
 let failed;
@@ -32,6 +33,20 @@ const server=http.createServer(async (req,res)=>{
     res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(setupPage.html);
   }
   if(setupPage && route==='/demo-portal.js'){res.setHeader('Content-Type','text/javascript');return res.end(setupPage.bundle);}
+  if(metadata&&route==='/sample-metadata'){
+    // Redirected public metadata requests have an opaque origin. Only sample titles are returned.
+    res.setHeader('Access-Control-Allow-Origin','*');
+    res.setHeader('Content-Type','application/json');
+    return res.end(JSON.stringify(metadata(req.url)));
+  }
+  if(metadata&&route==='/sample-cover'){
+    res.setHeader('Content-Type','image/svg+xml');
+    return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#155267"/><circle cx="240" cy="45" r="25" fill="#ffde8b"/><path d="M0 130 L80 41 L190 125 L230 87 L320 150 V180 H0" fill="#48bca9"/><text x="18" y="162" fill="#081a2e" font-family="sans-serif" font-size="24" font-weight="bold">SAMPLE</text></svg>');
+  }
+  if(metadata&&/^\/guard-admin\/family-games\/v1\/[a-z0-9-]+\.(jpg|webp)$/.test(route)){
+    res.setHeader('Content-Type',route.endsWith('jpg')?'image/jpeg':'image/webp');
+    return res.end(fs.readFileSync(path.join(site,'public',route)));
+  }
   if(route==='/video'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(framePage)}
   if(route==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(workspace)}
   if(/^\/(?:guard-admin|lib)\/[a-zA-Z0-9_\/.-]+\.(?:js|css|woff2)$/.test(route)){
@@ -60,10 +75,16 @@ const run=async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   origin='http://127.0.0.1:'+server.address().port;
   const partition='public-guide-'+require('node:crypto').randomUUID(),isolated=session.fromPartition(partition,{cache:false});
-  isolated.webRequest.onBeforeRequest((details,cb)=>cb({cancel:!details.url.startsWith(origin+'/')}));
+  isolated.webRequest.onBeforeRequest(({url},cb)=>{
+    const id=metadata&&url.match(/DEMO_media[12]/)?.[0];
+    if(id&&(url.startsWith('https://noembed.com/embed?')||url.startsWith('https://www.youtube.com/oembed?')))return cb({redirectURL:origin+'/sample-metadata?'+id});
+    if(id&&url.startsWith('https://img.youtube.com/vi/'))return cb({redirectURL:origin+'/sample-cover?'+id});
+    cb({cancel:!url.startsWith(origin+'/')});
+  });
   isolated.setPermissionRequestHandler((_wc,_name,done)=>done(false));
   const win=new BrowserWindow({show:false,focusable:false,enableLargerThanScreen:true,width:450,height:800,useContentSize:true,webPreferences:{partition,offscreen:true,contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:false}});
   const c=win.webContents;
+  if(recipe.kind==='games')c.setUserAgent('Mozilla/5.0 (Linux; Android 14) Chrome/130.0.0.0 Mobile Safari/537.36');
   c.setWindowOpenHandler(()=>({action:'deny'}));c.setAudioMuted(true);
   c.on('console-message',e=>{if(e.level==='error')console.log(e.message.slice(0,140))});
   const outer=source=>c.executeJavaScript(source,true);
@@ -120,6 +141,7 @@ const run=async()=>{
     await cmd('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:location.x+25,y:location.y+134}]});
     await cmd('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   };
+  if(recipe.kind==='games')await js("Object.defineProperty(window.navigator,'userAgentData',{value:{platform:'Android',mobile:true}});true");
   await draw(0);await shoot(27,true);
   for (const [i,step] of recipe.steps.entries()){
     let target;

@@ -22,6 +22,7 @@ const send = [
 ];
 module.exports = [
   ...require('./parent-recipes.cjs'),
+  ...require('./media-recipes.cjs'),
   minutes('games','Add game time for one child','Family Game Room','game'),
   {id:'all-game-time',category:'Extra time',title:'Give everyone more game time',action:'assistant-game-time-approve',steps:[
     {selector:'#parent-assistant-launcher',label:'Parent Assistant',text:'Open <strong>Ask BodeeGuard</strong><br>on your dashboard.'},
