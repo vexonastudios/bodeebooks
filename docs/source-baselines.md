@@ -4,6 +4,27 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Direct game signup and parent updates · December 29, 2026 UTC
+
+[Website `38dafec`](https://github.com/vexonastudios/bodeebooks/commit/38dafec40475402672a1082e5a370af2abbca73c)
+includes `cd33245` on `17a0c61`. The website, apex and Guard use
+`dpl_AbVVU3kUSZhD9xWUqVrJ3xf4fMq6`. The 1,332 uploaded files matched the Git
+archive before promotion. The only skipped tracked file was `.gitignore`.
+[Hub `baa67cc`](https://github.com/vexonastudios/typingflyinggame/commit/baa67ccc1e192e013097b083fc474144ee3f91e0)
+on `e0a8cc1` serves games on `dpl_AdJCQEMZR63xWZeaKwQQMqCSFQZy`.
+The deployed Hub HTML and tracking script matched the source.
+The [onboarding migration](../migrations/20261229_game_onboarding.sql) is applied.
+Email opt-in is available. Dispatch remains disabled with no schedule.
+No billing changes.
+
+Type checking, lint of changed application files, the Bikes asset check,
+447 website tests, 55 Hub tests and 24 account-service checks passed.
+Chrome at 390px checked all three production game links, the restricted
+guest view, Google and email options, and the handoff to Google. No live
+account was used. Tests with fixtures covered available and expired demos,
+capacity retries, parent and player setup, opt-in, shared limits, profile
+switching, timed play and email handling. No real messages were sent.
+
 ## Guest demo availability on the Games Hub · December 29, 2026 UTC
 
 [Website `82a472b`](https://github.com/vexonastudios/bodeebooks/commit/82a472bf567d486d1934c3e6935c606810245009)
