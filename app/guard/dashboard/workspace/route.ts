@@ -77,7 +77,7 @@ export async function GET(request: Request) {
       .replace(/<section class="tab-content" id="tab-documents"[\s\S]*?<\/section>/, '<section class="tab-content" id="tab-documents" aria-label="Documents"></section>')
       .replace(/<link [^>]*href="\/guard-admin\/([^"?]+\.css)[^"]*"[^>]*>/g,
         (tag, name) => bundledStyles.has(name) ? "" : tag)
-      .replace("</head>", () => dashboardStyles() + '<script src="/guard-admin/media-defaults.js"></script></head>')
+      .replace("</head>", () => dashboardStyles() + '<script src="/guard-admin/parent-unlock.js?v=1"></script><script src="/guard-admin/media-defaults.js"></script></head>')
       .replace(/<script type="module" src="\/guard-admin\/cloud-workspace\.js(?:\?[^"]*)?"><\/script>/,
         () => `<script type="module" src="/guard-admin/${process.env.GUARD_DASHBOARD_JS || "cloud-workspace.js?v=20261229-start"}"></script>`)
       .replace('src="/guard-admin/cloud-school-schedule.js"', 'src="/guard-admin/cloud-school-schedule.js?v=20261125-term"')

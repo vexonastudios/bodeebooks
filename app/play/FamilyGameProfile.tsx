@@ -8,6 +8,7 @@ import { launchBikes } from "../../public/play/bodee-bikes/bikes-launch.js";
 import "../../public/play/bodee-bikes/bikes-launch.css";
 import HomeLanGames from "@/components/HomeLanGames";
 import GuardParentSignIn from "@/components/GuardParentSignIn";
+import ParentPin from "../family/ParentPin";
 import { ParentCheck, api, gameOpen, type SwitchOptions } from "./ParentCheck";
 import { familyAccountUrl } from "../family/activities";
 import { gameRestriction } from "./game-restriction";
@@ -319,6 +320,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           <span>Signed in{signedInAs && <> as <strong>{signedInAs}</strong></>}</span>
           <button type="button" disabled={busy} onClick={signOutParent}><LogOut size={16} aria-hidden /> Sign out</button>
         </div>}
+        {!paired && !differentFamily && options?.parentPin && <ParentPin compact />}
         <h2>{differentFamily ? "Player access paused" : "Who’s playing?"}</h2>
         {differentFamily ? <div className={styles.demo}>
           <p role="status">If the email above is yours, stay signed in. Another family still has a player saved here. We’ll show your players as soon as that family disconnects this browser.</p>
@@ -340,7 +342,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           </div>}
           {chosen?.allowed === false && <GameLock reason={chosen.reason} parent />}
           <p>We’ll sign you out and remember this player {publicFamily ? "until you disconnect this browser" : "for up to 7 days"}.</p>
-          {options?.canSetPin && <>
+          {!options?.parentPin && options?.canSetPin && <>
             <label htmlFor="pin-action">Switching players</label>
             <select id="pin-action" value={pinAction} disabled={busy}
               onChange={e => { setPinAction(e.target.value as typeof pinAction); setError(""); }}>
@@ -419,8 +421,8 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
         <h2>{profile ? "Change player" : "Choose a player"}</h2>
         <p>{profile ? `This browser remembers ${profile.name}. Your parent account was signed out to keep it private.` :
           publicFamily ? "Complete sign-in to choose who plays." : "An invited parent needs to set up this browser first."}</p>
-        <p>{options?.locked ? "Too many attempts. Sign in as a parent to restore quick switching." :
-          "Sign in to choose a player or set a four-digit Family Games PIN. We will sign you out before play."}</p>
+        <p>{options?.locked ? "Too many attempts. Please wait 15 minutes before trying your parent PIN again." :
+          "Sign in and confirm your four-digit parent PIN to choose a player. We will sign you out before play."}</p>
         {publicFamily && <div className={styles.links}><a href={familyAccount}>Sign in or create a free family account</a><a href="/privacy/">Family account privacy</a></div>}
         <div className={styles.parentCheck}>
           <GuardParentSignIn publicFamily={publicFamily} gamePath={preview} currentPlayer={profile?.name} onBack={() => setSwitching(null)} />

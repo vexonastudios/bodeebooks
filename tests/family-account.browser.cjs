@@ -21,9 +21,12 @@ async function bundle() {
       import Navbar from "./components/Navbar";
       import FamilyWelcome from "./app/FamilyWelcome";import FamilyGameProfile from "./app/play/FamilyGameProfile";import SiteCounts from "./components/SiteCounts";
       import FamilyAccount from "./app/family/FamilyAccount";
+      import ParentPin from "./app/family/ParentPin";
       const q = new URLSearchParams(location.search);
       createRoot(document.getElementById("app")).render(
-        <><SiteCounts/>{location.pathname.startsWith("/play/") ? <FamilyGameProfile publicFamily={true} game={location.pathname.split("/")[2]}/> : location.pathname === "/" ? <><Navbar familyEnabled={!q.has("disabled")} />
+        <><SiteCounts/>{location.pathname==="/dashboard/" ? <><ParentPin guard/><iframe title="BodeeGuard Parent Dashboard" src="/guard/dashboard/workspace/" /></> :
+        location.pathname==="/account/" ? <><ParentPin account/><form data-confirm-parent="" onSubmit={e=>{e.preventDefault();document.title="Confirmed"}}><button>Remove computer</button></form></> :
+        location.pathname.startsWith("/play/") ? <FamilyGameProfile publicFamily={true} game={location.pathname.split("/")[2]}/> : location.pathname === "/" ? <><Navbar familyEnabled={!q.has("disabled")} />
           {!q.has("disabled") && <FamilyWelcome><p>Guest sign-up</p></FamilyWelcome>}</> :
         <FamilyAccount review={q.get("review")==="1"} pairing={true} from={q.get("from")} practice={q.get("practice")==="1"} changePlayer={q.get('switch')==='1'} tutor={q.get('tutor')==='1'} />}</>
       );
@@ -34,6 +37,7 @@ async function bundle() {
         'export const usePathname = () => location.pathname; export default function Link(props){return <a {...props}/>;}' }));
       build.onResolve({filter:/^@clerk\/nextjs(\/errors)?$/},()=>({path:'auth',namespace:'mock'}));
       build.onLoad({filter:/.*/,namespace:'mock'},()=>({loader:'tsx',resolveDir:process.cwd(),contents:`
+        export const useReverification = callback => callback;
         export const isClerkAPIResponseError=()=>false;export const useSignIn=()=>({signIn:{},fetchStatus:"idle"});export const UserButton=()=>null;
         export const useAuth = () => ({isLoaded:true,isSignedIn:sessionStorage.parent==='yes',sessionId:'fixture'});
         export const useClerk = () => ({user:{primaryEmailAddress:{emailAddress:'current@example.test'}},signOut:async done => {delete sessionStorage.parent; done();}});
@@ -740,5 +744,120 @@ test('free parents can change game time on the dashboard and from Bikes, with Da
   assert.equal(await button('Edit limit').count(),7);
   assert.equal(await page.getByRole('link',{name:'Daily Plan',exact:true}).getAttribute('href'),'/guard/dashboard/');
   await assertFits();
+  assert.deepEqual(errors,[]);
+});
+
+test('parent controls in Family, Bikes and Guard require approval, retry once and relock', async t=>{
+  const {js,html}=await fixture;
+  const browser=await chromium.launch(process.env.FAMILY_CHROME==='1'?{channel:'chrome'}:{});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  await page.addInitScript(()=>{if(!sessionStorage.started){sessionStorage.parent='yes';sessionStorage.started='yes';}});
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const dialog=page.getByRole('dialog');
+  const pinField=dialog.getByLabel('Parent PIN',{exact:true});
+  const profiles=[{id:'alex',name:'Alex',dailyMinutes:30,usedSeconds:0,revision:1,devices:[]}];
+  const writes=[],errors=[];
+  let pin='',open=false;
+  page.on('pageerror',e=>errors.push(e.message));
+  const state=()=>({pin:!!pin,unlocked:open,remaining:open?300000:0});
+  await page.route('**/*',async route=>{
+    const r=route.request(),{origin,pathname}=new URL(r.url());
+    if(origin!==books)return route.abort();
+    const reply=(json,status=200)=>route.fulfill({status,json});
+    if(pathname==='/guard/dashboard/workspace/')return route.fulfill({contentType:'text/html',body:
+      '<script src="/guard-admin/parent-unlock.js"></script><button id="time">Give time</button><script>document.getElementById("time").onclick=async function(){const r=await fetch("/guard/dashboard/bridge/",{method:"POST",signal:AbortSignal.timeout(150),body:JSON.stringify({action:"game-add-time"})});this.textContent=r.ok?"Saved":"Canceled";};</script>'});
+    if(pathname==='/guard-admin/parent-unlock.js')return route.fulfill({contentType:'application/javascript',body:fs.readFileSync('public/guard-admin/parent-unlock.js','utf8')});
+    if(r.isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
+    if(pathname==='/fixture.js')return route.fulfill({contentType:'application/javascript',body:js});
+    if(pathname==='/api/analytics/'||pathname==='/api/family-attribution/')return route.fulfill({status:204});
+    if(!['/guard/dashboard/bridge/','/api/parent-controls/','/api/family-game-profile/'].includes(pathname))return route.abort();
+    const data=r.postDataJSON();
+    if(pathname==='/api/parent-controls/'){
+      if(data.mode==='setup'){assert.equal(pin,'');pin=data.value;open=true;}
+      if(data.mode==='lock')open=false;
+      if(data.mode==='unlock'){
+        if(data.value!==pin)return reply({error:'Check the PIN and try again.'},403);
+        open=true;
+      }
+      if(['remove','change'].includes(data.mode)){assert.ok(open);pin=data.value||'';open=false;}
+      return reply(state());
+    }
+    const family={profiles,switching:{canSetPin:true,pin:!!pin,parentPin:true},timeZone:'America/Chicago',
+      options:{pairing:true,revision:1,plan:'free',sync:false}};
+    if(data.action==='tutor-plan')return reply({});
+    if(data.action==='status')return reply({profile:null});
+    if(data.action==='profiles'||data.operation==='read')return reply(family);
+    if(!open)return reply({error:'Please unlock parent controls.'},428);
+    writes.push(data.operation||data.action);
+    if(data.operation==='minutes')profiles[0].dailyMinutes=data.dailyMinutes;
+    if(data.action==='pair'){open=false;return reply({paired:true});}
+    return reply(family);
+  });
+  const unlock=async(value='0123')=>{
+    await pinField.fill(value);
+    await dialog.getByRole('button',{name:'Unlock and continue'}).click();
+  };
+  const set=async(value)=>{
+    await dialog.getByLabel('New parent PIN').fill(value);
+    await dialog.getByLabel('Confirm new PIN').fill(value);
+    await dialog.getByRole('button',{name:'Set PIN and continue'}).click();
+  };
+  await page.goto(books+'/family/');
+  await button('Edit limit').click();await button('45 min').click();await button('Save limit').click();
+  await dialog.getByText('Set your parent PIN').waitFor();
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  assert.deepEqual(writes,[]);
+  await button('Save limit').click();await set('0123');
+  await page.getByText('45 min daily').waitFor();
+  await button('Lock now').click();
+  await button('Edit limit').click();await button('60 min').click();await button('Save limit').click();
+  await unlock('9999');await dialog.getByText('Check the PIN and try again.').waitFor();
+  assert.deepEqual(writes,['minutes']);
+  assert.equal(await pinField.inputValue(),'');
+  assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
+  await unlock();
+  await page.getByText('60 min daily').waitFor();
+  await button('Edit limit').click();await button('30 min').click();await button('Save limit').click();
+  await page.getByText('30 min daily').waitFor();
+  assert.deepEqual(writes,['minutes','minutes','minutes']);
+  await button('Change PIN').click();
+  await dialog.getByLabel('New parent PIN').fill('9876');
+  await dialog.getByLabel('Confirm new PIN').fill('9876');
+  await dialog.getByRole('button',{name:'Save PIN'}).click();
+  await button('Unlock').waitFor();
+  assert.equal(open,false);
+  await button('+ Add a player').click();await page.locator('[name=name]').fill('Sam');await button('Add child').click();
+  await unlock('9876');await button('+ Add a player').waitFor();
+  assert.equal(writes.at(-1),'add');
+  await button('Remove PIN').click();
+  await dialog.getByRole('button',{name:'Remove PIN'}).click();
+  await button('Unlock').waitFor();assert.equal(pin,'');
+  await button('Unlock').click();await set('0123');
+  await button('Lock now').click();
+  await button('Unlock').waitFor();
+  await page.goto(books+'/dashboard/');
+  const frame=page.frameLocator('iframe');
+  await frame.getByText('Give time').click();
+  await dialog.waitFor();
+  // Simulate taking longer to enter a PIN than the request timeout.
+  await page.waitForTimeout(250);
+  await unlock();
+  await frame.getByText('Saved').waitFor();
+  assert.equal(writes.at(-1),'game-add-time');
+  await button('Lock now').click();await button('Lock now').waitFor({state:'hidden'});
+  await page.goto(books+'/account/');
+  await button('Remove computer').click();
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  assert.notEqual(await page.title(),'Confirmed');
+  await button('Remove computer').click();await unlock();
+  await page.waitForFunction(()=>document.title==='Confirmed');
+  await button('Lock now').click();await button('Unlock').waitFor();
+  await page.goto(books+'/play/family-bikes/');
+  await button('Use this profile').click();await unlock();
+  await page.waitForFunction(()=>!sessionStorage.parent);
+  assert.equal(writes.at(-1),'pair');
+  assert.equal(open,false);
   assert.deepEqual(errors,[]);
 });

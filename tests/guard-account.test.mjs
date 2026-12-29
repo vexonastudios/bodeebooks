@@ -27,6 +27,7 @@ async function render(account, options = {}) {
   const component = new Module(filename);
   component.filename = filename;
   component.require = name => {
+    if (name === '../../family/ParentPin') return { __esModule: true, default: () => null };
     if (name === '@clerk/nextjs/server') return {
       auth: { protect: async () => ({ getToken: async () => 'fixture-session' }) },
       currentUser: options.currentUser || (async () => ({ fullName: 'Jamie Test', publicMetadata: {}, unsafeMetadata: {}, externalAccounts: [], primaryEmailAddress: { emailAddress: 'parent@example.com' } })),

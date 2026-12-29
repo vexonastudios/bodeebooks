@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import styles from "./workspace.module.css";
 import ParentPwa from "./ParentPwa";
+import ParentPin from "../../family/ParentPin";
 import ParentWorkspace from "./ParentWorkspace";
 import ParentUpdate from "./ParentUpdate";
 import ParentNotifications from "./ParentNotifications";
@@ -25,6 +26,7 @@ export default async function FamilyDashboard({ searchParams }: { searchParams: 
   // A same-origin document isolates shared desktop CSS from the book site.
   // It is not a LAN iframe and never calls the parent's desktop.
   return <div className={styles.workspace} data-guard-workspace="true">
+    <ParentPin guard />
     <ParentPwa />
     <ParentWorkspace query={query} />
     <ParentUpdate />

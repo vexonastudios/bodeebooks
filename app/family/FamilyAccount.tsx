@@ -4,6 +4,7 @@ import { onGameTimeChange, onParentExit, parentSignedOut, watchBrowserConflict }
 import { SignIn, useAuth, useClerk } from "@clerk/nextjs";
 import { Activity, ArrowRight, ArrowRightLeft, Gamepad2, Clock3, Pencil, RefreshCw, GraduationCap, LockKeyhole, LogOut, MonitorSmartphone, BookOpen, ShieldCheck, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import ParentPin from "./ParentPin";
 import { api, ParentCheck, type SwitchOptions } from "../play/ParentCheck";
 import { gameRestriction } from "../play/game-restriction";
 import { campaignStep } from "@/shared/game-journey";
@@ -172,7 +173,7 @@ function Entry({ destination, redirect, changePlayer, pairing, review }: { revie
   }
   return <>
     <h2>Parent sign-in</h2>
-    <p>{review ? "Sign in with the parent account that saved the player on this browser. You’ll be able to review the connection before disconnecting it." : options?.locked ? "Sign in and choose a child to restore quick switching." :
+    <p>{review ? "Sign in with the parent account that saved the player on this browser. You’ll be able to review the connection before disconnecting it." : options?.locked ? "Too many attempts. Please wait 15 minutes before trying your parent PIN again." :
       "Use Google or email to sign in or create a free account. BodeeBooks and BodeeGuard share this sign-in."}</p>
     <BrowserHelp redirect={redirect}/>
     <div className={styles.auth}
@@ -322,7 +323,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
         track("setup","child_saved");
         setEditing("use-" + data.profiles[0].id);
         setChoice(destination.key);
-        setPinMode(data.switching.canSetPin && !data.switching.pin && !data.switching.password ? "set" : "keep");
+        setPinMode(!data.switching.parentPin && data.switching.canSetPin && !data.switching.pin && !data.switching.password ? "set" : "keep");
         setSaved(direct ? "" : "Player saved. Choose an activity here or connect another device.");
         if(direct) requestAnimationFrame(()=>document.querySelector("#profiles")?.scrollIntoView({block:"start"}));
       } else {
@@ -468,6 +469,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
   </>;
   if (review && family?.connectedHere && !family.differentFamily) return <>
     {accountBar}
+    {family.switching.parentPin && <ParentPin />}
     <h2>This browser is connected to your family</h2>
     <p>Disconnecting ends any game on this browser{family.browserLabel && <> (<b>Browser {family.browserLabel}</b>)</>}. Your players, progress and limits stay saved. Other devices stay connected.</p>
     {alert}
@@ -485,6 +487,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
   </>;
   return <>
     {accountBar}
+    {family?.switching.parentPin && <ParentPin />}
     {conflict}
     {family?.differentFamily && alert}
     {family && !family.differentFamily && result === "ready" && <p role="status" className={styles.verified}>
@@ -565,7 +568,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
                   {app.name}
                 </label>)}
               </fieldset>}
-              {family.switching.canSetPin && <label>Parent check for switching players
+              {!family.switching.parentPin && family.switching.canSetPin && <label>Parent check for switching players
                 <select value={pinMode} onChange={e => setPinMode(e.target.value)}>
                   <option value="keep">{family.switching.pin ? "Keep Family Games PIN" : family.switching.password ? "Use BodeeGuard parent password" : "Parent sign-in"}</option>
                   <option value="set">{family.switching.pin ? "Change four-digit PIN" : "Set a four-digit PIN"}</option>

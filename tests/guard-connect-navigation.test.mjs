@@ -11,6 +11,7 @@ function load(relative, overrides = {}) {
   const filename = path.resolve(relative), localRequire = createRequire(filename), component = new Module(filename);
   component.filename = filename;
   component.require = name => {
+    if (name === '../../family/ParentPin') return { __esModule: true, default: () => null };
     if (Object.hasOwn(overrides, name)) return overrides[name];
     if (name.endsWith('.module.css')) return { __esModule: true, default: new Proxy({}, { get: (_, key) => key }) };
     if (name === './navigation') return load('app/guard/dashboard/navigation.ts');
