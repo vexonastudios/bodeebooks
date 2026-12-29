@@ -63,6 +63,7 @@ test("only the authenticated household owner can be counted, once and near regis
   let userId=null;
   const {POST}=compile("app/api/family-attribution/route.ts",{
     "next/server":{NextResponse},"@/shared/site-stats":stats,
+    "@/shared/abuse":{admit:async()=>true,network:()=>"test"},
     "@/shared/guard-domain":{BOOKS_ORIGIN:www,GUARD_ORIGIN:"https://guard.bodeebooks.com"},
     "@clerk/nextjs/server":{auth:async()=>({userId})},
     "@/shared/stats-db":{database:()=>async (sql,...args)=>writes.push({query:sql.join("?"),args})},

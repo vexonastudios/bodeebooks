@@ -21,7 +21,7 @@ export async function increment(event: Count) {
 export async function report(days: Days) {
   const sql = database();
   const today = new Date().toISOString().slice(0, 10);
-  const [traffic, [family], steps, sources] = await sql.transaction([
+  const [traffic, [family], steps, sources, protection] = await sql.transaction([
     sql`SELECT day::text, site, views::int, seconds::int, first_days::int AS first,
       return_days::int AS returning, workouts::int, updated_at AS "updatedAt"
       FROM bodee_stats.daily WHERE day BETWEEN ${today}::date - ${days * 2 - 1}::int AND ${today}::date
@@ -102,7 +102,12 @@ export async function report(days: Days) {
     )
     SELECT source,coalesce(visits,0) AS visits,coalesce(signups,0) AS signups,coalesce(profiled,0) AS profiled
     FROM entries FULL JOIN joins USING(source) ORDER BY visits DESC,source`,
+    sql`SELECT feature, sum(allowed)::bigint AS allowed, sum(blocked)::bigint AS blocked,
+        coalesce(sum(units) FILTER(WHERE day=${today}::date),0)::bigint AS units,
+        coalesce(sum(blocked) FILTER(WHERE day=${today}::date),0)::bigint AS "todayBlocked"
+      FROM bodee_stats.guard_totals WHERE day BETWEEN ${today}::date - ${days - 1}::int AND ${today}::date
+      GROUP BY feature`,
   ], {readOnly:true});
   const onboarding = Object.fromEntries(steps.map(row=>[row.step,row.count]));
-  return {today, days, traffic, family, onboarding, sources};
+  return {today, days, traffic, family, onboarding, sources, protection};
 }

@@ -1,3 +1,4 @@
+import { admit, boundedBody, familyFeature, network } from "@/shared/abuse";
 import { gameTimeChanged } from "../../../shared/family-events.js";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -138,11 +139,18 @@ export async function POST(request: NextRequest) {
   if ((![BOOKS_ORIGIN, PLAY].includes(origin ?? "") && !companion(origin)) || request.headers.get("content-type")?.split(";")[0].trim() !== "application/json")
     return send({ error: "Open Family Games to continue." }, 403);
   try {
-    const raw = await request.text();
+    const raw = await boundedBody(request,4096);
+    if (!raw) return send({error:"Invalid request."},400);
     if (raw.length > 1024) return send({ error: "Invalid request." }, 400);
     const input = JSON.parse(raw);
     action = input?.action;
     const paired = request.cookies.get(COOKIE)?.value;
+    const feature = familyFeature(action, input?.operation);
+    if (!await admit(feature, network(request), paired)) {
+      const response = send({error:"Too many requests. Please wait a minute and try again."},429);
+      response.headers.set("Retry-After","60");
+      return response;
+    }
     const progress = familyEnabled() && process.env.BODEE_FAMILY_PROGRESS_ENABLED === "true";
     // Keep parent management and closing an outstanding receipt available.
     // A missing/revoked grant can be replaced, an active foreign one cannot.
