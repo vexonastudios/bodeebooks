@@ -151,6 +151,9 @@ test('paid families can review extra computers even without the unrelated AI pri
     aiAllowance:{ includedCredits:300, remainingPercent:80, boostAllowances:0, resetsAt:'2030-01-01' } };
   const html = await render(fixture(paid));
   assert.match(html, /Add computers for \$2\.99\/month each/);
+  assert.match(html, /beyond the first 10 costs \$2\.99 per month/);
+  assert.match(html, /helps cover the servers that keep BodeeGuard running/);
+  assert.match(html, /Parent phones and browsers don’t count toward the limit/);
   assert.match(html, /Add or change computers/);
   assert.match(html, /Add one computer/);
   assert.match(html, /\$19\.99\/month before tax/);

@@ -71,7 +71,8 @@ export default function PlanControls({ limit, connected, canChange, canBoost, pa
     <div className={styles.planLine}>
       <Monitor size={20}/>
       <div><strong>10 computers included · $19.99/month</strong>
-        <p>More computers are $2.99 each per month. Parent phones and browsers are included.</p>
+        <p>Each child computer beyond the first 10 costs $2.99 per month. This helps cover the servers that keep BodeeGuard running and sync your family’s settings across devices.</p>
+        <p>Parent phones and browsers don’t count toward the limit.</p>
       </div>
     </div>
     {canChange ? <details className={styles.editor}>
@@ -80,10 +81,15 @@ export default function PlanControls({ limit, connected, canChange, canBoost, pa
         <h3>Review your plan</h3>
         <dl>
           <div><dt>Computer allowance</dt><dd>{limit} → {quote.computers}</dd></div>
+          {quote.computers > 10 && <div>
+            <dt>Extra computers ({quote.computers - 10} × $2.99)</dt>
+            <dd>{money((quote.computers - 10) * 299)}/month</dd>
+          </div>}
           <div><dt>New monthly price</dt><dd>{money(quote.monthlyCents)} before tax</dd></div>
           <div><dt>Due now</dt><dd>{money(quote.dueNowCents)}</dd></div>
           {quote.creditCents > 0 && <div><dt>Credit toward future invoices</dt><dd>{money(quote.creditCents)}</dd></div>}
         </dl>
+        {quote.computers > 10 && <p>The monthly total includes the extra computers. Their fees help cover BodeeGuard’s server costs.</p>}
         <p>Stripe calculates the adjustment for the rest of this billing period. Confirming authorizes the payment using your saved payment method.</p>
         <div className={styles.buttons}>
           <button type="button" disabled={busy} onClick={() => setQuote(null)}><ArrowLeft size={16}/> Back</button>

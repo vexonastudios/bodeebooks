@@ -4,12 +4,36 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## BodeeGuard computer upgrades · December 30, 2026 UTC
+
+Both repositories carry the release tag `computer-pricing-20261230`.
+[Website 890f89e](https://github.com/vexonastudios/bodeebooks/commit/890f89e5080e529c40c12a756411f22f2aa41690)
+is live on Guard, www and the apex as `dpl_dj5i7oMJkyL9SHD9T9Gud6ZA228X`.
+[API b9395991](https://github.com/vexonastudios/bodee-guard/commit/b9395991fb9fbecff7d33a2973e60ae97926864e)
+is live as `dpl_F2iXbXbPHp1QUhVKVcZwrBJxEbss` on the commercial API and its
+Stripe endpoint. It applies the change from development commit `14195b25`
+to the previously deployed API source `1d8af576`. The website went first.
+
+Active paid families can review extra child computers in **Parent account →
+Child computers → Add or change computers**. Each computer after ten adds
+$2.99 per month to help cover server costs. The review shows the monthly
+total and the separate adjustment due now. The optional AI purchase has
+its own availability check.
+
+The live Stripe invoice previews for 10, 11 and 12 computers returned
+$19.99, $22.98 and $25.97. The purchase and pairing tests used simulated
+payments with isolated PostgreSQL, including payment delay and duplicate
+notifications. No real family was billed during verification. All 13 public
+account scripts loaded, including the pricing explanation. The API passed
+readiness and rejected unsigned webhook requests and unauthenticated changes.
+The signed Windows recovery manifest was unchanged on all three domains.
+
 ## BodeeGuard trial tracking · December 30, 2026 UTC
 
 [Website 8ed98b7](https://github.com/vexonastudios/bodeebooks/commit/8ed98b7540fc25da84e079d53a2357b00f336fd1)
-is live on www, the apex and Guard as `dpl_61vQaC33b5oXonePJthaBoEtkaZG`.
+was released on www, the apex and Guard as `dpl_61vQaC33b5oXonePJthaBoEtkaZG`.
 [API 1d8af576](https://github.com/vexonastudios/bodee-guard/commit/1d8af5760e648c94cbc1ac1aca916f1a720c3a94)
-is live as `dpl_69vr268bwAR3eLShPpwpqepFs5FQ`. It builds on 128ca1d2,
+was released as `dpl_69vr268bwAR3eLShPpwpqepFs5FQ`. It builds on 128ca1d2,
 tagged for this release as `trial-report-20261230` at 1d8af576. The same
 change on BodeeGuard main is c35511a6. The uploaded archives matched all
 1,412 website and 3,507 API files. The only omissions were ignore files
