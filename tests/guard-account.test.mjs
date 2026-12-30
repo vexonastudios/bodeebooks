@@ -27,6 +27,7 @@ async function render(account, options = {}) {
   const component = new Module(filename);
   component.filename = filename;
   component.require = name => {
+    if (name === './load-account') return localRequire('./load-account.ts');
     if (name === '../../family/ParentPin') return { __esModule: true, default: () => null };
     if (name === '@clerk/nextjs/server') return {
       auth: { protect: async () => ({ getToken: async () => 'fixture-session' }) },
@@ -114,7 +115,8 @@ test('public customer setup offers a deliberate trial, then a cloud download wit
   assert.match(ready, /Start 30-day trial/);
   assert.match(ready, /Your parent account is ready/);
   assert.equal((ready.match(/<button[^>]*>Start 30-day trial/g) || []).length, 1);
-  assert.ok(ready.indexOf('id="start-trial"') < ready.indexOf('aria-label="Open family dashboard"'));
+  assert.doesNotMatch(ready, /Open family dashboard|Back to dashboard/);
+  assert.match(ready, /Manage game limits/);
   assert.match(ready, /href="#start-trial"/);
   assert.doesNotMatch(ready, /Windows installer notice|Payment history|class="billingMetric"|id="account-billing"[^>]* open/);
   assert.doesNotMatch(ready, /Download child app for Windows|PRIVATE.VALIDATION/);
@@ -187,7 +189,10 @@ test('all account states describe cloud setup without parent installation or net
     { entitlementStatus: 'trial' }, { entitlementStatus: 'active' }, { entitlementStatus: 'grace' }]) {
     const html = await render(fixture(overrides));
     assert.match(html, /nothing for parents to install/);
-    assert.match(html, /href="\/guard\/dashboard\/(?:\?setup=1)?"/);
+    if (!overrides.entitlementStatus) {
+      assert.doesNotMatch(html, /href="\/guard\/dashboard/);
+      assert.match(html, /family\/#children/);
+    } else assert.match(html, /href="\/guard\/dashboard\/(?:\?setup=1)?"/);
     assert.doesNotMatch(html, /Install the parent computer|Pair the parent computer|\bLAN\b|home network|Auto-Scan|3737|parent\/admin computers|First computer/);
   }
 });

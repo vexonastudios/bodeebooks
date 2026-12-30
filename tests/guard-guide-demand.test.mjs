@@ -27,13 +27,11 @@ test('missing help uses fixed topics and skips existing clips, failed replies, c
     ['How do I change the student theme?', 'student-appearance'],
     ['How do I import a YouTube playlist?', 'video-playlist'],
     ['How do I add a school website?', 'workflow-site'],
-    ['How can I change video hours?', 'video-hours'],
     ['Can I import a list of audiobook links?', 'book-bulk'],
     ['Why can’t I pair my laptop?', 'pairing-help'],
     ['How do I turn off Abeka lesson speed?', 'school-speed'],
     ['How do I send a photo to a child?', 'photo-message'],
     ['How do I set school hours for one child?', 'school-hours-child'],
-    ['How do I change my coin balance?', 'coin-balance'],
     ['Where can I see my settings?', 'settings'],
     ['How do I use this?', 'other'],
   ]) {
@@ -41,6 +39,10 @@ test('missing help uses fixed topics and skips existing clips, failed replies, c
     assert.equal(topics.missingGuideTopic(prompt,{mode:'ai',sources:[{id:source}]}),key,prompt);
     assert.ok(topics.describeTopic(key));
     assert.notEqual(topics.describeTopic(key).group, 'covered',prompt);
+  }
+  for (const [prompt, id] of [['How can I change video hours?', 'video-hours'], ['How do I change my coin balance?', 'coin-balance']]) {
+    assert.equal(matchingGuide(prompt, {mode:'ai',sources:[]})?.id, id);
+    assert.equal(topics.missingGuideTopic(prompt, {mode:'ai',sources:[]}), undefined);
   }
   for (const [prompt, id] of [['How do I approve a Windows app?', 'workflow-apps'],
     ['How do I share a music playlist?', 'workflow-playlist-access']]) {

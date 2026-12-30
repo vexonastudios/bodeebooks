@@ -120,7 +120,7 @@ export default function FamilyAccount({ from, review, changePlayer, tutor, pract
       <div className={styles.products}>
         <article><ShieldCheck aria-hidden /><span className={styles.badge}>{current==="guard"?"Included":current?"Optional":"Plan details"}</span><h3>BodeeGuard</h3>
           <p>Manage schoolwork, apps and screen time on your children’s Windows computers.</p>
-          <a href="/guard/account/">{current==="guard"?"Manage BodeeGuard":"View plans and billing"} <ArrowRight size={16} /></a>
+          <a href={current==="guard"?"/guard/account/":"/guard/"}>{current==="guard"?"Manage BodeeGuard":"Explore BodeeGuard"} <ArrowRight size={16} /></a>
         </article>
         <article><GraduationCap aria-hidden /><span className={styles.badge}>{plan?.active?"Active":plan?.included?"With BodeeGuard":plan?.cents?"Optional":"Free practice"}</span><h3>Math Tutor</h3>
           {plan?.cents ? <><p>Step-by-step help with homework. Up to {plan.questions} questions per family each billing month, subject to the shared AI allowance for questions, photos and voice.</p>
@@ -485,6 +485,7 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
     </div>
     <p>After disconnecting, sign in with the account you want to use{direct ? " for " + destination.name : ""}.</p>
   </>;
+  const managed = (child: Student) => child.planned && (!family?.options || family.options.plan === "guard");
   return <>
     {accountBar}
     {family?.switching.parentPin && <ParentPin />}
@@ -521,8 +522,8 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
     {!family && !error && <p role="status">Loading your family…</p>}
     {family && <>
       {family.profiles.length > 0 && <p className={styles.limitHint}>
-        {family.profiles.some(child => !child.planned) && <>Use <b>Edit limit</b> to change daily game time here. </>}
-        {family.profiles.some(child => child.planned) && <>For players managed by BodeeGuard, open <b>Daily Plan</b> in the dashboard. </>}
+        {family.profiles.some(child => !managed(child)) && <>Use <b>Edit limit</b> to change daily game time here. {family.options && family.options.plan !== "guard" && "No BodeeGuard trial needed. "}</>}
+        {family.profiles.some(managed) && <>For players managed by BodeeGuard, open <b>Daily Plan</b> in the dashboard. </>}
         Books and PE don’t use game time.
       </p>}
       <div className={styles.children}>
@@ -533,13 +534,13 @@ function Parent({ destination, hasTutor, onPlan, review }: { review?:boolean; de
           </div>
           <div className={styles.daily}>
             <strong>{child.dailyMinutes} min daily</strong>
-            {child.planned ? <a href="/guard/dashboard/"><ShieldCheck size={16} aria-hidden />Daily Plan<ArrowRight size={14} aria-hidden /></a> :
+            {managed(child) ? <a href="/guard/dashboard/"><ShieldCheck size={16} aria-hidden />Daily Plan<ArrowRight size={14} aria-hidden /></a> :
               editing !== child.id && <button type="button" disabled={busy} onClick={() => { setLimitSaved(""); setEditing(child.id); }}>
                 <Pencil size={14} aria-hidden />Edit limit
               </button>}
           </div>
           {limitSaved === child.id && <div className={styles.savedLimit} role="status">Daily limit saved.</div>}
-          {editing === child.id && !child.planned && editor(child)}
+          {editing === child.id && !managed(child) && editor(child)}
           {child.reason && <GameLimitNotice reason={child.reason} />}
           <div className={styles.balance}>
             <div><span>{duration(child.usedSeconds)} used today</span>

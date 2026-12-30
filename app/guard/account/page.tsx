@@ -8,9 +8,10 @@ import InstallerShareLink from "./InstallerShareLink";
 import InstallerReleaseRefresh, { AccountInstallerTime } from "./InstallerReleaseRefresh";
 import InstallerDownload from "../InstallerDownload";
 import WindowsInstallerNotice from "../WindowsInstallerNotice";
-import PlanControls, {type AiAllowance} from "./PlanControls";
+import { loadBodeeGuardAccount } from "./load-account";
+import PlanControls from "./PlanControls";
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, CalendarClock, CheckCircle2, CircleHelp, CreditCard, Download, ExternalLink, FileText, KeyRound, Laptop, Monitor, RotateCcw, ShieldCheck, Trash2, UserRound } from "lucide-react";
-import { cloudAccountRelease, internalPilotRelease, type GuardAccountRelease } from "../../../shared/guard-cloud-release";
+import { cloudAccountRelease, internalPilotRelease } from "../../../shared/guard-cloud-release";
 import { canDownloadCandidate } from "../../../shared/guard-customer-candidate";
 import { changeBodeeGuardReleaseChannel, openBodeeGuardBilling, removeBodeeGuardComputer, renameBodeeGuardComputer, resumeBodeeGuardSubscription, scheduleBodeeGuardCancellation, startBodeeGuardTrial, subscribeToBodeeGuard } from "../actions";
 import SubmitButton from "../SubmitButton";
@@ -21,79 +22,6 @@ import AccountRetry from "../AccountRetry";
 import GuardSignOut from "@/components/GuardSignOut";
 
 export const metadata: Metadata = { title: "BodeeGuard Parent Account" };
-
-type BodeeGuardDevice = {
-  id: string;
-  deviceRole?: "parent" | "child";
-  computerName: string;
-  platform: string;
-  appVersion: string;
-  lastSeenAt: string;
-  revokedAt: string | null;
-  releaseChannel?: "beta" | "stable";
-};
-
-type BodeeGuardAccount = {
-  releaseOperator?: boolean;
-  billingMode: "stripe" | "complimentary";
-  entitlementStatus: "inactive" | "trial" | "active" | "grace";
-  releaseChannel: "beta" | "stable";
-  release?: GuardAccountRelease | null;
-  deviceLimits?: { parent: number; child: number };
-  familyPlan?: {canChange:boolean};
-  familySetup?: { parentPasswordSet: boolean; hasChildren: boolean; atComputerStep: boolean };
-  aiAllowance?: AiAllowance|null;
-  enrollment?: {
-    customerLaunchOpen: boolean;
-    betaInvited: boolean;
-    canChooseBeta: boolean;
-    canStartTrial: boolean;
-    canRetryTrial?: boolean;
-    canSubscribe: boolean;
-    reason: string | null;
-  };
-  trialOffer?: { minimumDays: number; endsAt: string; extendedForLaunch: boolean; paidLaunchAt: string; timeZone: string };
-  trialEndsAt: string | null;
-  graceEndsAt: string | null;
-  currentPeriodEndsAt: string | null;
-  cancelAtPeriodEnd: boolean;
-  hasBillingAccount: boolean;
-  trialEligible: boolean | null;
-  billing: {
-    available: boolean;
-    trialEligible: boolean;
-    plan: {
-      name: string;
-      amount: number;
-      currency: string;
-      interval: string;
-      intervalCount: number;
-    } | null;
-    subscription: {
-      status: string;
-      trialEndsAt: string | null;
-      currentPeriodEndsAt: string | null;
-      cancelAtPeriodEnd: boolean;
-    } | null;
-    paymentMethod: {
-      brand: string;
-      last4: string;
-      expMonth: number | null;
-      expYear: number | null;
-    } | null;
-    invoices: Array<{
-      number: string | null;
-      status: string;
-      amountPaid: number;
-      amountDue: number;
-      currency: string;
-      createdAt: string | null;
-      hostedInvoiceUrl: string | null;
-      invoicePdfUrl: string | null;
-    }>;
-  } | null;
-  devices: BodeeGuardDevice[];
-};
 
 function readableDate(value: string | null) {
   if (!value || !Number.isFinite(Date.parse(value))) return null;
@@ -163,22 +91,6 @@ function parentDisplayName(user: Awaited<ReturnType<typeof currentUser>>) {
     externalAccountName,
     user.username,
   ].map(nonEmptyText).find(Boolean) || "Parent";
-}
-
-async function loadBodeeGuardAccount(token: string): Promise<BodeeGuardAccount | null> {
-  const apiBase = process.env.BODEEGUARD_COMMERCIAL_API_URL?.replace(/\/$/, "");
-  if (!apiBase) return null;
-  try {
-    const response = await fetch(`${apiBase}/v1/account`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) return null;
-    return await response.json() as BodeeGuardAccount;
-  } catch {
-    return null;
-  }
 }
 
 export default async function GuardAccountPage({ searchParams }: { searchParams: Promise<{ billingError?: string; checkout?: string; computerRemoved?: string; computerRenamed?: string; download?: string; subscription?: string; trial?: string; channel?: string; invitation?: string; setup?: string }> }) {
@@ -349,7 +261,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
     <div className={`${styles.portalPage} ${accountStyles.page}`}>
       <div className={accountStyles.shell}>
         <InstallerReleaseRefresh channel={isComplimentary && account.releaseChannel === "beta" ? "family-beta" : account.releaseChannel} version={release?.version || null}>
-        {!needsFamilySetup && <Link className={accountStyles.backLink} href="/guard/dashboard/"><ArrowLeft size={17} /> Back to dashboard</Link>}
+        {canConnectComputers && !needsFamilySetup && <Link className={accountStyles.backLink} href="/guard/dashboard/"><ArrowLeft size={17} /> Back to dashboard</Link>}
         {process.env.BODEE_FAMILY_ACCOUNTS_ENABLED === "true" &&
           <a href="https://www.bodeebooks.com/family/#plans">← Back to family plan &amp; extras</a>}
         <header className={accountStyles.header}>
@@ -406,8 +318,9 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
           </Link>
         </section> : <nav className={accountStyles.quickActions} aria-label="Account shortcuts">
           {firstComputerReady && <Link className={accountStyles.dashboardAction} href="/guard/account/?setup=connect#child-setup"><Laptop size={23} /><span><strong>Connect your first computer</strong><small>Install BodeeGuard on your child’s Windows PC</small></span><ArrowRight size={18} /></Link>}
-          <Link className={showTrialOffer || firstComputerReady ? accountStyles.setupAction : accountStyles.dashboardAction} href="/guard/dashboard/" aria-label="Open family dashboard"><Monitor size={23} /><span><strong>Open dashboard</strong><small>Manage your family</small></span><ArrowRight size={18} /></Link>
-          {!showTrialOffer && !firstComputerReady && <Link className={accountStyles.setupAction} href={canConnectComputers ? "/guard/account/?setup=connect#child-setup" : "#account-billing"}><Laptop size={23} /><span><strong>{canConnectComputers ? "Add a computer" : "Set up your family"}</strong><small>{canConnectComputers ? "Install & approve its code" : "Activate access first, then add children"}</small></span><ArrowRight size={18} /></Link>}
+          {canConnectComputers ? <Link className={firstComputerReady ? accountStyles.setupAction : accountStyles.dashboardAction} href="/guard/dashboard/" aria-label="Open family dashboard"><Monitor size={23} /><span><strong>Open dashboard</strong><small>Manage your family</small></span><ArrowRight size={18} /></Link> :
+            <a className={accountStyles.dashboardAction} href="https://www.bodeebooks.com/family/#children"><UserRound size={23} /><span><strong>Manage game limits</strong><small>Free for every family. No trial needed.</small></span><ArrowRight size={18} /></a>}
+          {canConnectComputers && !firstComputerReady && <Link className={accountStyles.setupAction} href="/guard/account/?setup=connect#child-setup"><Laptop size={23} /><span><strong>Add a computer</strong><small>Install & approve its code</small></span><ArrowRight size={18} /></Link>}
         </nav>}
         {!showTrialOffer && !needsFamilySetup && <dl className={accountStyles.snapshot} aria-label="Family account summary">
           <div><dt><CreditCard size={15} /> Plan</dt><dd>{planSummary}</dd></div>
@@ -427,7 +340,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
             <div className={accountStyles.panelBody}>
           {childDevices.length > 0 && <ParentPin account />}
           <div className={styles.computersHeading}>
-            <div><span className={styles.kicker}><Laptop size={15} /> Child computers</span><h2>{childDevices.length} of {account.deviceLimits?.child || 10} computers connected</h2><p className={styles.channelExplanation}>Manage school activity in your <Link href="/guard/dashboard/">family dashboard</Link>.</p></div>
+            <div><span className={styles.kicker}><Laptop size={15} /> Child computers</span><h2>{childDevices.length} of {account.deviceLimits?.child || 10} computers connected</h2>{canConnectComputers && <p className={styles.channelExplanation}>Manage school activity in your <Link href="/guard/dashboard/">family dashboard</Link>.</p>}</div>
             {canConnectComputers && !needsFamilySetup && <Link className={styles.secondaryPortalButton} href="/guard/activate">Approve pairing code</Link>}
           </div>
           <PlanControls limit={account.deviceLimits?.child || 10} connected={childDevices.length} canChange={account.familyPlan?.canChange === true} complimentary={isComplimentary} allowance={account.aiAllowance || null}/>

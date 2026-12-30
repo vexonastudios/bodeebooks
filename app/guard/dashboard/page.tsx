@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { auth } from "@clerk/nextjs/server";
+import { cloudApi, CloudApiError } from "./cloud-api";
 import { redirect } from "next/navigation";
 import styles from "./workspace.module.css";
 import ParentPwa from "./ParentPwa";
@@ -22,6 +23,17 @@ export default async function FamilyDashboard({ searchParams }: { searchParams: 
   const query = dashboardQuery(await searchParams);
   const target = '/guard/dashboard/' + query;
   if (!(await auth()).isAuthenticated) redirect('/guard/sign-in?redirect_url=' + encodeURIComponent(target));
+  try {
+    const session = await cloudApi<{ ready: boolean }>("/session");
+    if (!session.ready) throw new Error("Dashboard unavailable");
+  } catch (error) {
+    if (error instanceof CloudApiError && error.status === 402) {
+      redirect("https://www.bodeebooks.com/family/#children");
+    }
+    return <main role="alert"><h1>We couldn’t check your BodeeGuard access.</h1>
+      <a href={target}>Try again</a> · <a href="https://www.bodeebooks.com/family/">Open family settings</a>
+    </main>;
+  }
   // Keep the surrounding ClerkProvider alive to renew the parent's session.
   // A same-origin document isolates shared desktop CSS from the book site.
   // It is not a LAN iframe and never calls the parent's desktop.

@@ -65,6 +65,7 @@ function page(authenticated = true) {
   return load('app/guard/dashboard/page.tsx', {
     '@clerk/nextjs/server': { auth: async () => ({ isAuthenticated: authenticated }) },
     'next/navigation': { redirect: url => { throw new Error(url); } },
+    './cloud-api': {cloudApi: async () => ({ready:true})},
     './ParentWorkspace': { __esModule: true, default: ({ query }) => React.createElement('iframe', { src: '/guard/dashboard/workspace/' + query }) },
     ...Object.fromEntries(['ParentPwa', 'ParentUpdate', 'ParentNotifications'].map(name => ['./' + name, { __esModule: true, default: () => null }])),
   }).default;

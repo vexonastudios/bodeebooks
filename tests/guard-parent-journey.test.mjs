@@ -14,6 +14,7 @@ async function accountPage(params={}) {
   process.env.BODEEGUARD_COMMERCIAL_API_URL='https://fixture.invalid';
   globalThis.fetch=async()=>({ok:true,json:async()=>({billingMode:'complimentary',entitlementStatus:'active',releaseChannel:'beta',release:cloudReleaseFixture('beta'),devices:[],familySetup:{parentPasswordSet:true,hasChildren:true,atComputerStep:true}})});
   component.require=name=>{
+    if (name === './load-account') return localRequire('./load-account.ts');
     if (name === '../../family/ParentPin') return { __esModule: true, default: () => null };
     if(name==='@clerk/nextjs/server')return {auth:{protect:async()=>({getToken:async()=>'synthetic'})},currentUser:async()=>({fullName:'Test Parent',publicMetadata:{},unsafeMetadata:{},externalAccounts:[]})};
     if(name==='next/headers')return {cookies:async()=>({get:()=>({value:'1'})})};
