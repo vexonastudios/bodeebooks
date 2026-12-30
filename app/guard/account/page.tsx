@@ -299,7 +299,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
         {showTrialOffer && <section className={accountStyles.trialOffer} id="start-trial" aria-labelledby="trial-heading">
           <div>
             <h2 id="trial-heading">{canRetryTrial ? "Your trial still needs to be started" : "Your parent account is ready"}</h2>
-            <p>{canRetryTrial ? "Try again to activate access for your family." : "Start your trial to add your children and connect their computers."}
+            <p>{canRetryTrial ? "Try again to activate BodeeGuard for your family." : "Try BodeeGuard to plan schoolwork and manage your children’s Windows computers. Adding players and setting game limits are free in Family."}
               {extendedTrialEnd && <> Free through <time dateTime={account.trialOffer?.endsAt}>{extendedTrialEnd}</time>.</>}</p>
           </div>
           <form action={startBodeeGuardTrial}><SubmitButton className={accountStyles.startTrialButton} pendingLabel="Starting your trial…">{trialButton} <ArrowRight size={18} aria-hidden="true" /></SubmitButton></form>
@@ -399,7 +399,7 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
                 <div><strong>Check readiness</strong><p>Assign this computer to the child’s existing profile, check its connection and complete the Parent password setup if prompted.</p><Link className={styles.stepAction} href="/guard/dashboard/?setup=connect">Continue setup <ArrowRight size={15} /></Link></div>
               </li>
             </ol>
-          </> : <p className={styles.channelExplanation}>{showTrialOffer ? <>First, <a href="#start-trial">activate your free trial</a>. Then you can add children and connect their computers.</> : canSubscribe ? <>Open <a href="#account-billing">Plan &amp; billing</a> to restore your family access. Your current installations and saved work are kept.</> : account.enrollment?.reason || "Setup will be available here when family enrollment opens."}</p>}
+          </> : <p className={styles.channelExplanation}>{showTrialOffer ? <>To connect a Windows computer, <a href="#start-trial">activate your free trial</a>. You can keep using Family Games and BodeeFit without a trial.</> : canSubscribe ? <>Open <a href="#account-billing">Plan &amp; billing</a> to restore your family access. Your current installations and saved work are kept.</> : account.enrollment?.reason || "Setup will be available here when family enrollment opens."}</p>}
         </ChildSetup>}
 
           {!billingFirst && billingSection}

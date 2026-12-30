@@ -13,8 +13,8 @@ export const videoGuides = [
       "Type your code on that PC. It lasts 30 minutes.",
       "Download and run setup. Leave the pairing code open."
     ],
-    "sha256": "2c8792655a2c3eaf675e4adbf235b8e556939f2e569177abd444545372ab87b9",
-    "inputs": "576c1725fb6897bec60a4f59e4f9de90d206a49459076f67606ebd67ee0c5b43"
+    "sha256": "8f324ee80e87833c61f622646678a695d72272893309c3c6367575c0d79f57ed",
+    "inputs": "1e18228ce6e631f7f23e047d93e002af593302c86d0f335701feed2ff39f8e59"
   },
   {
     "id": "approve-computer",

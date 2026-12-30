@@ -117,6 +117,8 @@ test('public customer setup offers a deliberate trial, then a cloud download wit
   assert.equal((ready.match(/<button[^>]*>Start 30-day trial/g) || []).length, 1);
   assert.doesNotMatch(ready, /Open family dashboard|Back to dashboard/);
   assert.match(ready, /Manage game limits/);
+  assert.match(ready, /Adding players and setting game limits are free in Family/);
+  assert.doesNotMatch(ready, /trial to add your children|Then you can add children/);
   assert.match(ready, /href="#start-trial"/);
   assert.doesNotMatch(ready, /Windows installer notice|Payment history|class="billingMetric"|id="account-billing"[^>]* open/);
   assert.doesNotMatch(ready, /Download child app for Windows|PRIVATE.VALIDATION/);
