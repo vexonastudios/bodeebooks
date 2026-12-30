@@ -145,6 +145,27 @@ test('trial access has no cancellation, resume, or Stripe card-collection button
   assert.doesNotMatch(html, /Manage billing|Secure billing portal|View all in Stripe|Keep my subscription|Cancel at the end/);
 });
 
+test('paid families can review extra computers even without the unrelated AI price', async () => {
+  const paid = { entitlementStatus:'active', hasBillingAccount:true, trialEligible:false,
+    deviceLimits:{ child:10 }, familyPlan:{ canChange:true, canBoost:false },
+    aiAllowance:{ includedCredits:300, remainingPercent:80, boostAllowances:0, resetsAt:'2030-01-01' } };
+  const html = await render(fixture(paid));
+  assert.match(html, /Add computers for \$2\.99\/month each/);
+  assert.match(html, /Add or change computers/);
+  assert.match(html, /Add one computer/);
+  assert.match(html, /\$19\.99\/month before tax/);
+  assert.match(html, /Review change/);
+  assert.match(html, /Family AI allowance/);
+  assert.doesNotMatch(html, /Add 300 AI credits|Confirm plan change/);
+  for (const change of [{billingMode:'complimentary'}, {entitlementStatus:'trial'}, {cancelAtPeriodEnd:true},
+    {familyPlan:{canChange:false,canBoost:false}}]) {
+    const restricted = await render(fixture({...paid, ...change, devices:[
+      {deviceRole:'child',computerName:'Test PC',id:'test',lastSeenAt:'2026-12-30T10:00:00Z',platform:'win32'}
+    ]}));
+    assert.doesNotMatch(restricted, /Add one computer|Review change|Add 300 AI credits/);
+  }
+});
+
 test('paid subscription has renewal cancellation and does not claim trial enrollment', async () => {
   const html = await render(fixture({ entitlementStatus: 'active', hasBillingAccount: true, trialEligible: false,
     currentPeriodEndsAt: '2030-10-01T00:00:00Z' }));

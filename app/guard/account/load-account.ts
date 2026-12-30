@@ -19,7 +19,7 @@ type BodeeGuardAccount = {
   releaseChannel: "beta" | "stable";
   release?: GuardAccountRelease | null;
   deviceLimits?: { parent: number; child: number };
-  familyPlan?: {canChange:boolean};
+  familyPlan?: {canChange:boolean; canBoost?:boolean};
   familySetup?: { parentPasswordSet: boolean; hasChildren: boolean; atComputerStep: boolean };
   aiAllowance?: AiAllowance|null;
   enrollment?: {

@@ -161,6 +161,8 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
 
 
   const computerLimit = account.deviceLimits?.child || 10;
+  const paidFamily = !isComplimentary && account.entitlementStatus === "active" && !cancellationScheduled;
+  const canChangeComputers = paidFamily && account.familyPlan?.canChange === true;
   const planSummary = isComplimentary ? "Complimentary" : isTrial ? "Free trial" : isSubscribed ? "Family plan" : "Not active";
   const billingNeedsAttention = !isComplimentary && (account.entitlementStatus === "grace" || cancellationScheduled
     || (account.entitlementStatus === "inactive" && !showTrialOffer && canSubscribe)
@@ -335,15 +337,17 @@ export default async function GuardAccountPage({ searchParams }: { searchParams:
         </dl>}
         <div className={accountStyles.sections}>
           {billingFirst && billingSection}
-          {(!needsFamilySetup || childDevices.length > 0) && <details id="account-computers" className={accountStyles.section} open={params.computerRemoved === "1" || params.computerRenamed === "1"}>
-            <summary className={accountStyles.sectionSummary}><span className={accountStyles.sectionIcon}><Laptop size={20} /></span><span className={accountStyles.sectionLabel}><strong>Child computers</strong><small>{childDevices.length} connected · Names & device access</small></span><ChevronDown className={accountStyles.chevron} size={18} /></summary>
+          {(!needsFamilySetup || childDevices.length > 0 || canChangeComputers) && <details id="account-computers" className={accountStyles.section} open={params.computerRemoved === "1" || params.computerRenamed === "1"}>
+            <summary className={accountStyles.sectionSummary}><span className={accountStyles.sectionIcon}><Laptop size={20} /></span><span className={accountStyles.sectionLabel}><strong>Child computers</strong><small>{childDevices.length} connected · {canChangeComputers ? "Add computers for $2.99/month each" : "Names & device access"}</small></span><ChevronDown className={accountStyles.chevron} size={18} /></summary>
             <div className={accountStyles.panelBody}>
           {childDevices.length > 0 && <ParentPin account />}
           <div className={styles.computersHeading}>
             <div><span className={styles.kicker}><Laptop size={15} /> Child computers</span><h2>{childDevices.length} of {account.deviceLimits?.child || 10} computers connected</h2>{canConnectComputers && <p className={styles.channelExplanation}>Manage school activity in your <Link href="/guard/dashboard/">family dashboard</Link>.</p>}</div>
             {canConnectComputers && !needsFamilySetup && <Link className={styles.secondaryPortalButton} href="/guard/activate">Approve pairing code</Link>}
           </div>
-          <PlanControls limit={account.deviceLimits?.child || 10} connected={childDevices.length} canChange={account.familyPlan?.canChange === true} complimentary={isComplimentary} allowance={account.aiAllowance || null}/>
+          <PlanControls limit={computerLimit} connected={childDevices.length} canChange={canChangeComputers}
+            canBoost={paidFamily && account.familyPlan?.canBoost === true}
+            paidFamily={paidFamily} complimentary={isComplimentary} allowance={account.aiAllowance || null}/>
           {childDevices.length ? (
             <div className={styles.computerList}>
               {childDevices.map(device => (
