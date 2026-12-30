@@ -4,6 +4,37 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## BodeeGuard trial tracking · December 30, 2026 UTC
+
+[Website 8ed98b7](https://github.com/vexonastudios/bodeebooks/commit/8ed98b7540fc25da84e079d53a2357b00f336fd1)
+is live on www, the apex and Guard as `dpl_61vQaC33b5oXonePJthaBoEtkaZG`.
+[API 1d8af576](https://github.com/vexonastudios/bodee-guard/commit/1d8af5760e648c94cbc1ac1aca916f1a720c3a94)
+is live as `dpl_69vr268bwAR3eLShPpwpqepFs5FQ`. It builds on 128ca1d2,
+tagged for this release as `trial-report-20261230` at 1d8af576. The same
+change on BodeeGuard main is c35511a6. The uploaded archives matched all
+1,412 website and 3,507 API files. The only omissions were ignore files
+and an empty directory marker. Billing settings and Windows builds are unchanged.
+
+The API production build scope `trial-tracking` runs only the additive
+2026-12-30 migration. Apply it before deploying the stats query. Keep the
+schema on rollback. The parent session and email use the household trial
+deadline, including launch extensions. The admin Statistics tab shows recent
+family signups and trial starts, current access, and lifetime outcomes.
+Conversion is first positive BodeeGuard invoice payments divided by expired
+unpaid trials plus paid trials. A later payment moves the household from
+expired to converted. Active trials are excluded from the denominator.
+
+The hourly API cron at minute 17 UTC uses `CRON_SECRET`, the existing
+verified primary Clerk email and the alerts sender via `BODEE_PIN_RESEND_API_KEY`.
+Only expiring, nonrenewing trial households qualify. It checks the 6–7 day
+and final 24 hour windows, with a separate delivery record per trial and
+window. Counts reflect provider acceptance. The first production run at
+22:17 UTC returned 200 with no notices due. Unauthenticated requests returned
+401. Check the cron response and the reminder counts after the next window.
+Chrome confirmed the live complimentary dashboard, account link, and the
+countdown and metrics with isolated trial fixtures. All eight production
+report queries ran read-only. The separate site admin login was unavailable.
+
 ## Free family game limits · December 30, 2026 UTC
 
 [Website 7fef8a3](https://github.com/vexonastudios/bodeebooks/commit/7fef8a39988f15e3c599f7c1719f59da617cd5a5)
