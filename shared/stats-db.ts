@@ -21,7 +21,7 @@ export async function increment(event: Count) {
 export async function report(days: Days) {
   const sql = database();
   const today = new Date().toISOString().slice(0, 10);
-  const [traffic, [family], steps, sources, protection, demos, campaigns] = await sql.transaction([
+  const [traffic, [family], steps, sources, protection, demos, campaigns, [trials]] = await sql.transaction([
     sql`SELECT day::text, site, views::int, seconds::int, first_days::int AS first,
       return_days::int AS returning, workouts::int, updated_at AS "updatedAt"
       FROM bodee_stats.daily WHERE day BETWEEN ${today}::date - ${days * 2 - 1}::int AND ${today}::date
@@ -145,7 +145,27 @@ export async function report(days: Days) {
       GROUP BY p.game
     )
     SELECT * FROM steps FULL JOIN trials USING(game) FULL JOIN families USING(game)`,
+    sql`WITH families AS (
+      SELECT h.id, h.created_at, l.id AS trial, l.started_at, l.converted_at,
+        h.entitlement_status='trial' AND h.trial_ends_at>now() AS active,
+        coalesce(h.trial_ends_at,l.ends_at) AS deadline
+      FROM commercial_households h LEFT JOIN commercial_trial_ledger l ON l.household_id=h.id
+      WHERE h.billing_mode='stripe' AND NOT EXISTS (
+        SELECT 1 FROM commercial_household_erasure e WHERE e.household_id=h.id AND e.status IN ('running','objects','complete')
+      )
+    ), notices AS (
+      SELECT r.* FROM commercial_trial_reminders r JOIN families f ON f.trial=r.trial_id
+    )
+    SELECT count(*) FILTER(WHERE timezone('UTC',created_at)::date >= ${today}::date - ${days - 1}::int)::int AS signups,
+      count(*) FILTER(WHERE timezone('UTC',started_at)::date >= ${today}::date - ${days - 1}::int)::int AS starts,
+      count(*) FILTER(WHERE active)::int AS active,
+      count(*) FILTER(WHERE active AND deadline<=now()+interval '168 hours')::int AS soon,
+      count(*) FILTER(WHERE converted_at IS NOT NULL)::int AS paid,
+      count(*) FILTER(WHERE trial IS NOT NULL AND converted_at IS NULL AND deadline<=now())::int AS expired,
+      (SELECT count(*)::int FROM notices WHERE days=7 AND sent_at IS NOT NULL) AS week,
+      (SELECT count(*)::int FROM notices WHERE days=1 AND sent_at IS NOT NULL) AS tomorrow
+    FROM families`,
   ], {readOnly:true});
   const onboarding = Object.fromEntries(steps.map(row=>[row.step,row.count]));
-  return {today, days, traffic, family, onboarding, sources, protection, demos, campaigns};
+  return {today, days, traffic, family, onboarding, sources, protection, demos, campaigns, trials};
 }

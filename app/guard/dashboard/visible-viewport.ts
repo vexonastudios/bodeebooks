@@ -6,7 +6,8 @@ export function fitParentViewport(frame: HTMLIFrameElement, viewport = window.vi
   const update = () => {
     // Leave pinch zoom to the browser instead of reflowing the page under the user.
     if (!mobile.matches || Math.abs(viewport.scale - 1) > 0.05) { reset(); return; }
-    frame.style.height = `${viewport.height}px`;
+    const banner = frame.parentElement?.querySelector<HTMLElement>("[data-trial-banner]");
+    frame.style.height = `${Math.max(0,viewport.height - (banner?.offsetHeight ?? 0))}px`;
     frame.style.transform = `translateY(${Math.max(0, viewport.offsetTop)}px)`;
   };
   viewport.addEventListener('resize', update);

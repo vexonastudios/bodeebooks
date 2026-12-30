@@ -13,7 +13,7 @@ import css from "./stats.module.css";
 
 type Traffic = Count & {day:string; updatedAt:string};
 type Summary = Record<"households"|"children"|"paired"|"synced"|"subscribers"|"optins"|"signups"|"profiled"|"activated"|"active"|"repeat"|"eligible"|"retained"|"sessions"|"workouts"|"math"|"school"|"multiple",number>;
-type Report = {campaigns:Campaign[];demos:{game:string;starts:number;completions:number;signups:number}[];protection:GuardRow[];today:string; days:Days; traffic:Traffic[]; family:Summary; onboarding:Totals; sources:SourceTotal[]};
+type Report = {trials:TrialStats;campaigns:Campaign[];demos:{game:string;starts:number;completions:number;signups:number}[];protection:GuardRow[];today:string; days:Days; traffic:Traffic[]; family:Summary; onboarding:Totals; sources:SourceTotal[]};
 const num = (n:number) => n.toLocaleString("en-US");
 const percent = (n:number,d:number) => d ? Math.round(100*n/d) + "%" : "—";
 const dayLabel = (day:string) => new Date(day+"T00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
@@ -38,6 +38,32 @@ function exportRows(rows:Traffic[]) {
 }
 function Metric({label,value,detail}:{label:string;value:string;detail:string}) {
   return <article className={css.metric}><h3>{label}</h3><strong>{value}</strong><span>{detail}</span></article>;
+}
+
+type TrialStats = {
+  signups:number; starts:number; active:number; soon:number;
+  paid:number; expired:number; week:number; tomorrow:number;
+};
+
+export function TrialReport({stats,days}:{stats:TrialStats;days:Days}) {
+  const closed=stats.paid+stats.expired;
+  const period="Last "+days+" days";
+  return <>
+    <div className={css.head}><h2>BodeeGuard trials <span>· Family accounts</span></h2></div>
+    <div className={css.metrics}>
+      <Metric label="Free accounts created" value={num(stats.signups)} detail={period}/>
+      <Metric label="Trials activated" value={num(stats.starts)} detail={period}/>
+      <Metric label="Active trials" value={num(stats.active)} detail="Right now"/>
+      <Metric label="Ending soon" value={num(stats.soon)} detail="Within 7 days"/>
+      <Metric label="Trial conversion" value={percent(stats.paid,closed)}
+        detail={closed ? num(stats.paid)+" of "+num(closed)+" closed trials" : "No closed trials yet"}/>
+      <Metric label="Converted to paid" value={num(stats.paid)} detail="All time · first payment"/>
+      <Metric label="Expired without payment" value={num(stats.expired)} detail="All time"/>
+      <Metric label="Email reminders" value={num(stats.week+stats.tomorrow)}
+        detail={"All time · 7-day "+num(stats.week)+" · 1-day "+num(stats.tomorrow)}/>
+    </div>
+    <p>Conversion counts families that paid out of all trials that expired or converted. Active trials stay out of the rate. Email totals count reminders accepted by the mail service.</p>
+  </>;
 }
 
 export default function SiteDashboard({expired}:{expired:()=>void}) {
@@ -155,6 +181,7 @@ function Results({report,site,choose}:{report:Report;site:Site|"all";choose:(s:S
     <Protection rows={report.protection ?? []} days={days}/>
     <Sources rows={report.sources ?? []} signups={f.signups} days={days}/>
     <Onboarding days={days} totals={report.onboarding} family={f}/>
+    {report.trials && <TrialReport stats={report.trials} days={days}/>}
     <div className={css.head}><h2>Family retention <span>· All products</span></h2>
       <a href="https://guard.bodeebooks.com/admin/?tab=usage">BodeeGuard usage &amp; costs ↗</a></div>
     <div className={css.metrics}>

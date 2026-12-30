@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { cloudApi, CloudApiError } from "./cloud-api";
 import { redirect } from "next/navigation";
 import styles from "./workspace.module.css";
+import TrialCountdown from "./TrialCountdown";
 import ParentPwa from "./ParentPwa";
 import ParentPin from "../../family/ParentPin";
 import ParentWorkspace from "./ParentWorkspace";
@@ -23,8 +24,9 @@ export default async function FamilyDashboard({ searchParams }: { searchParams: 
   const query = dashboardQuery(await searchParams);
   const target = '/guard/dashboard/' + query;
   if (!(await auth()).isAuthenticated) redirect('/guard/sign-in?redirect_url=' + encodeURIComponent(target));
+  let session: { ready:boolean; trialEndsAt?:string; serverTime?:string };
   try {
-    const session = await cloudApi<{ ready: boolean }>("/session");
+    session = await cloudApi<typeof session>("/session");
     if (!session.ready) throw new Error("Dashboard unavailable");
   } catch (error) {
     if (error instanceof CloudApiError && error.status === 402) {
@@ -40,6 +42,7 @@ export default async function FamilyDashboard({ searchParams }: { searchParams: 
   return <div className={styles.workspace} data-guard-workspace="true">
     <ParentPin guard />
     <ParentPwa />
+    {session.trialEndsAt && session.serverTime && <TrialCountdown end={session.trialEndsAt} serverTime={session.serverTime}/>}
     <ParentWorkspace query={query} />
     <ParentUpdate />
     <ParentNotifications />

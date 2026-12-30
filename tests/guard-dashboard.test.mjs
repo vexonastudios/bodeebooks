@@ -29,7 +29,7 @@ async function render({ authenticated = true, unavailable = false, free = false 
       if (unavailable) throw new Error('Cloud service unavailable');
       return {ready: true};
     } };
-    if (['./ParentPwa', './ParentUpdate', './ParentNotifications'].includes(name)) return { __esModule: true, default: () => null };
+    if (['./TrialCountdown', './ParentPwa', './ParentUpdate', './ParentNotifications'].includes(name)) return { __esModule: true, default: () => null };
     if (name === './ParentWorkspace') return { __esModule: true, default: ({ query }) => React.createElement('div', { 'data-parent-workspace-query': query }) };
     if (name === './navigation') {
       const child = new Module(path.resolve('app/guard/dashboard/navigation.ts'));

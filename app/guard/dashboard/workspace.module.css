@@ -215,3 +215,22 @@
 .notificationSetup button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
 .notificationCard a { color: #c4b5fd; }
 @media (max-width: 900px) { .notificationSetup { bottom: max(90px,env(safe-area-inset-bottom)); } }
+
+.workspace:has(.trialBanner) { display:flex; flex-direction:column; }
+.workspace:has(.trialBanner) .frame { min-height:0; flex:0 1 auto; }
+.trialBanner {
+  box-sizing:border-box; display:flex; flex:none; align-items:center; justify-content:center;
+  gap:10px; padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+  font:14px/1.4 system-ui,sans-serif; color:#dafaf4; background:#113337; border-bottom:1px solid #275458;
+}
+.trialBanner > div { padding:6px 0; display:flex; align-items:baseline; gap:14px; }
+.trialBanner span { color:#c3d9da; font-size:13px; }
+.trialBanner a { display:inline-flex; align-items:center; min-height:44px; padding:0 6px; color:#70f2d9; font-weight:650; white-space:nowrap; }
+.trialBanner a:hover { text-decoration:underline; }
+.trialBanner a:focus-visible { outline:2px solid white; outline-offset:-3px; }
+@media(max-width:640px) {
+  .trialBanner { justify-content:space-between; gap:6px; font-size:13px; }
+  .trialBanner > svg { display:none; }
+  .trialBanner > div { display:block; }
+  .trialBanner span { display:block; font-size:12px; }
+}

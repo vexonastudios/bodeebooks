@@ -9,10 +9,15 @@ test('phone keyboard size and pan update the frame; zoom, desktop and cleanup re
   const style = {set height(v){styles.set('height',v)},set transform(v){styles.set('transform',v)},removeProperty(k){styles.delete(k)}};
   const before = globalThis.window; globalThis.window = {matchMedia:()=>mobile};
   try {
-    const dispose = fitParentViewport({style},viewport);
+    const frame = {style};
+    const dispose = fitParentViewport(frame,viewport);
     assert.equal(styles.get('height'),'844px');
     viewport.height=420;viewport.offsetTop=48;viewport.dispatchEvent(new Event('resize'));
     assert.equal(styles.get('height'),'420px');assert.equal(styles.get('transform'),'translateY(48px)');
+    frame.parentElement={querySelector:()=>({offsetHeight:52})};
+    viewport.dispatchEvent(new Event('resize'));
+    assert.equal(styles.get('height'),'368px');
+    delete frame.parentElement;
     viewport.offsetTop=0;viewport.dispatchEvent(new Event('scroll'));assert.equal(styles.get('transform'),'translateY(0px)');
     viewport.scale=2;viewport.dispatchEvent(new Event('resize'));assert.equal(styles.size,0);
     viewport.scale=1;viewport.height=844;viewport.dispatchEvent(new Event('resize'));assert.equal(styles.get('height'),'844px');
