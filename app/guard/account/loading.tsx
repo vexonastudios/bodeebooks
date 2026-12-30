@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import styles from "../portal.module.css";
 import accountStyles from "./account.module.css";
@@ -7,9 +6,9 @@ export default function AccountLoading() {
   return (
     <div className={`${styles.portalPage} ${accountStyles.page}`}>
       <div className={accountStyles.shell}>
-        <Link className={accountStyles.backLink} href="/guard/dashboard/" prefetch={false}>
-          <ArrowLeft size={17} /> Back to dashboard
-        </Link>
+        <a className={accountStyles.backLink} href="https://www.bodeebooks.com/family/">
+          <ArrowLeft size={17} /> Back to Family
+        </a>
         <header className={accountStyles.header}>
           <span className={accountStyles.headerIcon}><ShieldCheck size={24} /></span>
           <div><h1>Parent account</h1><p>Getting your account ready.</p></div>

@@ -109,6 +109,12 @@ test('closed enrollment does not offer a ticking trial or an unusable download',
   assert.doesNotMatch(html, /Start 30-day trial|Download child app for Windows|Invite a family to Beta/);
 });
 
+test('the loading screen never offers dashboard access before the plan is known', () => {
+  const loading = fs.readFileSync(path.resolve('app/guard/account/loading.tsx'), 'utf8');
+  assert.doesNotMatch(loading, /\/dashboard\//);
+  assert.match(loading, /www\.bodeebooks\.com\/family\//);
+});
+
 test('public customer setup offers a deliberate trial, then a cloud download without private Beta instructions', async () => {
   const ready = await render(fixture({ release: cloudReleaseFixture(),
     enrollment: { customerLaunchOpen: true, canStartTrial: true, canSubscribe: true } }));
