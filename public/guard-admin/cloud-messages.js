@@ -26,7 +26,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
   let generation = 0;
   let timer = null;
   let loading = false;
-  let live = false, refreshQueued = false;
+  let live = false, refreshQueued = false, reconnecting = false;
   const isSending = () => Boolean(pending.get(selected)?.busy);
   let failures = 0;
   let error = '';
@@ -102,7 +102,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
   el('messages-thread-header').before(threadHeader); threadHeader.append(back, el('messages-thread-header'));
   const threadAvatar = document.createElement('span'); threadAvatar.className = 'cloud-chat-avatar'; threadAvatar.setAttribute('aria-hidden', 'true'); back.after(threadAvatar);
   const directory = createMessageDirectory({
-    section, recipients, recentChildMessages, choose, render, note,
+    section, recipients, recentChildMessages, rememberChildMessage, choose, render, note,
     getSelected: () => selected, getListState: () => ({ students, selected, unread }),
     isActive: () => active, request: (...args) => request(...args),
   });
@@ -329,11 +329,8 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
     if (!result.notModified) {
       retainLoadedHistory(result);
       page = result;
-      if (child !== FAMILY && !groupId(child)) {
-        for (const message of result.messages || []) {
-          if (message.sender === 'child') rememberChildMessage(child, message.sequence);
-        }
-      }
+      if (child === FAMILY || groupId(child)) directory.recordReply(child, result.messages?.at(-1));
+      else for (const message of result.messages || []) rememberChildMessage(child, message.sequence);
       renderStudents();
     } else if (groupId(child) && page && result.group) page.group = result.group;
     failures = 0; error = ''; reconnect.hidden = true; section.dataset.messageLoad = 'ready';
@@ -434,7 +431,7 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
         if (match) {
           progress.append(textNode('span', match.closedAt ? 'This chat is archived. Open it and choose Reopen chat before sending.' : 'You already have a chat with these children. Your message will go there.'));
           const open = textNode('button', 'Open existing chat', 'btn btn-secondary'); open.type = 'button';
-          open.addEventListener('click', () => { directory.showArchived(Boolean(match.closedAt)); choose(groupKey(match.id)); }); progress.append(open);
+          open.addEventListener('click', () => { directory.showArchived(directory.isArchived(match)); choose(groupKey(match.id)); }); progress.append(open);
         }
       }
     }
@@ -504,8 +501,19 @@ export function setupCloudMessages({ endpoint, onBack = () => {}, getSnapshot = 
       const input = el('messages-reply-input');
       if (focusReply && !mobile.matches && active && !document.hidden && !input.disabled) input.focus({ preventScroll: true });
     },
-    setLive(value) { if (live === Boolean(value)) return; live = Boolean(value); publishConversationView(); clearTimeout(timer); if (active) return refresh(); },
-    notify(studentId) { if ((studentId === selected || selected === FAMILY || groupId(selected)) && active) return refresh(); },
+    setLive(value) {
+      if (live === Boolean(value)) return;
+      live = Boolean(value); publishConversationView(); clearTimeout(timer);
+      if (!active) return;
+      if (live && reconnecting) directory.notify();
+      reconnecting = !live;
+      return refresh();
+    },
+    notify(studentId) {
+      if (!active || document.hidden) return;
+      directory.notify();
+      if (studentId === selected || selected === FAMILY || groupId(selected)) return refresh();
+    },
     update(value) { students = value || []; const ids = new Set(recipients().map(student => student.id)); for(const id of recentChildMessages.keys())if(!ids.has(id))recentChildMessages.delete(id); for(const student of recipients())rememberChildMessage(student.id,student.last_child_message_sequence); if (!chosenInitialized) { chosenKids = new Set(ids); chosenInitialized = true; } renderStudents(); if (selected === ALL_KIDS) { if (!recipients().length && !pending.has(ALL_KIDS)) choose(null); else render(); } else if (selected && selected !== FAMILY && !groupId(selected) && !students.some(student => student.id === selected)) choose(null); else if (selected) render(); },
     setActive(value) { active = value; document.body.classList.toggle('cloud-messages-active', active); showConversation(section.dataset.messageView === 'thread'); clearTimeout(timer); if (active) { void loadGroups(); return refresh(); } else { if (settingsDialog.open) settingsDialog.close(); pauseMedia(); } }
   };

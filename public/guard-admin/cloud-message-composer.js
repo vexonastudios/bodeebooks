@@ -46,6 +46,7 @@ export function mountMessageComposer({
     voices.delete(target);
     if (target === ALL_KIDS) resetChosen();
     if (target !== getSelected()) return;
+    if (draft.recipients) directory.showArchived(false);
     input.value = '';
     el('messages-attachment').value = '';
     voice.cancel();

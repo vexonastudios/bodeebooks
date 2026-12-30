@@ -26,6 +26,10 @@ let studentReportCount = 2;
 const history = new Map();
 history.set('11111111-1111-4111-8111-000000000001', [{id:'incoming-1', sequence:'9', sender:'child', body:'I finished my reading. Can we play a game after lunch?', createdAt:new Date().toISOString()}, {id:'outgoing-1',sender:'parent',body:'Of course! Thank you for finishing your work.',createdAt:new Date().toISOString(),receivedAt:new Date().toISOString()}]);
 const messageGroups = Array.from({length:20},(_,i)=>({id:'group-' + i,kind:i%2?'parent':'siblings',closedAt:i===0?'2026-10-05T12:00:00Z':null,members:fixture.students.filter((_,j)=>i===19||[i%9,(i+1)%9,(i+2)%9].includes(j)).map(student=>({studentId:student.id,name:student.name}))}));
+const daysAgo = days => new Date(Date.now() - days * 86400000).toISOString();
+messageGroups.forEach((group, index) => { group.lastMessageAt = daysAgo(index === 18 ? 0 : index === 0 ? 4 : 2); });
+messageGroups.push({id:'quiet',kind:'siblings',closedAt:null,lastMessageAt:daysAgo(15),
+  members:fixture.students.filter(student=>student.name!=='Sam').slice(0,2).map(student=>({studentId:student.id,name:student.name}))});
 let peerMessagingEnabled=false, failPeerSetting=true;
 const childPeerSettings=new Map(fixture.students.map(student=>[student.id,true]));
 const photoTest = require('./helpers/message-attachments.cjs')();
@@ -87,6 +91,7 @@ const server = http.createServer(async (req, res) => {
     if (input.action === 'read-file') output = {file:papers.find(file=>file.id===input.id),data:paperData};
     if (input.action === 'review-file') {const file=papers.find(file=>file.id===input.id);file.reviewedAt=input.reviewed?new Date().toISOString():null;output={file};}
     if (input.action === 'list-message-groups') output = {groups:messageGroups,peerMessagingEnabled,
+      familyActivity:{lastMessageAt:daysAgo(1)},asOf:new Date().toISOString(),
       childPeerSettings:[...childPeerSettings].map(([studentId,enabled])=>({studentId,enabled}))};
     if (input.action === 'list-family-messages') output = {messages:[],childrenCanPost:false,version:'0'};
     if (input.action === 'list-group-messages') output = {group:messageGroups.find(group=>group.id===input.groupId),messages:photoTest.rows,version:'0'};
@@ -351,23 +356,24 @@ async function run() {
   assert.equal(await visible('.cloud-family-conversation-link'),true);
   assert.equal(await visible('#messages-all-kids'),true);
   assert.equal(await js('document.querySelectorAll(".cloud-group-list-item").length'),19);
-  assert.equal(await js('document.querySelector(".cloud-chat-group-copy strong").textContent'),'Family conversation');
-  assert.equal(await visible('.cloud-chat-closed-badge'),false,'closed chats stay out of the active list');
+  assert.deepEqual(await js('Array.from(document.querySelectorAll(".cloud-chat-group-row"),row=>row.dataset.groupId).slice(0,2)'),['group-18','family-conversation']);
+  assert.equal(await visible('[data-group-id="group-0"],[data-group-id="quiet"]'),false,'closed and inactive chats stay out of the active list');
   assert.ok(await js('document.querySelector("#messages-tab-groups").textContent.includes("20")'),'group count excludes archives and includes Family');
   await js('document.querySelector("#messages-archived-groups").click()');
-  assert.equal(await js('document.querySelectorAll(".cloud-group-list-item").length'),1);
+  assert.equal(await js('document.querySelectorAll(".cloud-group-list-item").length'),2);
   assert.equal(await visible('.cloud-family-conversation-link'),false);
   assert.equal(await visible('#messages-all-kids'),false);
   assert.equal(await js('document.querySelector(".cloud-chat-search").placeholder'),'Search archived chats');
-  assert.equal(await js('document.querySelector(".cloud-chat-closed-badge").textContent'),'Archived');
+  assert.match(await js('document.querySelector("[data-group-id=group-0] small").textContent'),/^Closed/);
+  assert.match(await js('document.querySelector("[data-group-id=quiet] small").textContent'),/^Quiet/);
   await capture('archived-groups');
-  await js('document.querySelector(".cloud-group-list-item").click()');
+  await js('document.querySelector("[data-group-id=group-0]").click()');
   await wait('document.querySelector("#tab-messages").dataset.messageLoad==="ready"');
-  assert.equal(await visible('#messages-reply-box'),false,'archived conversations are read-only');
+  assert.equal(await visible('#messages-reply-box'),false,'parent-closed conversations are read-only');
   assert.equal(await visible('.cloud-chat-bottom-back'),true,'archived groups keep the lower Back button');
   await js('document.querySelector(".cloud-chat-back").click();document.querySelector("#messages-archived-groups").click()');
   assert.equal(await js('document.querySelectorAll(".cloud-group-list-item").length'),19);
-  assert.equal(await visible('.cloud-chat-closed-badge'),false);
+  assert.equal(await visible('[data-group-id="group-0"],[data-group-id="quiet"]'),false);
   assert.ok(await js('document.querySelector(".cloud-chat-group-rows").scrollHeight>document.querySelector(".cloud-chat-group-rows").clientHeight'),'all groups use one scrolling list');
   await capture('groups');
   await js('document.querySelector(".cloud-chat-group-rows").scrollTop=10000');
