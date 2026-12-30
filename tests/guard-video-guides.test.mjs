@@ -4,12 +4,15 @@ import fs from 'node:fs';
 import { matchingGuide,videoAnswer } from '../public/guard-admin/cloud-video-guides.js';
 import { missingGuideTopic } from '../shared/guard-guide-topics.js';
 import { videoGuides } from '../public/guard-admin/cloud-guide-catalog.js';
-import recipes from '../scripts/guard-guides/recipes.cjs';
+import plans from '../scripts/guard-guides/drafts/plans.cjs';
+import {describeTopic} from '../shared/guard-guide-topics.js';
 import catalog from '../scripts/guard-guides/catalog.cjs';
 import demo from '../scripts/guard-guides/demo.cjs';
 
+const recipes=catalog.released(videoGuides);
 const guidance = {mode:'guide',message:'Other topic',sources:[{id:'students',tab:'students'}]};
 const cases = {
+  ...Object.fromEntries(plans.filter(p=>videoGuides.some(g=>g.id===p.id)).map(p=>[p.id,describeTopic(p.id).title])),
   'add-video':'How do I add a YouTube video for one child?',
   'add-music':'How do I add a song for my child?',
   'add-audiobook':'Where do I add an audiobook?',
@@ -115,7 +118,9 @@ test('no inferred settings changes, misleading lock examples or overwritten appr
     'How do I give everyone more music time?', 'How do I send a picture message?',
     'How do I manage sibling messages?', 'How do I add both game and video time?',
     'How do I message everyone except one child?', 'How do I add a child?', 'Give me 30 minutes of game time']){
-    assert.equal(matchingGuide(q,guidance),undefined,q);
+    const specific = {'How can I change music hours?':'music-hours','How do I change my child’s coin balance?':'coin-balance',
+      'How do I set up a video schedule?':'video-hours','How do I increase the daily limit on videos?':'video-limit'};
+    assert.equal(matchingGuide(q,guidance),videoGuides.find(g=>g.id===specific[q]),q);
   }
   assert.equal(matchingGuide(cases['message-family'],{...guidance,notice:'Try again'}),undefined);
   assert.equal(matchingGuide('Can I give a kid extra audio book time?',{...guidance,clarification:{}}),undefined);

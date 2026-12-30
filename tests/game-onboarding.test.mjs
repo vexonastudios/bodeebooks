@@ -54,7 +54,7 @@ test("migration, measured returns, verified consent, one-click removal, replay a
     "INSERT INTO cloud_external_game_sessions SELECT id,20,now()-interval '11 days' FROM commercial_households;"+
     "INSERT INTO cloud_external_game_sessions SELECT id,30,now()-interval '9 days' FROM commercial_households;");
   const source=readFileSync("shared/stats-db.ts","utf8");
-  const q=source.substring(source.lastIndexOf("sql"+String.fromCharCode(96)+"WITH bounds")+4,source.lastIndexOf(String.fromCharCode(96)+",")).replaceAll("$"+"{today}","CURRENT_DATE").replace("$"+"{days-1}","29");
+  const q=source.slice(source.lastIndexOf("sql"+String.fromCharCode(96)+"WITH bounds")+4).split(String.fromCharCode(96))[0].replaceAll("$"+"{today}","CURRENT_DATE").replace("$"+"{days-1}","29");
   const report=(await db.query(q)).rows[0];
   assert.equal(report.played,1);assert.equal(report.returned,1);assert.equal(report.opted,1);
   assert.equal(report.hits.landing,2);

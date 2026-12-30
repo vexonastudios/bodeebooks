@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, CalendarCheck, Check, Gamepad2, GraduationCap, Laptop, MessageCircle, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
-import GuardAuthActions from "@/components/GuardAuthActions";
+import { auth } from "@clerk/nextjs/server";
+import { loadBodeeGuardAccount } from "./account/load-account";
+import { cloudAccountRelease } from "@/shared/guard-cloud-release";
+import GuardAuthActions, { type GuardEntry } from "@/components/GuardAuthActions";
 import GuardSetupVideo from "./GuardSetupVideo";
 import TourScreenshot from "./TourScreenshot";
 import styles from "./guard.module.css";
@@ -25,7 +28,22 @@ const questions = [
   ["Can we try it before subscribing?", "Creating a parent account is free. Your free trial includes at least 30 days, requires no card and creates no automatic charge. You choose whether to subscribe afterward; your parent account shows the available plan and setup steps."],
 ];
 
-export default function GuardPage() {
+async function guardEntry(): Promise<GuardEntry> {
+  const session = await auth();
+  if (!session.isAuthenticated) return "guest";
+  const token = await session.getToken();
+  const account = token && await loadBodeeGuardAccount(token);
+  if (!account) return "account";
+  if (["active", "trial", "grace"].includes(account.entitlementStatus)) return "dashboard";
+  if (!cloudAccountRelease(account)) return "account";
+  if (!account.billing?.subscription && account.enrollment?.canStartTrial) return "trial";
+  if (!account.billing?.subscription && account.enrollment?.canRetryTrial) return "retry";
+  if (account.enrollment?.canSubscribe) return "subscribe";
+  return "account";
+}
+
+export default async function GuardPage() {
+  const entry = await guardEntry();
   return <div className={styles.guardPage} data-bodeeguard-landing>
     <section className={styles.hero} aria-labelledby="guard-title">
       <div className={styles.container}>
@@ -33,7 +51,7 @@ export default function GuardPage() {
           <a className={styles.brand} href="#guard-title"><Image src="/guard-icons/bodeeguard-parent-192.png" alt="" width={42} height={42} /><strong>BodeeGuard</strong></a>
           <nav className={styles.productActions} aria-label="Parent account">
             <Link href="/" prefetch={false} className={styles.backButton}><ArrowLeft size={16} /> Back to Bodee Books</Link>
-            <a href="https://guard.bodeebooks.com/account/" className={styles.primaryButton}>Parent sign in <ArrowRight size={16} /></a>
+            <GuardAuthActions entry={entry} compact />
           </nav>
         </div>
         <div className={styles.heroGrid}>
@@ -41,7 +59,7 @@ export default function GuardPage() {
             <p className={styles.eyebrow}><ShieldCheck size={16} /> Made for the homeschool day</p>
             <h1 id="guard-title">Their school day.<br /><em>Your family’s rules.</em></h1>
             <p className={styles.lead}>Bring Abeka lessons, learning tools and family activities into one focused Windows workspace. Choose what opens on your children’s computers—and stay connected from yours.</p>
-            <GuardAuthActions />
+            <GuardAuthActions entry={entry} />
             <div className={styles.platforms}><span><Laptop size={17} /> Child app for Windows</span><span><Smartphone size={17} /> Parents on phone or browser</span></div>
           </div>
           <div className={styles.heroVisual}>
@@ -129,11 +147,11 @@ export default function GuardPage() {
 
     <section id="get-started" className={`${styles.section} ${styles.setupSection}`}>
       <div className={styles.container}><p className={styles.eyebrow}>From your phone to their computer</p><h2>Start with your family.<br />Build a day that fits.</h2>
-        <ol className={styles.steps}><li><span>01</span><h3>Create your parent account</h3><p>Add your children and choose their school websites and activities.</p></li><li><span>02</span><h3>Connect their Windows PC</h3><p>Install the child app, approve its pairing code and assign the computer to a child.</p></li><li><span>03</span><h3>Set the daily rhythm</h3><p>Choose schoolwork, schedules and time limits. Adjust things as your family goes.</p></li></ol>
-        <div className={styles.startCta}><div><h3>Ready to take a closer look?</h3><p>Your parent account walks you through the setup.</p></div><GuardAuthActions /></div>
+        <ol className={styles.steps}><li><span>01</span><h3>{entry === "guest" ? "Create your parent account" : "Set up your school day"}</h3><p>Add your children and choose their school websites and activities.</p></li><li><span>02</span><h3>Connect their Windows PC</h3><p>Install the child app, approve its pairing code and assign the computer to a child.</p></li><li><span>03</span><h3>Set the daily rhythm</h3><p>Choose schoolwork, schedules and time limits. Adjust things as your family goes.</p></li></ol>
+        <div className={styles.startCta}><div><h3>Ready to take a closer look?</h3><p>Your parent account walks you through the setup.</p></div><GuardAuthActions entry={entry} /></div>
       </div>
     </section>
 
-    <section className={`${styles.section} ${styles.faqSection}`}><div className={styles.container}><p className={styles.eyebrow}>A few helpful answers</p><h2>Before you get started.</h2><div className={styles.faqGrid}>{questions.map(([question,answer])=><details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div><a className={styles.textLink} href="https://guard.bodeebooks.com/">Already a BodeeGuard parent? Open your dashboard <ArrowRight size={17} /></a></div></section>
+    <section className={`${styles.section} ${styles.faqSection}`}><div className={styles.container}><p className={styles.eyebrow}>A few helpful answers</p><h2>Before you get started.</h2><div className={styles.faqGrid}>{questions.map(([question,answer])=><details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div>{entry === "guest" && <a className={styles.textLink} href="https://guard.bodeebooks.com/">Already a BodeeGuard parent? Open your dashboard <ArrowRight size={17} /></a>}</div></section>
   </div>;
 }

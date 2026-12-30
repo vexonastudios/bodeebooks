@@ -59,6 +59,20 @@ function entertainmentGuide(q) {
   if (/\b(add|import|paste|put)\b/.test(q)) return 'add-'+kind;
 }
 
+// These matches activate only after the reviewed MP4 joins the release catalog.
+function scheduleOrBalance(q,all) {
+  if (/\b(why|problem|missing|lost|failed|broken|except|without|unlock|extra|more|and then|instead|learning|lessons?|abeka|homework|games?|youtube|channels?|messages?|chores?|bonus|history|purchase|tomorrow|password|weekends?|weekdays?)\b/.test(q)) return;
+  const types=[/\bvideos?\b/.test(q)&&'video',/\bmusic\b/.test(q)&&'music',/\baudio ?books?\b/.test(q)&&'book'].filter(Boolean);
+  const school=/\b(school|term|calendar)\b/.test(q);
+  const coins=/\b(coins?|wallet)\b/.test(q);
+  if (types.length+Number(school)+Number(coins)!==1) return;
+  if (coins && !all && /\bbalance\b/.test(q) && /\b(adjust|change|correct|check|see|view|fix)\b/.test(q)) return 'coin-balance';
+  if (school && /\b(first|last|term|start|end)\b/.test(q) && /\b(days?|dates?)\b/.test(q) && !/\b(off|vacation|break|hours?|one child)\b/.test(q)) return 'workflow-term-dates';
+  if (!types.length) return;
+  if (!all && /\b(daily|per day|limit|limits)\b/.test(q) && !/\b(schedule|hours|days)\b/.test(q)) return types[0]+'-limit';
+  if (types[0]!=='book' && /\b(hours|schedule)\b/.test(q) && !/\b(per|individual|one|child|kid|limits?|daily|minutes?|student)\b/.test(q)) return types[0]+'-hours';
+}
+
 // Only offer a named, reviewed example. A chat response never supplies a URL,
 // a selector, or an action to perform on the parent's dashboard.
 export function matchingGuide(prompt, response) {
@@ -68,6 +82,9 @@ export function matchingGuide(prompt, response) {
   if (!/\b(how|show me|guide|tutorial|walk me through|where|can i|steps)\b/.test(q)) return;
   if (/\b(permanent|every day|remove|reduce|less|stop|disable|lock|not|cannot|can't|won't|doesn't|isn't|don't|didn't|why|error|broken|bodee ?books)\b/.test(q)) return;
   const all = /\b(all|everyone|everybody|every child|every kid|whole family)\b/.test(q);
+  const example = scheduleOrBalance(q,all);
+  const published = example && videoGuides.find(g=>g.id===example);
+  if (published) return published;
   const topic = entertainmentGuide(q) || parentGuide(q, all);
   if (topic) return videoGuides.find(guide => guide.id === topic);
   if (/\b(tomorrow|schedule|learning videos?|school videos?|drivers?|rewards?|chores?|weekly|per day|daily|limits?|school hours|without|password|recovery|help desk|support|delete|attachment|photos?)\b/.test(q)) return;
@@ -111,6 +128,7 @@ export function videoAnswer(prompt, response, surface) {
     'school-hours':'workflow-calendar', 'day-off':'workflow-calendar', 'school-break':'workflow-calendar',
     'enable-chores':'workflow-chore-enable', 'add-chore':'workflow-chore-add',
     'approve-chore':'workflow-chore-done', 'return-chore':'workflow-chore-done',
+    'coin-balance':'workflow-wallet-adjust','workflow-term-dates':'workflow-term-dates',
     'gift-family':'workflow-wallet-adjust', 'gift-child':'workflow-wallet-adjust',
     'add-reward':'economy', 'refund-reward':'economy', 'fulfill-reward':'economy',
     'extra-games-time':'workflow-game-time', 'all-game-time':'workflow-game-time',

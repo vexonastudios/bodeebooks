@@ -747,6 +747,59 @@ test('free parents can change game time on the dashboard and from Bikes, with Da
   assert.deepEqual(errors,[]);
 });
 
+test('parent PIN recovery waits for a parent request and handles missing email setup, lockout and expired PINs',async t=>{
+  const {js,html}=await fixture;
+  const browser=await chromium.launch(process.env.FAMILY_CHROME==='1'?{channel:'chrome'}:{});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:600},serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  let state={pin:true,unlocked:false,recovery:false}, requests=0;
+  await page.route('**/*',async route=>{
+    const req=route.request(),{origin,pathname}=new URL(req.url());
+    if(origin!==books)return route.abort();
+    if(req.isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
+    if(pathname==='/fixture.js')return route.fulfill({contentType:'application/javascript',body:js});
+    if(pathname!=='/api/parent-controls/')return route.abort();
+    const {mode}=req.postDataJSON();
+    if(mode==='status')return route.fulfill({json:state});
+    if(mode==='request-reset'){
+      requests++;
+      return route.fulfill({status:429,json:{error:'Please wait before trying again.'}});
+    }
+    return route.fulfill({status:410,json:{error:'Request a new code.'}});
+  });
+  const dialog=page.getByRole('dialog');
+  const button=name=>page.getByRole('button',{name,exact:true});
+  await page.goto(books+'/account/');
+  await button('Unlock').click();
+  await dialog.getByLabel('Parent PIN',{exact:true}).waitFor();
+  assert.equal(await button('Forgot PIN?').count(),0);
+  await button('Cancel').click();
+  state={...state,locked:true,recovery:true};
+  await button('Unlock').click();
+  await dialog.getByText(/Too many incorrect/).waitFor();
+  await button('Forgot PIN?').click();
+  await button('I already have a code').click();
+  assert.equal(requests,0);
+  assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
+  await dialog.getByLabel('Six-digit email code').fill('001234');
+  await dialog.getByLabel('New parent PIN').fill('1111');
+  await dialog.getByLabel('Confirm new PIN').fill('1111');
+  await button('Reset PIN').click();
+  await dialog.getByText('Request a new code.').waitFor();
+  await button('Email me a code').click();
+  await dialog.getByText('Please wait before trying again.').waitFor();
+  assert.equal(requests,1);
+  await button('Cancel').click();
+  state={...state,locked:false,needsRecovery:true};
+  await button('Unlock').click();
+  await dialog.getByText(/expired after a parent password change/).waitFor();
+  assert.equal(await dialog.locator('input').count(),0);
+  await button('Email me a code').waitFor();
+  assert.equal(requests,1);
+  await button('Cancel').click();
+});
+
 test('parent controls in Family, Bikes and Guard require approval, retry once and relock', async t=>{
   const {js,html}=await fixture;
   const browser=await chromium.launch(process.env.FAMILY_CHROME==='1'?{channel:'chrome'}:{});
@@ -761,7 +814,8 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   const writes=[],errors=[];
   let pin='',open=false;
   page.on('pageerror',e=>errors.push(e.message));
-  const state=()=>({pin:!!pin,unlocked:open,remaining:open?300000:0});
+  let sent=0;
+  const state=()=>({pin:!!pin,recovery:!!pin,unlocked:open,remaining:open?300000:0});
   await page.route('**/*',async route=>{
     const r=route.request(),{origin,pathname}=new URL(r.url());
     if(origin!==books)return route.abort();
@@ -781,7 +835,17 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
         if(data.value!==pin)return reply({error:'Check the PIN and try again.'},403);
         open=true;
       }
-      if(['remove','change'].includes(data.mode)){assert.ok(open);pin=data.value||'';open=false;}
+      if(data.mode==='request-reset'){sent++;return reply({sent:true});}
+      if(data.mode==='reset'){
+        if(data.code!=='032145')return reply({error:'Check your email code.'},403);
+        pin=data.value;open=false;
+        return reply({...state(),notified:true});
+      }
+      if(['remove','change'].includes(data.mode)){
+        assert.ok(open);
+        if(data.currentPin!==pin)return reply({error:'Enter your current PIN again.'},403);
+        pin=data.value||'';open=false;
+      }
       return reply(state());
     }
     const family={profiles,switching:{canSetPin:true,pin:!!pin,parentPin:true},timeZone:'America/Chicago',
@@ -823,6 +887,13 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   await page.getByText('30 min daily').waitFor();
   assert.deepEqual(writes,['minutes','minutes','minutes']);
   await button('Change PIN').click();
+  await dialog.getByLabel('Current parent PIN').fill('9999');
+  await dialog.getByLabel('New parent PIN').fill('9876');
+  await dialog.getByLabel('Confirm new PIN').fill('9876');
+  await dialog.getByRole('button',{name:'Save PIN'}).click();
+  await dialog.getByText('Enter your current PIN again.').waitFor();
+  assert.equal(pin,'0123');
+  await dialog.getByLabel('Current parent PIN').fill('0123');
   await dialog.getByLabel('New parent PIN').fill('9876');
   await dialog.getByLabel('Confirm new PIN').fill('9876');
   await dialog.getByRole('button',{name:'Save PIN'}).click();
@@ -832,6 +903,7 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   await unlock('9876');await button('+ Add a player').waitFor();
   assert.equal(writes.at(-1),'add');
   await button('Remove PIN').click();
+  await dialog.getByLabel('Current parent PIN').fill('9876');
   await dialog.getByRole('button',{name:'Remove PIN'}).click();
   await button('Unlock').waitFor();assert.equal(pin,'');
   await button('Unlock').click();await set('0123');
@@ -855,7 +927,32 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   await page.waitForFunction(()=>document.title==='Confirmed');
   await button('Lock now').click();await button('Unlock').waitFor();
   await page.goto(books+'/play/family-bikes/');
-  await button('Use this profile').click();await unlock();
+  await button('Use this profile').click();
+  await button('Forgot PIN?').click();
+  assert.equal(sent,0);
+  await button('Email me a code').click();
+  const codeField=dialog.getByLabel('Six-digit email code');
+  await codeField.waitFor();
+  assert.equal(sent,1);
+  assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
+  const reset=async code=>{
+    await codeField.fill(code);
+    await dialog.getByLabel('New parent PIN').fill('2244');
+    await dialog.getByLabel('Confirm new PIN').fill('2244');
+    await button('Reset PIN').click();
+  };
+  await reset('111111');
+  await dialog.getByText('Check your email code.').waitFor();
+  assert.equal(pin,'0123');
+  assert.equal(await codeField.inputValue(),'');
+  await reset('032145');
+  await dialog.getByText('Your parent PIN has been reset').waitFor();
+  await dialog.getByText(/Parent controls are locked on all devices/).waitFor();
+  await button('Done').click();
+  await button('Unlock').waitFor();
+  assert.equal(open,false);
+  assert.ok(!writes.includes('pair'));
+  await button('Use this profile').click();await unlock('2244');
   await page.waitForFunction(()=>!sessionStorage.parent);
   assert.equal(writes.at(-1),'pair');
   assert.equal(open,false);

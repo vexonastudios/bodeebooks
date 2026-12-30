@@ -125,6 +125,20 @@ test('marketing account links are usable in the initial HTML without the identit
   assert.match(html, /href="https:\/\/guard\.bodeebooks\.com\/account\/"[^>]*>.*Parent sign in/);
   assert.match(html, /href="https:\/\/guard\.bodeebooks\.com\/sign-up\/"/);
   assert.doesNotMatch(html, /Sign out/);
+  for (const [entry, label, destination] of [
+    ['trial','Activate free trial','/account/#start-trial'],
+    ['dashboard','Open dashboard','/dashboard/'],
+    ['subscribe','View subscription options','/account/#account-billing'],
+    ['account','View parent account','/account/'],
+    ['retry','Check trial eligibility','/account/#start-trial'],
+  ]) {
+    for (const compact of [true,false]) {
+      const markup = renderToStaticMarkup(React.createElement(Component,{entry,compact}));
+      assert.ok(markup.includes(label) && markup.includes('https://guard.bodeebooks.com'+destination));
+      assert.doesNotMatch(markup,/Parent sign in|Create parent account|<form/);
+      if (entry !== 'dashboard' && !compact) assert.match(markup, /family\/#children/);
+    }
+  }
 });
 
 // Exercise the real form handlers with an in-memory Clerk attempt. No client,

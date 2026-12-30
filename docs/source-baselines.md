@@ -4,6 +4,76 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## BodeeGuard trial tracking · December 30, 2026 UTC
+
+[Website 8ed98b7](https://github.com/vexonastudios/bodeebooks/commit/8ed98b7540fc25da84e079d53a2357b00f336fd1)
+is live on www, the apex and Guard as `dpl_61vQaC33b5oXonePJthaBoEtkaZG`.
+[API 1d8af576](https://github.com/vexonastudios/bodee-guard/commit/1d8af5760e648c94cbc1ac1aca916f1a720c3a94)
+is live as `dpl_69vr268bwAR3eLShPpwpqepFs5FQ`. It builds on 128ca1d2,
+tagged for this release as `trial-report-20261230` at 1d8af576. The same
+change on BodeeGuard main is c35511a6. The uploaded archives matched all
+1,412 website and 3,507 API files. The only omissions were ignore files
+and an empty directory marker. Billing settings and Windows builds are unchanged.
+
+The API production build scope `trial-tracking` runs only the additive
+2026-12-30 migration. Apply it before deploying the stats query. Keep the
+schema on rollback. The parent session and email use the household trial
+deadline, including launch extensions. The admin Statistics tab shows recent
+family signups and trial starts, current access, and lifetime outcomes.
+Conversion is first positive BodeeGuard invoice payments divided by expired
+unpaid trials plus paid trials. A later payment moves the household from
+expired to converted. Active trials are excluded from the denominator.
+
+The hourly API cron at minute 17 UTC uses `CRON_SECRET`, the existing
+verified primary Clerk email and the alerts sender via `BODEE_PIN_RESEND_API_KEY`.
+Only expiring, nonrenewing trial households qualify. It checks the 6–7 day
+and final 24 hour windows, with a separate delivery record per trial and
+window. Counts reflect provider acceptance. The first production run at
+22:17 UTC returned 200 with no notices due. Unauthenticated requests returned
+401. Check the cron response and the reminder counts after the next window.
+Chrome confirmed the live complimentary dashboard, account link, and the
+countdown and metrics with isolated trial fixtures. All eight production
+report queries ran read-only. The separate site admin login was unavailable.
+
+## Free family game limits · December 30, 2026 UTC
+
+[Website 7fef8a3](https://github.com/vexonastudios/bodeebooks/commit/7fef8a39988f15e3c599f7c1719f59da617cd5a5)
+is live on www, the apex and Guard as `dpl_89Z1Z1UByceGgyaEyscJjEtN9Uhn`.
+[API 128ca1d2](https://github.com/vexonastudios/bodee-guard/commit/128ca1d200079baaab67235245c5054cfea608a4)
+is live as `dpl_HtsZqhtPuK8eQHJd4XsuYeXvwMFf` from the production baseline
+8265381c, tagged `free-family-access-20261230`. The implementation on BodeeGuard
+main is a34dc853. The API build ran the game checks with rolled-back records.
+The uploaded archives matched all 1,410 website and 3,504 API files. Vercel
+omitted only ignore files and an empty directory marker. No migration, billing
+configuration, Windows installer or Worker changed.
+
+Free browser players use their saved game settings and shared time balance
+even when a previous school setup left a games assignment. Active BodeeGuard
+plans retain Daily Plan controls. In Chrome, a free test parent saved a
+PIN-protected change from two minutes to one, reloaded, followed a dashboard
+bookmark to Family and verified the trial confirmation screen. The test limit
+and PIN state were restored. No trial was started. Chrome also verified
+signed-out actions and the complimentary Family Beta dashboard. The final
+loading screen links to Family while account access is checked.
+
+Website checks passed for type checking, lint, all 44 video guides, the
+110 Bikes assets and 450 tests. Two optional database tests were skipped.
+
+## Parent PIN recovery · December 29, 2026 UTC
+
+[Website `6d72182`](https://github.com/vexonastudios/bodeebooks/commit/6d7218264b7ec6bf4480af81fb1b28bc03941ba7)
+includes the video guide dashboard. The website, apex and Guard serve
+`dpl_HKwkW83P1kTociGbUxQhoiu4w9G6`, replacing
+`dpl_EewWxwg7jcZbfkXAMNJc95e5BqS7`. All 1,399 uploaded files matched the release
+archive. Only `.gitignore` was omitted. Type checks, lint, the 110 Bikes
+asset checks and 459 website tests passed.
+
+In live Chrome a separate test family received the code and reset notice
+in its Gmail inbox. The reset locked controls. The old PIN failed, the new PIN
+worked twice, and the five-minute window persisted across reload. Manual lock
+required the new PIN again. Removing the temporary PIN restored initial setup.
+The regular family's recovery prompt was canceled before sending a code.
+
 ## Video guide ideas · December 29, 2026 UTC
 
 [Website `64cc23e`](https://github.com/vexonastudios/bodeebooks/commit/64cc23e06b96f4d20b970ce7c0751f7aa0be09dd)

@@ -27,6 +27,7 @@ async function render(account, options = {}) {
   const component = new Module(filename);
   component.filename = filename;
   component.require = name => {
+    if (name === './load-account') return localRequire('./load-account.ts');
     if (name === '../../family/ParentPin') return { __esModule: true, default: () => null };
     if (name === '@clerk/nextjs/server') return {
       auth: { protect: async () => ({ getToken: async () => 'fixture-session' }) },
@@ -108,13 +109,22 @@ test('closed enrollment does not offer a ticking trial or an unusable download',
   assert.doesNotMatch(html, /Start 30-day trial|Download child app for Windows|Invite a family to Beta/);
 });
 
+test('the loading screen never offers dashboard access before the plan is known', () => {
+  const loading = fs.readFileSync(path.resolve('app/guard/account/loading.tsx'), 'utf8');
+  assert.doesNotMatch(loading, /\/dashboard\//);
+  assert.match(loading, /www\.bodeebooks\.com\/family\//);
+});
+
 test('public customer setup offers a deliberate trial, then a cloud download without private Beta instructions', async () => {
   const ready = await render(fixture({ release: cloudReleaseFixture(),
     enrollment: { customerLaunchOpen: true, canStartTrial: true, canSubscribe: true } }));
   assert.match(ready, /Start 30-day trial/);
   assert.match(ready, /Your parent account is ready/);
   assert.equal((ready.match(/<button[^>]*>Start 30-day trial/g) || []).length, 1);
-  assert.ok(ready.indexOf('id="start-trial"') < ready.indexOf('aria-label="Open family dashboard"'));
+  assert.doesNotMatch(ready, /Open family dashboard|Back to dashboard/);
+  assert.match(ready, /Manage game limits/);
+  assert.match(ready, /Adding players and setting game limits are free in Family/);
+  assert.doesNotMatch(ready, /trial to add your children|Then you can add children/);
   assert.match(ready, /href="#start-trial"/);
   assert.doesNotMatch(ready, /Windows installer notice|Payment history|class="billingMetric"|id="account-billing"[^>]* open/);
   assert.doesNotMatch(ready, /Download child app for Windows|PRIVATE.VALIDATION/);
@@ -133,6 +143,27 @@ test('trial access has no cancellation, resume, or Stripe card-collection button
     hasBillingAccount: true, cancelAtPeriodEnd: true, trialEligible: false }));
   assert.match(html, /No automatic charge/);
   assert.doesNotMatch(html, /Manage billing|Secure billing portal|View all in Stripe|Keep my subscription|Cancel at the end/);
+});
+
+test('paid families can review extra computers even without the unrelated AI price', async () => {
+  const paid = { entitlementStatus:'active', hasBillingAccount:true, trialEligible:false,
+    deviceLimits:{ child:10 }, familyPlan:{ canChange:true, canBoost:false },
+    aiAllowance:{ includedCredits:300, remainingPercent:80, boostAllowances:0, resetsAt:'2030-01-01' } };
+  const html = await render(fixture(paid));
+  assert.match(html, /Add computers for \$2\.99\/month each/);
+  assert.match(html, /Add or change computers/);
+  assert.match(html, /Add one computer/);
+  assert.match(html, /\$19\.99\/month before tax/);
+  assert.match(html, /Review change/);
+  assert.match(html, /Family AI allowance/);
+  assert.doesNotMatch(html, /Add 300 AI credits|Confirm plan change/);
+  for (const change of [{billingMode:'complimentary'}, {entitlementStatus:'trial'}, {cancelAtPeriodEnd:true},
+    {familyPlan:{canChange:false,canBoost:false}}]) {
+    const restricted = await render(fixture({...paid, ...change, devices:[
+      {deviceRole:'child',computerName:'Test PC',id:'test',lastSeenAt:'2026-12-30T10:00:00Z',platform:'win32'}
+    ]}));
+    assert.doesNotMatch(restricted, /Add one computer|Review change|Add 300 AI credits/);
+  }
 });
 
 test('paid subscription has renewal cancellation and does not claim trial enrollment', async () => {
@@ -187,7 +218,10 @@ test('all account states describe cloud setup without parent installation or net
     { entitlementStatus: 'trial' }, { entitlementStatus: 'active' }, { entitlementStatus: 'grace' }]) {
     const html = await render(fixture(overrides));
     assert.match(html, /nothing for parents to install/);
-    assert.match(html, /href="\/guard\/dashboard\/(?:\?setup=1)?"/);
+    if (!overrides.entitlementStatus) {
+      assert.doesNotMatch(html, /href="\/guard\/dashboard/);
+      assert.match(html, /family\/#children/);
+    } else assert.match(html, /href="\/guard\/dashboard\/(?:\?setup=1)?"/);
     assert.doesNotMatch(html, /Install the parent computer|Pair the parent computer|\bLAN\b|home network|Auto-Scan|3737|parent\/admin computers|First computer/);
   }
 });

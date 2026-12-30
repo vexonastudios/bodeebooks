@@ -13,7 +13,7 @@ const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
 
-async function render({ authenticated = true, unavailable = false } = {}) {
+async function render({ authenticated = true, unavailable = false, free = false } = {}) {
   const component = new Module(filename);
   component.filename = filename;
   component.require = name => {
@@ -23,11 +23,13 @@ async function render({ authenticated = true, unavailable = false } = {}) {
       currentUser: async () => ({ firstName: 'Jamie' }),
     };
     if (name === 'next/navigation') return { redirect: url => { throw new Error(`redirect:${url}`); } };
-    if (name === './cloud-api') return { cloudApi: async () => {
+    if (name === './cloud-api') return { CloudApiError: Error, cloudApi: async path => {
+      assert.equal(path, '/session');
+      if (free) throw Object.assign(new Error('No access'), {status:402});
       if (unavailable) throw new Error('Cloud service unavailable');
-      return { students: [{ id: 'child', name: '<script>private</script>', grade: '5' }], devices: [], rules: { revision: 1, subjects: [] } };
+      return {ready: true};
     } };
-    if (['./ParentPwa', './ParentUpdate', './ParentNotifications'].includes(name)) return { __esModule: true, default: () => null };
+    if (['./TrialCountdown', './ParentPwa', './ParentUpdate', './ParentNotifications'].includes(name)) return { __esModule: true, default: () => null };
     if (name === './ParentWorkspace') return { __esModule: true, default: ({ query }) => React.createElement('div', { 'data-parent-workspace-query': query }) };
     if (name === './navigation') {
       const child = new Module(path.resolve('app/guard/dashboard/navigation.ts'));
@@ -57,7 +59,11 @@ test('cloud dashboard hosts the shared Admin workspace without rebuilding its si
 });
 
 test('the outer frame does not turn an API outage into an empty family snapshot', async () => {
-  assert.match(await render({ unavailable: true }), /data-parent-workspace-query=""/);
+  assert.doesNotMatch(await render({ unavailable: true }), /data-guard-workspace/);
+});
+
+test('free accounts go straight to family game limits', async () => {
+  await assert.rejects(render({ free: true }), /redirect:https:\/\/www.bodeebooks.com\/family\/#children/);
 });
 
 function loadDashboardModule(relative, overrides = {}) {

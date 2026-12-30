@@ -29,9 +29,9 @@
       init.signal?.addEventListener('abort', cancel, {once:true});
       window.parent.postMessage('guard-parent-unlock', location.origin, [port2]);
     });
-    if (!approved) return Response.json({error:'Canceled. No changes were made.'},{status:428});
+    if (!approved) return Response.json({error:'The original dashboard change wasn’t approved.'},{status:428});
     if (init.signal?.aborted && init.signal.reason?.name !== 'TimeoutError')
-      return Response.json({error:'Canceled. No changes were made.'},{status:428});
+      return Response.json({error:'The original dashboard change wasn’t approved.'},{status:428});
     return send(url, {...init, signal:AbortSignal.timeout(15000)});
   };
 })();
