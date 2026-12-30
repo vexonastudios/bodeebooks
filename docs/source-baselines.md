@@ -4,6 +4,30 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Free family game limits · December 30, 2026 UTC
+
+[Website 7fef8a3](https://github.com/vexonastudios/bodeebooks/commit/7fef8a39988f15e3c599f7c1719f59da617cd5a5)
+is live on www, the apex and Guard as `dpl_89Z1Z1UByceGgyaEyscJjEtN9Uhn`.
+[API 128ca1d2](https://github.com/vexonastudios/bodee-guard/commit/128ca1d200079baaab67235245c5054cfea608a4)
+is live as `dpl_HtsZqhtPuK8eQHJd4XsuYeXvwMFf` from the production baseline
+8265381c, tagged `free-family-access-20261230`. The implementation on BodeeGuard
+main is a34dc853. The API build ran the game checks with rolled-back records.
+The uploaded archives matched all 1,410 website and 3,504 API files. Vercel
+omitted only ignore files and an empty directory marker. No migration, billing
+configuration, Windows installer or Worker changed.
+
+Free browser players use their saved game settings and shared time balance
+even when a previous school setup left a games assignment. Active BodeeGuard
+plans retain Daily Plan controls. In Chrome, a free test parent saved a
+PIN-protected change from two minutes to one, reloaded, followed a dashboard
+bookmark to Family and verified the trial confirmation screen. The test limit
+and PIN state were restored. No trial was started. Chrome also verified
+signed-out actions and the complimentary Family Beta dashboard. The final
+loading screen links to Family while account access is checked.
+
+Website checks passed for type checking, lint, all 44 video guides, the
+110 Bikes assets and 450 tests. Two optional database tests were skipped.
+
 ## Parent PIN recovery · December 29, 2026 UTC
 
 [Website `6d72182`](https://github.com/vexonastudios/bodeebooks/commit/6d7218264b7ec6bf4480af81fb1b28bc03941ba7)
