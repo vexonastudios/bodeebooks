@@ -39,3 +39,34 @@ test("open trials are excluded from conversion and a zero denominator is explici
   assert.match(render(0,0),/No closed trials yet/);
   assert.doesNotMatch(render(0,0),/NaN|Infinity/);
 });
+
+test("trial totals use the extended deadline and separate recent activity from outcomes",
+  {skip:!process.env.PGLITE_PATH},async t=>{
+    const {PGlite}=createRequire(import.meta.url)(process.env.PGLITE_PATH);
+    const db=new PGlite();
+    t.after(()=>db.close());
+    await db.exec(`
+      create table commercial_households(id int, created_at timestamptz, billing_mode text, entitlement_status text, trial_ends_at timestamptz);
+      create table commercial_trial_ledger(id int, household_id int, started_at timestamptz, ends_at timestamptz, converted_at timestamptz);
+      create table commercial_household_erasure(household_id int, status text);
+      create table commercial_trial_reminders(trial_id int, days int, sent_at timestamptz);
+      insert into commercial_households values
+        (1,now(),'stripe','inactive',null),
+        (2,now()-interval '50 days','stripe','trial',now()+interval '2 days'),
+        (3,now()-interval '60 days','stripe','trial',now()-interval '1 day'),
+        (4,now()-interval '80 days','stripe','inactive',null),
+        (5,now(),'complimentary','active',null),
+        (6,now(),'stripe','trial',now()+interval '20 days'),
+        (7,now(),'stripe','inactive',null);
+      insert into commercial_household_erasure values(7,'complete');
+      insert into commercial_trial_ledger
+        select id,id,created_at,created_at+interval '30 days',case when id=4 then now() end
+        from commercial_households where id in (2,3,4,6);
+      insert into commercial_trial_reminders values (2,7,now()), (3,1,null);
+    `);
+    const source=readFileSync("shared/stats-db.ts","utf8");
+    const q=source.split("sql"+String.fromCharCode(96)).find(q=>q.startsWith("WITH families AS"))
+      .split(String.fromCharCode(96))[0].replaceAll("$"+"{today}","CURRENT_DATE").replaceAll("$"+"{days - 1}","29");
+    assert.deepEqual((await db.query(q)).rows[0],
+      {signups:2,starts:1,active:2,soon:1,paid:1,expired:1,week:1,tomorrow:0});
+  });
