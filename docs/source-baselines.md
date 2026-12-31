@@ -4,6 +4,25 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Mobile Free-time videos · December 31, 2026 UTC
+
+[Website 0485edc](https://github.com/vexonastudios/bodeebooks/commit/0485edc44447e48d22dc41b9a5b05f986ff6c074)
+is live on Guard, www and the apex as `dpl_4Do3HtihMzGKoFruX5244214AUTP`.
+It replaced `dpl_dj5i7oMJkyL9SHD9T9Gud6ZA228X`. The release tag in both
+repositories is `mobile-videos-20261231`. The matching BodeeGuard source is
+`f5becd87`. This release keeps the previously deployed Messages code.
+The API, billing, Windows releases and recovery manifest are unchanged.
+
+On phones the View menu replaces the five section buttons. Review and Search
+sit side by side above the child picker. The five revised guides cover adding,
+sharing, bulk import, family hours and per-child limits. The release passed
+453 website tests with three database tests skipped. Isolated dashboard tests
+covered 320, 360 and 390 pixel widths, desktop, bulk import and draft retention.
+All 44 guides passed playback and freshness checks. All 1,412 uploaded files
+matched the source archive. Only `.gitignore` was omitted. Checks after promotion
+confirmed the two scripts, guide catalog, all five videos, sign-in redirects,
+the protected dashboard bridge and the managed Bodee Bikes race page.
+
 ## BodeeGuard computer upgrades · December 30, 2026 UTC
 
 Both repositories carry the release tag `computer-pricing-20261230`.
