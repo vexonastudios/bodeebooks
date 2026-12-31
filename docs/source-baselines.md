@@ -4,6 +4,22 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## The Mystery of Hoyle’s Mouth · December 31, 2026 UTC
+
+[Website dc30f57](https://github.com/vexonastudios/bodeebooks/commit/dc30f578849a0b6c4df72a0da549ac5644b1bad3)
+was promoted as `dpl_CJqvWdSSXyLYi1kpZjC2tihLbb29` from the current main
+baseline. The homepage and Books page share the five entries in
+`data/newest-books.ts`. Include the new slug there as well as the entry in
+`data/books.json` when adding an audiobook. Print editions carry their
+format and URL. Chapter badges use the published chapter numbers.
+
+All 459 tests passed with PGlite, along with type checks, scoped lint,
+110 Bikes assets and 44 video guides. All 1,419 uploaded files matched
+the archive. Only .gitignore was omitted. Candidate and live checks covered
+both shelves, the listening page, introduction, 24 chapters, print links
+and sitemap. Chrome confirmed the live covers, first position on both
+shelves and the link from the homepage to the listening page.
+
 ## Branded parent emails · December 31, 2026 UTC
 
 [Website db2202f](https://github.com/vexonastudios/bodeebooks/commit/db2202fd168ff06b094fc5c5a41370947c455bdf)
