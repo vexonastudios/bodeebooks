@@ -4,6 +4,36 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Branded parent emails · December 31, 2026 UTC
+
+[Website db2202f](https://github.com/vexonastudios/bodeebooks/commit/db2202fd168ff06b094fc5c5a41370947c455bdf)
+is live on www, the apex and Guard as `dpl_8a96ZFJK1yeLJnDD6rQKSDBnDkBY`.
+[Commercial API 01fb6dfc](https://github.com/vexonastudios/bodee-guard/commit/01fb6dfce1b81b0e01c678f9529c9e158d2f0211)
+is live as `dpl_5FrTwEPMhpCYopS75xN1jFJVsrKh` from b9395991. Both release
+commits have the tag `branded-emails-20261231`. The equivalent change on
+BodeeGuard main is 00ddac70. The site deployed first so all four images were
+available before API promotion. Keep old image URLs available for past emails.
+
+The website renders the five opt-in updates. The API renders the seven-day
+and final-day trial notices, the parent PIN code and confirmation, and the
+unread message alert. Both repositories carry the same emailLayout.js.
+Render both HTML and plain text, with no child or message content in alerts.
+The API scope `parent-emails` verifies the builders without sending messages or
+changing billing or the database. Consent, sender settings and schedules are
+unchanged. No test email went to a family.
+
+Website checks passed 457 tests including PostgreSQL, TypeScript, scoped
+lint, 110 Bikes assets and 44 video guides. Both API branches passed 32
+focused tests. BodeeGuard main passed the messages and dashboard checks
+(454 tests and 9 Electron scenarios). Chrome verified all ten at 320 px and
+the trial reminder at 375 px, desktop and without images using sample data.
+All 1,417 website and 3,511 API files uploaded matched the source archives.
+Vercel omitted only ignore files and an empty directory marker. All four
+live PNGs matched. Production API health returned 200 and the protected
+reminder path rejected anonymous requests. Cron is enabled at minute 17.
+Release logs are in `.tmp/mail-release-db2202fd` and `.tmp/mail-release-01fb6dfc`
+under the respective pin-recovery-live-1229 worktrees.
+
 ## Mobile Free-time videos · December 31, 2026 UTC
 
 [Website 0485edc](https://github.com/vexonastudios/bodeebooks/commit/0485edc44447e48d22dc41b9a5b05f986ff6c074)
