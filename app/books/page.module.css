@@ -9,6 +9,7 @@
 .content { padding-top: 40px; }
 .printed { margin-bottom: 48px; scroll-margin-top: 88px; }
 .printedBook { display: grid; grid-template-columns: 210px 1fr; align-items: center; gap: 24px; max-width: 680px; padding: 20px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.printedBook + .printedBook { margin-top: 16px; }
 .printedBook img { display: block; width: 100%; height: auto; border-radius: 8px; }
 .printedBook h3 { font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.4; }
 .author { color: var(--text-muted); font-size: .85rem; margin-top: 4px; }

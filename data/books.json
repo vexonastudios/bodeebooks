@@ -1234,7 +1234,10 @@
     "seriesTitle": "Ted Scott Flying Stories",
     "seriesNumber": 4,
     "youtubeVideoId": "yolRzjLm-mU",
-    "paperbackUrl": "https://www.amazon.com/dp/B0HHV87NJR",
+    "printEdition": {
+      "format": "Paperback",
+      "url": "https://www.amazon.com/dp/B0HHV87NJR"
+    },
     "description": "Ted Scott races nonstop across the Pacific to Honolulu, battling storms, mechanical failures, and danger as he searches for the truth that can clear his father's name.",
     "duration": "",
     "chapters": [
@@ -3482,6 +3485,123 @@
       {
         "title": "9 - Deliverance and the Trapper’s Secret",
         "timestamp": 10667
+      }
+    ]
+  },
+  {
+    "slug": "the-mystery-of-hoyles-mouth",
+    "title": "The Mystery of Hoyle’s Mouth",
+    "author": "M. E. Ropes",
+    "seriesSlug": null,
+    "seriesTitle": null,
+    "seriesNumber": null,
+    "youtubeVideoId": "xi_INLF7qX4",
+    "printEdition": {
+      "format": "Hardcover",
+      "url": "https://www.amazon.com/dp/B0HWFP7YRF"
+    },
+    "description": "Runaways Davey Coleman and Tom Hughes find shelter in a cave on the Welsh coast. When they smell woodsmoke in the darkness, they realize they’re sharing it with smugglers. Soon Davey’s only way out is through the sea, and he can’t swim.",
+    "duration": "2:48:15",
+    "chapters": [
+      {
+        "title": "Introduction",
+        "timestamp": 0
+      },
+      {
+        "title": "1 - Taking French Leave",
+        "timestamp": 16
+      },
+      {
+        "title": "2 - The Fair, and After",
+        "timestamp": 556
+      },
+      {
+        "title": "3 - On the Wharf",
+        "timestamp": 962
+      },
+      {
+        "title": "4 - The Stowaways",
+        "timestamp": 1354
+      },
+      {
+        "title": "5 - “Out of the Frying-Pan into the Fire.”",
+        "timestamp": 1880
+      },
+      {
+        "title": "6 - Was It a Dream?",
+        "timestamp": 2217
+      },
+      {
+        "title": "7 - Home in Hoyle’s Mouth",
+        "timestamp": 2746
+      },
+      {
+        "title": "8 - Ghosts and Spies",
+        "timestamp": 3153
+      },
+      {
+        "title": "9 - Captured by the Ghosts",
+        "timestamp": 3553
+      },
+      {
+        "title": "10 - The Smuggler Band",
+        "timestamp": 4073
+      },
+      {
+        "title": "11 - In for It",
+        "timestamp": 4411
+      },
+      {
+        "title": "12 - The Ghost Again",
+        "timestamp": 4823
+      },
+      {
+        "title": "13 - Who Was the Ghost?",
+        "timestamp": 5286
+      },
+      {
+        "title": "14 - A Brave “No.”",
+        "timestamp": 5759
+      },
+      {
+        "title": "15 - Davey’s Bright Idea",
+        "timestamp": 6078
+      },
+      {
+        "title": "16 - A Queer Voyage",
+        "timestamp": 6390
+      },
+      {
+        "title": "17 - A Milkman to the Rescue",
+        "timestamp": 6729
+      },
+      {
+        "title": "18 - The Claws of the Leopard",
+        "timestamp": 7190
+      },
+      {
+        "title": "19 - Treason",
+        "timestamp": 7505
+      },
+      {
+        "title": "20 - A Terrible Disaster",
+        "timestamp": 8005
+      },
+      {
+        "title": "21 - The Taking of Jezebel",
+        "timestamp": 8266
+      },
+      {
+        "title": "22 - A Dangerous Refuge",
+        "timestamp": 8738
+      },
+      {
+        "title": "23 - Brothers",
+        "timestamp": 9098
+      },
+      {
+        "title": "24 - Conclusion",
+        "timestamp": 9546
       }
     ]
   }

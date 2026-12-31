@@ -20,7 +20,7 @@ interface Book {
   seriesTitle: string | null;
   seriesNumber: number | null;
   youtubeVideoId: string;
-  paperbackUrl?: string;
+  printEdition?: { format: string; url: string };
   description: string;
   chapters: Chapter[];
 }
@@ -119,14 +119,14 @@ export default function ListenClient({ book, prevBook, nextBook }: ListenClientP
                 <span>About this book</span>
               </div>
               <p>{book.description}</p>
-              {book.paperbackUrl && (
+              {book.printEdition && (
                 <a
-                  href={book.paperbackUrl}
+                  href={book.printEdition.url}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="noopener noreferrer sponsored"
                   className={styles.paperbackLink}
                 >
-                  Get the paperback on Amazon
+                  Get the {book.printEdition.format.toLowerCase()} on Amazon
                   <ExternalLink size={14} aria-hidden="true" />
                 </a>
               )}

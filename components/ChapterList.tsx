@@ -1,6 +1,7 @@
 "use client";
 
-import { Clock } from "lucide-react";
+import { Clock, Play } from "lucide-react";
+import { chapterNumber, chapterTitle } from "@/data/chapters";
 import styles from "./ChapterList.module.css";
 import type { YoutubePlayerHandle } from "./YoutubePlayer";
 import type { RefObject } from "react";
@@ -52,8 +53,8 @@ export default function ChapterList({
               className={`${styles.item} ${i === activeIndex ? styles.active : ""}`}
               onClick={() => handleClick(chapter, i)}
             >
-              <span className={styles.num}>{i + 1}</span>
-              <span className={styles.chTitle}>{chapter.title}</span>
+              <span className={styles.num}>{chapterNumber(chapter.title) ?? <Play size={12} aria-hidden="true" />}</span>
+              <span className={styles.chTitle}>{chapterTitle(chapter.title)}</span>
               <span className={styles.time}>{formatTime(chapter.timestamp)}</span>
             </button>
           </li>

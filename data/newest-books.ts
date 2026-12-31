@@ -1,11 +1,11 @@
 import booksData from "./books.json";
 
 const newestSlugs = [
+  "the-mystery-of-hoyles-mouth",
   "the-boy-knight",
   "a-dangerous-friend",
   "the-hidden-treasure",
   "hayslope-grange",
-  "the-siege-of-fort-duncan",
 ];
 
 export const newestBooks = newestSlugs

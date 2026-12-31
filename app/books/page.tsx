@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default function BooksPage() {
-  const printedBooks = booksData.filter((book) => book.paperbackUrl);
+  const printedBooks = booksData.filter((book) => book.printEdition);
   const sortedSeries = [...seriesData.filter((series) => series.featured), ...seriesData.filter((series) => !series.featured)];
 
   return (
@@ -38,10 +38,10 @@ export default function BooksPage() {
             <article key={book.slug} className={styles.printedBook}>
               <Image src={`https://img.youtube.com/vi/${book.youtubeVideoId}/mqdefault.jpg`} alt={book.title} width={320} height={180} unoptimized />
               <div>
-                <p className={styles.eyebrow}>Paperback</p>
+                <p className={styles.eyebrow}>{book.printEdition?.format}</p>
                 <h3>{book.title}</h3>
                 <p className={styles.author}>{book.author}</p>
-                <a href={book.paperbackUrl} target="_blank" rel="noopener noreferrer" className={styles.amazonLink}>View printed book on Amazon <ExternalLink size={14} /></a>
+                <a href={book.printEdition?.url} target="_blank" rel="noopener noreferrer sponsored" className={styles.amazonLink}>View printed book on Amazon <ExternalLink size={14} /></a>
               </div>
             </article>
           ))}

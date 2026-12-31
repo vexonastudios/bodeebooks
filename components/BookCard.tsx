@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Play, BookOpen } from "lucide-react";
+import { chapterNumber } from "@/data/chapters";
 import styles from "./BookCard.module.css";
 
 interface Book {
@@ -15,7 +16,8 @@ interface Book {
 
 export default function BookCard({ book }: { book: Book }) {
   const thumbUrl = `https://img.youtube.com/vi/${book.youtubeVideoId}/mqdefault.jpg`;
-  const chapterCount = book.chapters?.length ?? 0;
+  const lastChapter = book.chapters?.at(-1);
+  const chapterCount = lastChapter ? Number(chapterNumber(lastChapter.title) ?? book.chapters?.length) : 0;
 
   return (
     <Link href={`/listen/${book.slug}`} className={styles.card}>
