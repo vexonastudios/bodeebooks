@@ -4,6 +4,7 @@ import { useReverification } from "@clerk/nextjs";
 import { LockKeyhole, LockKeyholeOpen, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { askParent } from "./parent-unlock";
+import DashboardLock from "./DashboardLock";
 import styles from "./parent-pin.module.css";
 
 type Mode = "unlock" | "setup" | "change" | "remove" | "request-reset" | "reset";
@@ -15,8 +16,8 @@ const submitLabels:Record<Mode,string> = {
   unlock:"Unlock and continue",setup:"Set PIN and continue",change:"Save PIN",remove:"Remove PIN",
   "request-reset":"Email me a code",reset:"Reset PIN",
 };
-type State = { needsRecovery?: boolean; recovery?: boolean; sent?: boolean; notified?: boolean; pin?: boolean; locked?: boolean; unlocked?: boolean; remaining?: number; error?: string };
-const post = (mode: Mode | "status" | "lock", value?: string, verification?:{code?:string;currentPin?:string}) => fetch("/api/parent-controls/", {
+type State = { needsRecovery?: boolean; recovery?: boolean; sent?: boolean; notified?: boolean; pin?: boolean; locked?: boolean; unlocked?: boolean; remaining?: number; dashboardRemaining?:number; error?: string };
+const post = (mode: Mode | "status" | "lock", value?: string, verification?:{code?:string;currentPin?:string;rememberDashboard?:boolean}) => fetch("/api/parent-controls/", {
   method:"POST", credentials:"same-origin", redirect:"error", cache:"no-store",
   headers:{"Content-Type":"application/json"}, body:JSON.stringify({mode,value,...verification}),
 });
@@ -29,6 +30,7 @@ async function read(response: Response) {
 export default function ParentPin({compact, guard, account}: {compact?:boolean; guard?:boolean; account?:boolean}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<((success:boolean)=>void) | null>(null);
+  const locking = useRef(false);
   const generation = useRef(0);
   const [mode,setMode] = useState<Mode | null>(null);
   const [busy,setBusy] = useState(false);
@@ -38,8 +40,10 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
   const [error,setError] = useState("");
   const [until,setUntil] = useState(0);
   const [seconds,setSeconds] = useState(0);
-  const verifySetup = useReverification(async (value:string):Promise<State> => {
-    const response = await post("setup",value);
+  const [remember,setRemember] = useState(false);
+  const [remembered,setRemembered] = useState(false);
+  const verifySetup = useReverification(async (value:string, rememberDashboard:boolean):Promise<State> => {
+    const response = await post("setup",value,rememberDashboard ? {rememberDashboard} : undefined);
     // Clerk retries the setup request after a fresh sign-in check.
     if (response.status===403) return response.json();
     return read(response);
@@ -55,23 +59,35 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     resolve?.(success);
   },[]);
   const sync = useCallback((s:State)=>{
-    const ms = s.unlocked ? Math.min(300000,s.remaining || 0) : 0;
+    // Only a server response can mark this browser remembered. This drives
+    // the lock button, never authorization for a pending request.
+    const dashboardMs = guard || account ? Math.max(0,s.dashboardRemaining || 0) : 0;
+    setRemembered(dashboardMs > 0);
+    const ms = dashboardMs || (s.unlocked ? Math.min(300000,s.remaining || 0) : 0);
     setUntil(ms ? Date.now()+ms : 0);
     setSeconds(Math.ceil(ms/1000));
-  },[]);
+  },[guard,account]);
   useEffect(()=>{
     if (!until) return;
-    const id = window.setInterval(()=>{
-      const left = Math.max(0,Math.ceil((until-Date.now())/1000));
-      setSeconds(left);
-      if (!left) { setUntil(0); setMessage(""); }
-    },1000);
-    return ()=>window.clearInterval(id);
-  },[until]);
+    // Only the standalone family controls show a countdown. Re-arm long
+    // timeouts daily so a 30-day period cannot overflow the browser timer.
+    const showCountdown = !guard && !account;
+    const interval = showCountdown ? 1000 : 86400000;
+    let id:number;
+    function update() {
+      const left = until-Date.now();
+      if (left<=0) { setSeconds(0); setRemembered(false); setUntil(0); setMessage(""); return; }
+      if (showCountdown) setSeconds(Math.ceil(left/1000));
+      id=window.setTimeout(update,Math.min(left,interval));
+    }
+    id=window.setTimeout(update,Math.min(Math.max(0,until-Date.now()),interval));
+    return ()=>window.clearTimeout(id);
+  },[until,guard,account]);
 
   const begin = useCallback(async (resolve:(ok:boolean)=>void, action?:Mode) => {
-    if (pending.current) return resolve(false);
+    if (pending.current || locking.current) return resolve(false);
     pending.current = resolve;
+    setRemember(false);
     const run = ++generation.current;
     setMessage(""); setError(""); setMode(null); setBusy(true);setRecovery(false);setResetNotice("");
     try {
@@ -123,10 +139,10 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     }
     if (account) document.addEventListener("submit",onRemove,true);
     const refresh=()=>{
-      if (document.hidden || pending.current) return;
+      if (document.hidden || pending.current || locking.current) return;
       const run=++generation.current;
       void post("status").then(read).then(state=>{ if (generation.current===run) sync(state); })
-        .catch(()=>{ if (generation.current===run) sync({}); });
+        .catch(()=>{ /* Keep Lock now available until the last verified expiry. */ });
     };
     refresh();
     window.addEventListener("focus",refresh);
@@ -170,9 +186,11 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     try {
       // Leave the top layer free for Clerk's own verification dialog.
       if (mode==="setup") dialog.current?.close();
+      const saveBrowser = !!guard && !remembered && remember;
       const verification = mode==="reset" ? {code:String(data.get("code") || "")}
-        : confirming ? {currentPin:String(data.get("currentPin") || "")} : undefined;
-      const result = mode==="setup" ? await verifySetup(value) : await post(mode,value || undefined,verification).then(response=>{
+        : confirming ? {currentPin:String(data.get("currentPin") || "")}
+        : mode==="unlock" && saveBrowser ? {rememberDashboard:true} : undefined;
+      const result = mode==="setup" ? await verifySetup(value,saveBrowser) : await post(mode,value || undefined,verification).then(response=>{
         if (response.status===410 && mode==="reset") setMode("request-reset");
         if (response.status===428) {sync({});setMode("unlock");}
         return read(response);
@@ -203,26 +221,32 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
     }
   }
   async function lock() {
-    if (busy) return;
+    if (busy || locking.current || pending.current) return;
+    locking.current=true;
     setBusy(true);setMessage("");
     const run=++generation.current;
     try {
       await read(await post("lock"));
       if (generation.current===run) sync({});
     } catch {setMessage("Couldn’t lock. Try again or sign out.");}
-    finally {setBusy(false);}
+    finally {locking.current=false;setBusy(false);}
   }
+  const status = remembered ? "Dashboard remembered in this browser"
+    : !seconds ? "Parent controls locked"
+    : account ? "Parent controls unlocked"
+    : "Parent controls open · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
   return <>
-    {(!guard || seconds>0 || message) && <div className={styles.bar} data-floating={guard || undefined} data-compact={compact || undefined}>
+    {guard && seconds>0 && <DashboardLock busy={busy} lock={lock} message={message}/>}
+    {!guard && <div className={styles.bar} data-compact={compact || undefined}>
       <span>{seconds ? <LockKeyholeOpen size={16} aria-hidden/> : <LockKeyhole size={16} aria-hidden/>}
-        {seconds ? "Parent controls open · "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0") : "Parent controls locked"}</span>
+        {status}</span>
       {seconds ? <>
-        {!compact && !guard && !account && <>
+        {!compact && !account && <>
           <button type="button" disabled={busy} onClick={()=>void begin(()=>{}, "change")}>Change PIN</button>
           <button type="button" disabled={busy} onClick={()=>void begin(()=>{}, "remove")}>Remove PIN</button>
         </>}
         <button type="button" disabled={busy} onClick={lock}>Lock now</button>
-      </> : !guard && <button type="button" disabled={busy} onClick={()=>void askParent()}>Unlock</button>}
+      </> : <button type="button" disabled={busy} onClick={()=>void askParent()}>Unlock</button>}
       {message && <span role="status">{message} <button type="button" onClick={()=>setMessage("")}>Dismiss</button></span>}
     </div>}
     <dialog className={styles.dialog} ref={dialog} aria-labelledby="pin-heading" onCancel={e=>{e.preventDefault();if(!busy)close(false);}}>
@@ -247,8 +271,9 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
           </label>
         </> : mode && <p>{mode==="remove"?"Confirm your current PIN to remove it for your family. You’ll need to verify your sign-in and set a new PIN before making changes.":
           mode==="change"?"Enter your current PIN again. Saving a new PIN locks parent controls on every device.":
-          (creating?"Choose four digits only parents know. You may need to verify your sign-in. ":"Use your four-digit Family Games PIN. ")+
-          "Controls stay open for five minutes or until you hand this browser to a player."}</p>}
+          (creating?"Choose four digits only parents know. You may need to verify your sign-in. ":"Use the same four-digit PIN as Family Games. ")+
+          (remembered ? "This change needs a fresh PIN, even on your personal device." : guard ? "On shared devices, controls lock again after five minutes."
+            : "Controls stay open for five minutes or until you hand this browser to a player.")}</p>}
         {confirming && <label>Current parent PIN
           <input name="currentPin" type="password" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4}
             disabled={busy} autoComplete="off" required aria-describedby="pin-message"/>
@@ -258,6 +283,13 @@ export default function ParentPin({compact, guard, account}: {compact?:boolean; 
             <input name={name} type="password" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4}
               disabled={busy} autoComplete="off" required aria-describedby="pin-message"/>
           </label>)}
+        {guard && !remembered && (mode==="unlock" || mode==="setup") &&
+          <label className={styles.remember}>
+            <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} disabled={busy}/>
+            <span>Remember this browser for 30 days
+              <small>Skip the PIN for everyday changes while signed in. Only choose this on your own device. Lock parent controls or sign out before sharing.</small>
+            </span>
+          </label>}
         <div role="alert" id="pin-message">{error}</div>
         {recovery && (mode==="unlock" || confirming || !mode) &&
           <button type="button" disabled={busy} className={styles.link} onClick={()=>go("request-reset")}>Forgot PIN?</button>}

@@ -24,7 +24,7 @@ async function bundle() {
       import ParentPin from "./app/family/ParentPin";
       const q = new URLSearchParams(location.search);
       createRoot(document.getElementById("app")).render(
-        <><SiteCounts/>{location.pathname==="/dashboard/" ? <><ParentPin guard/><iframe title="BodeeGuard Parent Dashboard" src="/guard/dashboard/workspace/" /></> :
+        <><SiteCounts/>{location.pathname==="/dashboard/" ? <><ParentPin guard/><iframe style={{width:"100%",height:"80vh"}} title="BodeeGuard Parent Dashboard" src="/guard/dashboard/workspace/" /></> :
         location.pathname==="/account/" ? <><ParentPin account/><form data-confirm-parent="" onSubmit={e=>{e.preventDefault();document.title="Confirmed"}}><button>Remove computer</button></form></> :
         location.pathname.startsWith("/play/") ? <FamilyGameProfile publicFamily={true} game={location.pathname.split("/")[2]}/> : location.pathname === "/" ? <><Navbar familyEnabled={!q.has("disabled")} />
           {!q.has("disabled") && <FamilyWelcome><p>Guest sign-up</p></FamilyWelcome>}</> :
@@ -812,16 +812,19 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   const pinField=dialog.getByLabel('Parent PIN',{exact:true});
   const profiles=[{id:'alex',name:'Alex',dailyMinutes:30,usedSeconds:0,revision:1,devices:[]}];
   const writes=[],errors=[];
-  let pin='',open=false;
+  let pin='',open=false,remembered=false;
   page.on('pageerror',e=>errors.push(e.message));
   let sent=0;
-  const state=()=>({pin:!!pin,recovery:!!pin,unlocked:open,remaining:open?300000:0});
+  const state=()=>({pin:!!pin,recovery:!!pin,unlocked:open,remaining:open?300000:0,
+    ...(remembered?{dashboardRemaining:2592000000}:{})});
   await page.route('**/*',async route=>{
     const r=route.request(),{origin,pathname}=new URL(r.url());
     if(origin!==books)return route.abort();
     const reply=(json,status=200)=>route.fulfill({status,json});
     if(pathname==='/guard/dashboard/workspace/')return route.fulfill({contentType:'text/html',body:
-      '<script src="/guard-admin/parent-unlock.js"></script><button id="time">Give time</button><script>document.getElementById("time").onclick=async function(){const r=await fetch("/guard/dashboard/bridge/",{method:"POST",signal:AbortSignal.timeout(150),body:JSON.stringify({action:"game-add-time"})});this.textContent=r.ok?"Saved":"Canceled";};</script>'});
+      '<style>@media(max-width:900px){.sidebar{display:none}}@media(min-width:901px){#tab-mobile-more{display:none}}</style>'+
+      '<div id="admin-dashboard"><aside class="sidebar"><div id="parent-controls-lock"></div></aside><section id="tab-mobile-more"><nav class="mobile-account-links"></nav></section></div>'+
+      '<script src="/guard-admin/parent-unlock.js"></script><button id="time">Give time</button><script>document.getElementById("time").onclick=async function(){this.textContent="Checking";const r=await fetch("/guard/dashboard/bridge/",{method:"POST",signal:AbortSignal.timeout(150),body:JSON.stringify({action:"game-add-time"})});this.textContent=r.ok?"Saved":"Canceled";};</script>'});
     if(pathname==='/guard-admin/parent-unlock.js')return route.fulfill({contentType:'application/javascript',body:fs.readFileSync('public/guard-admin/parent-unlock.js','utf8')});
     if(r.isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
     if(pathname==='/fixture.js')return route.fulfill({contentType:'application/javascript',body:js});
@@ -830,10 +833,14 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
     const data=r.postDataJSON();
     if(pathname==='/api/parent-controls/'){
       if(data.mode==='setup'){assert.equal(pin,'');pin=data.value;open=true;}
-      if(data.mode==='lock')open=false;
+      if(data.mode==='lock'){open=false;remembered=false;}
       if(data.mode==='unlock'){
         if(data.value!==pin)return reply({error:'Check the PIN and try again.'},403);
         open=true;
+      }
+      if(data.rememberDashboard===true){
+        assert.ok(['setup','unlock'].includes(data.mode) && open);
+        remembered=true;
       }
       if(data.mode==='request-reset'){sent++;return reply({sent:true});}
       if(data.mode==='reset'){
@@ -853,7 +860,7 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
     if(data.action==='tutor-plan')return reply({});
     if(data.action==='status')return reply({profile:null});
     if(data.action==='profiles'||data.operation==='read')return reply(family);
-    if(!open)return reply({error:'Please unlock parent controls.'},428);
+    if(!open && !(remembered && data.action==='game-add-time'))return reply({error:'Please unlock parent controls.'},428);
     writes.push(data.operation||data.action);
     if(data.operation==='minutes')profiles[0].dailyMinutes=data.dailyMinutes;
     if(data.action==='pair'){open=false;return reply({paired:true});}
@@ -871,6 +878,8 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   await page.goto(books+'/family/');
   await button('Edit limit').click();await button('45 min').click();await button('Save limit').click();
   await dialog.getByText('Set your parent PIN').waitFor();
+  const remember=dialog.getByRole('checkbox',{name:/Remember this browser/});
+  assert.equal(await remember.count(),0);
   await dialog.getByRole('button',{name:'Cancel'}).click();
   assert.deepEqual(writes,[]);
   await button('Save limit').click();await set('0123');
@@ -891,7 +900,7 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   await dialog.getByLabel('New parent PIN').fill('9876');
   await dialog.getByLabel('Confirm new PIN').fill('9876');
   await dialog.getByRole('button',{name:'Save PIN'}).click();
-  await dialog.getByText('Enter your current PIN again.').waitFor();
+  await dialog.getByText('Enter your current PIN again.',{exact:true}).waitFor();
   assert.equal(pin,'0123');
   await dialog.getByLabel('Current parent PIN').fill('0123');
   await dialog.getByLabel('New parent PIN').fill('9876');
@@ -913,12 +922,71 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
   const frame=page.frameLocator('iframe');
   await frame.getByText('Give time').click();
   await dialog.waitFor();
+  assert.equal(await remember.isChecked(),false);
   // Simulate taking longer to enter a PIN than the request timeout.
   await page.waitForTimeout(250);
   await unlock();
   await frame.getByText('Saved').waitFor();
   assert.equal(writes.at(-1),'game-add-time');
-  await button('Lock now').click();await button('Lock now').waitFor({state:'hidden'});
+  const lock=frame.getByRole('button',{name:'Lock parent controls',exact:true});
+  assert.equal(remembered,false);
+  assert.equal(await page.getByText(/Parent controls open/).count(),0);
+  await frame.locator('.mobile-account-links button').click();
+  await lock.waitFor({state:'hidden'});
+
+  // A rejected PIN never remembers this browser or repeats the change.
+  const count=writes.length;
+  await frame.getByText('Saved').click();
+  await remember.check();
+  await unlock('9999');
+  await dialog.getByText('Check the PIN and try again.').waitFor();
+  assert.equal(remembered,false);
+  assert.equal(writes.length,count);
+  assert.equal(await remember.isChecked(),true);
+  assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth));
+  await unlock();
+  await dialog.waitFor({state:'hidden'});
+  await frame.getByText('Saved').waitFor();
+  assert.equal(remembered,true);
+  await lock.waitFor();
+  open=false; // The five-minute grant has expired.
+  await page.setViewportSize({width:1280,height:800});
+  await page.reload();
+  await frame.locator('.sidebar button').waitFor();
+  await frame.getByText('Give time').click();
+  await frame.getByText('Saved').waitFor();
+  assert.equal(writes.length,count+2);
+  assert.equal(await dialog.count(),0);
+  assert.equal(await page.getByText(/Parent controls open/).count(),0);
+  assert.ok(await page.evaluate(()=>!JSON.stringify([localStorage,sessionStorage]).includes('0123')));
+
+  // Even remembered sessions require a fresh PIN for account changes.
+  await page.goto(books+'/account/');
+  await page.getByText('Dashboard remembered in this browser').waitFor();
+  await button('Remove computer').click();
+  await pinField.waitFor();
+  assert.equal(await remember.count(),0);
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  await page.goto(books+'/dashboard/');
+  await frame.locator('.sidebar button').click();
+  await lock.waitFor({state:'hidden'});
+  assert.equal(remembered,false);
+  await frame.getByText('Give time').click();
+  assert.equal(await remember.isChecked(),false);
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  await frame.getByText('Canceled').waitFor();
+  assert.equal(writes.length,count+2);
+
+  // Setting a first PIN from the dashboard can also remember the browser.
+  pin='';
+  await frame.getByText('Canceled').click();
+  await remember.check();
+  await set('0123');
+  await frame.getByText('Saved').waitFor();
+  assert.equal(remembered,true);
+  await lock.click();
+  await lock.waitFor({state:'hidden'});
+  await page.setViewportSize({width:390,height:844});
   await page.goto(books+'/account/');
   await button('Remove computer').click();
   await dialog.getByRole('button',{name:'Cancel'}).click();

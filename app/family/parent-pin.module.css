@@ -1,7 +1,6 @@
 .bar { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; margin:12px 0 18px; padding:10px 16px; border:1px solid #c9e3d4; background:#f2f9f5; border-radius:12px; color:#194734; font:600 15px/1.4 system-ui,sans-serif; }
 .bar span { display:inline-flex; align-items:center; gap:7px; font-variant-numeric:tabular-nums; margin-right:auto; }
 .bar[data-compact] { background:#183347; color:#e9f9fa; border-color:#36576a; }
-.bar[data-floating] { position:fixed; bottom:calc(12px + env(safe-area-inset-bottom)); right:12px; max-width:calc(100vw - 24px); margin:0; box-shadow:0 4px 16px #0003; z-index:105; }
 .bar.bar button { display:inline-flex; align-items:center; justify-content:center; border:none; border-radius:7px; padding:4px; min-height:36px; margin:0; background:transparent; color:inherit; font:inherit; width:auto; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .dialog.dialog { margin:auto; padding:0; width:min(410px,calc(100% - 28px)); max-height:calc(100dvh - 28px); border:0; border-radius:20px; box-shadow:0 16px 56px #081f1955; color:#17392e; background:#fff; text-align:left; font:16px/1.45 system-ui,sans-serif; }
 .dialog::backdrop { background:#051a23a8; }
@@ -23,4 +22,7 @@
 .dialog .link:disabled { opacity:.6; }
 .dialog.dialog label { min-width:0; }
 .dialog.dialog input { box-sizing:border-box; min-width:0; }
+.dialog.dialog .remember { grid-template-columns:20px 1fr; gap:10px; cursor:pointer; padding:12px; background:#f2f9f5; border-radius:12px; }
+.dialog.dialog .remember input { width:20px; height:20px; min-height:0; margin:2px 0; padding:0; accent-color:#176748; }
+.dialog.dialog .remember small { display:block; margin-top:4px; font-size:14px; color:#425a50; font-weight:400; }
 .dialog.dialog h2 { overflow-wrap:anywhere; }
