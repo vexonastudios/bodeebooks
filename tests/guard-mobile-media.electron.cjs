@@ -22,6 +22,63 @@ const students = [{ id: 'child-1', name: 'Ava' }, { id: 'child-2', name: 'Ben' }
 const family = [...students, ...['Casey', 'Drew', 'Emery', 'Fran', 'Gabe', 'Hope'].map((name, index) => ({id:'sib-'+index, name}))];
 let picker = null;
 let failVideoGrant = false;
+
+async function checkVideoLayout(win, evalJs, wait) {
+  const original = win.getContentSize();
+  const resize = async (width, height) => {
+    win.setContentSize(width, height);
+    await wait(`innerWidth === ${width} && innerHeight === ${height} && document.body.classList.contains('cloud-mobile') === ${width < 900}`);
+  };
+  await evalJs("window.fixtureNavigate('videos')");
+  await wait('document.querySelectorAll("#video-recipients .media-children-list input").length === 8');
+  const checkForm = async () => {
+    const sizes = await evalJs(`(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const review = rect('#video-lookup-btn');
+      const search = rect('#tab-videos [data-youtube-search-target=video]');
+      const child = rect('#video-recipients .media-children-list label');
+      return {
+        sideBySide: review.top === search.top && review.right < search.left,
+        tapTargets: Math.min(review.height, search.height, child.height) >= 44,
+        firstChildVisible: child.bottom <= rect('.bottom-nav').top,
+        fits: document.querySelector('.video-add-form').scrollWidth <= rect('.video-add-form').width + 1
+      };
+    })()`);
+    assert.deepEqual(sizes, {sideBySide:true, tapTargets:true, firstChildVisible:true, fits:true});
+  };
+  for (const [width, height] of [[320,640], [360,740], [390,844]]) {
+    await resize(width, height);
+    await checkForm();
+    assert.equal(await evalJs('document.querySelector(".video-section-picker select").offsetHeight >= 44'), true);
+    assert.equal(await evalJs('[...document.querySelectorAll(".video-stab")].some(btn => btn.offsetWidth)'), false);
+  }
+  await evalJs(`document.querySelector('#video-yt-url').value='https://youtu.be/12345678901';
+    document.querySelector('#video-yt-url').dispatchEvent(new Event('input'));
+    document.querySelector('#video-recipients input[value=child-1]').click()`);
+  for (const section of ['vchannels','vplay','vsett','vhist','vlib']) {
+    await evalJs(`(() => {
+      const menu = document.querySelector('.video-section-picker select');
+      menu.value = '${section}';
+      menu.dispatchEvent(new Event('change', {bubbles:true}));
+    })()`);
+    assert.deepEqual(await evalJs('[...document.querySelectorAll(".video-stab-body")].filter(el => el.offsetWidth).map(el => el.id)'), [section]);
+  }
+  await resize(1280, 900);
+  assert.equal(await evalJs('document.querySelector(".video-section-picker").offsetWidth'), 0);
+  assert.equal(await evalJs('[...document.querySelectorAll(".video-stab")].filter(btn => btn.offsetWidth).length'), 5);
+  await evalJs("document.querySelector('[data-vstab=vsett]').click()");
+  await resize(...original);
+  assert.equal(await evalJs('document.querySelector(".video-section-picker select").value'), 'vsett');
+  await evalJs("document.querySelector('[data-vstab=vlib]').click()");
+  assert.equal(await evalJs('document.querySelector("#video-yt-url").value'), 'https://youtu.be/12345678901');
+  assert.equal(await evalJs('document.querySelector("#video-recipients input[value=child-1]").checked'), true);
+  assert.equal(writes.length, 0);
+  await evalJs(`document.querySelector('#video-recipients input[value=child-1]').click();
+    document.querySelector('#video-yt-url').value='';
+    document.querySelector('#video-yt-url').dispatchEvent(new Event('input'));
+    window.fixtureNavigate('mobile-add')`);
+  return checkForm;
+}
 let failAudioGrant = false;
 const savedVideos = [];
 const sources = new Map();
@@ -230,6 +287,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (process.env.BODEE_SINGLE_VIDEO) {
+      const checkForm = await checkVideoLayout(win, evalJs, wait);
       const click = selector => evalJs('document.querySelector('+JSON.stringify(selector)+').click()');
       const picker = '#video-recipients';
       const first = picker+' input[value=child-1]';
@@ -265,6 +323,8 @@ const server = http.createServer(async (req, res) => {
       };
       await click('[data-media-kind=videos] .mobile-media-open');
       await wait('document.querySelectorAll("#video-recipients .media-children-list input").length===8');
+      await checkForm();
+      assert.equal(await evalJs('document.querySelector(".video-section-picker").offsetWidth'), 0);
       assert.equal(await count(),0);
       await click(first);
       await review('12345678901');

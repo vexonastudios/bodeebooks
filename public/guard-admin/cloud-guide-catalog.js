@@ -275,8 +275,8 @@ export const videoGuides = [
       "Check the name and tap Add for Mia.",
       "Look for Added for Mia. Her time limits still apply."
     ],
-    "sha256": "870aace1f2b33892581b337b44d49b086cd54cef4c2a710fef38e326f9ca35ae",
-    "inputs": "06e776a6c3e196044d7ebd41de56d5b68121fb49cbc40183034aad6ef6d4bf5d"
+    "sha256": "c540fc482da9c6040b96469e9e19cb346a7751e195906845ef66d2ef9e9a5c65",
+    "inputs": "1f1ff9f0f1c35088e967f0eafcb669d02ff3b742db6aa344c1d0f561d74f9221"
   },
   {
     "id": "share-video",
@@ -293,8 +293,8 @@ export const videoGuides = [
       "To verify access, reopen Choose children.",
       "Look for Already added beside Mia’s name."
     ],
-    "sha256": "6b380dd43900568046f67666e35247a5a9fc151b98c203d4edf3324ed066e21b",
-    "inputs": "d56142356131de281763eb02d7fc752e62a1c0ba0bfc091ae4a48d45fca429a3"
+    "sha256": "7588af85bbb619c8fd91bae900fc86d67df6da2b9e73c3cbc3c20b9284653795",
+    "inputs": "9cac1023abc492e8ba374a3a8ca476a0cf38ebbcb92d5fd6bd25cd3876f1e36b"
   },
   {
     "id": "bulk-videos",
@@ -313,8 +313,8 @@ export const videoGuides = [
       "Tap Add & share 2 videos.",
       "Check both videos succeeded before leaving the page."
     ],
-    "sha256": "7cade474354c3225d4726a37b7d6f2b68e57cbdd773ce3442e85e599e4134aba",
-    "inputs": "ed96513105f9bfbf7590fedc116f5025a83f41d99316b0bd666cc0a1bf93f47a"
+    "sha256": "adbacea1018608c4878681e0ab098766d510aaab12368e637faadd9cf272e89b",
+    "inputs": "e44f24f887a5a460ef6c87ca3b27fcaf3fd677ceb49b230e475ae84f815b6795"
   },
   {
     "id": "add-music",
@@ -656,8 +656,8 @@ export const videoGuides = [
       "Review both times. Tap Save.",
       "Look for Saved. Daily limits still apply."
     ],
-    "sha256": "dfc370a21c00f075047808b40f76074a58fe5ce1d599018117ecdea6efd068a7",
-    "inputs": "24163118ebb80734a26b20c35f6850d23683382c9add8a869e50b8a3dead65c0"
+    "sha256": "668943c2a21153f75c06ed1e1b4e2d9e44d3ded29bac565abede775bf944c8e5",
+    "inputs": "2cc1ae23e71c66f6ab0f94139de94ff7e4102e18cd46a793d0ca14a2a59a260c"
   },
   {
     "id": "music-limit",
@@ -684,14 +684,14 @@ export const videoGuides = [
     "steps": [
       "On your phone, tap Add media.",
       "Under Free-time videos, tap View library and playlists.",
-      "Choose Per-Student Settings.",
+      "In View, choose Per-Student Settings.",
       "Choose one child. Here we choose Mia.",
       "Set the daily minutes. Here we choose 45.",
       "Check the schoolwork rule. Tap Save.",
       "Look for Saved. Other children keep their limits."
     ],
-    "sha256": "8401cbcdcf80e5203a1b04bd234cc25be11b58d8b061efe952134ce792beb1b7",
-    "inputs": "245efcf55858eda1d73a0e0224cfb141f7117d2f280369ff0d8d1e6d99e6085f"
+    "sha256": "e587c69c5de90acec95821ea711c2d6af53d0ffb1a3f44a3d6605a476f661ece",
+    "inputs": "aa9ff8f6be086e95585bd3b7ec8809c9375488e570bda1b7d1a4af7c47c6e37a"
   },
   {
     "id": "book-limit",

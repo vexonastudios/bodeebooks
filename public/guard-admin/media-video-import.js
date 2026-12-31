@@ -32,9 +32,10 @@ export function setupVideoImport({ parse, lookup, request, refresh, students, re
   input.setAttribute('aria-label', 'YouTube video links or IDs');
   old.replaceWith(input);
   const row = input.parentElement;
+  row.classList.add('video-link-row');
   const section = row.closest('.settings-section');
   const hint = section?.querySelector('.settings-hint');
-  if (hint) hint.textContent = 'Paste one link or up to 50, one per line.';
+  if (hint) hint.textContent = 'Paste up to 50 links, one per line.';
   const heading = section?.querySelector('h3');
   if (heading?.lastChild?.textContent.includes('Add a Video')) heading.lastChild.textContent = ' Add a video';
   section?.classList.add('video-add-form');
@@ -109,6 +110,50 @@ export function setupVideoImport({ parse, lookup, request, refresh, students, re
     #video-batch .video-success {color:#70e2b7}
     #video-batch .video-actions {display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
     #video-batch .media-recipients {margin:8px 0 12px}
+    .video-section-picker {display:none}
+    .cloud-mobile #tab-videos {padding:0 2px;--text-muted:#a9b2cb}
+    .cloud-mobile #tab-videos input::placeholder,
+    .cloud-mobile #video-yt-url::placeholder {color:var(--text-muted);opacity:1}
+    .cloud-mobile #vhist-table {overflow-x:auto}
+    .cloud-mobile #tab-videos .tab-header {margin-bottom:14px}
+    .cloud-mobile #tab-videos .tab-header p,
+    .cloud-mobile #tab-videos .video-section-nav .video-stab {display:none}
+    .cloud-mobile #tab-videos .video-section-nav {margin-bottom:20px!important}
+    .cloud-mobile .video-section-picker {display:flex;position:relative;align-items:center;width:100%}
+    .cloud-mobile .video-section-picker span {
+      position:absolute;left:14px;padding-right:12px;border-right:1px solid #ffffff30;
+      pointer-events:none;color:#b6bbd2;font-size:14px
+    }
+    .cloud-mobile .video-section-picker::after {
+      content:'';position:absolute;right:18px;top:38%;width:8px;height:8px;
+      border:solid #c4b5fd;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none
+    }
+    .cloud-mobile .video-section-picker select {
+      appearance:none;width:100%;min-width:0;min-height:46px;padding:10px 40px 10px 72px;
+      border:1px solid #ffffff26;border-radius:12px;background:#151931;color:#f0f2ff;
+      font:inherit;font-weight:600;font-size:16px;cursor:pointer;color-scheme:dark
+    }
+    .cloud-mobile .video-section-picker select:focus-visible {outline:2px solid #c4b5fd;outline-offset:2px}
+    .cloud-mobile #tab-videos .mobile-media-toolbar {margin-bottom:12px;gap:6px}
+    .cloud-mobile #tab-videos .mobile-media-toolbar h1 {font-size:19px}
+    .cloud-mobile #vlib .video-add-form {padding:0;border:0;background:none}
+    .cloud-mobile #vlib .video-add-form h3 {margin-bottom:6px}
+    .cloud-mobile #tab-videos .settings-hint {font-size:14px;line-height:1.45}
+    .cloud-mobile #vlib .video-link-row {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
+    .cloud-mobile #video-yt-url {grid-column:1/-1;font-size:16px;resize:none}
+    .cloud-mobile #vlib .video-link-row button {
+      display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+      min-height:46px;padding:8px 4px;font-size:14px;white-space:normal
+    }
+    .cloud-mobile #vlib .video-link-row button svg {margin:0!important}
+    .cloud-mobile #vlib #video-recipients {padding:0;border:0;background:none;margin-top:8px}
+    .cloud-mobile #video-recipients legend {padding:0;font-size:16px}
+    .cloud-mobile #video-recipients .media-children-all {min-height:44px}
+    .cloud-mobile #video-recipients .media-children-list label:has(:checked) {border-color:#58d6af88;background:#42d3ac1a}
+    @media(max-width:359px){
+      .cloud-mobile #vlib .video-link-row button svg {display:none}
+      .cloud-mobile #tab-videos .mobile-media-manage svg {display:none}
+    }
     @media(max-width:600px){
       #video-yt-url {font-size:16px}
       #video-recipients .media-children-list {grid-template-columns:repeat(2,minmax(0,1fr))}

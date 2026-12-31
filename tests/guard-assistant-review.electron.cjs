@@ -188,7 +188,17 @@ async function run(){
  }
  const search=term=>js('(()=>{const field=document.querySelector(".guide-search");field.value='+JSON.stringify(term)+';field.dispatchEvent(new Event("input"));return [...document.querySelectorAll(".guide-choice:not([hidden]) span")].map(n=>n.textContent)})()');
  const filterTopic=name=>js('(()=>{const group=document.querySelector("select.guide-search");group.value='+JSON.stringify(name)+';group.dispatchEvent(new Event("change"));return document.querySelectorAll(".guide-choice:not([hidden])").length})()');
- assert.equal(await filterTopic('Music'),5);
+ // The topic filter includes relevant Extra time and Quick Unlock guides.
+ await filterTopic('Videos');
+ assert.deepEqual((await search('')).sort(), [
+   'Add a video for one child','Share a saved video','Import several videos at once',
+   'Set family video hours','Set a daily video limit','Give more video time today'
+ ].sort());
+ await filterTopic('Music');
+ assert.deepEqual((await search('')).sort(), [
+   'Add a song for one child','Share a saved song','Import several songs at once',
+   'Set family music hours','Set a daily music limit','Give more music time today','Unlock music until tonight'
+ ].sort());
  assert.deepEqual(await search('share saved'),['Share a saved song']);
  assert.equal(await filterTopic(''),3);
  assert.deepEqual(await search('chores'),['Turn on Chores & Routines','Assign a recurring chore','Approve a completed chore','Send a chore back with a note']);

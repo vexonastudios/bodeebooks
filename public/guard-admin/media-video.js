@@ -105,12 +105,36 @@ export function loadVideoTab() {
 //  SUB-NAV
 // ─────────────────────────────────────────────
 function setupVideoSubNav() {
-  document.querySelectorAll('.video-stab').forEach(btn => {
+  const tabs = [...document.querySelectorAll('#tab-videos .video-stab')];
+  if (!tabs.length) return;
+
+  // Keep the same section handlers for the mobile menu and desktop buttons.
+  const nav = tabs[0].parentElement;
+  nav.classList.add('video-section-nav');
+  const label = document.createElement('label');
+  label.className = 'video-section-picker';
+  const caption = document.createElement('span');
+  caption.textContent = 'View';
+  const picker = document.createElement('select');
+  picker.setAttribute('aria-label', 'View video section');
+  for (const tab of tabs) {
+    const option = document.createElement('option');
+    option.value = tab.dataset.vstab;
+    option.textContent = tab.textContent.trim();
+    option.selected = tab.classList.contains('active-stab');
+    picker.append(option);
+  }
+  picker.addEventListener('change', () => tabs.find(tab => tab.dataset.vstab === picker.value)?.click());
+  label.append(caption, picker);
+  nav.append(label);
+
+  tabs.forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.video-stab').forEach(b => b.classList.remove('active-stab'));
+      tabs.forEach(b => b.classList.remove('active-stab'));
       document.querySelectorAll('.video-stab-body').forEach(b => b.style.display = 'none');
       btn.classList.add('active-stab');
       const id = btn.dataset.vstab;
+      picker.value = id;
       const body = document.getElementById(id);
       if (body) body.style.display = 'block';
 
