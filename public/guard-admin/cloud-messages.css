@@ -127,7 +127,6 @@
 .cloud-group-status .btn { margin-left: 10px; }
 .cloud-group-list { padding: 0 8px; max-height: 160px; overflow: auto; }
 .cloud-chat-people .cloud-group-list-item { font-size: .85rem; overflow-wrap: anywhere; }
-.cloud-chat-people .cloud-family-conversation-link { margin: 8px; width: calc(100% - 16px); }
 
 .cloud-message {
   align-self: flex-start;
@@ -462,7 +461,11 @@
 .cloud-chat-group-rows .cloud-group-list { max-height:none; overflow:visible; padding:0; }
 .cloud-chat-people .cloud-chat-group-row { display:flex; align-items:center; gap:10px; min-height:64px; padding:10px 12px; margin:0 0 6px; font-weight:400; border:1px solid #ffffff14; border-radius:12px; background:#ffffff04; }
 .cloud-chat-group-row > svg { flex:0 0 22px; width:22px; height:22px; color:#9e9dcc; }
-.cloud-chat-group-copy { display:block; flex:1; min-width:0; }
+.cloud-chat-group-copy { display:block; flex:1; min-width:0; text-align:left; }
+.cloud-chat-group-row time { flex:none; color:#b9c5db; font-size:12px; font-weight:500; white-space:nowrap; }
+.cloud-chat-archive-help { margin:2px 2px 12px; font-size:13px; line-height:1.45; color:#b9c5db; }
+.cloud-chat-people .cloud-chat-group-row { width:100%; }
+.cloud-chat-people #messages-all-kids[hidden] { display:none; }
 .cloud-chat-group-copy strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#efedff; font-size:14px; font-weight:650; }
 .cloud-chat-group-copy small { display:block; margin-top:4px; color:#a1aec4; font-size:12px; }
 .cloud-chat-closed-badge { flex:none; padding:4px 7px; border-radius:8px; background:#ffffff08; color:#aebbd1; font-size:10px; }

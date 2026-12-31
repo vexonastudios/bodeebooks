@@ -5,24 +5,37 @@ const groupKey = id => `group:${id}`;
 const groupId = key => key?.startsWith('group:') ? key.slice(6) : null;
 const textNode = (tag, text, className = '') => { const node = document.createElement(tag); node.textContent = text; node.className = className; return node; };
 const initials = name => name.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('');
+const quietPeriod = 14 * 24 * 60 * 60 * 1000;
+const messageTime = chat => Date.parse(chat.lastMessageAt) || 0;
+// An empty group ages from creation. Older APIs omit lastMessageAt entirely,
+// so don't mistake an unknown message history for an inactive chat.
+const quietAt = chat => 'lastMessageAt' in chat
+  ? (messageTime(chat) || Date.parse(chat.createdAt) || Infinity) + quietPeriod : Infinity;
+function recentFirst(a, b) {
+  const time = messageTime(b) - messageTime(a);
+  if (time) return time;
+  const left = BigInt(a.lastSequence || 0), right = BigInt(b.lastSequence || 0);
+  return left === right ? 0 : left > right ? -1 : 1;
+}
 
 export { ALL_KIDS, FAMILY, groupKey, groupId, el, textNode, initials };
 
 export function createMessageDirectory({
-  section, recipients, getSelected, getListState, recentChildMessages, isActive, request, choose, render, note,
+  section, recipients, getSelected, getListState, recentChildMessages, rememberChildMessage, isActive, request, choose, render, note,
 }) {
   let peerSaving = false, peerRevision = 0, childPeerRevision = 0;
   let childPeerSettings = null;
   const childPeerSaving = new Set();
   let archivedGroups = false;
   let groups = [], peerEnabled = false;
+  let family = {}, clockOffset = 0, listRevision = 0, archiveTimer, signalTimer;
+  const now = () => Date.now() + clockOffset;
+  const isArchived = (chat, time = now()) => Boolean(chat.closedAt || chat.duplicateOf || quietAt(chat) <= time);
 
   const search = document.createElement('input'); search.type = 'search'; search.placeholder = 'Search your children'; search.className = 'cloud-chat-search'; search.setAttribute('aria-label', 'Search conversations');
   const messageAll = document.createElement('button'); messageAll.type = 'button'; messageAll.id = 'messages-all-kids'; messageAll.className = 'btn cloud-chat-all';
   messageAll.innerHTML = '<i data-lucide="users" aria-hidden="true"></i><span><strong>Message all kids</strong><small></small></span><i data-lucide="chevron-right" aria-hidden="true"></i>';
   messageAll.addEventListener('click', () => choose(ALL_KIDS));
-  const familyButton = textNode('button', 'Family conversation', 'btn btn-secondary cloud-family-conversation-link'); familyButton.type = 'button';
-  familyButton.addEventListener('click', () => choose(FAMILY));
   const listToolbar = textNode('div', '', 'cloud-chat-list-toolbar');
   const tabs = textNode('div', '', 'cloud-chat-list-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Conversations');
   const listTabs = new Map(), listQueries = { children: '', groups: '' };
@@ -107,11 +120,17 @@ export function createMessageDirectory({
   const groupList = textNode('div', '', 'cloud-group-list');
   const groupRows = textNode('div', '', 'cloud-chat-group-rows');
   const archiveGroups = textNode('button', '', 'btn cloud-chat-archive-groups'); archiveGroups.type = 'button'; archiveGroups.id = 'messages-archived-groups';
-  archiveGroups.addEventListener('click', () => { archivedGroups = !archivedGroups; listQueries.groups = ''; search.value = ''; groupRows.scrollTop = 0; renderStudents(); });
+  function showArchived(value) {
+    if (archivedGroups === value) return;
+    archivedGroups = value;
+    listQueries.groups = '';
+    if (listScope === 'groups') search.value = '';
+    groupRows.scrollTop = 0;
+  }
+  archiveGroups.addEventListener('click', () => { showArchived(!archivedGroups); renderStudents(); });
   el('messages-student-list').before(listToolbar, search, childrenPanel, groupsPanel);
-  childrenPanel.append(el('messages-student-list')); groupRows.append(familyButton, groupList); groupsPanel.append(messageAll, archiveGroups, groupRows);
-  familyButton.classList.add('cloud-chat-group-row');
-  familyButton.innerHTML = '<i data-lucide="house" aria-hidden="true"></i><span class="cloud-chat-group-copy"><strong>Family conversation</strong><small>Everyone in your family</small></span>';
+  const archiveHelp = textNode('p', 'Chats move here after 14 days without a message. A new message brings them back. Closed chats stay read-only.', 'cloud-chat-archive-help');
+  childrenPanel.append(el('messages-student-list')); groupRows.append(archiveHelp, groupList); groupsPanel.append(messageAll, archiveGroups, groupRows);
   search.addEventListener('input', () => { listQueries[listScope] = search.value; renderStudents(); });
   function setListScope(scope) {
     listQueries[listScope] = search.value; listScope = scope; search.value = listQueries[scope];
@@ -120,12 +139,64 @@ export function createMessageDirectory({
   }
 
   async function loadGroups() {
-    const revision = peerRevision, childRevision = childPeerRevision;
-    try { const result = await request('list-message-groups', {}); groups = result.groups || []; if (!peerSaving && revision === peerRevision) peerEnabled = result.peerMessagingEnabled === true;
+    clearTimeout(signalTimer);
+    const revision = peerRevision, childRevision = childPeerRevision, ticket = ++listRevision;
+    try {
+      const result = await request('list-message-groups', {});
+      if (ticket !== listRevision) return;
+      groups = result.groups || [];
+      family = result.familyActivity || {};
+      clockOffset = (Date.parse(result.asOf) || Date.now()) - Date.now();
+      for (const [id, sequence] of Object.entries(result.directSequences || {})) rememberChildMessage(id, sequence);
+      if (!peerSaving && revision === peerRevision) peerEnabled = result.peerMessagingEnabled === true;
       if (childRevision === childPeerRevision) childPeerSettings = new Map((result.childPeerSettings || []).map(item => [item.studentId, item.enabled === true]));
       renderStudents();
       if (groupId(getSelected()) && !groups.some(group => group.id === groupId(getSelected()))) choose(null);
-    } catch (failure) { if (groupId(getSelected())) note(`Group conversations could not load. ${failure.message}`); }
+    } catch (failure) { if (ticket === listRevision && groupId(getSelected())) note(`Group conversations could not load. ${failure.message}`); }
+  }
+  function notify() {
+    // A shared post can signal once per recipient. Refresh the directory once.
+    clearTimeout(signalTimer);
+    signalTimer = setTimeout(() => { if (isActive() && !document.hidden) void loadGroups(); }, 250);
+  }
+  function recordReply(key, message) {
+    const chat = key === FAMILY ? family : groups.find(item => item.id === groupId(key));
+    if (!chat || !message?.createdAt) return;
+    const update = { lastMessageAt: message.createdAt, lastSequence: message.sequence };
+    if (recentFirst(update, chat) >= 0) return;
+    const wasQuiet = isArchived(chat);
+    Object.assign(chat, update);
+    if (wasQuiet && !isArchived(chat) && key === getSelected()) showArchived(false);
+  }
+  function groupRow(chat, selected) {
+    const everyone = chat === family;
+    const key = everyone ? FAMILY : groupKey(chat.id);
+    const names = everyone ? 'Family conversation' : chat.members.map(member => member.name).join(', ');
+    const all = !everyone && chat.members.length === recipients().length &&
+      chat.members.every(member => recipients().some(student => student.id === member.studentId));
+    const type = everyone ? 'Everyone in your family' : chat.members.length + (chat.members.length === 1 ? ' child · ' : ' children · ') +
+      (chat.kind === 'siblings' ? 'Sibling chat' : 'Group chat');
+    const status = chat.duplicateOf ? 'Earlier chat' : chat.closedAt ? 'Closed' : archivedGroups ? 'Quiet' : '';
+    const row = textNode('button', '', 'btn btn-secondary cloud-chat-group-row');
+    row.classList.add(everyone ? 'cloud-family-conversation-link' : 'cloud-group-list-item');
+    row.type = 'button'; row.title = names; row.dataset.groupId = everyone ? FAMILY : chat.id;
+    row.setAttribute('aria-pressed', String(key === selected));
+    const icon = document.createElement('i'); icon.dataset.lucide = everyone ? 'house' : 'users'; icon.setAttribute('aria-hidden', 'true');
+    const copy = textNode('span', '', 'cloud-chat-group-copy');
+    copy.append(textNode('strong', all ? 'All children' : names), textNode('small', status ? status + ' · ' + type : type));
+    row.append(icon, copy);
+    let label = status ? names + ', ' + status : names;
+    if (messageTime(chat)) {
+      const date = new Date(chat.lastMessageAt), today = new Date(now());
+      const time = textNode('time', date.toDateString() === today.toDateString()
+        ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+        : date.toLocaleDateString([], { month: 'short', day: 'numeric', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' }));
+      time.dateTime = date.toISOString(); time.title = 'Last message ' + date.toLocaleString();
+      row.append(time); label += ', ' + time.title;
+    }
+    row.setAttribute('aria-label', label);
+    row.addEventListener('click', () => choose(key));
+    return row;
   }
   function renderStudents() {
     const { students, selected, unread } = getListState();
@@ -137,33 +208,45 @@ export function createMessageDirectory({
     settingsButton.setAttribute('aria-label', 'Messaging settings. Kid-to-kid chats ' + (peerEnabled ? 'on' : 'off'));
     settingsButton.classList.toggle('has-kid-chats', peerEnabled);
     childrenPanel.hidden = listScope !== 'children'; groupsPanel.hidden = listScope !== 'groups';
-    for (const [scope, tab] of listTabs) { tab.setAttribute('aria-selected', String(listScope === scope)); tab.tabIndex = listScope === scope ? 0 : -1; tab.querySelector('.cloud-chat-tab-count').textContent = String(scope === 'children' ? recipients().length : groups.filter(group => !group.closedAt).length + 1); }
+    const time = now(), active = [], archived = [];
+    let next = Infinity;
+    for (const chat of [family, ...groups]) {
+      if (isArchived(chat, time)) archived.push(chat);
+      else {
+        active.push(chat);
+        next = Math.min(next, quietAt(chat));
+      }
+    }
+    clearTimeout(archiveTimer);
+    if (isActive() && Number.isFinite(next)) archiveTimer = setTimeout(() => {
+      if (isActive() && !document.hidden) renderStudents();
+    }, Math.min(next - time, quietPeriod));
+    for (const [scope, tab] of listTabs) {
+      tab.setAttribute('aria-selected', String(listScope === scope));
+      tab.tabIndex = listScope === scope ? 0 : -1;
+      tab.querySelector('.cloud-chat-tab-count').textContent = String(scope === 'children' ? recipients().length : active.length);
+    }
     const childQuery = listQueries.children.trim().toLocaleLowerCase(), groupQuery = listQueries.groups.trim().toLocaleLowerCase();
-    familyButton.hidden = archivedGroups || !'family conversation everyone in your family'.includes(groupQuery);
     messageAll.hidden = archivedGroups;
-    archiveGroups.innerHTML = archivedGroups ? '<i data-lucide="arrow-left" aria-hidden="true"></i><span>Back to active groups</span>' : '<i data-lucide="archive" aria-hidden="true"></i><span>Archived (' + groups.filter(group => group.closedAt).length + ')</span>';
+    archiveHelp.hidden = !archivedGroups;
+    archiveGroups.innerHTML = archivedGroups ? '<i data-lucide="arrow-left" aria-hidden="true"></i><span>Back to active groups</span>' : '<i data-lucide="archive" aria-hidden="true"></i><span>Archived (' + archived.length + ')</span>';
     archiveGroups.setAttribute('aria-pressed', String(archivedGroups));
     if (listScope === 'groups') { search.placeholder = archivedGroups ? 'Search archived chats' : 'Search groups'; search.setAttribute('aria-label', search.placeholder); }
     window.lucide?.createIcons({ root: archiveGroups });
-    messageAll.disabled = false;
     messageAll.setAttribute('aria-pressed', String(selected === ALL_KIDS));
     messageAll.querySelector('strong').textContent = 'New group message';
-    messageAll.querySelector('small').textContent = `Choose from ${recipients().length} ${recipients().length === 1 ? 'child' : 'kids'}`;
-    familyButton.setAttribute('aria-pressed', String(selected === FAMILY));
-    const matchedGroups = groups.filter(group => Boolean(group.closedAt) === archivedGroups).filter(group => group.members.some(member => member.name.toLocaleLowerCase().includes(groupQuery)) || (group.kind === 'siblings' ? 'sibling chat' : 'group chat').includes(groupQuery));
-    groupList.replaceChildren(...matchedGroups.map(group => {
-      const names = group.members.map(member => member.name).join(', ');
-      const all = group.members.length === recipients().length && group.members.every(member => recipients().some(student => student.id === member.studentId));
-      const button = textNode('button', '', 'btn btn-secondary cloud-group-list-item cloud-chat-group-row');
-      button.type = 'button'; button.title = names; button.dataset.groupId = group.id; button.setAttribute('aria-pressed', String(groupKey(group.id) === selected));
-      button.setAttribute('aria-label', names + (group.closedAt ? ', closed chat' : ''));
-      const icon = document.createElement('i'); icon.dataset.lucide = 'users'; icon.setAttribute('aria-hidden', 'true');
-      const copy = textNode('span', '', 'cloud-chat-group-copy'); copy.append(textNode('strong', all ? 'All children' : names), textNode('small', group.members.length + ' children · ' + (group.kind === 'siblings' ? 'Sibling chat' : 'Group chat')));
-      button.append(icon, copy); if (group.closedAt) button.append(textNode('span', group.duplicateOf ? 'Earlier chat' : 'Archived', 'cloud-chat-closed-badge'));
-      button.addEventListener('click', () => choose(groupKey(group.id)));
-      return button;
-    }));
-    if (!matchedGroups.length && familyButton.hidden) groupList.append(textNode('p', groupQuery ? 'No groups match your search.' : 'No archived chats.', 'cloud-chat-list-empty'));
+    messageAll.querySelector('small').textContent = 'Choose from ' + recipients().length + (recipients().length === 1 ? ' child' : ' kids');
+    const visible = archivedGroups ? archived : active;
+    const matchedGroups = visible.filter(chat => {
+      if (chat === family) return 'family conversation everyone in your family'.includes(groupQuery);
+      return chat.members.some(member => member.name.toLocaleLowerCase().includes(groupQuery)) ||
+        (chat.kind === 'siblings' ? 'sibling chat' : 'group chat').includes(groupQuery);
+    }).sort(recentFirst);
+    groupList.replaceChildren(...matchedGroups.map(chat => groupRow(chat, selected)));
+    if (!matchedGroups.length) {
+      const empty = archivedGroups ? 'No archived chats.' : 'Start a new group or open Archived to continue a chat.';
+      groupList.append(textNode('p', groupQuery ? 'No groups match your search.' : empty, 'cloud-chat-list-empty'));
+    }
     const matches = recipients().filter(student => student.name.toLocaleLowerCase().includes(childQuery))
       .sort((a, b) => { const left = recentChildMessages.get(a.id) || 0n, right = recentChildMessages.get(b.id) || 0n; return left === right ? 0 : left > right ? -1 : 1; });
     el('messages-student-list').replaceChildren(...matches.map(student => {
@@ -185,17 +268,23 @@ export function createMessageDirectory({
 
   function focusSelected() {
     const selected = getSelected();
-    const row = selected === ALL_KIDS ? messageAll : selected === FAMILY ? familyButton :
-      (groupId(selected) ? groupList : el('messages-student-list')).querySelector('[aria-pressed="true"]');
-    row?.focus();
+    const row = selected === ALL_KIDS ? messageAll :
+      (selected === FAMILY || groupId(selected) ? groupList : el('messages-student-list')).querySelector('[aria-pressed="true"]');
+    (row || listTabs.get(listScope)).focus();
   }
 
   return {
-    renderStudents, loadGroups, setListScope, settingsDialog, focusSelected,
+    renderStudents, loadGroups, setListScope, settingsDialog, focusSelected, recordReply, isArchived, notify,
     get groups() { return groups; },
     get peerEnabled() { return peerEnabled; },
-    showArchived(value) { archivedGroups = value; },
-    replaceGroup(id, updated) { groups = groups.map(group => group.id === id ? updated : group); },
-    prependGroup(group) { groups = [group, ...groups.filter(item => item.id !== group.id)]; },
+    showArchived,
+    replaceGroup(id, updated) {
+      listRevision++;
+      groups = groups.map(group => group.id === id ? { ...group, ...updated } : group);
+    },
+    prependGroup(group) {
+      listRevision++;
+      groups = [{ ...groups.find(item => item.id === group.id), ...group }, ...groups.filter(item => item.id !== group.id)];
+    },
   };
 }

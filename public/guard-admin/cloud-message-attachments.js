@@ -7,11 +7,11 @@ export function mountMessageAttachments({
   getSelected,
   isSending,
   drafts,
-  newBroadcastDraft,
+  render,
   note,
   controls,
 }) {
-  const { localFiles, voices, attachments, pending } = drafts;
+  const { localFiles, voices, pending } = drafts;
   let previewFile = null,
     previewUrl = null,
     recordingChild = null;
@@ -48,7 +48,6 @@ export function mountMessageAttachments({
         const file = new File([value.blob], `Voice message.${extension}`, { type: value.blob.type });
         localFiles.set(getSelected(), file);
         voices.set(getSelected(), { file, seconds: value.seconds });
-        newBroadcastDraft();
         note('Listen to your recording, then press Send.');
       }
       controls();
@@ -81,8 +80,7 @@ export function mountMessageAttachments({
       Boolean(getSelected()) &&
       !isSending() &&
       !recordingBusy() &&
-      !pending.has(getSelected()) &&
-      !attachments.has(getSelected()) &&
+      !pending.get(getSelected())?.uncertain &&
       !voices.has(getSelected())
     );
   }
@@ -96,12 +94,9 @@ export function mountMessageAttachments({
       note('Messages accepts PNG, JPEG, WebP, PDF, WAV, MP3, WebM, or OGG files.');
       return;
     }
-    const transfer = new DataTransfer();
-    transfer.items.add(file);
-    el('messages-attachment').files = transfer.files;
+    pending.delete(getSelected());
     localFiles.set(getSelected(), file);
-    newBroadcastDraft();
-    controls();
+    render();
     note(`${file.name} is ready to send.`);
   }
   const dropZone = el('messages-attachment-dropzone');
@@ -129,24 +124,27 @@ export function mountMessageAttachments({
     }
     stageAttachment(files[0]);
   });
-  el('messages-attachment').addEventListener('change', () => {
-    if (!getSelected() || attachments.has(getSelected())) return;
-    const file = el('messages-attachment').files[0];
-    if (file) {
-      localFiles.set(getSelected(), file);
-      newBroadcastDraft();
-    } else localFiles.delete(getSelected());
-    controls();
+  const picker = el('messages-attachment');
+  let pickerTarget;
+  picker.addEventListener('click', () => { pickerTarget = getSelected(); });
+  picker.addEventListener('cancel', () => { pickerTarget = undefined; });
+  picker.addEventListener('change', () => {
+    const file = picker.files[0];
+    picker.value = ''; // Keep the selected File in its conversation only. Allow picking it again.
+    const target = pickerTarget;
+    pickerTarget = undefined;
+    if (file && (target === undefined || target === getSelected())) stageAttachment(file);
   });
   function clearAttachment() {
-    if (!getSelected() || isSending() || pending.has(getSelected())) return;
-    attachments.delete(getSelected());
+    const draft = pending.get(getSelected());
+    if (!getSelected() || recordingBusy() || (draft?.busy && draft.posted)) return;
+    pending.delete(getSelected());
     localFiles.delete(getSelected());
     voices.delete(getSelected());
     voice.cancel();
     el('messages-attachment').value = '';
-    controls();
-    note('Attachment cleared.');
+    render();
+    note(draft?.uncertain ? 'Removed from this draft. The earlier message may still arrive.' : 'Attachment cleared.');
   }
   el('messages-attachment-clear').addEventListener('click', clearAttachment);
   el('messages-voice-discard').addEventListener('click', clearAttachment);
@@ -159,6 +157,7 @@ export function mountMessageAttachments({
   });
   function releasePreview() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = previewFile = null;
   }
   return { voice, recordingBusy, preview, releasePreview };
 }

@@ -588,8 +588,8 @@ export const videoGuides = [
       "Check who will get it. Tap the send arrow once.",
       "Find your sent message in the conversation."
     ],
-    "sha256": "b90cf0d7b8872a42b88e1874a068556f0b377a2be746c1f044cc100921315733",
-    "inputs": "b85f3040366a79923e8be781c820dd2598fb4e14ac6413287a80720f89af843f"
+    "sha256": "1821e9386db3f39930e5c4d2e603b6ec8888f0e70df1692f87089e124eb8a3e5",
+    "inputs": "d5ccef48b627986631a5c02ed7fc3d0a3d66f497b6e942a7ae5a77ca17f55e45"
   },
   {
     "id": "message-family",
@@ -604,8 +604,8 @@ export const videoGuides = [
       "Check who will get it. Tap the send arrow once.",
       "Find your sent message in the conversation."
     ],
-    "sha256": "92907e960ff5fca77c44635f86b5022a3a68267ff3b16b463bf5fc8eb0e00d39",
-    "inputs": "385d00e28996ebb27f124769ce30947b108f2eb079afc90bd1ad49bc715861ed"
+    "sha256": "d37aae7f6f4c60777675261e38d7212e5c5c3ddd104ca39575e0993b808a7956",
+    "inputs": "ed240dbca6922a2d07c96398fbd6d4975097ccf0084c56c623ef0a1fd4061085"
   },
   {
     "id": "message-group",
@@ -621,8 +621,8 @@ export const videoGuides = [
       "Check who will get it. Tap the send arrow once.",
       "Find your sent message in the conversation."
     ],
-    "sha256": "7a00ce144d005e25df57ae87617c8ea7345f3f4e4960fc3f334405c0cc595e48",
-    "inputs": "cbd96596ae5bf6d298a1ffe85f17150534f81de09e227b34dfac7f37fcf60ad3"
+    "sha256": "db242fc53c28d16be6b492837fc863a89dea9539706e4c8e49e12e3bb2773ab0",
+    "inputs": "422c7f5c1c3dc2856b12d64a73a64b5a60aba0cbe38eedb1090c1cfb04990cfa"
   },
   {
     "id": "music-hours",

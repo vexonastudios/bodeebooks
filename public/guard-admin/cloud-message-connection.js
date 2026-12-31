@@ -1,4 +1,4 @@
-import { createParentSessionRecovery } from './cloud-parent-session.js';
+import { createParentSessionRecovery, isMessageRead } from './cloud-parent-session.js';
 
 export function mountMessageConnection({ endpoint, el, textNode, hasDraft, getChild, refresh, note }) {
   const reconnect = document.createElement('div');
@@ -49,22 +49,27 @@ export function mountMessageConnection({ endpoint, el, textNode, hasDraft, getCh
     };
     let response;
     try {
-      response = ['list-messages', 'list-family-messages', 'read-file'].includes(action)
+      response = isMessageRead(action)
         ? await session.readMessages(endpoint, { ...input, action }, options)
         : await fetch(action === 'upload-file' ? endpoint.replace(/bridge\/?$/, 'upload/') : endpoint, options);
     } catch (failure) {
       if (failure.sessionRecovery) recoveryActions(true);
       throw failure;
     }
-    const value = await response.json();
+    // An expired session or a proxy upload limit may return an HTML error page.
+    const value = await response.json().catch(() => null);
     if (!response.ok) {
       if (response.status === 401) recoveryActions(true);
       const failure = new Error(
-        response.status === 401 ? 'Sign in again to open messages.' : value.error || 'Messages could not sync.'
+        response.status === 401 ? 'Sign in again to open messages.' :
+        response.status === 413 && action === 'upload-file' ? 'The attachment is too large. Choose a smaller file.' :
+        response.status === 429 ? 'Too many requests. Wait a moment and try again.' :
+        typeof value?.error === 'string' ? value.error : 'Messages could not sync.'
       );
       failure.status = response.status;
       throw failure;
     }
+    if (!value || typeof value !== 'object') throw new Error('The server reply could not be read.');
     return value;
   }
   return { request, recoveryActions, reconnect, retry };
