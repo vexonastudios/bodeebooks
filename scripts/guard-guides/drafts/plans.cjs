@@ -30,7 +30,9 @@ function limit(kind,category,tab,prefix) {
   const book=kind==='audiobook';
   return plan((book?'book':kind)+'-limit',category,'Set a daily '+kind+' limit',[
     ...media(category),
-    tap(tab,'Per-Student Settings','Choose <strong>Per-Student Settings</strong>.'),
+    kind==='video'
+      ? set('.video-section-picker select','vsett','In <strong>View</strong>, choose<br><strong>Per-Student Settings</strong>.')
+      : tap(tab,'Per-Student Settings','Choose <strong>Per-Student Settings</strong>.'),
     set(book?'#ab-settings-student':prefix+'-student-sel','student-demo','Choose <strong>one child</strong>.<br>Here we choose Mia.'),
     set(book?'#ab-max-minutes':prefix+'-max-min','45','Set the <strong>daily minutes</strong>.<br>Here we choose 45.'),
     tap(book?'#ab-save-student':prefix+'-save-btn','Save','Check the schoolwork rule.<br>Tap <strong>Save</strong>.'),
@@ -40,7 +42,7 @@ function limit(kind,category,tab,prefix) {
 module.exports = [
   hours('music','Music'),hours('video','Videos'),
   limit('music','Music','[data-stab=msett]','#msett'),
-  limit('video','Videos','[data-vstab=vsett]','#vsett'),
+  limit('video','Videos',null,'#vsett'),
   limit('audiobook','Audiobooks','[data-abtab=ab-settings]'),
   plan('coin-balance','Rewards','Correct a coin balance',[
     ...open('economy','Rewards'),
