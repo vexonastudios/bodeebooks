@@ -4,6 +4,23 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Remember this browser · December 31, 2026 UTC
+
+[Website 0e9819e](https://github.com/vexonastudios/bodeebooks/commit/0e9819e1c406141fb6897f6d353707fb737d5e83)
+was promoted as `dpl_936SJAW54otRDbq5ErAekN7EgHcP` after the corresponding API
+release. The tag is `parent-pin-browser-20261231`. The parent dashboard offers
+to remember the browser after PIN verification. This covers everyday changes for
+up to 30 days in the same signed-in session. Parents can lock controls from the
+sidebar or the mobile More menu.
+The floating countdown is gone. Shared devices retain the five-minute default.
+
+All 459 tests passed with PGlite, together with type checks, scoped lint,
+44 guide checks, 110 Bikes assets and Chrome and WebKit dashboard checks.
+All 1,420 uploaded files matched the source archive. Only .gitignore was
+omitted. Verified all three production aliases, recovery feed, managed race
+frame, sign-in redirect and access denial for unauthenticated and wrong-origin
+requests.
+
 ## The Mystery of Hoyle’s Mouth · December 31, 2026 UTC
 
 [Website dc30f57](https://github.com/vexonastudios/bodeebooks/commit/dc30f578849a0b6c4df72a0da549ac5644b1bad3)
