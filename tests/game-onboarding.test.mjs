@@ -5,10 +5,11 @@ import {createRequire} from "node:module";
 import {Webhook} from "standardwebhooks";
 import ts from "typescript";
 const local=createRequire(import.meta.url);
+const layout=local("../shared/emailLayout.js");
 function compile(path,imports={}) {
   const js=ts.transpileModule(readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const mod={};
-  Function("exports","require",js)(mod,name=>imports[name]??local(name));
+  Function("exports","require",js)(mod,name=>name==="./emailLayout"?layout:imports[name]??local(name));
   return mod;
 }
 const stats=compile("shared/site-stats.ts");
@@ -27,6 +28,24 @@ test("default delivery stays closed, including missing business footer",async()=
   assert.equal(await updates.deliverBatch(()=>assert.fail()),0);
   assert.throws(()=>updates.draft(0,"token",""));
   assert.equal(await updates.stopUpdates("invalid"),false);
+});
+
+test("every opt-in update is branded, with a working action and an escaped unsubscribe footer",()=>{
+  const updates=compile("shared/parent-updates.ts",{"./stats-db":{}});
+  const token="00000000-0000-4000-8000-000000000001";
+  const stop="https://www.bodeebooks.com/api/parent-updates/unsubscribe/?token="+token;
+  for (const [step,subject,action,,url] of updates.messages) {
+    const message=updates.draft(step,token,"Example & <office>");
+    assert.equal(message.subject,subject);
+    assert.ok(message.text.includes(url) && message.text.includes(stop));
+    assert.match(message.html,/<!doctype html>/);
+    assert.ok(message.html.includes('href="'+url+'"') && message.html.includes(action));
+    assert.ok(message.html.includes('href="'+stop+'"'));
+    assert.ok(message.html.includes("Example &amp; &lt;office&gt;"));
+    assert.doesNotMatch(message.html,/<office>|<script|<form|<iframe/i);
+    assert.equal(message.headers["List-Unsubscribe"],"<"+stop+">");
+    assert.equal(message.headers["List-Unsubscribe-Post"],"List-Unsubscribe=One-Click");
+  }
 });
 
 // PGLITE_PATH points to a local PGlite install. No network or production data.
@@ -77,6 +96,7 @@ test("migration, measured returns, verified consent, one-click removal, replay a
   assert.equal(await updates.deliverBatch(async()=>"different@example.invalid"),0);
   await Promise.all([deliver(),deliver()]);
   assert.equal(sent.length,1);assert.deepEqual(sent[0].to,[address]);
+  assert.match(sent[0].html,/Try your first game/);
   const token=sent[0].text.match(/token=([a-f0-9-]+)/)[1];
   const unsub=compile("app/api/parent-updates/unsubscribe/route.ts",{"@/shared/parent-updates":updates});
   const url="https://www.bodeebooks.com/api/parent-updates/unsubscribe/?token="+token;

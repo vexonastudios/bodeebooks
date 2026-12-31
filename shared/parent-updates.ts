@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { emailLayout } from "./emailLayout";
 import { database } from "./stats-db";
 
 export const notice = "books-games-pe-guard-2026-12";
@@ -45,8 +46,13 @@ export function draft(step:number,token:string,footer:string) {
   const entry=messages.find(m=>m[0]===step);
   if(!entry || !footer.trim()) throw Error("Missing update details");
   const [,subject,action,copy,url]=entry;
-  const stop="https://www.bodeebooks.com/api/parent-updates/unsubscribe/?token="+token;
-  return {subject, text:[copy,action+" — "+url,"You chose BodeeBooks updates from Vexona Studios.",
+  const stop="https://www.bodeebooks.com/api/parent-updates/unsubscribe/?token="+encodeURIComponent(token);
+  const html=emailLayout({
+    label:"Family updates",title:subject,preview:copy,copy,action:{label:action,url},
+    reason:"You chose to receive BodeeBooks updates from Vexona Studios.",
+    unsubscribe:{url:stop,address:footer.trim()}
+  });
+  return {subject, html, text:[copy,action+" — "+url,"You chose BodeeBooks updates from Vexona Studios.",
     "Unsubscribe — "+stop,"Vexona Studios · "+footer.trim()].join("\n\n"),
     headers:{"List-Unsubscribe":"<"+stop+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}};
 }
