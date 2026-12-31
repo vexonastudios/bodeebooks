@@ -26,7 +26,9 @@ test("PIN recovery requires a same-origin parent, limits requests and keeps mail
       assert.equal(path,"/games/family-account");
       assert.equal(init.method,"POST");
       const body=JSON.parse(init.body);calls.push(body);
-      const status=body.mode==="request-reset"?{sent:true}:{pin:true,unlocked:false,notified:true};
+      const status=body.mode==="request-reset"?{sent:true}:["unlock","setup"].includes(body.mode)
+        ? {pin:true,unlocked:true,remaining:300000,dashboardRemaining:2592000000}
+        : {pin:true,unlocked:false,notified:true};
       return {...status,code:"not-public",value:"private",email:"private@example.test"};
     }};
     return local(name);
@@ -58,4 +60,21 @@ test("PIN recovery requires a same-origin parent, limits requests and keeps mail
     {pin:true,unlocked:false,notified:true});
   assert.deepEqual(limits,["email","email","pairing"]);
   assert.deepEqual(calls,[{operation:"parent-access",mode:"request-reset"},{operation:"parent-access",...reset}]);
+
+  const short={pin:true,unlocked:true,remaining:300000};
+  for(const mode of ["setup","unlock"]){
+    const credentials={mode,value:"0123"};
+    const remember={...credentials,rememberDashboard:true};
+    assert.deepEqual(await (await post(remember,guard,guard)).json(),{...short,dashboardRemaining:2592000000});
+    assert.deepEqual(calls.at(-1),{operation:"parent-access",...remember});
+    assert.deepEqual(await (await post(remember)).json(),short);
+    assert.deepEqual(calls.at(-1),{operation:"parent-access",...credentials});
+    await post({...credentials,rememberDashboard:"true"},guard,guard);
+    assert.deepEqual(calls.at(-1),{operation:"parent-access",...credentials});
+  }
+  for(const mode of ["status","lock","reset","change","remove","request-reset"]){
+    await post({...reset,mode,currentPin:"9999",rememberDashboard:true},guard,guard);
+    assert.equal(calls.at(-1).mode,mode);
+    assert.equal(Object.hasOwn(calls.at(-1),"rememberDashboard"),false);
+  }
 });
