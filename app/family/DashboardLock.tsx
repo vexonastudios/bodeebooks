@@ -13,11 +13,20 @@ export default function DashboardLock({busy, lock, message}: {
 }) {
   const [menus,setMenus] = useState<{desktop:Element|null; mobile:Element|null}>();
   useEffect(()=>{
+    // Only reserve a sidebar row while there is an active grant. Keep
+    // the workspace and its normal navigation untouched on locked pages.
+    let slot:HTMLElement | undefined;
     function attach() {
       const doc = document.querySelector<HTMLIFrameElement>(frameSelector)?.contentDocument;
       if (!doc) return;
+      const nav = doc.querySelector("#admin-dashboard > .sidebar > .sidebar-nav");
+      if (nav && (!slot?.isConnected || slot.ownerDocument !== doc)) {
+        slot?.remove();
+        slot = doc.createElement("div");
+        nav.before(slot);
+      }
       setMenus({
-        desktop:doc.querySelector("#parent-controls-lock"),
+        desktop:slot || null,
         mobile:doc.querySelector("#tab-mobile-more .mobile-account-links"),
       });
     }
@@ -26,7 +35,10 @@ export default function DashboardLock({busy, lock, message}: {
     }
     document.addEventListener("load",loaded,true);
     attach();
-    return ()=>document.removeEventListener("load",loaded,true);
+    return ()=>{
+      document.removeEventListener("load",loaded,true);
+      slot?.remove();
+    };
   },[]);
   const action = (mobile:boolean) => <>
     <button type="button" className={mobile?"mobile-more-item":"nav-item"} data-more-item={mobile?"parent-lock":undefined}

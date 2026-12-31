@@ -66,7 +66,6 @@ export async function GET(request: Request) {
         </section>
       </template>` : "";
     const html = Object.entries(mediaPanels).reduce((html,[id,panel]) => html.replace(new RegExp(`<section class="tab-content" id="tab-${id}"[\\s\\S]*?<\\/section>`), () => panel),workspace.html)
-      .replace('<nav class="sidebar-nav">', '<div id="parent-controls-lock"></div><nav class="sidebar-nav">')
       .replace('<main class="main-content">', `<main class="main-content cloud-startup-loading" aria-busy="true">${dashboardLoading}`)
       .replace('</head>', `<script src="/guard-admin/parent-diagnostics.js?v=20260927" data-version="${/^[a-f0-9]{7,40}$/.test((process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA)||'')?(process.env.BODEEGUARD_MONITOR_RELEASE||process.env.VERCEL_GIT_COMMIT_SHA):'unknown'}"></script></head>`)
       .replace(/<section class="tab-content" id="tab-family-games"[\s\S]*?<\/section>/, `<section class="tab-content" id="tab-family-games" aria-label="Family Games">${browserGames}<div id="cloud-family-games"></div></section>`)

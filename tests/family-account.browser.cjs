@@ -823,7 +823,7 @@ test('parent controls in Family, Bikes and Guard require approval, retry once an
     const reply=(json,status=200)=>route.fulfill({status,json});
     if(pathname==='/guard/dashboard/workspace/')return route.fulfill({contentType:'text/html',body:
       '<style>@media(max-width:900px){.sidebar{display:none}}@media(min-width:901px){#tab-mobile-more{display:none}}</style>'+
-      '<div id="admin-dashboard"><aside class="sidebar"><div id="parent-controls-lock"></div></aside><section id="tab-mobile-more"><nav class="mobile-account-links"></nav></section></div>'+
+      '<div id="admin-dashboard"><aside class="sidebar"><nav class="sidebar-nav"></nav></aside><section id="tab-mobile-more"><nav class="mobile-account-links"></nav></section></div>'+
       '<script src="/guard-admin/parent-unlock.js"></script><button id="time">Give time</button><script>document.getElementById("time").onclick=async function(){this.textContent="Checking";const r=await fetch("/guard/dashboard/bridge/",{method:"POST",signal:AbortSignal.timeout(150),body:JSON.stringify({action:"game-add-time"})});this.textContent=r.ok?"Saved":"Canceled";};</script>'});
     if(pathname==='/guard-admin/parent-unlock.js')return route.fulfill({contentType:'application/javascript',body:fs.readFileSync('public/guard-admin/parent-unlock.js','utf8')});
     if(r.isNavigationRequest())return route.fulfill({contentType:'text/html',body:html});
