@@ -4,6 +4,16 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Join LAN Game from a player profile · January 1, 2027 UTC
+
+[Website f29e796](https://github.com/vexonastudios/bodeebooks/commit/f29e7969188fd0098e361ae8965ca529a96d0508)
+was promoted as `dpl_EQZtMXc1aSBz2nn2Ejtcygt25n8T` at 20:21 UTC.
+The uploaded files matched the reviewed source. All three production aliases
+resolved to this release. Paintball, Tank Battle and Bodee Bikes had timed
+LAN enabled; signed-out discovery returned 401 and an unrelated origin
+returned 403. The managed race redirects to the family launcher, the Windows
+download requires sign-in and the signed recovery feed was unchanged.
+
 ## Remember this browser · December 31, 2026 UTC
 
 [Website 0e9819e](https://github.com/vexonastudios/bodeebooks/commit/0e9819e1c406141fb6897f6d353707fb737d5e83)
