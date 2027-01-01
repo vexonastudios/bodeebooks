@@ -37,12 +37,13 @@ function parentGuide(q, all) {
 
 function entertainmentGuide(q) {
   if (/\b(why|failed|failure|broken|unable|troubleshoot|without|except|password|bypass|uninstall|learning videos?|school videos?|schoolwork|lessons?|family watch|driver'?s?|messages?|photos?|requests?|channels?|spotify|restrictions?|history|coins?|rewards?|chores?|apps?|websites?|xbox|playstation)\b/.test(q)) return;
-  const games = /\b(games?|gaming|paintball|bodee bikes|tank battle)\b/.test(q);
+  const games = /\b(games?|gaming|paintball|bodee bikes|tank battle|conquering of canaan)\b/.test(q);
   const kinds = [/\baudio ?books?\b/.test(q) && 'audiobook', /\b(music|songs?|tracks?)\b/.test(q) && 'music',
     /\bvideos?\b/.test(q) && 'video'].filter(Boolean);
   if (games) {
+    if (!kinds.length && !/\b(time|minutes?|hours?|extra|unlock|today|tomorrow|more)\b/.test(q) &&
+        /\b(terms|licen[cs]es?|agreements?|parent approval|approve .*install|approve (?:all (?:the )?)?windows games?|approve (?:tank battle|paintball|conquering of canaan))\b/.test(q)) return 'game-approval';
     if (kinds.length || /\b(all|everyone|each|every child|today|tomorrow|extra|more|additional|play together|download)\b/.test(q)) return;
-    if (/\b(terms|licen[cs]e|agreement|parent approval|approve .*install)\b/.test(q)) return 'game-approval';
     if (/\b(which games|choose games|allow|hide|block|enable|show|turn on)\b/.test(q) &&
         /\b(which games|choose games|bodee bikes|paintball|tank battle|specific|individual|certain)\b/.test(q)) return 'game-choices';
     if (/\b(schedule|weekends?|weekdays?|allowed days|game days|game hours|game times|opening time|closing time)\b/.test(q)) return 'game-hours';

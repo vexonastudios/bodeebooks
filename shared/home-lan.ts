@@ -1,6 +1,7 @@
 const games = {
   "family-paintball": { port: 8780, name: "Family Paintball", api: "/api/paintball/launch/?mode=lan" },
   "tank-battle": { port: 8790, name: "Tank Battle", api: "/api/tank-battle/launch/?mode=lan" },
+  "family-bikes": { port: 8787, name: "Bodee Bikes", api: null },
 } as const;
 
 export type HomeGame = keyof typeof games;

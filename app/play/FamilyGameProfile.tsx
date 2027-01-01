@@ -41,11 +41,14 @@ type GameProps = { game: Game; timedLan?: boolean; publicFamily?: boolean };
 
 // A collapsed details element still mounts its children. Only start looking
 // for a Windows lobby when someone actually opens the LAN section.
-function LanOptions({ game, timed = false }: { game: Exclude<Game, "family-bikes">; timed?: boolean }) {
-  const [open, setOpen] = useState(false);
-  return <details className={styles.legacy} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{timed ? "Join LAN with BodeeGuard" : "Parent tools for direct LAN play"}</summary>
-    <p>{timed ? "Counts towards your daily allowance. Ask the Windows host to turn on Browser Play." :
+function LanOptions({ game, timed = false }: { game: Game; timed?: boolean }) {
+  const [open, setOpen] = useState(() => timed && typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("lan") === "1");
+  return <details open={open} className={timed ? styles.timedLan : styles.legacy} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{timed ? <><UsersRound size={20} aria-hidden />Join LAN Game<ChevronRight size={20} aria-hidden /></> : "Parent tools for direct LAN play"}</summary>
+    <p>{timed ? <>Uses your BodeeGuard game time. {game === "family-bikes" ?
+      "On Windows, open START-FAMILY-LAN.cmd. The first rider hosts the race. LAN bike and outfit changes stay on this device." :
+      "Turn on Browser Play in the Windows lobby."}</> :
       "Direct LAN joins don’t use the shared game clock. Use a child profile above for timed play."}</p>
     {open && <HomeLanGames game={game} className={styles.legacyRoom} timed={timed} />}
   </details>;
@@ -389,7 +392,7 @@ function ProfileCard({ game, timedLan = false, publicFamily, isSignedIn }: GameP
           </button>
         </div>
         <div role="status" className={styles.feedback}>{feedback}</div>
-        {game !== "family-bikes" && timedLan && profile.allowed && <LanOptions game={game} timed />}
+        {timedLan && profile.allowed && !busy && <LanOptions game={game} timed />}
         {profile.allowed && <nav className={styles.otherGames} aria-label="Other games">
           <p>Other games share this time</p>
           {Object.entries(games).map(([key, { name, href, icon: Icon }]) => key !== game &&

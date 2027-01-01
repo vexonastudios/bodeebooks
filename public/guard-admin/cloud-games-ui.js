@@ -1,3 +1,4 @@
+import { familyReview, pendingApprovals } from './cloud-game-approvals.js';
 import { createGameTimeRequest, GAME_TIME_REQUEST_MESSAGE } from './cloud-game-time-request.js';
 import { createGameSettings } from './cloud-game-settings.js';
 import { FAMILY_GAME_PREVIEWS, FAMILY_GAME_DOWNLOADS, familyGameDownloadUrl } from './cloud-games-catalog.js';
@@ -128,26 +129,52 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     dialog.addEventListener('close', () => { dialog.remove(); opener?.focus({ preventScroll: true }); });
     draw(); icons(); dialog.showModal(); close.focus();
   }
+  function openFamilyReview() {
+    if (!parent || settingsOpen || !active || !fresh || busy || !pendingApprovals(room).length) return;
+    const ticket = generation, opener = approvalsButton;
+    const dialog = node('dialog','','cloud-game-dialog game-license-dialog game-family-review');
+    const current = () => dialog.open && active && ticket === generation;
+    settingsOpen = true;
+    dialog.addEventListener('close',()=>{
+      dialog.remove(); settingsOpen=false;
+      if (ticket !== generation || !active) return;
+      (opener.hidden ? allSettings : opener)?.focus({preventScroll:true});
+      void refresh();
+    },{once:true});
+    root.append(dialog);
+    void familyReview({room,request,dialog,current,node,button,finish(approvals) {
+      for (const {gameKey,digest,studentIds} of approvals) {
+        for (const child of room.children) if (studentIds.includes(child.id)) {
+          child.acceptedGameTerms = {...child.acceptedGameTerms,[gameKey]:digest};
+        }
+      }
+      renderPeople(); renderExternalState();
+    }});
+    icons();
+  }
+
   function renderLicenseAction(game, area) {
     const digest = room?.licenseDigests?.[game.id];
     let review = area.querySelector('.game-review-license');
-    if (!parent || !digest) { review?.remove(); return; }
+    const eligible = parent && digest ? room.children.filter(c => c.settings.enabled && !c.settings.blockedGames?.includes(game.id)) : [];
+    if (!eligible.length) { review?.remove(); return; }
     if (!review) {
       review = button('', () => openLicense(game,review));
       review.classList.add('game-review-license');
       area.append(review);
     }
-    const count = room.children.filter(c => c.acceptedGameTerms?.[game.id] === digest).length;
-    const label = count ? 'Windows terms · ' + count + '/' + room.children.length + ' approved' : 'Review Windows terms';
+    const count = eligible.filter(c => c.acceptedGameTerms?.[game.id] === digest).length;
+    const label = count ? 'Windows terms · ' + count + '/' + eligible.length + ' approved' : 'Review Windows terms';
     review.setAttribute('aria-label', label + ' for ' + game.name);
     review.disabled = !fresh || !room.children.length;
-    review.replaceChildren(icon(count && count === room.children.length ? 'check-circle' : 'file-check'),document.createTextNode(label));
+    review.replaceChildren(icon(count && count === eligible.length ? 'check-circle' : 'file-check'),document.createTextNode(label));
   }
 
   async function openLicense(game, opener) {
     if (settingsOpen || !active || !fresh) return;
     const ticket = generation, gameKey = game.id;
-    const children = room.children.map(({id,name,acceptedGameTerms})=>({id,name,acceptedGameTerms}));
+    const children = room.children.filter(c=>c.settings.enabled && !c.settings.blockedGames?.includes(gameKey))
+      .map(({id,name,acceptedGameTerms})=>({id,name,acceptedGameTerms}));
     const dialog = node('dialog','','cloud-game-dialog game-license-dialog');
     dialog.setAttribute('aria-label',game.name + ' Windows terms');
     settingsOpen = true;
@@ -207,7 +234,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
           const names = children.filter(child=>studentIds.includes(child.id)).map(child=>child.name);
           body.replaceChildren(heading('h3','Windows terms approved','check-circle'),
             node('p',names.join(', '),'game-license-success'),
-            node('p','On an updated PC, choose Play or Check for approval. Older BodeeGuard versions still need a local review.'));
+            node('p','Children can choose Play in the updated Windows app.'));
           feedback.textContent=''; footer.replaceChildren(); close.focus(); icons();
           void refresh();
         } catch (error) {
@@ -355,7 +382,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     } catch(error) { state.message=gameMessage(error);state.error=true; }
     finally {state.pending=false;unlockVersion++;refreshAfterUnlock=true;render();void refresh();}
   }
-  let people = null, allSettings = null;
+  let people = null, allSettings = null, approvalsButton = null;
   const personRows = new Map();
 
   function personRow(child) {
@@ -395,10 +422,15 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
       if (parent) {
         allSettings = button('Settings for all children', () => openSettings(room.children), true, 'users-round');
         allSettings.classList.add('btn-primary', 'cloud-game-settings-all');
-        people.append(allSettings);
+        approvalsButton = button('Approve Windows games',openFamilyReview,true,'file-check');
+        approvalsButton.classList.add('cloud-game-settings-all','game-approve-family');
+        people.append(allSettings,approvalsButton);
       }
     }
     if (allSettings) {
+      const pendingCount = pendingApprovals(room).length;
+      approvalsButton.hidden = !pendingCount;
+      approvalsButton.disabled = !fresh || busy || !pendingCount;
       allSettings.hidden = !room.children.length;
       allSettings.disabled = !fresh || busy || !room.children.length;
     }
@@ -433,7 +465,7 @@ export function setupCloudGames({ root, request, parent = false, renderAvatar, e
     const focusedElement = document.activeElement;
     const focusedSquare = content.contains(document.activeElement) && document.activeElement.classList.contains('cloud-checkers-square') ? document.activeElement.getAttribute('aria-label')?.split(' ')[0] : null;
     controlsView(); updateCurrentAccess(); updateTimeNotice(); renderExternalState();
-    if (!room) { personRows.clear(); people = allSettings = null; content.replaceChildren(); return; }
+    if (!room) { personRows.clear(); people = allSettings = approvalsButton = null; content.replaceChildren(); return; }
     renderPeople();
     const matches = node('section', '', 'cloud-game-matches'); matches.append(heading('h3', 'Checkers', 'circle-dot'));
     if (!room.matches.length) matches.append(node('p', parent ? 'Your children’s invitations and matches will appear here.' : 'Ready for a match? Choose a sibling under Your family.', 'cloud-note'));

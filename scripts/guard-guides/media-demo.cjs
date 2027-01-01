@@ -13,7 +13,7 @@ module.exports = function mediaDemo(cloud,recipe) {
   const paintball='family-paintball-showdown';
   const room={date:sample.activityDate,timeZone:sample.rules.schedule.timeZone,matches:[],
     licenseDigests:{[paintball]:'a'.repeat(64)},children:students.map(({id,name})=>({
-      id,name,access,revision:1,settings:{enabled:true,dailyMinutes:60,requireSchool:true,start:'13:00',end:'18:00',
+      id,name,access,revision:1,acceptedGameTerms:['limit','hours'].includes(action)?{[paintball]:'a'.repeat(64)}:{},settings:{enabled:true,dailyMinutes:60,requireSchool:true,start:'13:00',end:'18:00',
         days:[4,5,6],unlockDate:null,blockedGames:action==='choices'?['bodee-bikes']:[]}
     }))};
   const saved=[],shared=[],assignments={};
@@ -63,15 +63,13 @@ module.exports = function mediaDemo(cloud,recipe) {
     if(input.action==='media')return {status:200,body:media(input)};
     if(input.action==='game-room')return room;
     if(input.action==='game-license'){
-      assert.equal(action,'approval');
-      assert.equal(input.gameKey,paintball);
       const digest=room.licenseDigests[paintball];
-      if(input.operation==='review')return {gameKey:paintball,digest,terms:'Sample agreement for this walkthrough. Read the full terms on your screen before choosing which children to approve.'};
-      assert.equal(input.operation,'accept');
-      assert.equal(input.digest,digest);
+      if(input.operation==='review-all')return {agreements:[{gameKey:paintball,digest,terms:'Sample agreement for this walkthrough. Read the full terms for each game on your screen before approving.'}]};
+      assert.equal(action,'approval');
+      assert.equal(input.operation,'accept-all');
       assert.equal(input.accepted,true);
-      assert.deepEqual(input.studentIds,[students[0].id]);
-      room.children[0].acceptedGameTerms={[paintball]:digest};
+      assert.deepEqual(input.approvals,[{gameKey:paintball,digest,studentIds:students.map(c=>c.id)}]);
+      for(const child of room.children)child.acceptedGameTerms={[paintball]:digest};
       saved.push('approval');
       return {saved:true};
     }
@@ -84,7 +82,11 @@ module.exports = function mediaDemo(cloud,recipe) {
       saved.push(action);
       c.settings=input.settings;
       c.access={...access,remainingSeconds:c.settings.dailyMinutes*60};
-      return {saved:true,revision:++c.revision};
+      if(action==='choices'){
+        assert.deepEqual(input.windowsApproval,{accepted:true,digests:room.licenseDigests});
+        c.acceptedGameTerms={...room.licenseDigests};
+      }
+      return {saved:true,revision:++c.revision,approvalSaved:action==='choices'};
     }
     return base.bridge(input);
   }

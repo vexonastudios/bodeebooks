@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   directRooms, directTimedRooms, homeCandidates, homeGameSettings, usesAppleMobileHandoff, verifyLobby,
   type HomeGame, type Room,
@@ -13,9 +13,14 @@ export default function HomeLanGames({ game, className, timed = false }: { game:
   const [note, setNote] = useState("Looking for Windows games…");
   const [round, setRound] = useState(0);
   const [joining, setJoining] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const reservation = useRef<AbortController | null>(null);
   const [timedHandoff, setTimedHandoff] = useState<string | null>(null);
+  const bikes = game === "family-bikes";
 
+  useEffect(() => () => reservation.current?.abort(), []);
   useEffect(() => {
+    if (paused) return;
     const direct = usesAppleMobileHandoff(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -41,10 +46,12 @@ export default function HomeLanGames({ game, className, timed = false }: { game:
       const signal = attempt.signal;
       try {
         if (!auth || auth.until <= Date.now()) {
+          const directApi = homeGameSettings[game].api;
+          if (!timed && !directApi) return;
           const response = timed
             ? await fetch("/api/family-game-profile/", { method: "POST", cache: "no-store", signal,
                 headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "lan-find", game }) })
-            : await fetch(homeGameSettings[game].api, { method: "POST", cache: "no-store", signal });
+            : await fetch(directApi!, { method: "POST", cache: "no-store", signal });
           if (controller.signal.aborted) return;
           if (response.status === 401 || response.status === 403) {
             setRooms([]);
@@ -74,6 +81,7 @@ export default function HomeLanGames({ game, className, timed = false }: { game:
           ? direct
             ? "Tap Join Windows game. The Windows PC checks that the lobby is still open."
             : timed ? "Choose a game. Match traffic stays on your home network." : "Choose your game. Play stays on your home network."
+          : bikes ? "Looking for a Bikes host… Start the LAN host on Windows and use the same Wi-Fi."
           : timed
             ? "No timed Windows game found. Update the host, turn on Browser Play and check that you’re on the same network."
             : candidates.length
@@ -93,9 +101,12 @@ export default function HomeLanGames({ game, className, timed = false }: { game:
 
     void search();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [game, round, timed]);
+  }, [game, round, timed, bikes, paused]);
 
   function refresh() {
+    reservation.current?.abort();
+    setJoining(false);
+    setPaused(false);
     setTimedHandoff(null);
     setRooms([]);
     setNote("Looking for games…");
@@ -103,18 +114,26 @@ export default function HomeLanGames({ game, className, timed = false }: { game:
   }
   async function joinTimed(room: Room) {
     if (!room.candidate?.address || joining) return;
+    // Stop discovery while reserving. It must not replace a denial or the
+    // second, user-initiated Safari link with the next search result.
+    setPaused(true);
+    const controller = new AbortController();
+    reservation.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 10000);
     setJoining(true);
     setNote("Checking game time…");
     try {
       const response = await fetch("/api/family-game-profile/", {
-        method: "POST", cache: "no-store", signal: AbortSignal.timeout(10000),
+        method: "POST", cache: "no-store", signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "lan-prepare", game, address: room.candidate.address, roomId: room.candidate.id }),
       });
       const result = await response.json();
+      if (controller.signal.aborted) return;
+      if (response.status === 402) throw new Error("Joining a timed LAN game requires active BodeeGuard access.");
       if (!response.ok) throw new Error(result.error || "Couldn’t reserve a timed seat.");
       if (result.handoff !== room.candidate.host + "timed/" + room.candidate.id + "/" ||
-          !/^[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(result.invitation)) throw new Error("The Windows lobby changed. Refresh and try again.");
+          typeof result.invitation !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.[0-9a-f]{64}$/.test(result.invitation)) throw new Error("The Windows lobby changed. Refresh and try again.");
       // Only the one-use seat goes to the local page (in a fragment, not in its HTTP URL).
       const fragment = new URLSearchParams({ seat: result.invitation, player: player.trim() });
       const address = result.handoff + "#" + fragment;
@@ -127,20 +146,25 @@ export default function HomeLanGames({ game, className, timed = false }: { game:
         location.assign(address);
       }
     } catch (error) {
-      setNote(error instanceof Error ? error.message : "Couldn’t join the timed lobby.");
-      setJoining(false);
+      if (reservation.current === controller) {
+        setNote(controller.signal.aborted ? "No answer. Tap Refresh to search again." :
+          error instanceof Error ? error.message : "Couldn’t join the timed lobby.");
+        setJoining(false);
+      }
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
   return <section className={className} aria-label={timed ? "Timed LAN games" : "Home LAN games"}>
-    <header><strong>{timed ? "Join LAN with BodeeGuard" : "Home LAN games"}</strong>
-      <button type="button" onClick={refresh}>Refresh</button>
+    <header><strong>{timed ? "Nearby games" : "Home LAN games"}</strong>
+      <button type="button" disabled={joining} onClick={refresh}>Refresh</button>
     </header>
     <p role="status">{note}</p>
     {timedHandoff && <a href={timedHandoff} referrerPolicy="no-referrer" rel="noreferrer">Open timed Windows game →</a>}
-    {rooms.some(room => room.verified) && <label>Player name
+    {!timedHandoff && rooms.some(room => room.verified) && <label>Player name
       <input value={player} onChange={event => setPlayer(event.target.value)} autoComplete="off"
-        placeholder="Use saved name" maxLength={18} />
+        placeholder={bikes ? "Optional nickname" : "Use saved name"} maxLength={18} />
     </label>}
     {!timedHandoff && rooms.map(room => timed
       ? <button className="timed-lan-join" key={room.href} type="button" disabled={joining} onClick={() => {

@@ -101,6 +101,17 @@
 .links a, .links button { display: inline-flex; align-items: center; color: #b6f5e9; background: transparent; padding: 5px 0; font-size: 15px; font-weight: 600; text-decoration: underline; min-height: 44px; }
 .legacy { margin-top: 14px; padding: 10px 15px; border-radius: 10px; background: #0a1a2cf2; color: #d3e3ee; }
 .legacy summary { cursor: pointer; min-height: 32px; }
+.timedLan { background: #0c2437; border: 1px solid #70dec8; border-radius: 10px; padding: 0 14px; color: #e1f8f6; }
+.timedLan summary { display: flex; gap: 10px; align-items: center; cursor: pointer; min-height: 50px; color: #8df5df; font-size: 1.05rem; font-weight: 800; }
+.timedLan summary::-webkit-details-marker { display: none; }
+.timedLan summary svg:last-child { margin-left: auto; }
+.timedLan[open] summary svg:last-child { transform: rotate(90deg); }
+.timedLan[open] { padding-bottom: 14px; }
+.timedLan header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.timedLan .legacyRoom :is(button,input,a) { border: 1px solid #668da7; background: #18374d; color: white; border-radius: 8px; min-height: 45px; font: inherit; }
+.timedLan .legacyRoom :is(button,a) { cursor: pointer; }
+.timedLan .legacyRoom > :is(button,a) { width: 100%; margin-top: 10px; background: #7df8e0; color: #06202e; font-weight: 800; overflow-wrap: anywhere; }
+.timedLan :focus-visible { outline: 3px solid #ffd477; outline-offset: 2px; }
 .legacyRoom button, .legacyRoom input, .legacyRoom a { min-height: 40px; padding: 7px; }
 .legacyRoom a { display: inline-flex; align-items: center; color: #b6f5e9; }
 .legacyRoom input { width: 100%; }

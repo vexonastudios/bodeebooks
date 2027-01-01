@@ -102,15 +102,17 @@ If the original parent disconnected this browser from another device, select **C
 
 ## Timed LAN
 
-1. On an updated Windows host, create a LAN lobby and turn on **Browser Play**.
-2. In the child’s paired browser on the same home network, open Paintball or Tank Battle and choose **Join LAN with BodeeGuard**. Select the Windows lobby.
+1. For Paintball and Tank Battle, create a Windows LAN lobby and turn on **Browser Play**. For Bikes, run `START-FAMILY-LAN.cmd` from the updated Bikes folder on one Windows computer (Node 20+). Keep it open.
+2. In the child’s paired browser on the same home network, open the game's **player profile** at `/play/family-paintball/`, `/play/tank-battle/` or `/play/family-bikes/`. Choose **Join LAN Game** and select the Windows lobby. Allow local network access when asked. Safari may need a second tap. No IP or room code is needed. A child profile with active BodeeGuard access, internet for discovery/time checks and permission to play are required.
 3. The host admits the browser only after approval. The same BodeeGuard Family Games balance applies while connected, including ready-up and breaks in the lobby. **End play** closes the connection. If time runs out, a parent blocks the game, or the host cannot renew the lease, Windows disconnects that player.
 
 The host receives a one-use seat invitation and then a seat-only credential over HTTPS. It does not get the child’s name or the parent’s login. The dedicated timed path rejects a stale lobby instead of falling back to an untimed join. Match traffic never passes through BodeeGuard or Cloudflare. A failed explicit close is capped at the last grant (45 seconds maximum).
 
 Timed play needs an internet connection for discovery and allowances, and the same local network for the game. The existing plain LAN and offline QR paths do not deduct time. Standalone Windows LAN clients outside BodeeGuard have no child identity; use the timed browser join on a PC, or launch the installed game through BodeeGuard to use its existing supervised allowance.
 
-Before enabling `BODEE_GAMES_TIMED_LAN_ENABLED`, apply the scoped API migration, release both paired Windows hosts and their embedded browser builds, and update both discovery Workers. Then check a live handoff, an expired session, an offline QR join and iPhone discovery. Keep the site flag disabled until those components are coordinated.
+The Bikes host announces its private IPv4 address and random room ID to the Tank discovery Worker under a separate game scope. The first rider for each household picks the race; siblings receive separate time leases and join the same room. The optional rider nickname is local. Garage choices on this LAN host are device-local, not the online garage. The original offline Bikes code launcher has no account or time tracking.
+
+Before enabling `BODEE_GAMES_TIMED_LAN_ENABLED`, apply the scoped API migration, release the BodeeGuard API with Bikes LAN support, both paired Windows hosts with their browser builds, and the Bikes host folder. Update both discovery Workers, including Tank's `bikes-lan` scope. Then check a live handoff, an expired session, an offline QR join and iPhone discovery. Keep the site flag disabled until those components are coordinated.
 
 ## Original browser rollout
 

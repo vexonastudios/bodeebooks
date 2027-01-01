@@ -188,7 +188,11 @@ test("browser profile route exposes only scoped game passes and only to the inte
   assert.match(discovery.pass, /^lan\./);
   assert.equal(childCalls.at(-1).action, "status", "discovery doesn't start a running lease");
   assert.equal((await post({ action: "lan-prepare", game: "tank-battle", address: "127.0.0.1", roomId }, site, true)).status, 400);
-  for (const [game, port, gameKey] of [["family-paintball", 8780, "family-paintball-showdown"], ["tank-battle", 8790, "tank-battle"]]) {
+  const ride = await (await post({action:"lan-find",game:"family-bikes"},site,true)).json();
+  assert.match(ride.pass, /^bikes-lan\./);
+  assert.equal(ride.action,play+"/tank-battle/lan/find");
+  assert.equal((await post({action:"start",game:"family-bikes"},site,true)).status,400);
+  for (const [game, port, gameKey] of [["family-paintball", 8780, "family-paintball-showdown"], ["tank-battle", 8790, "tank-battle"], ["family-bikes", 8787, "bodee-bikes"]]) {
     const response = await post({ action: "lan-prepare", game, address: "192.168.0.14", roomId, studentId: "forged" }, site, true);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { handoff: "http://192.168.0.14:" + port + "/timed/" + roomId + "/", invitation: id + "." + "b".repeat(64) });

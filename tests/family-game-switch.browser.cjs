@@ -69,6 +69,56 @@ async function bundle() {
 
 const fixture = bundle();
 for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,webkit]) {
+test(engine.name() + ' finds the correct timed host without a code, direct IP entry or solo launch', async t => {
+  const {js,html} = await fixture;
+  const browser = await engine.launch(process.env.FAMILY_CHROME === '1' ? {channel:'chrome'} : {});
+  t.after(() => browser.close());
+  const address='192.168.0.14',id='b'.repeat(32);
+  const invitation='38fa95e0-e5fc-429f-92bf-408fad97d889.'+'a'.repeat(64);
+  for (const [game,port] of [['family-paintball',8780],['tank-battle',8790],['family-bikes',8787]]) {
+    for (const apple of [false,true]) {
+      const page=await browser.newPage({hasTouch:true,viewport:{width:375,height:700},
+        ...(apple?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15'}:{})});
+      page.setDefaultTimeout(4500);
+      const base='http://'+address+':'+port, handoff=base+'/timed/'+id+'/';
+      const calls=[];
+      // The family portal and browser permission dialog are synthetic. Do
+      // not probe the developer's actual LAN or use a real paired account.
+      await page.addInitScript(({base,id,game})=>{
+        const real=window.fetch;
+        window.fetch=async(url,opts)=>{
+          if(url===base+'/lobby/'+id) return Response.json({game,id,timed:true,name:'Home match'});
+          return real(url,opts);
+        };
+      },{base,id,game});
+      await page.route('**/*',route=>{
+        const req=route.request(),url=new URL(req.url());
+        if(url.href===handoff)return route.fulfill({body:'Joined',contentType:'text/html'});
+        if(url.origin!=='https://family.test')return route.abort();
+        if(url.pathname==='/fixture.js')return route.fulfill({body:js,contentType:'text/javascript'});
+        if(url.pathname==='/play/'+game+'/')return route.fulfill({body:html,contentType:'text/html'});
+        if(url.pathname==='/find')return route.fulfill({json:[{id,address,timed:true}]});
+        if(url.pathname!=='/api/family-game-profile/')return route.abort();
+        const body=req.postDataJSON();
+        calls.push(body);
+        if(body.action==='status')return route.fulfill({json:{profile:{name:'Alex',allowed:true,remainingSeconds:60,usedSeconds:0,dailyMinutes:1}}});
+        if(body.action==='lan-find')return route.fulfill({json:{pass:'test',action:'/find'}});
+        if(body.action==='lan-prepare')return route.fulfill({json:{invitation,handoff}});
+        return route.abort();
+      });
+      await page.goto('https://family.test/play/'+game+'/?public=1&profiles=1'+(apple?'':'&lan=1'));
+      if(apple)await page.locator('summary').filter({hasText:'Join LAN Game'}).tap();
+      const section=page.getByLabel('Timed LAN games');
+      await section.getByRole('button',{name:apple?/Join Windows game/:/Join Home match/}).tap();
+      if(apple)await section.getByRole('link',{name:/Open timed Windows game/}).tap();
+      await page.waitForURL(handoff+'#seat='+invitation+'&player=');
+      assert.deepEqual(calls.map(x=>x.action),['status','lan-find','lan-prepare']);
+      assert.deepEqual(calls.at(-1),{action:'lan-prepare',game,address,roomId:id});
+      await page.close();
+    }
+  }
+});
+
   test(engine.name() + ' sets a PIN, signs out, and checks the parent before showing siblings', async t => {
     const {js,html} = await fixture;
     const browser = await engine.launch(process.env.FAMILY_CHROME === '1' ? {channel:'chrome'} : {});
@@ -323,8 +373,8 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
       assert.equal(await page.getByLabel('Parent email address').count(),0);
       assert.equal(await page.getByLabel('Child profile').count(),0);
       assert.deepEqual(calls.slice(2),[{action:'profiles'},{action:'pair',studentId:'b'},{action:'status'}]);
-      if (game !== 'family-bikes') {
-        const lan = page.locator('summary').filter({hasText:'Join LAN with BodeeGuard'});
+      {
+        const lan = page.locator('summary').filter({hasText:'Join LAN Game'});
         const search = page.waitForRequest(req=>req.postDataJSON()?.action === 'lan-find');
         await lan.click();
         await search;
@@ -334,6 +384,15 @@ for (const engine of process.env.FAMILY_CHROME === '1' ? [chromium] : [chromium,
       await page.goto("https://family.test/play/" + game + "/?profiles=1&public=1");
       const manage = page.getByRole("link",{name:"Manage children and game limits"});
       assert.equal(await manage.getAttribute("href"),"/family/?from="+game);
+      {
+        const searches = () => calls.filter(call=>call.action === 'lan-find').length;
+        assert.equal(searches(),1, 'No automatic search on a public profile');
+        const request = page.waitForRequest(req=>req.postDataJSON()?.action === 'lan-find');
+        await page.locator('summary').filter({hasText:'Join LAN Game'}).click();
+        assert.equal((await request).postDataJSON().game,game);
+        await page.getByLabel('Timed LAN games').waitFor();
+        await fit();
+      }
       await page.close();
     }
   });
