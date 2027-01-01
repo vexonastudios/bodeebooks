@@ -4,7 +4,7 @@ import { directRooms, directTimedRooms, homeCandidates, usesAppleMobileHandoff, 
 
 const id = "1234abcd".repeat(4);
 
-for (const [game, port] of [["family-paintball", 8780], ["tank-battle", 8790]]) {
+for (const [game, port] of [["family-paintball", 8780], ["tank-battle", 8790], ["family-bikes", 8787]]) {
   test(`${game}: unverified iPhone links use a fixed port and only the room ID`, () => {
     const candidates = homeCandidates(game, [
       { address: "192.168.1.40", id, name: "Unverified name", href: "https://example.invalid" },

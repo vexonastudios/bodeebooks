@@ -26,6 +26,12 @@ const GAMES = {
   "family-paintball": { ledger: "family-paintball-showdown", secret: "PAINTBALL_LAUNCH_KEY", origin: "PAINTBALL_GAME_ORIGIN" },
   "tank-battle": { ledger: "tank-battle", secret: "TANK_BATTLE_LAUNCH_KEY", origin: "TANK_BATTLE_GAME_ORIGIN" },
 } as const;
+// Bikes shares Tank's discovery infrastructure, not its game assets, directory
+// namespace or allowance key. Keep the regular browser launch allowlist separate.
+const LAN_GAMES = {
+  ...GAMES,
+  "family-bikes": { ...GAMES["tank-battle"], ledger: "bodee-bikes" },
+} as const;
 type Grant = { id: string; availableSeconds: number; remainingSeconds: number };
 type Pairing = { credential: string; expiresIn: number };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -429,15 +435,17 @@ export async function POST(request: NextRequest) {
     }
     if (action === "lan-find" || action === "lan-prepare") {
       if (process.env.BODEE_GAMES_TIMED_LAN_ENABLED !== "true") return send({ error: "Timed LAN is not enabled." }, 404);
-      if (typeof input.game !== "string" || !Object.hasOwn(GAMES, input.game)) return send({ error: "Choose a supported game." }, 400);
-      const gameId = input.game as HomeGame, config = GAMES[gameId];
+      if (typeof input.game !== "string" || !Object.hasOwn(LAN_GAMES, input.game)) return send({ error: "Choose a supported game." }, 400);
+      const gameId = input.game as HomeGame, config = LAN_GAMES[gameId];
       const key = process.env[config.secret];
       if (!key || key.length < 32 || process.env[config.origin] !== PLAY)
         return send({ error: "The timed LAN preview is not configured for this game." }, 503);
       if (action === "lan-find") {
         const state = await child<{ profile: { allowed: boolean; reason: string } }>(paired, { action: "status" });
         if (!state.profile.allowed) return send({ error: state.profile.reason }, 403);
-        return send({ pass: paintballPass(key, "lan"), action: PLAY + "/" + gameId + "/lan/find" });
+        const bikes = gameId === "family-bikes";
+        return send({ pass: paintballPass(key, bikes ? "bikes-lan" : "lan"),
+          action: PLAY + "/" + (bikes ? "tank-battle" : gameId) + "/lan/find" });
       }
       const address = lobbyURL(gameId, input.address, input.roomId);
       if (!address) return send({ error: "Choose a Windows lobby on your home network." }, 400);
