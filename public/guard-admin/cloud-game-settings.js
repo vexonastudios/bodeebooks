@@ -1,3 +1,4 @@
+import { setupWindowsApproval } from './cloud-game-approvals.js';
 import { FAMILY_GAME_PREVIEWS } from './cloud-games-catalog.js';
 
 export function createGameSettings({
@@ -8,7 +9,7 @@ export function createGameSettings({
     if (!targets.length) return;
     const group = Array.isArray(children), child = targets[0], date = getRoom().date;
     const remaining = new Map(targets.map(target => [target.id,target]));
-    let draft = null, saving = false;
+    let draft = null, saving = false, approvals;
     setEditing(true); formArea.replaceChildren();
     const opener = document.activeElement;
     const dialog = node('dialog', '', 'cloud-game-dialog cloud-game-editor');
@@ -29,7 +30,9 @@ export function createGameSettings({
       if (type === 'checkbox') wrap.prepend(input); else wrap.append(input); fields.append(wrap); return input;
     };
     field('Enable family games', 'enabled', 'checkbox', child.settings.enabled);
-    const gameChoices=node('fieldset','','cloud-game-choices');gameChoices.append(node('legend','Games this child may play'),node('p','Uncheck a game to hide and block it. Changes apply to this child; games stay subject to the time and school rules below.','cloud-note'));
+    const gameChoices=node('fieldset','','cloud-game-choices');
+    gameChoices.append(node('legend',group?'Games all children may play':'Games this child may play'),
+      node('p','Uncheck a game to hide and block it. Game hours and school rules still apply.','cloud-note'));
     const availableGames=[['bodee-bikes','Bodee Bikes','BMX racing · 2–12 players · Private family races'],['tabletop-chess','Chess','Strategy board game'],['tabletop-connect-four','Connect Four','Four-in-a-row board game'],['tabletop-checkers','Checkers','Classic board game'],['tabletop-fleet-battle','Fleet Battle','Battleship-style board game'],...FAMILY_GAME_PREVIEWS.map(game=>[game.id,game.name,game.description])];
     // A parent coming from App Launcher should see this game beside the
     // master switch, even on a short phone screen. Use the same saved value.
@@ -73,9 +76,12 @@ export function createGameSettings({
     const message = node('p', '', 'cloud-game-settings-feedback'); message.setAttribute('role','status'); message.setAttribute('aria-live','polite');
     const footer = node('footer', '', 'cloud-game-settings-footer'); footer.append(message,actions);
     form.append(top,body,footer);
+    const collectApprovals = setupWindowsApproval({room:getRoom(), targets, form, body, footer, save, saveLabel, request, node, button});
     form.addEventListener('submit', async event => {
       event.preventDefault(); if (saving) return;
       if (!draft) {
+        approvals = collectApprovals();
+        if (!approvals) return;
         const values = new FormData(form);
         draft = { enabled:values.has('enabled'), requireSchool:values.has('requireSchool'), dailyMinutes:Number(values.get('dailyMinutes')), start:values.get('start'), end:values.get('end') || '24:00', days:values.getAll('day').map(Number), unlockDate:values.has('unlock') ? date : null, blockedGames:availableGames.map(([key])=>key).filter(key=>!values.getAll('game').includes(key)) };
         if (!draft.days.length || draft.start >= draft.end) {
@@ -89,7 +95,10 @@ export function createGameSettings({
       for (const target of remaining.values()) {
         message.textContent = 'Saving ' + target.name + '…';
         try {
-          const receipt = await request('settings', {studentId:target.id,revision:target.revision,expectedSettings:target.settings,settings:draft});
+          const windowsApproval = approvals.get(target.id);
+          const receipt = await request('settings', {studentId:target.id,revision:target.revision,expectedSettings:target.settings,settings:draft,
+            ...(windowsApproval ? {windowsApproval} : {})});
+          if (windowsApproval && receipt?.approvalSaved !== true) throw Object.assign(Error('Approval was not confirmed.'),{status:409});
           if (receipt?.saved !== true) throw new Error('The save was not confirmed. Please retry.');
           remaining.delete(target.id);
         } catch (error) { errors.push(target.name + ': ' + gameMessage(error)); conflict ||= error.status === 409; }

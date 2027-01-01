@@ -45,7 +45,7 @@ const watched = recipe => {
   if(recipe.fixture==='media'||(recipe.fixture==='draft'&&recipe.kind)){
     names.push('cloud-dashboard-features.js');
     if(recipe.kind==='games'){
-      names.push('cloud-games-ui.js','cloud-games-catalog.js','cloud-game-settings.js','cloud-games.css');
+      names.push('cloud-games-ui.js','cloud-games-catalog.js','cloud-game-settings.js','cloud-game-approvals.js','cloud-games.css');
     } else {
       names.push('cloud-media-admin.js','cloud-media-transport.js','cloud-media-response-cache.js',
         'media-children.js','media-recipient-picker.js','media-defaults.js','media-youtube-search.js');

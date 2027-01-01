@@ -20,6 +20,16 @@ test('game saves preserve conflict checks through the authenticated parent bridg
  assert.match(saved.headers.get("set-cookie"), /^__Secure-bb-game-update=[\da-f-]{36}; Domain=bodeebooks\.com; Path=\/; Max-Age=86400; SameSite=Lax; Secure$/);
  assert.equal(calls[0][0],'/games/settings');
  assert.deepEqual(JSON.parse(calls[0][1].body),{studentId:input.studentId,revision:1,settings,expectedSettings:input.expectedSettings});
+ const digest='a'.repeat(64),gameKey='conquering-canaan';
+ input.windowsApproval={accepted:true,digests:{[gameKey]:digest}};
+ assert.equal((await mod.exports.POST(req())).status,200);
+ assert.deepEqual(JSON.parse(calls.at(-1)[1].body).windowsApproval,input.windowsApproval);
+ const approvals=[{gameKey,digest,studentIds:[input.studentId]}];
+ const review={action:'game-license',operation:'accept-all',accepted:true,approvals};
+ const bulk=new Request('https://guard.example/guard/dashboard/bridge/',{method:'POST',headers:{origin:'https://guard.example','content-type':'application/json'},body:JSON.stringify({...review,householdId:'forged',userId:'forged',settings})});
+ assert.equal((await mod.exports.POST(bulk)).status,200);
+ assert.equal(calls.at(-1)[0],'/games/license');
+ assert.deepEqual(JSON.parse(calls.at(-1)[1].body),{operation:'accept-all',accepted:true,approvals});
  conflict=true;const response=await mod.exports.POST(req());assert.equal(response.status,409);assert.equal(response.headers.has("set-cookie"),false);assert.equal((await response.json()).error,'Review the latest settings.');
  conflict=false;Object.assign(input,{action:'computer-command',kind:'game-unlock',unlocked:true});
  assert.equal((await mod.exports.POST(req())).status,200);

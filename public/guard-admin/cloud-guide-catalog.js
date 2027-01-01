@@ -275,8 +275,8 @@ export const videoGuides = [
       "Check the name and tap Add for Mia.",
       "Look for Added for Mia. Her time limits still apply."
     ],
-    "sha256": "c540fc482da9c6040b96469e9e19cb346a7751e195906845ef66d2ef9e9a5c65",
-    "inputs": "1f1ff9f0f1c35088e967f0eafcb669d02ff3b742db6aa344c1d0f561d74f9221"
+    "sha256": "78ab4aaccbffe1162e8626fcc50066e4353c884d26ab294138da21c2bb34f61a",
+    "inputs": "527280b2869bb1b8a134db824eddd2f66ec8a40b0faaa7a65d818223d68a1006"
   },
   {
     "id": "share-video",
@@ -293,8 +293,8 @@ export const videoGuides = [
       "To verify access, reopen Choose children.",
       "Look for Already added beside Mia’s name."
     ],
-    "sha256": "7588af85bbb619c8fd91bae900fc86d67df6da2b9e73c3cbc3c20b9284653795",
-    "inputs": "9cac1023abc492e8ba374a3a8ca476a0cf38ebbcb92d5fd6bd25cd3876f1e36b"
+    "sha256": "46cfffe7fae4856b49327530aa9e3421dc74ac3a71f1434a89074553b1b18cc4",
+    "inputs": "fdaad873e657575de3cf6bf0d564294a86c1b2cec54876d0c654850fa7416e0c"
   },
   {
     "id": "bulk-videos",
@@ -313,8 +313,8 @@ export const videoGuides = [
       "Tap Add & share 2 videos.",
       "Check both videos succeeded before leaving the page."
     ],
-    "sha256": "adbacea1018608c4878681e0ab098766d510aaab12368e637faadd9cf272e89b",
-    "inputs": "e44f24f887a5a460ef6c87ca3b27fcaf3fd677ceb49b230e475ae84f815b6795"
+    "sha256": "ac8f1676ed3acb0fe19ffbc7a6d4d3755ef167a5ba5f8a26d48aac91c50a797e",
+    "inputs": "3a930b65b4ab058c71de4e29fc0ab62f1e108fa7de6563ea8ca136bb9393c865"
   },
   {
     "id": "add-music",
@@ -332,8 +332,8 @@ export const videoGuides = [
       "Check the name and tap Add for Mia.",
       "Look for Added for Mia. Her time limits still apply."
     ],
-    "sha256": "d17bb13488578f2eaa3c64d1bbae673f7c940462e5168e0dd7572f9173234073",
-    "inputs": "0f672a85fdb000e06a249a57e84529d9c89d492522630fc380e6d65a30f94b8b"
+    "sha256": "2790d9ddc7b450199106ba658275c56edc8854072a38c7aaa2b7a6f94ece4e5e",
+    "inputs": "38e75e35ad9cd39e4f0e85e546be411a59770da951cb32e03d85a3f594e48d4f"
   },
   {
     "id": "share-music",
@@ -350,8 +350,8 @@ export const videoGuides = [
       "Tap Add for 1 child.",
       "Find the song in Mia’s playlist."
     ],
-    "sha256": "5ae9f7496c225664e19e99522e379ccb8738b123981b54c87b1edc411d18908b",
-    "inputs": "98c5fe57a4673a51d57b4864afdb6bd710afe786024030466f458169b191800b"
+    "sha256": "10d6b4544bfcda4fc5df84385559e13b18e91045ba4733e7c035b2ec83585032",
+    "inputs": "98fb1b9f2e39c8c04cf5a30aa2ec858f6495ae82b1453a9e9d03b420624ec2c2"
   },
   {
     "id": "bulk-music",
@@ -369,8 +369,8 @@ export const videoGuides = [
       "Tap Approve 2 songs for 2 children.",
       "Check both songs succeeded before leaving the page."
     ],
-    "sha256": "0f8fc1a94bf1a57cc79b97c2eebc2b190a4adcbfd21ff1671f57144bdd88429f",
-    "inputs": "59dd6e8ff3417a55534321e6ac33251b2c8d6ce798155693dc5edd9e4c9f62c7"
+    "sha256": "8dd8ad507e906501a4ef2b766bd5053982c4787c4792a6b4641ad69219fa365a",
+    "inputs": "98762dc953e108828c2f480d9b1c74d24836b66da39c4d4a5bd68a6d4f4260e2"
   },
   {
     "id": "add-audiobook",
@@ -388,8 +388,8 @@ export const videoGuides = [
       "Check the name and tap Add for Mia.",
       "Look for Added for Mia. Her time limits still apply."
     ],
-    "sha256": "2a9246a5b87e05c366415f3fa8a671516a7f4e1071e03de71a6b71c4f7453c9f",
-    "inputs": "687dfcdb10d373e63a7ec414dcabbdc166f470fdc5e9c5ba76804b8a5776e250"
+    "sha256": "8316f1aabecdb5c61fa5b20c1c12a9b89fe39a51a992930de01e6b3bc808a116",
+    "inputs": "9abab44130e282899c5cc23c87f1d7200ce5f9397e0cfd65605c218a8d1baa9e"
   },
   {
     "id": "share-audiobook",
@@ -406,8 +406,8 @@ export const videoGuides = [
       "To verify access, reopen Choose children.",
       "Look for Already added beside Mia’s name."
     ],
-    "sha256": "64069ccff2093e10dd0e6f7197df893e5f0c44d35d701112d81d795ca1e30545",
-    "inputs": "bb9e1822f15e7f5ec91ae147a5aaea6980e6e8ae6e2b4261c183abbf96e32992"
+    "sha256": "4e973beea9d690eba7ff1295e428253b0567cb17eb13045f3a67c603aaf92e4a",
+    "inputs": "3a8e4c641f102f85c4fe89b93d49e972cad548f86742c8591f78bd5bb948cc47"
   },
   {
     "id": "game-limit",
@@ -423,8 +423,8 @@ export const videoGuides = [
       "Review the changes. Tap Save settings.",
       "Look for Settings saved and the right child."
     ],
-    "sha256": "2e0eef42023cefe6b3ef5941c3abdc25cf0bb12a1013cffcd7837514b3e12eda",
-    "inputs": "0ebe55f85110c319073c322d6505099e8742665da562c626d5a5b81567990c62"
+    "sha256": "d0fce50564182b17821b6aa640b7aad6599d2890ccc2de123d384f7803bea41f",
+    "inputs": "fe586953b3277ca555217abf5aceda98f1d5d0a3bf8b2854369d4ae1f3bba57c"
   },
   {
     "id": "game-hours",
@@ -441,43 +441,45 @@ export const videoGuides = [
       "Review the changes. Tap Save settings.",
       "Look for Settings saved and the right child."
     ],
-    "sha256": "b36c44b48be969a207a77ec91d7668a6a3cf500d77951f72ea070bbd6946d773",
-    "inputs": "d7ed5c26b0319fb2ffd838b80572a40760ee0f753553765266bd53450af89273"
+    "sha256": "565f46d4c9f12767c360d0f7f53304763a67ceaa88e1fa205bfcdc69ecef474f",
+    "inputs": "f2be87247daaabb50e110760c4957b18a4e66b73a65d30c8b5ef932cbdbc5784"
   },
   {
     "id": "game-choices",
     "title": "Choose which games a child can play",
     "category": "Family Games",
-    "seconds": 27,
+    "seconds": 34,
     "steps": [
       "On your phone, tap More.",
       "Open Family Games.",
       "By the child’s name, tap Access & game time.",
       "Check that Enable family games is on.",
       "Check Bodee Bikes to allow it. Uncheck to block a game.",
-      "Review the changes. Tap Save settings.",
+      "Tap Review terms to see the Windows games included.",
+      "Open the terms for each game. This example uses sample text.",
+      "If you agree, tap Save & approve.",
       "Look for Settings saved and the right child."
     ],
-    "sha256": "9aa4de7ec7a4bdd8e7cc0048c62347679ced4997fb9bbea5cb73e82efcf45a88",
-    "inputs": "ef78beca27aa07da2de0bbd42c3a8a67b63157f90c1c8e6512c927c4992c1ce8"
+    "sha256": "2a2f3ef9af5755b3d00951e135086430d5930cae8b2e1079e1da4c55a9d2e60b",
+    "inputs": "83b792e0d136dc62a094031e626ad67ac8b500a6a1455f67bc48c3794c2e59ec"
   },
   {
     "id": "game-approval",
-    "title": "Approve a Windows game for a child",
+    "title": "Approve Windows games for the family",
     "category": "Family Games",
-    "seconds": 31,
+    "seconds": 30,
     "steps": [
       "On your phone, tap More.",
       "Open Family Games.",
-      "Find Paintball and tap Review Windows terms.",
-      "Read the full terms. This example uses sample text.",
-      "Select the child who can install it.",
-      "If you agree, check I accept.",
-      "Check the name. Tap Approve.",
-      "Check the approved name. On the updated PC, tap Play."
+      "Tap Approve Windows games under Family game access.",
+      "Review the children for each game. Uncheck anyone to leave out.",
+      "Open each game’s terms. This example uses sample text.",
+      "Read the terms before approving the selected children.",
+      "If you agree, tap Approve all. Time limits stay the same.",
+      "Look for Windows games approved. Children can choose Play."
     ],
-    "sha256": "82f4a42e00ab9e55cbbbf6346f0aab02abb66c1df8f32e4eb966ecd3cabb2253",
-    "inputs": "828698011282826eaf9e580ef96fe3cd24c765ef6085ba06ee5c59aa1476ea20"
+    "sha256": "c652d2947377cb07f2a4bf03ae8bcff0432420db8bab8d33191544a51c8915ea",
+    "inputs": "517cf98297bf2b86d425c57add72fe60dd5679ec703f036b0a89419dde99534a"
   },
   {
     "id": "extra-games-time",
@@ -505,8 +507,8 @@ export const videoGuides = [
       "Check the time and kids. Tap Yes, add to confirm.",
       "Look for Saved. Usual game hours still apply."
     ],
-    "sha256": "56a84a3886287a9c53849bf889f1d5171d6161ada769a5c0b5ddb4e45a3fd99b",
-    "inputs": "bfacbba7e3f8da6a116218afec2571fbf619b0ccb059ab043e057ba430ee596a"
+    "sha256": "33ac96427831c0205dd3caa020166b1f3a21ffaad56fe26f444ebb9c9adf4689",
+    "inputs": "6dd26f5eb602b0f38eac9ba774792fe5aab8e409ad683f1414db52c385bff274"
   },
   {
     "id": "extra-video-time",
@@ -638,8 +640,8 @@ export const videoGuides = [
       "Review both times. Tap Save.",
       "Look for Saved. Daily limits still apply."
     ],
-    "sha256": "72e64f3ed892e256e4272ef540e0ff2054e121cd3c5263726ab10cad817cd02c",
-    "inputs": "16a7853b7838acd1363da1003169c58fe77988bfab17b8e460c4b5659969c062"
+    "sha256": "2f1278ac45cf121f98219fa57591b204fb40e6310e6ef67410256c981995e01b",
+    "inputs": "c245243d8d9751262283256c3e5e270912c6a7b9838cc66d1e350529ba28e1ea"
   },
   {
     "id": "video-hours",
@@ -657,7 +659,7 @@ export const videoGuides = [
       "Look for Saved. Daily limits still apply."
     ],
     "sha256": "668943c2a21153f75c06ed1e1b4e2d9e44d3ded29bac565abede775bf944c8e5",
-    "inputs": "2cc1ae23e71c66f6ab0f94139de94ff7e4102e18cd46a793d0ca14a2a59a260c"
+    "inputs": "c8c7f3b9cc4b23f01d4a625b68412f0639c3c30760a5d2577ec066c67eafa8aa"
   },
   {
     "id": "music-limit",
@@ -673,8 +675,8 @@ export const videoGuides = [
       "Check the schoolwork rule. Tap Save.",
       "Look for Saved. Other children keep their limits."
     ],
-    "sha256": "0d3da805adb26cdd9111f6d3aa41408626e25a134d78f500490edc1f47d2fa26",
-    "inputs": "881b56018539b4e9cfb08223ddfc113c389673200ea01bdee90d3b7d4dd4889a"
+    "sha256": "ae0d8cbbe6a9af2c6e39156db2e5d396adc0ca315a802d702603b82989be24b6",
+    "inputs": "13ac164710ed1ae044b2229e11fbbff65619ebf1fda14d0fc40443ee98524b21"
   },
   {
     "id": "video-limit",
@@ -690,8 +692,8 @@ export const videoGuides = [
       "Check the schoolwork rule. Tap Save.",
       "Look for Saved. Other children keep their limits."
     ],
-    "sha256": "e587c69c5de90acec95821ea711c2d6af53d0ffb1a3f44a3d6605a476f661ece",
-    "inputs": "aa9ff8f6be086e95585bd3b7ec8809c9375488e570bda1b7d1a4af7c47c6e37a"
+    "sha256": "db293986b2e34c3988ca5dfd4ab202ba4a152c9321852cf58ff1598eb4f32a09",
+    "inputs": "94637c7fc1019df84cf8746bb43be1364195e0e9ba451173ef0edc529a63a3dc"
   },
   {
     "id": "book-limit",
@@ -707,8 +709,8 @@ export const videoGuides = [
       "Check the schoolwork rule. Tap Save.",
       "Look for Saved. Other children keep their limits."
     ],
-    "sha256": "88f20fa70f5365aae76e1bcd942910562322356ad3712751640be4ea548b73c7",
-    "inputs": "13bc2c198e1e7b6658b2246909e72aad29f18c54abc4621a61dd4fe48b98b795"
+    "sha256": "19c0cb1fd236e0c4a5e31f9f51559c780d5b415aa54c3d35bce2e908903c7404",
+    "inputs": "a739d2f659f8da592394d34d0568c8f0afe9856d28856f7c8001a92f47030900"
   },
   {
     "id": "coin-balance",

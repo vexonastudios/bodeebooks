@@ -172,9 +172,9 @@ async function handleDashboardPost(request: Request, uploadOnly = false) {
     case "connection-status": path = "/connections"; method = "GET"; body = undefined; break;
     case "game-license": path = "/games/license"; method = "POST"; body = {
       operation: input.operation, gameKey: input.gameKey, digest: input.digest,
-      accepted: input.accepted, studentIds: input.studentIds
+      accepted: input.accepted, studentIds: input.studentIds, approvals: input.approvals
     }; break;
-    case "game-settings": path = "/games/settings"; method = "POST"; body = { studentId: input.studentId, revision: input.revision, settings: input.settings, expectedSettings: input.expectedSettings }; break;
+    case "game-settings": path = "/games/settings"; method = "POST"; body = { studentId: input.studentId, revision: input.revision, settings: input.settings, expectedSettings: input.expectedSettings, windowsApproval: input.windowsApproval }; break;
     case "game-add-time": path = "/games/add-time"; method = "POST"; body = { studentId: input.studentId, minutes: input.minutes, requestId: input.requestId }; break;
     case "game-action": path = "/games/action"; method = "POST"; body = { id: input.id, action: input.gameAction, matchId: input.matchId, revision: input.revision }; break;
     case "upload-file": path = "/files/upload"; method = "POST"; body = { id: input.id, studentId: input.studentId, name: input.name, mime: input.mime, purpose: input.purpose, data: input.data, title: input.title, text: input.text }; break;

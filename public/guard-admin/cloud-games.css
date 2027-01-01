@@ -187,3 +187,27 @@
 .cloud-family-room .game-license-dialog input[type=checkbox]{min-height:19px!important;min-width:19px;flex:none;width:19px;height:19px;accent-color:#5be0ba}
 .game-license-dialog .game-license-agree{font-size:14px;background:#102e36;border:1px solid #347069}
 .game-license-body .game-license-success{color:#80ebca}
+
+/* Parent game setup and family review */
+.cloud-family-room .game-approve-family[hidden],.game-terms-panel[hidden],.game-terms-notice[hidden]{display:none!important}
+.cloud-family-room .game-approve-family{background:#123f43;color:#bbffeb;border-color:#399683}
+.game-terms-panel{display:grid;min-width:0;gap:8px;padding:14px;border:1px solid #365c70;border-radius:14px;background:#102537}
+.game-terms-panel h4,.game-terms-panel p{margin:0;overflow-wrap:anywhere}
+.game-terms-children{color:#c8dbe8;font-size:14px}
+.game-terms-details{min-width:0}
+.game-terms-details summary{color:#8de8f9;font-weight:650;cursor:pointer;padding:11px 0;overflow-wrap:anywhere}
+.game-terms-details .game-license-text{margin:3px 0;overflow-wrap:anywhere;line-height:1.5}
+.game-terms-notice{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.4;color:#d4e8f4}
+.cloud-game-settings .game-terms-notice .btn{min-height:44px;flex:none;font-size:13px;padding:6px 9px;background:none;border-color:#3a6178;color:#97f1eb}
+.game-family-review footer small{line-height:1.4;color:#d4e8f4}
+.game-family-review .game-license-body fieldset label{min-width:0;overflow-wrap:anywhere}
+.game-family-review .game-license-body fieldset legend{font-size:17px}
+.game-family-review .game-license-body fieldset label:first-of-type{background:#1b4355}
+@media(max-width:480px){
+  .game-terms-panel{padding:10px}
+  .game-family-review .game-license-body{padding:10px}
+  .game-family-review header h3{font-size:17px}
+  .game-family-review header .btn{flex-shrink:0}
+  .game-terms-notice{font-size:12px}
+}
+@media(max-height:540px){.game-terms-notice{max-height:60px;overflow:auto;align-items:flex-start}}
