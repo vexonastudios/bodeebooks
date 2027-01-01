@@ -4,6 +4,20 @@ Use `origin/main` as the development base. Keep the separate BodeeGuard app
 and services in their own repository. Verify the deployed source independently
 before promotion. A Git push to main does not publish a new site.
 
+## Parent approval for Windows games · January 1, 2027 UTC
+
+[Website 2515ad7](https://github.com/vexonastudios/bodeebooks/commit/2515ad7c530bfa4c553f2d925bb9d51270351234)
+replaced f29e796 as `dpl_EwjzPS2MiPhEK9SRt9mEXYr5f44c` by 22:07 UTC.
+The Family Games settings now show the terms before **Save & approve**.
+Existing parents can choose **Approve Windows games** to review all
+pending approvals together. Blocked games and time limits stay as configured.
+
+A local integration test covered both paths at 390 and 1366 pixels with
+synthetic profiles. The release check verified the managed Bodee Bikes
+launch and 110 assets. On the live Guard domain, the approval, settings,
+Game Room and video guide scripts, two production bundles and both updated
+walkthrough videos matched the tested site.
+
 ## Join LAN Game from a player profile · January 1, 2027 UTC
 
 [Website f29e796](https://github.com/vexonastudios/bodeebooks/commit/f29e7969188fd0098e361ae8965ca529a96d0508)
